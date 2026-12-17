@@ -1,8 +1,9 @@
 import { RULES } from './legal.js';
+import { buildModel, estimate as etaEstimate, wquantile as wq2 } from './eta.js';
 export const SCHEMA = 'lts-sp-memory/1';
-export const META = ['compagnia', 'anagrafica', 'tratta', 'profilo', 'container', 'nave', 'risorsa', 'config'];
+export const META = ['compagnia', 'anagrafica', 'tratta', 'profilo', 'container', 'nave', 'risorsa', 'config', 'restrizione', 'veicolo'];
 export const ORIGINI = ['reale', 'pubblica', 'stima', 'simulazione'];
-const TIPI = ['permanenza', 'percorrenza', 'ritardo', 'combinazione', 'correzione', 'previsione', 'cliente', 'terminale', 'compagnia', 'anagrafica', 'tratta', 'profilo', 'container', 'recupero', 'nave', 'risorsa', 'config'];
+const TIPI = ['permanenza', 'percorrenza', 'ritardo', 'combinazione', 'correzione', 'previsione', 'cliente', 'terminale', 'compagnia', 'anagrafica', 'tratta', 'profilo', 'container', 'recupero', 'nave', 'risorsa', 'config', 'restrizione', 'veicolo'];
 const norm = v => String(v ?? '').normalize('NFC').trim().replace(/\s+/gu, ' ').toLocaleUpperCase('it-IT');
 export const fascia = min => (min < 360 ? 'notte' : min < 720 ? 'mattina' : min < 1080 ? 'pomeriggio' : 'sera');
 const tm = s => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(s || '')); return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : null; };
@@ -42,10 +43,10 @@ export class Memory {
     if (this.vieta.includes(o.origine)) throw new Error('Origine “' + o.origine + '” non ammessa in questa memoria: nessun dato simulato nella memoria operativa.');
     const r = { ...o, id: this.nid(), ts: o.ts ?? this.now() }; this.obs.push(r); await this.save(); return r;
   }
-  async registerDwell({ cliente, sito, op, data, arrivo, partenza, formato, origine, prevista = null }) {
+  async registerDwell({ cliente, sito, op, modo = '', data, arrivo, partenza, formato, origine, prevista = null }) {
     const min = dwellMinutes(arrivo, partenza); if (min == null) throw new Error('Orari non validi (HH:MM).');
     const d = new Date(data + 'T00:00:00Z'); if (Number.isNaN(+d)) throw new Error('Data non valida.');
-    const r = await this.add({ tipo: 'permanenza', origine, cliente: norm(cliente), sito: sito || '', op, data, arrivo, partenza, min, formato: formato || '', giorno: d.getUTCDay(), fascia: fascia(tm(arrivo)) });
+    const r = await this.add({ tipo: 'permanenza', origine, cliente: norm(cliente), sito: sito || '', op, modo: modo || '', data, arrivo, partenza, min, formato: formato || '', giorno: d.getUTCDay(), fascia: fascia(tm(arrivo)) });
     if (prevista != null) await this.add({ tipo: 'previsione', origine, grandezza: 'permanenza', prevista, reale: min, rif: r.id });
     return r;
   }
@@ -96,6 +97,16 @@ export class Memory {
   async registerRecovery({ cliente, giorni, origine = 'reale', container = '' }) { if (!(giorni >= 0)) throw new Error('Giorni non validi.'); return this.add({ tipo: 'recupero', origine, cliente: norm(cliente), giorni: +giorni, container }); }
   recoveryDays(cliente) { const v = this.live('recupero').filter(o => o.cliente === norm(cliente)).map(o => o.giorni).sort((a, b) => a - b); return v.length >= this.minN ? { n: v.length, giorni: v[Math.floor((v.length - 1) / 2)] } : { n: v.length, giorni: null }; }
   comboStats(firma) { const v = this.live('combinazione').filter(o => o.firma === firma && o.esito); const ok = v.filter(o => /ok|riuscit|positiv/i.test(o.esito)).length; return { n: v.length, ok, tasso: v.length ? ok / v.length : null }; }
+  async registerRoute({ a, b, previsti, effettivi, ora, data, origine = 'reale', ...rest }) {
+    if (!a || !b || a === b) throw new Error('Origine e destinazione non valide.'); if (!(+effettivi > 0) || !(+previsti > 0)) throw new Error('Tempi non validi.');
+    if (ora && !/^\d{1,2}:\d{2}$/.test(ora)) throw new Error('Orario non valido.'); if (data && Number.isNaN(Date.parse(data + 'T00:00:00Z'))) throw new Error('Data non valida.');
+    const num = k => (rest[k] === '' || rest[k] == null || !Number.isFinite(+rest[k]) ? undefined : +rest[k]), o = { tipo: 'percorrenza', origine, a, b, previsti: +previsti, effettivi: +effettivi, ora: ora || undefined, data: data || undefined, giorno: data ? new Date(data + 'T00:00:00Z').getUTCDay() : undefined, pienoVuoto: rest.pienoVuoto || undefined, km: num('km'), guidaMin: num('guidaMin'), soste: num('soste'), ritardo: num('ritardo'), pedaggio: num('pedaggio'), litri: num('litri'), mezzo: rest.mezzo || undefined, fonte: rest.fonte || 'inserimento manuale', attendibilita: rest.attendibilita || 'media' };
+    return this.add(o);
+  }
+  etaModel(opt = {}) { const k = 'E' + this.obs.length + JSON.stringify(opt); if (this._em?.k !== k) this._em = { k, M: buildModel(this.live('percorrenza').filter(o => o.previsti > 0 && o.effettivi > 0), { now: this.now(), ...opt }) }; return this._em.M; }
+  etaEstimate(a, b, base, when, opt) { return etaEstimate(this.etaModel(), a, b, base, when, opt); }
+  /** Hook per il motore: quantile q del rapporto effettivi/previsti per tratta (solo con ≥minN osservazioni), altrimenti valore invariato. */
+  etaHook(q = 0.8) { return (a, b, v) => { const M = this.etaModel(), g = M.get(a + '>' + b) || M.get(b + '>' + a); return g && g.rs.length >= this.minN && v > 0 ? v * wq2(g.rs, g.ws, q) : v; }; }
   dwellHook() { return t => this.dwellEstimate(t); }
   travelRatio(a, b) {
     this._c ||= new Map(); const k = 'T' + (a < b ? a + '|' + b : b + '|' + a);

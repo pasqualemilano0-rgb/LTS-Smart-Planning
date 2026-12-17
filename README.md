@@ -1,4 +1,4 @@
-# LTS Smart Planning V3.0
+# LTS Smart Planning V3.1
 
 PWA indipendente (HTML, CSS, JavaScript, manifest, Service Worker) per proporre la programmazione di viaggi container su 25 autisti. **Solo dati reali** (da LTS in sola lettura o inseriti a mano), nessun backend proprio, nessun costo. I dati aziendali restano in memoria; si conservano solo memoria logistica e anagrafiche manuali (IndexedDB).
 
@@ -38,3 +38,6 @@ Schede container (ISO 6346, stati, storico), recupero sganciati, scadenze, ottim
 
 ## V3.0
 Booking/nave, accettazioni, inventario predittivo, Drop & Hook, semirimorchi, torre di controllo, ALNS/rolling horizon. Vedi `docs/V3.0-RESOCONTO.md`.
+
+## V3.1
+Truck Intelligence (ETA appreso, restrizioni, costi, ricalcolo dinamico), profili memoria per account, skill di progetto in `.claude/skills/`. Vedi `docs/V3.1-RESOCONTO.md` e `docs/SKILLS-ESTERNE.md`.

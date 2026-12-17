@@ -1,0 +1,283 @@
+{
+ "scenari": 10000,
+ "violazioni": 0,
+ "durataSecTotale": 5946,
+ "risultati": {
+  "ALL|statico": {
+   "scenari": 10000,
+   "puntualitaPercent": 91.99,
+   "ritardoMedioMin": 65.12,
+   "nonAssegnatiMedi": 40.43,
+   "vuotoMinMedio": 3803,
+   "attesaMinMedia": 913,
+   "cvGuadagno": 0.2422,
+   "stdOre": 2.27,
+   "msMedi": 62
+  },
+  "n3|statico": {
+   "scenari": 2500,
+   "puntualitaPercent": 94.04,
+   "ritardoMedioMin": 56.01,
+   "nonAssegnatiMedi": 29.52,
+   "vuotoMinMedio": 3579,
+   "attesaMinMedia": 905,
+   "cvGuadagno": 0.2298,
+   "stdOre": 1.99,
+   "msMedi": 51
+  },
+  "ALL|media(V2)": {
+   "scenari": 10000,
+   "puntualitaPercent": 93.6,
+   "ritardoMedioMin": 65.28,
+   "nonAssegnatiMedi": 41.77,
+   "vuotoMinMedio": 3928,
+   "attesaMinMedia": 893,
+   "cvGuadagno": 0.2509,
+   "stdOre": 2.34,
+   "msMedi": 66
+  },
+  "n3|media(V2)": {
+   "scenari": 2500,
+   "puntualitaPercent": 95.49,
+   "ritardoMedioMin": 57.72,
+   "nonAssegnatiMedi": 30.48,
+   "vuotoMinMedio": 3687,
+   "attesaMinMedia": 895,
+   "cvGuadagno": 0.2353,
+   "stdOre": 2.04,
+   "msMedi": 54
+  },
+  "ALL|P50": {
+   "scenari": 10000,
+   "puntualitaPercent": 93.29,
+   "ritardoMedioMin": 65.02,
+   "nonAssegnatiMedi": 41.55,
+   "vuotoMinMedio": 3899,
+   "attesaMinMedia": 892,
+   "cvGuadagno": 0.2491,
+   "stdOre": 2.32,
+   "msMedi": 102
+  },
+  "n3|P50": {
+   "scenari": 2500,
+   "puntualitaPercent": 95.21,
+   "ritardoMedioMin": 57.67,
+   "nonAssegnatiMedi": 30.42,
+   "vuotoMinMedio": 3688,
+   "attesaMinMedia": 888,
+   "cvGuadagno": 0.2346,
+   "stdOre": 2.02,
+   "msMedi": 81
+  },
+  "ALL|P80": {
+   "scenari": 10000,
+   "puntualitaPercent": 94.05,
+   "ritardoMedioMin": 64,
+   "nonAssegnatiMedi": 42.72,
+   "vuotoMinMedio": 4015,
+   "attesaMinMedia": 873,
+   "cvGuadagno": 0.2556,
+   "stdOre": 2.39,
+   "msMedi": 102
+  },
+  "n3|P80": {
+   "scenari": 2500,
+   "puntualitaPercent": 96.07,
+   "ritardoMedioMin": 55.75,
+   "nonAssegnatiMedi": 31.81,
+   "vuotoMinMedio": 3826,
+   "attesaMinMedia": 862,
+   "cvGuadagno": 0.2412,
+   "stdOre": 2.1,
+   "msMedi": 81
+  },
+  "ALL|ALNS+P80": {
+   "scenari": 10000,
+   "puntualitaPercent": 93.44,
+   "ritardoMedioMin": 68.45,
+   "nonAssegnatiMedi": 40.55,
+   "vuotoMinMedio": 3846,
+   "attesaMinMedia": 1022,
+   "cvGuadagno": 0.2561,
+   "stdOre": 2.84,
+   "msMedi": 250
+  },
+  "n3|ALNS+P80": {
+   "scenari": 2500,
+   "puntualitaPercent": 95.48,
+   "ritardoMedioMin": 59.87,
+   "nonAssegnatiMedi": 29.98,
+   "vuotoMinMedio": 3681,
+   "attesaMinMedia": 1014,
+   "cvGuadagno": 0.2375,
+   "stdOre": 2.56,
+   "msMedi": 174
+  },
+  "n10|statico": {
+   "scenari": 2500,
+   "puntualitaPercent": 90.6,
+   "ritardoMedioMin": 61.09,
+   "nonAssegnatiMedi": 23.47,
+   "vuotoMinMedio": 3251,
+   "attesaMinMedia": 946,
+   "cvGuadagno": 0.2826,
+   "stdOre": 2.47,
+   "msMedi": 44
+  },
+  "n10|media(V2)": {
+   "scenari": 2500,
+   "puntualitaPercent": 94.25,
+   "ritardoMedioMin": 57.54,
+   "nonAssegnatiMedi": 26.54,
+   "vuotoMinMedio": 3456,
+   "attesaMinMedia": 895,
+   "cvGuadagno": 0.3074,
+   "stdOre": 2.6,
+   "msMedi": 45
+  },
+  "n10|P50": {
+   "scenari": 2500,
+   "puntualitaPercent": 93.85,
+   "ritardoMedioMin": 58.14,
+   "nonAssegnatiMedi": 26.18,
+   "vuotoMinMedio": 3418,
+   "attesaMinMedia": 896,
+   "cvGuadagno": 0.3025,
+   "stdOre": 2.58,
+   "msMedi": 74
+  },
+  "n10|P80": {
+   "scenari": 2500,
+   "puntualitaPercent": 94.91,
+   "ritardoMedioMin": 55.95,
+   "nonAssegnatiMedi": 27.68,
+   "vuotoMinMedio": 3513,
+   "attesaMinMedia": 867,
+   "cvGuadagno": 0.3152,
+   "stdOre": 2.65,
+   "msMedi": 74
+  },
+  "n10|ALNS+P80": {
+   "scenari": 2500,
+   "puntualitaPercent": 94.5,
+   "ritardoMedioMin": 59.58,
+   "nonAssegnatiMedi": 26.29,
+   "vuotoMinMedio": 3386,
+   "attesaMinMedia": 1008,
+   "cvGuadagno": 0.3166,
+   "stdOre": 3.04,
+   "msMedi": 163
+  },
+  "n30|statico": {
+   "scenari": 2500,
+   "puntualitaPercent": 92.08,
+   "ritardoMedioMin": 62.81,
+   "nonAssegnatiMedi": 85.89,
+   "vuotoMinMedio": 4955,
+   "attesaMinMedia": 808,
+   "cvGuadagno": 0.2237,
+   "stdOre": 2.57,
+   "msMedi": 110
+  },
+  "n30|media(V2)": {
+   "scenari": 2500,
+   "puntualitaPercent": 93.41,
+   "ritardoMedioMin": 65.29,
+   "nonAssegnatiMedi": 87.21,
+   "vuotoMinMedio": 5142,
+   "attesaMinMedia": 790,
+   "cvGuadagno": 0.2284,
+   "stdOre": 2.65,
+   "msMedi": 117
+  },
+  "n30|P50": {
+   "scenari": 2500,
+   "puntualitaPercent": 92.86,
+   "ritardoMedioMin": 63.72,
+   "nonAssegnatiMedi": 86.74,
+   "vuotoMinMedio": 5059,
+   "attesaMinMedia": 794,
+   "cvGuadagno": 0.2267,
+   "stdOre": 2.62,
+   "msMedi": 200
+  },
+  "n30|P80": {
+   "scenari": 2500,
+   "puntualitaPercent": 93.97,
+   "ritardoMedioMin": 63.76,
+   "nonAssegnatiMedi": 88.53,
+   "vuotoMinMedio": 5291,
+   "attesaMinMedia": 772,
+   "cvGuadagno": 0.2332,
+   "stdOre": 2.73,
+   "msMedi": 201
+  },
+  "n30|ALNS+P80": {
+   "scenari": 2500,
+   "puntualitaPercent": 93.16,
+   "ritardoMedioMin": 69.87,
+   "nonAssegnatiMedi": 84.78,
+   "vuotoMinMedio": 5016,
+   "attesaMinMedia": 936,
+   "cvGuadagno": 0.2371,
+   "stdOre": 3.28,
+   "msMedi": 548
+  },
+  "n0|statico": {
+   "scenari": 2500,
+   "puntualitaPercent": 91.23,
+   "ritardoMedioMin": 80.56,
+   "nonAssegnatiMedi": 22.85,
+   "vuotoMinMedio": 3429,
+   "attesaMinMedia": 992,
+   "cvGuadagno": 0.2327,
+   "stdOre": 2.07,
+   "msMedi": 44
+  },
+  "n0|media(V2)": {
+   "scenari": 2500,
+   "puntualitaPercent": 91.23,
+   "ritardoMedioMin": 80.56,
+   "nonAssegnatiMedi": 22.85,
+   "vuotoMinMedio": 3429,
+   "attesaMinMedia": 992,
+   "cvGuadagno": 0.2327,
+   "stdOre": 2.07,
+   "msMedi": 47
+  },
+  "n0|P50": {
+   "scenari": 2500,
+   "puntualitaPercent": 91.23,
+   "ritardoMedioMin": 80.56,
+   "nonAssegnatiMedi": 22.85,
+   "vuotoMinMedio": 3429,
+   "attesaMinMedia": 992,
+   "cvGuadagno": 0.2327,
+   "stdOre": 2.07,
+   "msMedi": 52
+  },
+  "n0|P80": {
+   "scenari": 2500,
+   "puntualitaPercent": 91.23,
+   "ritardoMedioMin": 80.56,
+   "nonAssegnatiMedi": 22.85,
+   "vuotoMinMedio": 3429,
+   "attesaMinMedia": 992,
+   "cvGuadagno": 0.2327,
+   "stdOre": 2.07,
+   "msMedi": 52
+  },
+  "n0|ALNS+P80": {
+   "scenari": 2500,
+   "puntualitaPercent": 90.62,
+   "ritardoMedioMin": 84.5,
+   "nonAssegnatiMedi": 21.16,
+   "vuotoMinMedio": 3303,
+   "attesaMinMedia": 1128,
+   "cvGuadagno": 0.2334,
+   "stdOre": 2.48,
+   "msMedi": 114
+  }
+ },
+ "nota": "Risultati simulati: non rappresentano prestazioni reali."
+}

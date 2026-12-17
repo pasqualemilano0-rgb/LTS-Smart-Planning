@@ -178,3 +178,18 @@ export function alns(plan, trips, drivers, env, cfg, opts, seed, iters) {
   const asg = Object.fromEntries(Object.entries(cur.seq).flatMap(([d, v]) => v.map(t => [t.id, d]))), p2 = planTrips(trips, drivers, env, cfg, { locks: { ...asg, ...locks } });
   return p2.unassigned.length <= plan.unassigned.length ? p2 : null;
 }
+
+/** Ricalcolo dinamico: applica l'evento ai dati, mantiene bloccate TUTTE le assegnazioni approvate (quelle non più valide risultano BLOCCO_NON_VALIDO e richiedono l'autorizzazione dell'amministratore). Propone, non applica. */
+export function replan(trips, drivers, env, cfg, ctx, { approved = {}, evento }) {
+  let T = trips.map(t => ({ ...t })), D = drivers.map(d => ({ ...d })), byNum = { ...ctx.byNum };
+  const e = evento;
+  if (e.tipo === 'ritardo') T = T.map(t => (t.id === e.tripId ? { ...setStart(t, mtOf(t) + (+e.minuti || 0)), spostatoDa: t.ora } : t));
+  else if (e.tipo === 'autista_indisponibile') D = D.map(d => (d.id === e.driverId ? { ...d, indisponibile: [...(d.indisponibile || []), e.data] } : d));
+  else if (e.tipo === 'container_non_disponibile') byNum[e.numero] = { ...byNum[e.numero], dispPrevista: e.fino, dispConfermata: undefined };
+  else if (e.tipo === 'cutoff') T = T.map(t => (t.booking === e.booking && t.accettazione ? { ...t, accettazione: { ...t.accettazione, cutoff: e.cutoff } } : t));
+  else throw new Error('Evento non gestito: ' + e.tipo);
+  const R = runStrategies(T, D, env, cfg, { ...ctx, byNum }, { locks: approved });
+  const asg = Object.fromEntries(R.best.plan.byDriver.flatMap(b => b.trips.map(t => [t.id, b.driver.id]))), cambi = [];
+  for (const [id, d] of Object.entries(approved)) if (asg[id] !== d) cambi.push({ id, da: d, a: asg[id] || null, motivo: R.best.plan.unassigned.find(u => u.id === id)?.reason || 'riassegnato' });
+  return { ...R, cambi, richiedeAutorizzazione: cambi.length > 0 };
+}
