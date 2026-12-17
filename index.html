@@ -4,24 +4,27 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://*.supabase.co https://pasqualemilano0-rgb.github.io https://nominatim.openstreetmap.org; object-src 'none'; base-uri 'none'; form-action 'none'">
-<meta name="theme-color" content="#0b3972">
+<meta name="theme-color" content="#0a2a5c">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="styles.css">
-<title>LTS Smart Planning V3.1</title>
+<title>LTS Smart Planning V3.3</title>
 </head>
 <body>
+<a class="skip" href="#view">Vai al contenuto</a>
 <header class="top">
-  <img src="icons/icon.svg" alt="Logo LTS" width="48" height="48">
-  <div><h1>LTS Smart Planning <small>V3.1</small></h1><p>Programmazione viaggi · solo dati reali</p></div>
-  <div class="srch"><input id="q" type="search" placeholder="🔍 Cerca cliente, compagnia, terminal…" aria-label="Ricerca globale" autocomplete="off"><div id="sr" hidden></div></div>
-  <button id="genbtn" class="gen">⚡ GENERA PROGRAMMAZIONE</button>
+  <img class="logo" src="icons/lts-logo.png" alt="LTS" width="96" height="38">
+  <div class="ttl"><h1>Smart Planning <small>V3.3</small></h1><p>Programmazione container · solo dati reali</p></div>
+  <div class="srch"><input id="q" type="search" placeholder="Cerca cliente, compagnia, terminal…" aria-label="Ricerca globale" autocomplete="off"><div id="sr" hidden></div></div>
+  <button id="genbtn" class="gen">⚡ Genera<span class="lg">&nbsp;programmazione</span></button>
+  <button id="theme" class="ic" aria-label="Cambia tema chiaro/scuro" title="Tema chiaro/scuro">🌓</button>
   <span id="mode" class="pill"></span><span id="net" class="pill"></span>
 </header>
 <div class="banner" id="banner"></div>
-<nav id="tabs" role="tablist"></nav>
-<nav id="subtabs" role="tablist" hidden></nav>
+<nav id="tabs" role="tablist" aria-label="Navigazione principale"></nav>
+<div id="more" hidden></div>
+<nav id="subtabs" role="tablist" aria-label="Sezioni" hidden></nav>
 <main id="view"></main>
 <script type="module" src="app.js"></script>
 </body>

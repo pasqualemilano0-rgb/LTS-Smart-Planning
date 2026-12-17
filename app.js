@@ -41,9 +41,10 @@ const inHash = () => hashInputs({ t: S.trips, d: S.drivers, c: S.cfg, l: S.locat
 const status = () => !S.plan ? 'nessuna' : S.approval && S.approval.hash === inHash() ? 'approvata' : S.approval ? 'da rivedere' : 'bozza';
 const generate = (locks = S.locks) => runGen(locks);
 
-let tab = 'dash', selDay = null, form = {}, flash = '';
+let advOpen = false, tab = 'dash', selDay = null, form = {}, flash = '';
+const PRIM = ['Home', 'Viaggi', 'Programma', 'Torre'];
 const TABS = [['truck', 'Truck Intelligence'], ['torre', 'Torre di controllo'], ['inv', 'Inventario container'], ['risorse', 'Semirimorchi e Drop & Hook'], ['cont', 'Container'], ['recup', 'Recupero e scadenze'], ['cal', 'Calendario'], ['mappa', 'Mappa operativa'], ['opt', 'Ottimizzatore'], ['dash', 'Dashboard'], ['viaggi', 'Inserimento viaggi'], ['comp', 'Compagnie'], ['term', 'Terminal e porti'], ['genera', 'Genera programmazione'], ['abbin', 'Abbinamenti automatici'], ['turni', 'Programmazione autisti'], ['econ', 'Monitoraggio economico'], ['norm', 'Monitoraggio normativo'], ['reg', 'Arrivo e partenza'], ['clienti', 'Anagrafica clienti'], ['intel', 'Customer Intelligence'], ['memv', 'Memoria logistica'], ['stat', 'Statistiche'], ['imp', 'Impostazioni'], ['bk', 'Backup e ripristino'], ['lts', 'Collegamento LTS']];
-const GROUPS = [['🏠', 'Home', ['dash']], ['🧳', 'Viaggi', ['viaggi']], ['🚚', 'Truck', ['truck']], ['🚨', 'Torre', ['torre']], ['📦', 'Container', ['cont', 'inv', 'recup', 'risorse']], ['📅', 'Programma', ['turni', 'cal', 'mappa', 'opt', 'abbin', 'genera', 'econ', 'norm']], ['🏢', 'Anagrafiche', ['comp', 'term', 'clienti', 'intel']], ['🧠', 'Memoria', ['memv', 'reg', 'stat']], ['⚙️', 'Sistema', ['imp', 'bk', 'lts']]];
+const GROUPS = [['🏠', 'Home', ['dash']], ['🧳', 'Viaggi', ['viaggi']], ['📅', 'Programma', ['turni', 'cal', 'mappa', 'opt', 'abbin', 'genera', 'econ', 'norm']], ['🚨', 'Torre', ['torre']], ['📦', 'Container', ['cont', 'inv', 'recup', 'risorse']], ['🚚', 'Truck', ['truck']], ['🏢', 'Anagrafiche', ['comp', 'term', 'clienti', 'intel']], ['🧠', 'Memoria', ['memv', 'reg', 'stat']], ['⚙️', 'Sistema', ['imp', 'bk', 'lts']]];
 const companies = () => [...new Set([...(S.live?.ports?.compagnie ?? []), ...CARR().map(c => c.nome)])];
 const locOpts = (sel, blank, pred = () => true) => (blank ? '<option value="">—</option>' : '') + S.locations.filter(pred).map(l => `<option value="${esc(l.id)}"${l.id === sel ? ' selected' : ''}>${esc(l.nome)}</option>`).join('');
 const locName = id => S.locations.find(l => l.id === id)?.nome || id || '—';
@@ -51,28 +52,48 @@ const invalidatePlan = () => { S.plan = null; S.assign = undefined; S.derived = 
 
 function tabs() {
   const g = GROUPS.find(x => x[2].includes(tab)) || GROUPS[0], name = k => TABS.find(t => t[0] === k)[1];
-  $('#tabs').innerHTML = GROUPS.map(([ic, n, ks]) => `<button class="gb" role="tab" data-t="${ks[0]}" aria-selected="${ks === g[2]}"><span>${ic}</span>${n}</button>`).join('');
+  const sec = GROUPS.filter(x => !PRIM.includes(x[1])), inSec = sec.includes(g);
+  $('#tabs').innerHTML = GROUPS.map(([ic, n, ks]) => `<button class="gb${PRIM.includes(n) ? '' : ' sec'}" role="tab" data-t="${ks[0]}" aria-selected="${ks === g[2]}" aria-label="${n}"><span aria-hidden="true">${ic}</span>${n}</button>`).join('') + `<button class="gb morebtn" id="morebtn" aria-expanded="false" aria-label="Altre sezioni" aria-selected="${inSec}"><span aria-hidden="true">☰</span>Altro</button>`;
+  $('#more').innerHTML = sec.map(([ic, n, ks]) => `<h3>${ic} ${n}</h3>${ks.map(k => `<button data-t="${k}" aria-selected="${k === tab}">${name(k)}</button>`).join('')}`).join('');
+  $('#more').hidden = true;
+  $('#morebtn').onclick = () => { const m = $('#more'); m.hidden = !m.hidden; $('#morebtn').setAttribute('aria-expanded', String(!m.hidden)); };
+  $('#more').onclick = e => { const b = e.target.closest('button'); if (b) { tab = b.dataset.t; flash = ''; render(); } };
   $('#subtabs').innerHTML = g[2].length > 1 ? g[2].map(k => `<button role="tab" data-t="${k}" aria-selected="${k === tab}">${name(k)}</button>`).join('') : '';
   $('#subtabs').hidden = g[2].length < 2;
-  const go = e => { const b = e.target.closest('button'); if (b) { tab = b.dataset.t; flash = ''; render(); } };
+  const go = e => { const b = e.target.closest('button[data-t]'); if (b) { tab = b.dataset.t; flash = ''; render(); } };
   $('#tabs').onclick = go; $('#subtabs').onclick = go;
 }
+const approva = () => { if (blockers(S).length) { flash = 'Conferma bloccata: ' + blockers(S)[0]; return render(); } if (confirm('Approvare la programmazione? Resta una proposta di lavoro: nessun dato viene inviato ad altri sistemi.')) { S.approval = { hash: inHash(), at: new Date().toISOString() }; save(); render(); } };
 const flashMsg = () => (flash ? `<div class="card" style="border-color:var(--cyan)">${esc(flash)}</div>` : '');
 
 function autoValue(t) {
   const L = id => S.locations.find(l => l.id === id), site = [L(t.ritiro), L(t.destinazione)].find(l => l?.cliente);
   return site && S.live?.idx ? tripValue(S.live.idx, { client: site.cliente, city: site.citta }) : null;
 }
-function dash() { return dash0() + dash24(); }
+function miniTl(p) {
+  const st = p.byDriver.flatMap(b => b.ev.per.map(x => x.start)); if (!st.length) return '';
+  const d = Math.floor(Math.min(...st) / 1440), a = d * 1440, z = a + 1440, pos = v => ((v - a) / 14.4).toFixed(2), rows = p.byDriver.filter(b => b.ev.seg.some(s => s.to > a && s.from < z));
+  return `<section class="card"><h2>Timeline autisti · ${dayToDate(d)}</h2><div class="mtl">${rows.slice(0, 12).map(b => `<div class="r"><b>${esc(b.driver.nome)}</b><div class="b">${b.ev.seg.filter(s => s.to > a && s.from < z && s.k !== 'servizio').map(s => `<i class="g-${s.k.replace('guida-', '')}" style="left:${pos(Math.max(s.from, a))}%;width:${Math.max(.3, (Math.min(s.to, z) - Math.max(s.from, a)) / 14.4).toFixed(2)}%"></i>`).join('')}</div></div>`).join('')}</div><div class="row"><button class="btn alt" data-t2="turni">Apri timeline interattiva</button></div></section>`;
+}
+function home3() {
+  const nT = S.trips.length, p = S.plan, st = status(), bl = p ? blockers(S) : [], A = alerts(), nb = A.filter(a => a.lv === 'bad').length, nw = A.filter(a => a.lv === 'warn').length;
+  const c1 = nT ? 'done' : 'cur', c2 = p ? 'done' : nT ? 'cur' : '', c3 = st === 'approvata' ? 'done' : p ? 'cur' : '';
+  return `${flashMsg()}${S.drivers.length || S.live ? '' : '<section class="card st-box st-warn" style="margin-bottom:14px"><b>Nessun dato caricato.</b> Collegati a LTS (Sistema → Collegamento LTS) oppure inserisci a mano autisti, tariffe e percorrenze. Nessun dato dimostrativo viene caricato.</section>'}<div class="steps">
+  <section class="step ${c1}"><span class="n">${nT ? '✓' : 1}</span><h3>Inserisci viaggi</h3><p>${nT ? nT + ' viaggi inseriti' : 'Cliente, compagnia, data e luoghi: il resto è automatico.'}</p><button class="btn" data-t2="viaggi">${nT ? 'Aggiungi o modifica' : 'Nuovo viaggio'}</button></section>
+  <section class="step ${c2}"><span class="n">${p ? '✓' : 2}</span><h3>Genera programmazione</h3><p>${p ? p.kpi.assigned + '/' + p.kpi.trips + ' viaggi assegnati' + (p.kpi.unassigned ? ' · ' + p.kpi.unassigned + ' non assegnabili' : '') : 'Abbinamenti, autisti, ETA e controlli normativi.'}</p><button class="btn ok" id="gen2"${nT ? '' : ' disabled'}>${p ? 'Rigenera' : 'Genera programmazione'}</button></section>
+  <section class="step ${c3}"><span class="n">${st === 'approvata' ? '✓' : 3}</span><h3>Approva</h3><p>${!p ? 'Disponibile dopo la generazione.' : st === 'approvata' ? 'Programmazione approvata.' : bl.length ? 'Bloccata: ' + esc(bl[0]) : 'Controlla e approva: resta una proposta di lavoro.'}</p><button class="btn" id="apr2"${p && st !== 'approvata' ? '' : ' disabled'}>Approva</button></section></div>
+  <div class="crit" role="status"><button class="cc ${nb ? 'bad' : 'ok'}" data-t2="torre">${nb ? '● ' + nb + ' critici' : '✓ nessun critico'}</button><button class="cc ${nw ? 'warn' : 'ok'}" data-t2="torre">${nw ? '▲ ' + nw + ' attenzioni' : '✓ nessuna attenzione'}</button>${p ? `<span class="cc ${p.legal.violazioni?.length ? 'bad' : 'ok'}">${p.legal.violazioni?.length ? 'Normativa: violazioni' : 'Normativa: nessuna violazione verificabile'}</span>` : ''}</div>
+  ${p ? miniTl(p) : ''}`;
+}
+function dash() { return home3() + `<details class="adv"><summary>Dettagli avanzati e indicatori</summary>${dash0()}${dash24()}</details>`; }
 function dash0() {
   const p = S.plan, k = p?.kpi, ms = MEM.summary(), st = status();
-  return `${flashMsg()}<div class="kpis">${kpi(ltsState, 'collegamento LTS (sola lettura)')}${kpi(S.trips.length, 'viaggi inseriti')}${kpi(p ? k.assigned + '/' + k.trips : '—', 'viaggi assegnati')}${kpi(p ? k.unassigned : '—', 'non assegnabili')}${kpi(st, 'stato programmazione')}${kpi(p ? k.atRisk : '—', 'viaggi con margine ridotto (rischio ritardo)')}${kpi(ms.totale, 'osservazioni reali in memoria')}${kpi(p ? k.learnedDwell : '—', 'permanenze da apprendimento')}</div>
-  ${S.drivers.length || S.live ? '' : '<section class="card st-box st-warn" style="margin-top:14px"><b>Nessun dato caricato.</b> Collegati a LTS (Sistema → Collegamento LTS) oppure inserisci a mano autisti, tariffe e percorrenze. Nessun dato dimostrativo viene caricato.</section>'}
+  return `<div class="kpis">${kpi(ltsState, 'collegamento LTS (sola lettura)')}${kpi(S.trips.length, 'viaggi inseriti')}${kpi(p ? k.assigned + '/' + k.trips : '—', 'viaggi assegnati')}${kpi(p ? k.unassigned : '—', 'non assegnabili')}${kpi(st, 'stato programmazione')}${kpi(p ? k.atRisk : '—', 'viaggi con margine ridotto (rischio ritardo)')}${kpi(ms.totale, 'osservazioni reali in memoria')}${kpi(p ? k.learnedDwell : '—', 'permanenze da apprendimento')}</div>
   <section class="card" style="margin-top:14px"><div class="big"><button class="btn bigbtn" data-t2="viaggi">🧳 Nuovo viaggio</button><button class="btn bigbtn" data-t2="turni">📅 Timeline autisti</button><button class="btn bigbtn" data-t2="comp">🚢 Compagnie</button><button class="btn bigbtn" data-t2="term">⚓ Terminal e porti</button></div></section>
   <section class="card" style="margin-top:14px"><h2>Conformità normativa</h2>${p ? `<p><span class="tag ok">nessuna violazione nelle parti verificabili</span> motore normativo ${esc(p.legal.versione)}</p><p class="note">${p.legal.nonVerificabili.length} controlli non verificabili: vedi Monitoraggio normativo.</p>` : '<p class="note">Genera una programmazione per vedere lo stato.</p>'}<p class="note">Stato fonti: ${esc(RULES.stato)}.</p></section>
   <section class="card"><h2>Flusso</h2><ol><li>Inserisci i viaggi (senza assegnare gli autisti).</li><li>Genera programmazione → controlla abbinamenti, motivazioni e alternative.</li><li>Blocca le assegnazioni volute, ricalcola, approva manualmente.</li><li>Registra arrivo/partenza reali: la memoria affina le programmazioni successive.</li></ol></section>`;
 }
-function bindDash() { document.querySelectorAll('[data-t2]').forEach(b => b.onclick = () => { tab = b.dataset.t2; render(); }); }
+function bindDash() { const g2 = $('#gen2'); if (g2) g2.onclick = () => $('#genbtn').click(); const a2 = $('#apr2'); if (a2) a2.onclick = approva; document.querySelectorAll('[data-t2]').forEach(b => b.onclick = () => { tab = b.dataset.t2; render(); }); }
 const MK = { compatibile: '✓ ', incompatibile: '✕ ', 'non verificato': '? ' };
 function compMarks(nome) { const car = CARR().find(c => nz(c.nome) === nz(nome)); return car ? Object.fromEntries(suggest(car, S.locations).map(x => [x.id, x.stato])) : {}; }
 function viaggi() {
@@ -90,20 +111,22 @@ function viaggi() {
   <div><label>Orario programmato<input type="time" name="ora" value="${f.ora}" required></label></div>
   <div><label>Carico / scarico${sel('operazione', OPERAZIONI, f.operazione)}</label></div>
   <div><label>Operazione<select name="tipo"><option value="diretto"${f.tipo === 'diretto' ? ' selected' : ''}>Diretta</option><option value="sgancio"${f.tipo === 'sgancio' ? ' selected' : ''}>Sgancio</option></select></label></div>
-  <div><label>Priorità operativa${sel('priorita', PRIORITA, f.priorita)}</label></div>
   <div><label>Luogo di ritiro<select name="ritiro">${locOptsC(f.ritiro)}</select></label></div>
   <div><label>Destinazione<select name="destinazione">${locOptsC(f.destinazione)}</select></label></div>
   <div><label>Riconsegna${f.tipo === 'sgancio' ? ' (facoltativa)' : ''}<select name="riconsegna">${locOptsC(f.riconsegna, true)}</select></label></div>
+  <details class="adv" id="advf" style="grid-column:1/-1"${advOpen ? ' open' : ''}><summary>Dettagli avanzati (priorità, container, finestre, valore)</summary><div class="grid">
+  <div><label>Priorità operativa${sel('priorita', PRIORITA, f.priorita)}</label></div>
   <div><label>Container (facoltativo)<select name="container"><option value="">—</option>${CONT().filter(c => c.stato !== 'riconsegnato').map(c => `<option value="${esc(c.numero)}"${c.numero === f.container ? ' selected' : ''}>${esc(c.numero)} · ${esc(c.compagnia)}</option>`).join('')}</select></label></div>
   <div><label>Finestra disponibile dal (facoltativa)<input type="datetime-local" name="fin_da" value="${esc(f.fin_da || '')}"></label></div>
   <div><label>Finestra disponibile fino al<input type="datetime-local" name="fin_a" value="${esc(f.fin_a || '')}"></label></div>
   <div><label>Valore € (vuoto = tariffa LTS; se manca resta mancante)<input type="number" step="0.01" min="0" name="valore" value="${esc(f.valore)}"></label></div>
-  </form><div class="chips" aria-label="Compagnie rapide">${chips}</div><p class="note">✓ struttura compatibile con la compagnia · ✕ incompatibile · ? non verificato.</p><div id="terr" class="err"></div><div class="row"><button class="btn" id="add">Aggiungi viaggio</button>
+  </div></details></form><div class="chips" aria-label="Compagnie rapide">${chips}</div><p class="note">✓ struttura compatibile con la compagnia · ✕ incompatibile · ? non verificato.</p><div id="terr" class="err"></div><div class="row"><button class="btn" id="add">Aggiungi viaggio</button>
   <button class="btn alt" id="clr">Svuota elenco</button></div>
   <p class="note">I viaggi si inseriscono senza autista: l’abbinamento è automatico. Sgancio: termina alla destinazione. Diretta: ritiro → destinazione → riconsegna; la permanenza usa i tempi appresi (se affidabili) altrimenti il valore predefinito.</p></section>
   <section class="card"><h2>Viaggi (${S.trips.length})</h2><input type="search" id="tq" placeholder="Filtra viaggi (cliente, compagnia, ID…)" aria-label="Filtra viaggi">${tbl(['ID', 'Data', 'Ora', 'Cliente', 'Compagnia', 'Fmt', 'Tipo', 'C/S', 'Priorità', 'Ritiro', 'Destinazione', 'Riconsegna', '€', ''], S.trips.slice(0, 300).map(t => `<tr><td>${esc(t.id)}</td><td>${esc(t.data)}</td><td>${esc(t.ora)}</td><td>${esc(t.cliente)}</td><td>${esc(t.compagnia)}</td><td>${esc(t.formato)}</td><td>${esc(t.tipo)}</td><td>${esc(t.operazione || '')}</td><td>${esc(t.priorita || 'normale')}</td><td>${esc(locName(t.ritiro))}</td><td>${esc(locName(t.destinazione))}</td><td>${esc(locName(t.riconsegna))}</td><td>${t.valore === null ? '<span class="tag warn">tariffa mancante</span>' : esc(t.valore)}</td><td><button class="btn alt" data-del="${esc(t.id)}" aria-label="Elimina ${esc(t.id)}">✕</button></td></tr>`))}${S.trips.length > 300 ? '<p class="note">Mostrati i primi 300.</p>' : ''}</section>`;
 }
 function bindViaggi() {
+  const ad = $('#advf'); if (ad) ad.ontoggle = () => { advOpen = ad.open; };
   const read = () => Object.fromEntries(new FormData($('#tf')));
   $('#tf').onchange = e => {
     form = read(); const n = e.target.name;
@@ -143,7 +166,7 @@ function genera() {
 function bindGenera() {
   const g = $('#gen'); g.onclick = () => { generate(); render(); };
   $('#learn').onchange = e => { S.learn = e.target.checked; invalidatePlan(); render(); };
-  $('#apr').onclick = () => { if (blockers(S).length) { flash = 'Conferma bloccata: ' + blockers(S)[0]; return render(); } if (confirm('Approvare la programmazione? Resta una proposta di lavoro: nessun dato viene inviato ad altri sistemi.')) { S.approval = { hash: inHash(), at: new Date().toISOString() }; save(); render(); } };
+  $('#apr').onclick = approva;
   $('#exp').onclick = () => {
     const out = { stato: status(), approvataIl: S.approval?.at, normativa: S.plan.legal, kpi: S.plan.kpi, assegnazioni: S.plan.byDriver.map(b => ({ autista: b.driver.id, viaggi: b.ev.per })), nonAssegnati: S.plan.unassigned, nota: 'Dati LTS reali: non condividere' };
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 1)], { type: 'application/json' })); a.download = 'programmazione.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
@@ -846,7 +869,7 @@ function bindReplan() {
 const VIEWS = { truck, viaggi: () => viaggi() + viaggi30(), inv, risorse, torre, cont, recup, cal, mappa, opt,  dash, comp, term, genera, abbin, turni, econ, norm, reg, clienti, intel, memv, stat, imp: () => autisti() + config(), bk, lts };
 const BIND = { truck: bindTruck, inv: bindDash, viaggi: () => { bindViaggi(); bindViaggi30(); }, risorse: bindRisorse, torre: bindTorre, cont: bindCont, recup: bindRecup, cal: bindCal, mappa() {}, opt: bindOpt,  dash: bindDash, comp: bindComp, term: bindTerm, genera: bindGenera, abbin: bindAbbin, turni: bindTurni, econ: bindEcon, norm: bindNorm, reg: bindReg, clienti() {}, intel: bindIntel, memv() { $('#pf-go').onclick = async () => { const v = $('#pf').value.replace(/[^a-z0-9_-]/gi, '').slice(0, 40); await idbStore('lts-sp-meta').set('profile', v); PROFILE = v; await openMem(); applyMemory(S, MEM); invalidatePlan(); flash = 'Profilo memoria: ' + (v || 'predefinito'); render(); }; const b = $('#leg-del'); if (b) b.onclick = async () => { if (confirm('Eliminare definitivamente la memoria dimostrativa simulata? La memoria reale non viene toccata.')) { await idbStore('lts-sp-memory-demo').del('obs'); legacy = 0; render(); } }; }, stat() {}, imp: bindImp, bk: bindBk, lts: bindLts };
 function render() {
-  tabs();
+  tabs(); document.body.dataset.tab = tab;
   const v = $('#view'); v.onchange = null;
   v.innerHTML = VIEWS[tab]();
   BIND[tab]();
@@ -854,6 +877,9 @@ function render() {
   const b = $('#banner'); if (b) b.innerHTML = ltsState === 'connesso' ? 'Dati <b>reali LTS</b> in sola lettura, solo in memoria.' : 'Dati reali soltanto: <b>nessun dato dimostrativo</b>. LTS ' + esc(ltsState) + ': importa i dati reali da Sistema → Collegamento LTS o inserisci le informazioni a mano.';
 }
 $('#genbtn').onclick = () => { if (!S.trips.length) { flash = 'Nessun viaggio: inseriscili a mano.'; tab = 'viaggi'; return render(); } generate(); flash = 'Programmazione generata.'; tab = 'turni'; render(); };
+const setTheme = t => { document.documentElement.dataset.theme = t; document.querySelector('meta[name=theme-color]').content = t === 'dark' ? '#0c1623' : '#0a2a5c'; };
+$('#theme').onclick = async () => { const n = (document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'light' : 'dark'; setTheme(n); await idbStore('lts-sp-meta').set('theme', n); };
+{ const th = await idbStore('lts-sp-meta').get('theme'); if (th) setTheme(th); }
 $('#q').oninput = e => globalSearch(e.target.value);
 const net = () => { $('#net').textContent = navigator.onLine ? 'online' : 'offline'; };
 addEventListener('online', net); addEventListener('offline', net); net();
