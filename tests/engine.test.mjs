@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { planTrips, evaluate, normalizeTrip, DEFAULTS, makeEnv } from '../engine.js';
-import { demoEnv, demoDrivers, demoTrips } from '../demo.js';
+import { demoEnv, demoDrivers, demoTrips } from './sim/demo.js';
 
 const L = [{ id: 'NA', porto: 'NA' }, { id: 'SA', porto: 'SA' }, { id: 'D', porto: null }, { id: 'C', porto: null }];
 const tt = { NA: { SA: 60, D: 30, C: 40 }, SA: { D: 50, C: 45 }, D: { C: 20 } };

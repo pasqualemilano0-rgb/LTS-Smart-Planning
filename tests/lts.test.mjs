@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { createClient, checkConfig } from '../lts-client.mjs';
 import { tariffIndex, tripValue, navettaCandidate, customerSites, driversFrom, history, portsInfo, normKey } from '../lts-adapter.mjs';
 import { planTrips, DEFAULTS } from '../engine.js';
-import { demoEnv, demoDrivers } from '../demo.js';
+import { demoEnv, demoDrivers } from './sim/demo.js';
 
 const H = 'abcdefghijklmnop.supabase.co';
 export const CFG = { loginEndpoint: `https://${H}/functions/v1/lts-phone-auth`, reportEndpoint: `https://${H}/functions/v1/lts-company-report`, tariffsEndpoint: `https://${H}/functions/v1/lts-company-tariffs`, adminRecordsEndpoint: `https://${H}/functions/v1/lts-admin-records` };
@@ -76,5 +76,5 @@ test('isolamento: nessun accesso a storage LTS né a service_role nel codice', (
   const files = readdirSync(dir).filter(f => /\.(m?js|html)$/.test(f));
   for (const f of files) { const s = readFileSync(new URL(f, dir), 'utf8'); assert.ok(!/lts-supabase-account-session|service_role|SUPABASE_SERVICE|sb_secret/.test(s), f); }
   const ls = readFileSync(new URL('app.js', dir), 'utf8');
-  assert.ok((ls.match(/localStorage\./g) || []).length === 2 && /const save = \(\) => \{ if \(live\(\)\) return;/.test(ls));
+  assert.ok((ls.match(/localStorage\./g) || []).length === 1 && /localStorage\.removeItem/.test(ls) && /const save = \(\) => \{\};/.test(ls));
 });

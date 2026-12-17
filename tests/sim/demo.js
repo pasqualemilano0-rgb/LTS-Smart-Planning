@@ -1,4 +1,4 @@
-import { rng, makeEnv, FORMATI } from './engine.js';
+import { rng, makeEnv, FORMATI } from '../../engine.js';
 
 export const COMPAGNIE = ['Compagnia A', 'Compagnia B', 'Compagnia C', 'Compagnia D'];
 

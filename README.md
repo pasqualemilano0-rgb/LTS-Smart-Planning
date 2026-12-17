@@ -1,6 +1,6 @@
-# LTS Smart Planning V2.1
+# LTS Smart Planning V2.2
 
-PWA indipendente (HTML, CSS, JavaScript, manifest, Service Worker) per proporre la programmazione di viaggi container su 25 autisti. **Solo dati dimostrativi**: nessun collegamento a sistemi LTS, nessun backend, nessun costo. Tutti i dati restano nel `localStorage` del dispositivo.
+PWA indipendente (HTML, CSS, JavaScript, manifest, Service Worker) per proporre la programmazione di viaggi container su 25 autisti. **Solo dati reali** (da LTS in sola lettura o inseriti a mano), nessun backend proprio, nessun costo. I dati aziendali restano in memoria; si conservano solo memoria logistica e anagrafiche manuali (IndexedDB).
 
 ## Uso
 Viaggi → inserimento (cliente, compagnia, formato, data/ora, diretto/sgancio, ritiro, destinazione, riconsegna, valore €) · Programmazione → genera, controlla impossibili, approva manualmente, esporta JSON · Autisti → formati e compagnie ammesse · Configurazione → obiettivi (35 €/giorno, 980 €/mese), pesi, limiti, orari porti, matrice percorrenze.
@@ -22,10 +22,13 @@ Viaggi → inserimento (cliente, compagnia, formato, data/ora, diretto/sgancio, 
 Interpretazioni, non requisiti verificati: "obiettivo" riferito a ogni autista; "navetta" = trasferimento a vuoto tra i due porti; sgancio termina in destinazione (la riconsegna del vuoto è un viaggio separato). Non modellati: riposo settimanale, guida estesa 10 h, tempi di attesa non di guida reali, lavori non di guida, ADR, manutenzione mezzi, traffico, orari clienti. Ottimizzazione euristica, non ottimo garantito. Non sostituisce cronotachigrafo né consulenza legale.
 
 ## V1.1 — Collegamento LTS (sola lettura)
-Modalità DEMO (predefinita, dati locali) e LTS (solo amministratore con Authenticator, dati solo in memoria). Vedi `docs/INTEGRAZIONE-LTS-V1.1.md`. Nessuna credenziale o dato aziendale nel repository.
+Collegamento LTS (solo amministratore con Authenticator, dati solo in memoria). Vedi `docs/INTEGRAZIONE-LTS-V1.1.md`. Nessuna credenziale o dato aziendale nel repository.
 
 ## V2.0
 Legal Engine versionato, memoria logistica persistente (IndexedDB), apprendimento tempi cliente, ottimizzatore con priorità/blocchi/alternative, 16 sezioni. Stato reale e limiti: `docs/V2.0-RESOCONTO.md`.
 
 ## V2.1
 Timeline interattiva, anagrafica terminal con orari, catalogo compagnie, memoria portuale. Stato reale: `docs/V2.1-RESOCONTO.md`.
+
+## V2.2 — Real Data Only
+Nessuna modalità DEMO. Dati reali da LTS (sola lettura, admin + Authenticator) o inserimento manuale; conferma bloccata se mancano informazioni. Dettagli: `docs/V2.2-RESOCONTO.md`.

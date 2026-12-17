@@ -1,6 +1,6 @@
 import { writeFileSync } from 'node:fs';
 import { planTrips, makeEnv } from '../engine.js';
-import { scenario, train, replay, TIPI_SCENARIO } from '../simulation.js';
+import { scenario, train, replay, TIPI_SCENARIO } from './sim/simulation.js';
 import { verify } from './verify.mjs';
 
 const N = +process.argv[2] || 2000, OUT = process.argv[3];

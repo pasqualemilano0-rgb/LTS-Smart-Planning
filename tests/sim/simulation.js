@@ -1,6 +1,6 @@
-import { planTrips, rng, DEFAULTS, normalizeTrip, travel, makeEnv } from './engine.js';
+import { planTrips, rng, DEFAULTS, normalizeTrip, travel, makeEnv } from '../../engine.js';
 import { demoEnv, demoDrivers, demoTrips } from './demo.js';
-import { Memory, memStore } from './memory.js';
+import { Memory, memStore } from '../../memory.js';
 
 export const TIPI_SCENARIO = ['base', 'sovrapposti', 'traffico', 'congestione-porto', 'permanenze-lunghe', 'sganci', 'indisponibilita', 'riposi', 'incompatibilita', 'squilibri', 'dati-mancanti', 'mezzanotte'];
 const CLIENTI = Array.from({ length: 12 }, (_, i) => 'Cliente demo ' + (i + 1));

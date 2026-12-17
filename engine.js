@@ -11,6 +11,8 @@ export const DEFAULTS = {
   portHours: { NA: [360, 1320], SA: [360, 1320] }, portCongestion: { NA: 0, SA: 0 }, divieti: [],
   weights: { econ: 1, hours: 1, shortfall: 1, empty: 0.5, wait: 0.3, burden: 0.3 },
 };
+/** Configurazione operativa: nessun orario porto presunto, nessun valore navetta presunto; parametri di servizio da confermare. */
+export const cfgRealDefaults = () => ({ ...structuredClone(DEFAULTS), portHours: { NA: null, SA: null }, navettaValue: 0, svcOk: false });
 export function workingDays(year, month, saturdays = true, fromDay = 1) {
   let n = 0; const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
   for (let d = fromDay; d <= last; d++) { const w = new Date(Date.UTC(year, month - 1, d)).getUTCDay(); if (w >= 1 && w <= 5 || (saturdays && w === 6)) n++; }

@@ -1,1 +1,1 @@
-{"name":"lts-smart-planning","version":"1.0.0","private":true,"type":"module","scripts":{"test":"node --test tests/*.test.mjs","simulate":"node tests/simulate.mjs 2000 docs/risultati-simulazioni-v21.json"}}
+{"name":"lts-smart-planning","version":"1.0.0","private":true,"type":"module","scripts":{"test":"node --test tests/*.test.mjs","simulate":"node tests/simulate.mjs 2000 docs/risultati-simulazioni-v22.json"}}

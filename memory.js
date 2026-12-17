@@ -1,7 +1,8 @@
 import { RULES } from './legal.js';
 export const SCHEMA = 'lts-sp-memory/1';
+export const META = ['compagnia', 'anagrafica', 'tratta', 'profilo'];
 export const ORIGINI = ['reale', 'pubblica', 'stima', 'simulazione'];
-const TIPI = ['permanenza', 'percorrenza', 'ritardo', 'combinazione', 'correzione', 'previsione', 'cliente', 'terminale', 'compagnia', 'anagrafica'];
+const TIPI = ['permanenza', 'percorrenza', 'ritardo', 'combinazione', 'correzione', 'previsione', 'cliente', 'terminale', 'compagnia', 'anagrafica', 'tratta', 'profilo'];
 const norm = v => String(v ?? '').normalize('NFC').trim().replace(/\s+/gu, ' ').toLocaleUpperCase('it-IT');
 export const fascia = min => (min < 360 ? 'notte' : min < 720 ? 'mattina' : min < 1080 ? 'pomeriggio' : 'sera');
 const tm = s => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(s || '')); return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : null; };
@@ -30,7 +31,7 @@ export function idbStore(name) {
 const fnv = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(16); };
 
 export class Memory {
-  constructor(store, { origini = ['reale'], now = () => Date.now(), minN = 3, quantile = 0.8, prolungata = 120 } = {}) { Object.assign(this, { store, origini, now, minN, quantile, prolungata, obs: [], seq: 0 }); }
+  constructor(store, { origini = ['reale'], vieta = [], now = () => Date.now(), minN = 3, quantile = 0.8, prolungata = 120 } = {}) { Object.assign(this, { store, origini, vieta, now, minN, quantile, prolungata, obs: [], seq: 0 }); }
   inval() { this._c = new Map(); this._t = null; }
   nowc() { return (this._t ??= this.now()); }
   nid() { return 'M' + ++this.seq + '-' + Math.random().toString(36).slice(2, 7); }
@@ -38,6 +39,7 @@ export class Memory {
   async save() { this.inval(); await this.store.set('obs', this.obs); }
   async add(o) {
     if (!TIPI.includes(o.tipo) || !ORIGINI.includes(o.origine)) throw new Error('Osservazione non valida (tipo/origine).');
+    if (this.vieta.includes(o.origine)) throw new Error('Origine “' + o.origine + '” non ammessa in questa memoria: nessun dato simulato nella memoria operativa.');
     const r = { ...o, id: this.nid(), ts: o.ts ?? this.now() }; this.obs.push(r); await this.save(); return r;
   }
   async registerDwell({ cliente, sito, op, data, arrivo, partenza, formato, origine, prevista = null }) {
@@ -54,6 +56,7 @@ export class Memory {
     Object.assign(o, patch, { corretto: true }); await this.save(); return o;
   }
   async remove(id) { const o = this.obs.find(x => x.id === id); if (!o) return; o.annullata = true; this.obs.push({ id: this.nid(), tipo: 'correzione', origine: o.origine, ts: this.now(), rif: id, da: { ...o }, a: { annullata: true } }); await this.save(); }
+  contaminati() { return this.obs.filter(o => !o.annullata && this.vieta.includes(o.origine)).length; }
   live(tipo) { return this.obs.filter(o => o.tipo === tipo && !o.annullata && this.origini.includes(o.origine)); }
   /** Stima permanenza dal livello più specifico con almeno minN osservazioni. null se la memoria non è sufficiente: nessun valore inventato. */
   dwellEstimate(t) {
@@ -112,8 +115,8 @@ export class Memory {
   }
   statsFor(cliente) { const cl = norm(cliente); return ['carico', 'scarico'].map(op => ({ op, ...wstats(this.live('permanenza').filter(o => o.cliente === cl && o.op === op), this.now(), 90, this.prolungata) })); }
   summary() {
-    const c = {}; for (const o of this.obs.filter(x => !x.annullata && !['compagnia', 'anagrafica'].includes(x.tipo))) { c[o.tipo] ||= {}; c[o.tipo][o.origine] = (c[o.tipo][o.origine] || 0) + 1; }
-    return { totale: this.obs.filter(o => !o.annullata && !['compagnia', 'anagrafica'].includes(o.tipo)).length, perTipo: c, accuratezza: this.accuracy(), ricorrenze: this.ricorrenze() };
+    const c = {}; for (const o of this.obs.filter(x => !x.annullata && !META.includes(x.tipo) && !this.vieta.includes(x.origine))) { c[o.tipo] ||= {}; c[o.tipo][o.origine] = (c[o.tipo][o.origine] || 0) + 1; }
+    return { totale: this.obs.filter(o => !o.annullata && !META.includes(o.tipo) && !this.vieta.includes(o.origine)).length, perTipo: c, accuratezza: this.accuracy(), ricorrenze: this.ricorrenze() };
   }
   async snapshot(label = '') {
     const vs = (await this.store.get('versions')) || [], v = { id: 'v' + (vs.length ? +vs.at(-1).id.slice(1) + 1 : 1), label, ts: this.now(), n: this.obs.length, data: JSON.stringify(this.obs) };
@@ -129,6 +132,7 @@ export class Memory {
     let j; try { j = JSON.parse(text); } catch { throw new Error('File non valido.'); }
     if (j?.formato !== SCHEMA || !Array.isArray(j.obs)) throw new Error('Formato memoria non supportato.');
     if (j.checksum !== fnv(JSON.stringify(j.obs))) throw new Error('Checksum non valido: file alterato o corrotto.');
+    for (const o of j.obs) if (o && this.vieta.includes(o.origine)) throw new Error('Il file contiene osservazioni con origine non ammessa (' + o.origine + '): importazione rifiutata.');
     for (const o of j.obs) if (!o || typeof o.id !== 'string' || !TIPI.includes(o.tipo) || !ORIGINI.includes(o.origine) || !Number.isFinite(o.ts)) throw new Error('Osservazione non valida nel file.');
     await this.snapshot('automatico prima dell’importazione');
     if (mode === 'replace') this.obs = j.obs; else { const ids = new Set(this.obs.map(o => o.id)); this.obs.push(...j.obs.filter(o => !ids.has(o.id))); }
