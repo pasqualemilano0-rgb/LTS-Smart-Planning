@@ -8,10 +8,11 @@ import { seedCarriers, search, suggest, carrierMap, norm as nz, sigla } from './
 import { evaluate, compat } from './engine.js';
 import { runStrategies, strategyList, replan } from './optimizer.js';
 import { candidates as vCandidates, departureRisk } from './vessels.js';
+import { STATES, stateOf, tripState, nextExec, isDhTrip, shiftDate, weekRange, inRange, hints as tHints, filterTrips } from './trips.js';
 import { assignTrailers, parseCsv, CSV_HEAD } from './resources.js';
 import { cutoffPlan, trafficProfile } from './eta.js';
 import { checkRestrictions, routeCost } from './truck.js';
-import { validateIso6346, STATI_UI as STATI, inventory, presumed, tsOf, STATI as STATI_ALL, STATO_LABEL, canMove, normContainer, addEvent, setStato, risk, recoveries, recoveryTrip, tripFromContainer } from './containers.js';
+import { validateIso6346, STATI_UI as STATI, inventory, presumed, notYetAvailable, tsOf, STATI as STATI_ALL, STATO_LABEL, canMove, normContainer, addEvent, setStato, risk, recoveries, recoveryTrip, tripFromContainer } from './containers.js';
 import { realState, applyMemory, blockers, trattaOf, key as rkey, STRUCT } from './real.js';
 
 const $ = s => document.querySelector(s);
@@ -102,15 +103,18 @@ function viaggi() {
   const locOptsC = (sel, blank) => (blank ? '<option value="">—</option>' : '') + S.locations.map(l => `<option value="${esc(l.id)}"${l.id === sel ? ' selected' : ''}>${stMap[l.id] ? mk[stMap[l.id]] : ''}${esc(l.nome)}</option>`).join('');
   const chips = search(CARR(), '', carrierUse()).slice(0, 8).map(c => `<button type="button" class="chip${car?.id === c.id ? ' on' : ''}" data-cc="${esc(c.nome)}">${mono(c)}${esc(c.nome.split(' ')[0])}</button>`).join('');
   const f = { cliente: '', compagnia: '', formato: '40', data: today(), ora: '08:00', tipo: 'diretto', operazione: 'scarico', priorita: 'normale', ritiro: S.locations[0].id, destinazione: S.locations[Math.min(3, S.locations.length - 1)].id, riconsegna: S.locations[0].id, valore: '', ...form };
+  const dhOn = f.dh ? f.dh === 'on' : f.tipo === 'diretto' && isDH(f.cliente);
   const sel = (n, arr, v) => `<select name="${n}">${arr.map(x => `<option${x === v ? ' selected' : ''}>${x}</option>`).join('')}</select>`;
   return `<section class="card"><h2>Nuovo viaggio</h2><form id="tf" class="grid">
   <div><label>Cliente<input name="cliente" list="cli-dl" value="${esc(f.cliente)}" required autocomplete="off"></label><datalist id="cli-dl">${[...new Set([...S.trips.map(t => t.cliente), ...S.locations.filter(l => l.cliente).map(l => l.cliente)])].map(c => `<option value="${esc(c)}">`).join('')}</datalist></div>
-  <div><label>Compagnia marittima<input name="compagnia" list="comp" value="${esc(f.compagnia)}" required autocomplete="off"></label><datalist id="comp">${companies().map(c => `<option value="${esc(c)}">`).join('')}</datalist></div>
+  <div><label>Compagnia marittima<input name="compagnia" list="comp" value="${esc(f.compagnia)}" autocomplete="off"></label><datalist id="comp">${companies().map(c => `<option value="${esc(c)}">`).join('')}</datalist></div>
   <div><label>Formato container${sel('formato', FORMATI, f.formato)}</label></div>
   <div><label>Data<input type="date" name="data" value="${f.data}" required></label></div>
   <div><label>Orario programmato<input type="time" name="ora" value="${f.ora}" required></label></div>
   <div><label>Carico / scarico${sel('operazione', OPERAZIONI, f.operazione)}</label></div>
   <div><label>Operazione<select name="tipo"><option value="diretto"${f.tipo === 'diretto' ? ' selected' : ''}>Diretta</option><option value="sgancio"${f.tipo === 'sgancio' ? ' selected' : ''}>Sgancio</option></select></label></div>
+  <div class="bk-f"${f.operazione === 'carico' ? '' : ' hidden'}><label>Booking (avvia la ricerca di nave e accettazione)<input name="booking" value="${esc(f.booking || '')}" autocomplete="off"></label></div>
+  <div class="dh-f"${f.tipo === 'diretto' ? '' : ' hidden'}><label class="ck"><input type="checkbox" name="dh"${dhOn ? ' checked' : ''}> Sgancio + aggancio presso il cliente${isDH(f.cliente) ? ' (proposto)' : ''}</label></div>
   <div><label>Luogo di ritiro<select name="ritiro">${locOptsC(f.ritiro)}</select></label></div>
   <div><label>Destinazione<select name="destinazione">${locOptsC(f.destinazione)}</select></label></div>
   <div><label>Riconsegna${f.tipo === 'sgancio' ? ' (facoltativa)' : ''}<select name="riconsegna">${locOptsC(f.riconsegna, true)}</select></label></div>
@@ -119,33 +123,44 @@ function viaggi() {
   <div><label>Container (facoltativo)<select name="container"><option value="">—</option>${CONT().filter(c => c.stato !== 'riconsegnato').map(c => `<option value="${esc(c.numero)}"${c.numero === f.container ? ' selected' : ''}>${esc(c.numero)} · ${esc(c.compagnia)}</option>`).join('')}</select></label></div>
   <div><label>Finestra disponibile dal (facoltativa)<input type="datetime-local" name="fin_da" value="${esc(f.fin_da || '')}"></label></div>
   <div><label>Finestra disponibile fino al<input type="datetime-local" name="fin_a" value="${esc(f.fin_a || '')}"></label></div>
+  <div style="grid-column:1/-1"><label>Note<input name="note" value="${esc(f.note || '')}"></label></div>
   <div><label>Valore € (vuoto = tariffa LTS; se manca resta mancante)<input type="number" step="0.01" min="0" name="valore" value="${esc(f.valore)}"></label></div>
-  </div></details></form><div class="chips" aria-label="Compagnie rapide">${chips}</div><p class="note">✓ struttura compatibile con la compagnia · ✕ incompatibile · ? non verificato.</p><div id="terr" class="err"></div><div class="row"><button class="btn" id="add">Aggiungi viaggio</button>
-  <button class="btn alt" id="clr">Svuota elenco</button></div>
-  <p class="note">I viaggi si inseriscono senza autista: l’abbinamento è automatico. Sgancio: termina alla destinazione. Diretta: ritiro → destinazione → riconsegna; la permanenza usa i tempi appresi (se affidabili) altrimenti il valore predefinito.</p></section>
-  <section class="card"><h2>Viaggi (${S.trips.length})</h2><input type="search" id="tq" placeholder="Filtra viaggi (cliente, compagnia, ID…)" aria-label="Filtra viaggi">${tbl(['ID', 'Data', 'Ora', 'Cliente', 'Compagnia', 'Fmt', 'Tipo', 'C/S', 'Priorità', 'Ritiro', 'Destinazione', 'Riconsegna', '€', ''], S.trips.slice(0, 300).map(t => `<tr><td>${esc(t.id)}</td><td>${esc(t.data)}</td><td>${esc(t.ora)}</td><td>${esc(t.cliente)}</td><td>${esc(t.compagnia)}</td><td>${esc(t.formato)}</td><td>${esc(t.tipo)}</td><td>${esc(t.operazione || '')}</td><td>${esc(t.priorita || 'normale')}</td><td>${esc(locName(t.ritiro))}</td><td>${esc(locName(t.destinazione))}</td><td>${esc(locName(t.riconsegna))}</td><td>${t.valore === null ? '<span class="tag warn">tariffa mancante</span>' : esc(t.valore)}</td><td><button class="btn alt" data-del="${esc(t.id)}" aria-label="Elimina ${esc(t.id)}">✕</button></td></tr>`))}${S.trips.length > 300 ? '<p class="note">Mostrati i primi 300.</p>' : ''}</section>`;
+  </div></details></form><div class="chips" aria-label="Compagnie rapide">${chips}</div><p class="note">✓ struttura compatibile con la compagnia · ✕ incompatibile · ? non verificato.</p><div id="terr" class="err"></div><div class="row"><button class="btn" id="add">Salva</button><button class="btn alt" id="add2">Salva e inserisci altro</button><button class="btn alt" id="vcancel" type="button">Chiudi</button></div>
+  <p class="note">I viaggi si inseriscono senza autista: l’abbinamento è automatico. Sgancio: termina alla destinazione. Diretta: ritiro → destinazione → riconsegna; la permanenza usa i tempi appresi (se affidabili) altrimenti il valore predefinito.</p></section>`;
 }
 function bindViaggi() {
   const ad = $('#advf'); if (ad) ad.ontoggle = () => { advOpen = ad.open; };
-  const read = () => Object.fromEntries(new FormData($('#tf')));
-  $('#tf').onchange = e => {
+  const f = $('#tf'); if (!f) return;
+  const read = () => ({ ...Object.fromEntries(new FormData(f)), dh: f.querySelector('[name=dh]')?.checked ? 'on' : 'off' });
+  const showBits = () => { const r = read(); f.querySelector('.bk-f').hidden = r.operazione !== 'carico'; f.querySelector('.dh-f').hidden = r.tipo !== 'diretto'; };
+  f.onchange = e => {
     form = read(); const n = e.target.name;
     if (n === 'compagnia') { const m = compMarks(form.compagnia); document.querySelectorAll('#tf select[name=ritiro] option, #tf select[name=destinazione] option, #tf select[name=riconsegna] option').forEach(o => { if (o.value) o.textContent = (MK[m[o.value]] || '') + locName(o.value); }); document.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', nz(c.dataset.cc) === nz(form.compagnia))); }
-    if (n === 'container' && form.container) { const c = byNum()[form.container]; if (c) { $('#tf [name=compagnia]').value = c.compagnia; $('#tf [name=formato]').value = c.formato; if (c.riconsegnaA) $('#tf [name=riconsegna]').value = c.riconsegnaA; form = read(); } }
-    if (n === 'tipo') { const l = $('#tf select[name=riconsegna]').closest('label'); l.firstChild.textContent = 'Riconsegna' + (form.tipo === 'sgancio' ? ' (facoltativa)' : ''); }
+    if (n === 'cliente') {
+      const h = [...S.trips].reverse().find(x => nz(x.cliente) === nz(form.cliente)), site = S.locations.find(l => l.cliente && nz(l.cliente) === nz(form.cliente));
+      const set = (k, v) => { const el = f.querySelector(`[name=${k}]`); if (el && v != null && v !== '') el.value = v; };
+      if (h) ['compagnia', 'formato', 'operazione', 'tipo', 'ritiro', 'destinazione', 'riconsegna'].forEach(k => set(k, h[k])); else if (site) set('destinazione', site.id);
+      f.querySelector('[name=dh]').checked = f.querySelector('[name=tipo]').value === 'diretto' && isDH(form.cliente); form = read(); showBits();
+    }
+    if (n === 'container' && form.container) { const c = byNum()[form.container]; if (c) { f.querySelector('[name=compagnia]').value = c.compagnia; f.querySelector('[name=formato]').value = c.formato; if (c.riconsegnaA) f.querySelector('[name=riconsegna]').value = c.riconsegnaA; form = read(); } }
+    if (n === 'tipo') { const l = f.querySelector('select[name=riconsegna]').closest('label'); l.firstChild.textContent = 'Riconsegna' + (form.tipo === 'sgancio' ? ' (facoltativa)' : ''); if (form.tipo !== 'diretto') f.querySelector('[name=dh]').checked = false; else f.querySelector('[name=dh]').checked = isDH(form.cliente); form = read(); }
+    if (['tipo', 'operazione'].includes(n)) showBits();
+    if (['booking', 'compagnia', 'operazione', 'riconsegna'].includes(n) && form.operazione === 'carico' && form.booking && form.compagnia) { form.bkFind = 1; render(); }
   };
-  $('#add').onclick = () => {
-    const { fin_da, fin_a, ...r0 } = read(), t = { ...r0, id: 'V' + String(S.seq).padStart(4, '0') };
-    if (!t.container) delete t.container; else t.container = t.container.toUpperCase();
-    if (form.booking) t.booking = form.booking;
-    if (t.tipo === 'diretto' && isDH(t.cliente)) t.dh = true;
+  const save = more => {
+    const { fin_da, fin_a, dh, ...r0 } = read(), t = { ...r0, id: 'V' + String(S.seq).padStart(4, '0') };
+    for (const k of ['container', 'booking', 'note']) if (!t[k]) delete t[k];
+    if (t.container) t.container = t.container.toUpperCase();
+    t.dh = t.tipo === 'diretto' && dh === 'on'; if (!t.dh) delete t.dh;
     if (fin_da || fin_a) { if (!fin_da || !fin_a || fin_a < fin_da) { $('#terr').textContent = 'Finestra non valida: indica inizio e fine.'; return; } t.finestra = { da: fin_da, a: fin_a }; }
     const e = validateTrip(normalizeTrip({ ...t, valore: t.valore }), env());
     if (e.length) { $('#terr').textContent = e.map(x => x[1]).join('; '); return; }
-    S.seq++; S.trips.push({ ...t, valore: num(t.valore) ?? autoValue(t) }); form = {}; invalidatePlan(); render();
+    S.seq++; S.trips.push({ ...t, valore: num(t.valore) ?? autoValue(t) }); invalidatePlan(); vw.date = t.data;
+    if (more) { const { container, booking, valore, note, fin_da: _a, fin_a: _b, ...keep } = form; form = { ...keep, dh: dh }; flash = 'Viaggio ' + t.id + ' salvato: inserisci il successivo.'; } else { form = {}; vw.panel = false; flash = 'Viaggio ' + t.id + ' salvato.'; }
+    render();
   };
-  $('#clr').onclick = () => { if (confirm('Svuotare l’elenco viaggi?')) { S.trips = []; S.locks = {}; invalidatePlan(); render(); } };
-  document.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { S.trips = S.trips.filter(t => t.id !== b.dataset.del); delete S.locks[b.dataset.del]; invalidatePlan(); render(); });
+  $('#add').onclick = () => save(false); $('#add2').onclick = () => save(true);
+  $('#vcancel').onclick = () => { vw.panel = false; render(); };
 }
 
 function genera() {
@@ -609,8 +624,8 @@ const dt = v => (v ? esc(String(v).replace('T', ' ')) : '—');
 const lvTag = r => `<span class="tag ${r.level === 'ok' ? 'ok' : r.level === 'warn' ? 'warn' : 'bad'}">${r.level === 'ok' ? 'in regola' : r.level === 'warn' ? 'scadenza < 48 h' : 'scaduto / a rischio'}</span>`;
 const applyRes = r => { S.plan = r.plan; S.derived = Object.fromEntries(r.trips.filter(t => t.merged || t.spostatoDa || t.accettazione).map(t => [t.id, t])); S.assign = Object.fromEntries(r.plan.byDriver.flatMap(b => b.trips.map(t => [t.id, b.driver.id]))); S.approval = null; };
 function runGen(locks = S.locks) {
-  if (S.adv === false) { S.opt = null; S.derived = Object.fromEntries(S.trips.map(boundTrip).filter(t => t.accettazione).map(t => [t.id, t])); S.plan = planTrips(S.trips.map(boundTrip), S.drivers, env(), cfgEff(), { locks }); S.assign = Object.fromEntries(S.plan.byDriver.flatMap(b => b.trips.map(t => [t.id, b.driver.id]))); S.approval = null; extraBlock(); return; }
-  const R = runStrategies(S.trips.map(boundTrip), S.drivers, env(), cfgEff(), ctx24(), { locks }); S.opt = R; applyRes(R.best); extraBlock();
+  if (S.adv === false) { S.opt = null; S.derived = Object.fromEntries(PT().filter(t => t.accettazione).map(t => [t.id, t])); S.plan = planTrips(PT(), S.drivers, env(), cfgEff(), { locks }); S.assign = Object.fromEntries(S.plan.byDriver.flatMap(b => b.trips.map(t => [t.id, b.driver.id]))); S.approval = null; extraBlock(); return; }
+  const R = runStrategies(PT(), S.drivers, env(), cfgEff(), ctx24(), { locks }); S.opt = R; applyRes(R.best); extraBlock();
 }
 function extraBlock() {
   const P = S.plan, out = [], T = TRL();
@@ -751,24 +766,138 @@ function csvImport(text) {
   return res;
 }
 function viaggi30() {
-  const f = form, bk = f.booking || '', cands = form.bkFind ? vesselCands(f.compagnia || '', '') : null, nv = NAVI()[bk];
-  return `<section class="card"><h2>Booking e nave (viaggi di carico)</h2><p class="note">Le righe nave provengono dalla sezione Porti di LTS (sola lettura). Il numero di booking non compare in quelle righe: la nave viene proposta per compagnia e confermata da te. Nessuna associazione automatica.</p>
-  <div class="grid"><div><label>Booking<input id="bk" value="${esc(bk)}" autocomplete="off"></label></div><div><button class="btn alt" id="bk-find" type="button">🔎 Cerca nave</button></div></div>
+  const f = form, bk = f.booking || '', nv = NAVI()[bk];
+  if (f.operazione !== 'carico' || !bk) return '';
+  const cands = f.compagnia ? vesselCands(f.compagnia, righe() && Object.keys(righe()).includes(locName(f.riconsegna)) ? locName(f.riconsegna) : '') : null;
+  return `<section class="card"><h2>Nave e accettazione · booking ${esc(bk)}</h2><p class="note">Ricerca automatica nelle righe nave della sezione Porti di LTS (sola lettura). Il booking non compare in quelle righe: la nave viene proposta per compagnia e confermata da te. Nessuna associazione automatica.</p>
   ${nv ? `<p>Associazione salvata: ${vTag(nv.stato)} <b>${esc(nv.nave)}</b> · terminal ${esc(nv.terminal || '—')} · accettazione ${dt(nv.apertura)} → cut-off ${dt(nv.cutoff)}</p>` : ''}
-  ${cands ? (righe() ? tbl(['Nave', 'Compagnia', 'Terminal', 'Apertura', 'Cut-off', 'Stato', ''], cands.map((c, i) => `<tr><td>${esc(c.nave)}</td><td>${esc(c.compagnia)}</td><td>${esc(c.terminal)}</td><td>${dt(c.apertura)}</td><td>${dt(c.cutoff)}${c.chiusa ? ' <span class="tag bad">chiusa</span>' : ''}</td><td>${vTag(c.stato)}${cands.length === 1 ? ' ' + vTag('stimato') : ''}</td><td><button class="btn sm" data-vs="${i}">Seleziona</button></td></tr>`), 'Nessuna nave per questa compagnia.') : '<p class="note">Dati Porti non disponibili: importa da LTS (Sistema → Collegamento LTS) oppure inserisci apertura e cut-off a mano.</p>') : ''}
-  <div class="grid"><div><label>Apertura accettazione<input type="datetime-local" id="ac-a" value="${esc(nv?.apertura || '')}"></label></div><div><label>Cut-off<input type="datetime-local" id="ac-z" value="${esc(nv?.cutoff || '')}"></label></div><div><label>Nave (manuale)<input id="ac-n" value="${esc(nv?.nave || '')}"></label></div></div>
-  <div class="row"><button class="btn alt" id="ac-save" type="button">Salva associazione manuale (confermata)</button></div></section>
-  <section class="card"><h2>Inserimento multiplo da CSV</h2><p class="note">Colonne: ${CSV_HEAD.join(', ')}. Obbligatorie: cliente, compagnia, formato, data (AAAA-MM-GG), ora, ritiro, destinazione. Separatore , o ;. Excel: salva come CSV (il formato .xlsx non è supportato).</p>
-  <input type="file" id="csvf" accept=".csv,text/csv"><div id="csvr"></div></section>`;
+  ${cands ? (righe() ? tbl(['Nave', 'Compagnia', 'Terminal', 'Apertura', 'Cut-off', 'Stato', ''], cands.map((c, i) => `<tr><td>${esc(c.nave)}</td><td>${esc(c.compagnia)}</td><td>${esc(c.terminal)}</td><td>${dt(c.apertura)}</td><td>${dt(c.cutoff)}${c.chiusa ? ' <span class="tag bad">chiusa</span>' : ''}</td><td>${vTag(c.stato)}${cands.length === 1 ? ' ' + vTag('stimato') : ''}</td><td><button class="btn sm" data-vs="${i}">Seleziona</button></td></tr>`), 'Nessuna nave per questa compagnia.') : '<p class="note">Dati Porti non disponibili: importa da LTS (Sistema → Collegamento LTS) oppure inserisci apertura e cut-off a mano.</p>') : '<p class="note">Indica la compagnia per avviare la ricerca.</p>'}
+  <details class="adv"><summary>Inserimento manuale dell’accettazione</summary><div class="grid"><div><label>Apertura accettazione<input type="datetime-local" id="ac-a" value="${esc(nv?.apertura || '')}"></label></div><div><label>Cut-off<input type="datetime-local" id="ac-z" value="${esc(nv?.cutoff || '')}"></label></div><div><label>Nave<input id="ac-n" value="${esc(nv?.nave || '')}"></label></div></div>
+  <div class="row"><button class="btn alt" id="ac-save" type="button">Salva associazione manuale (confermata)</button></div></details></section>`;
 }
 function bindViaggi30() {
-  const keep = () => { form = { ...form, ...Object.fromEntries(new FormData($('#tf'))), booking: $('#bk').value }; };
-  $('#bk-find').onclick = () => { keep(); form.bkFind = 1; render(); };
+  const keep = () => { form = { ...form, ...Object.fromEntries(new FormData($('#tf'))) }; };
   document.querySelectorAll('[data-vs]').forEach(b => b.onclick = async () => { const c = vesselCands(form.compagnia || '', '')[+b.dataset.vs]; await MEM.setCatalog('nave', 'cid', { id: form.booking, booking: form.booking, ...c, stato: 'confermato', scelta: nowMin() }, 'reale'); flash = 'Nave selezionata e salvata.'; form.bkFind = 0; render(); });
-  $('#ac-save').onclick = async () => { keep(); const a = $('#ac-a').value, z = $('#ac-z').value, n = $('#ac-n').value.trim(); if (!form.booking) return flash = 'Inserisci il booking.', render(); if (!a && !z) return flash = 'Indica almeno apertura o cut-off.', render(); if (a && z && z < a) return flash = 'Cut-off precedente all’apertura.', render(); await MEM.setCatalog('nave', 'cid', { id: form.booking, booking: form.booking, nave: n, compagnia: form.compagnia, apertura: a || null, cutoff: z || null, terminal: '', stato: 'confermato', scelta: nowMin(), fonte: 'inserimento manuale' }, 'reale'); flash = 'Associazione salvata.'; render(); };
-  const fi = $('#csvf'); fi.onchange = async () => { const r = csvImport(await fi.files[0].text()); $('#csvr').innerHTML = r.missing.length ? `<p class="err">Colonne mancanti: ${esc(r.missing.join(', '))}</p>` : `<p><b>${r.ok.length}</b> righe valide, <b>${r.err.length}</b> con errori.</p>${r.err.slice(0, 20).map(x => `<p class="err">Riga ${x.riga}: ${esc(x.e.join('; '))}</p>`).join('')}<button class="btn" id="csvgo"${r.ok.length ? '' : ' disabled'}>Importa ${r.ok.length} viaggi validi</button>`; const go = $('#csvgo'); if (go) go.onclick = () => { S.trips.push(...r.ok); S.seq += r.ok.length; invalidatePlan(); flash = r.ok.length + ' viaggi importati.'; render(); }; };
+  const sv = $('#ac-save'); if (sv) sv.onclick = async () => { keep(); const a = $('#ac-a').value, z = $('#ac-z').value, n = $('#ac-n').value.trim(); if (!form.booking) return flash = 'Inserisci il booking.', render(); if (!a && !z) return flash = 'Indica almeno apertura o cut-off.', render(); if (a && z && z < a) return flash = 'Cut-off precedente all’apertura.', render(); await MEM.setCatalog('nave', 'cid', { id: form.booking, booking: form.booking, nave: n, compagnia: form.compagnia, apertura: a || null, cutoff: z || null, terminal: '', stato: 'confermato', scelta: nowMin(), fonte: 'inserimento manuale' }, 'reale'); flash = 'Associazione salvata.'; render(); };
 }
+const PT = () => S.trips.filter(t => t.esec !== 'completato').map(boundTrip);
 const boundTrip = t => { const n = NAVI()[t.booking]; return n && (n.apertura || n.cutoff) ? { ...t, accettazione: { ...(n.apertura ? { apertura: n.apertura } : {}), ...(n.cutoff ? { cutoff: n.cutoff } : {}) } } : t; };
+// ---- V3.4: gestione viaggi ----
+let vw = { mode: 'giorno', date: today(), q: '', f: '', open: new Set(), sel: new Set(), panel: false, imp: false, edit: null };
+const wide = () => matchMedia('(min-width:900px)').matches;
+const PORT = id => S.locations.find(l => l.id === id)?.porto || null;
+const DOW = ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'];
+const fdate = d => { const t = new Date(d + 'T00:00:00Z'); return DOW[t.getUTCDay()] + ' ' + d.slice(8) + '/' + d.slice(5, 7); };
+function trCtx(t) {
+  const cont = t.container ? byNum()[t.container] : null, nave = NAVI()[t.booking], issues = [], ts = tsOf(t.data, t.ora) ?? 0;
+  try { validateTrip(normalizeTrip(t), env()).forEach(e => issues.push(e[1])); } catch (e) { issues.push('dati non validi'); }
+  if (t.container && !validateIso6346(t.container).ok) issues.push('numero container non valido');
+  if (t.operazione === 'carico' && t.booking && !(nave && (nave.cutoff || nave.apertura))) issues.push('booking senza accettazione o cut-off confermati');
+  const waiting = !!cont && !cont.dispConfermata && (presumed(cont, ts) || notYetAvailable(cont, ts)), drv = S.assign?.[t.id];
+  let atRisk = false; const P = S.plan;
+  if (P && drv) { try { const b = P.byDriver.find(y => y.trips.some(q => q.id === t.id)), x = b.ev.per.find(y => y.id === t.id); atRisk = tripStat(b, x, normalizeTrip(TF(y => y.id === t.id))).s !== 'ok'; } catch (e) { /* stato non calcolabile */ } }
+  return { cont, nave, issues, contWaiting: waiting, assigned: !!drv, driver: S.drivers.find(d => d.id === drv)?.nome || null, atRisk };
+}
+const dispTag = c => (!c ? '<span class="note">nessun container collegato</span>' : c.dispConfermata ? `<span class="tag ok">disponibilità confermata ${dt(c.dispConfermata)}</span>` : c.dispPrevista ? `<span class="tag warn">prevista ${dt(c.dispPrevista)} · non confermata</span>` : '<span class="tag warn">disponibilità non indicata</span>');
+function routeG(t) {
+  const p = id => esc(locName(id)), dh = isDhTrip(t);
+  return `<div class="route" role="img" aria-label="Percorso ${esc(locName(t.ritiro))}, ${esc(t.cliente)}, ${esc(locName(t.riconsegna))}"><span class="nd p"><small>Ritiro</small>⚓ ${p(t.ritiro)}</span><i class="ar"></i><span class="nd c"><small>${dh ? 'Sgancio + aggancio' : t.tipo === 'sgancio' ? 'Sgancio' : 'Cliente'}</small>🏭 ${esc(t.cliente)}</span><i class="ar${t.riconsegna ? '' : ' x'}"></i><span class="nd p${t.riconsegna ? '' : ' e'}"><small>Riconsegna</small>${t.riconsegna ? '⚓ ' + p(t.riconsegna) : 'da definire'}</span></div>`;
+}
+function detail(t, c, H) {
+  const E0 = makeEnv(S.locations, S.tt, {}), a = travel(E0, t.ritiro, t.destinazione), b = t.riconsegna ? travel(E0, t.destinazione, t.riconsegna) : null;
+  const kms = routeObs().filter(o => o.a === t.ritiro && o.b === t.destinazione).map(o => o.km), km = medianOf(kms), n = c.nave, nx = nextExec(t);
+  const row = (k, v) => `<div><small>${k}</small><b>${v}</b></div>`;
+  const ed = vw.edit === t.id, sel = (nm, v, blank) => `<select name="${nm}">${blank ? '<option value="">—</option>' : ''}${S.locations.map(l => `<option value="${esc(l.id)}"${l.id === v ? ' selected' : ''}>${esc(l.nome)}</option>`).join('')}</select>`;
+  const opt = (nm, arr, v) => `<select name="${nm}">${arr.map(x => `<option${x === v ? ' selected' : ''}>${x}</option>`).join('')}</select>`;
+  return `<div class="vdet"><div class="vgrid">${row('ID', esc(t.id))}${row('Booking', esc(t.booking || '—'))}${row('Nave', esc(n?.nave || '—'))}${row('Terminal', esc(n?.terminal || '—'))}${row('Accettazione', n ? dt(n.apertura) + ' → ' + dt(n.cutoff) : '—')}${row('Orario limite (cut-off)', n?.cutoff ? dt(n.cutoff) : 'non confermato')}${row('Compenso', t.valore == null ? '<span class="tag warn">tariffa mancante</span>' : esc(t.valore) + ' €')}${row('Percorrenze previste', a == null ? 'n.d.' : a + ' min' + (b != null ? ' + ' + b + ' min' : ''))}${row('Chilometri', km != null ? km + ' km (mediana reale)' : 'n.d. (nessuna percorrenza registrata)')}${row('Container', t.container ? esc(t.container) : '—')}${row('Priorità', esc(t.priorita || 'normale'))}${row('Note', esc(t.note || '—'))}</div>
+  ${c.issues.length ? `<p class="err">${c.issues.map(esc).join(' · ')}</p>` : ''}${H.map(h => `<p class="hint ${h.lv}">💡 ${esc(h.txt)}</p>`).join('')}
+  <div class="row">${nx ? `<button class="btn sm" data-act="next" data-id="${esc(t.id)}">→ ${esc(stateOf(nx).t)}</button>` : ''}${t.esec ? `<button class="btn alt sm" data-act="undo" data-id="${esc(t.id)}">Annulla stato</button>` : ''}<button class="btn alt sm" data-act="edit" data-id="${esc(t.id)}">${ed ? 'Chiudi modifica' : 'Modifica rapida'}</button><button class="btn alt sm" data-act="dup" data-id="${esc(t.id)}">Duplica</button><button class="btn alt sm" data-act="shift" data-id="${esc(t.id)}">+1 giorno</button><button class="btn alt sm" data-act="del" data-id="${esc(t.id)}">Elimina</button></div>
+  ${ed ? `<form class="grid qe" data-qe="${esc(t.id)}"><div><label>Cliente<input name="cliente" value="${esc(t.cliente)}"></label></div><div><label>Data<input type="date" name="data" value="${esc(t.data)}"></label></div><div><label>Ora<input type="time" name="ora" value="${esc(t.ora)}"></label></div><div><label>Formato${opt('formato', FORMATI, t.formato)}</label></div><div><label>Carico/scarico${opt('operazione', OPERAZIONI, t.operazione)}</label></div><div><label>Operazione<select name="tipo"><option value="diretto"${t.tipo === 'diretto' ? ' selected' : ''}>Diretta</option><option value="sgancio"${t.tipo === 'sgancio' ? ' selected' : ''}>Sgancio</option></select></label></div><div><label>Ritiro${sel('ritiro', t.ritiro)}</label></div><div><label>Destinazione${sel('destinazione', t.destinazione)}</label></div><div><label>Riconsegna${sel('riconsegna', t.riconsegna, 1)}</label></div><div><label>Compenso €<input type="number" step="0.01" name="valore" value="${esc(t.valore ?? '')}"></label></div><div><label>Note<input name="note" value="${esc(t.note || '')}"></label></div><div class="err" data-qerr></div><div><button class="btn sm" type="submit">Salva modifica</button></div></form>` : ''}</div>`;
+}
+function tCard(t, c, H, S0) {
+  const car = CARR().find(x => nz(x.nome) === nz(t.compagnia)), st = stateOf(S0), sel = vw.sel.has(t.id), q = [t.id, t.cliente, t.compagnia, t.booking, t.container, t.note].filter(Boolean).join(' ').toLowerCase();
+  return `<article class="vc c-${st.c}" data-vq="${esc(q)}"><div class="vc-h"><label class="ck"><input type="checkbox" data-sel="${esc(t.id)}"${sel ? ' checked' : ''} aria-label="Seleziona ${esc(t.id)}"></label><b class="vcl">${esc(t.cliente)} <small class="note">${esc(t.id)}</small></b><span class="vst c-${st.c}" title="${esc(st.d)}">${st.i} ${esc(st.t)}</span></div>
+  <div class="vc-m"><span>📅 <b>${esc(fdate(t.data))} ${esc(t.ora)}</b></span>${car ? mono(car) : ''}<span>${esc(t.compagnia || 'compagnia n.d.')}</span><span class="tag">${esc(t.formato)}</span><span class="tag">${t.operazione === 'carico' ? 'Carico' : 'Scarico'}</span><span class="tag ${isDhTrip(t) ? 'ok' : ''}">${isDhTrip(t) ? 'Sgancio + aggancio' : 'Diretto'}</span></div>
+  ${routeG(t)}<div class="vc-m">${dispTag(c.cont)} <span>${c.driver ? '👤 <b>' + esc(c.driver) + '</b>' : '<span class="note">non assegnato</span>'}</span></div>
+  ${H.length ? `<div class="hints">${H.map(h => `<span class="hc ${h.lv}" title="${esc(h.txt)}">💡 ${esc(h.txt.length > 46 ? h.txt.slice(0, 44) + '…' : h.txt)}</span>`).join('')}</div>` : ''}
+  <details${vw.open.has(t.id) ? ' open' : ''} data-op="${esc(t.id)}"><summary>Dettagli e azioni</summary>${detail(t, c, H)}</details></article>`;
+}
+function tRow(t, c, H, S0) {
+  const car = CARR().find(x => nz(x.nome) === nz(t.compagnia)), st = stateOf(S0), op = vw.open.has(t.id), q = [t.id, t.cliente, t.compagnia, t.booking, t.container, t.note].filter(Boolean).join(' ').toLowerCase();
+  return `<tr class="vrow c-${st.c}" data-vq="${esc(q)}"><td><input type="checkbox" data-sel="${esc(t.id)}"${vw.sel.has(t.id) ? ' checked' : ''} aria-label="Seleziona ${esc(t.id)}"></td><td>${esc(fdate(t.data))}<br><b>${esc(t.ora)}</b></td><td><b>${esc(t.cliente)}</b><br><small>${esc(t.id)}</small></td><td><span class="vst c-${st.c}" title="${esc(st.d)}">${st.i} ${esc(st.t)}</span></td><td>${car ? mono(car) : ''}${esc(t.compagnia || '')}</td><td>${esc(t.formato)}<br><small>${t.operazione === 'carico' ? 'Carico' : 'Scarico'}</small></td><td class="rt">${routeG(t)}</td><td>${dispTag(c.cont)}</td><td>${c.driver ? esc(c.driver) : '<span class="note">—</span>'}${H.length ? '<br><span class="hc ' + H[0].lv + '" title="' + esc(H.map(h => h.txt).join(' · ')) + '">💡 ' + H.length + '</span>' : ''}</td><td><button class="btn alt sm" data-tg="${esc(t.id)}" aria-expanded="${op}" aria-label="Dettagli ${esc(t.id)}">${op ? '▴' : '▾'}</button></td></tr>${op ? `<tr class="vdr" data-vq="${esc(q)}"><td colspan="10">${detail(t, c, H)}</td></tr>` : ''}`;
+}
+function importPanel() {
+  const r = vw.ir;
+  return `<section class="card"><h2>Importa viaggi</h2><p class="note">CSV, oppure incolla le celle copiate da Excel (con intestazione). I file .xlsx e PDF non sono supportati: apri il file, copia le righe e incollale, oppure salva come CSV. I dati vengono verificati prima dell’importazione.</p>
+  <input type="file" id="csvf" accept=".csv,.tsv,.txt,text/csv" aria-label="File CSV"><textarea id="imp-t" rows="4" style="width:100%;margin-top:8px" placeholder="Colonne: ${esc(CSV_HEAD.join(', '))}" aria-label="Incolla da Excel">${esc(vw.it || '')}</textarea><div class="row"><button class="btn alt" id="imp-ver">Verifica dati</button></div>
+  ${r ? (r.missing.length ? `<p class="err">Colonne mancanti: ${esc(r.missing.join(', '))}</p>` : `<p><b>${r.ok.length}</b> righe valide, <b>${r.err.length}</b> con errori.</p>${r.ok.length ? tbl(['Data', 'Ora', 'Cliente', 'Compagnia', 'Fmt', 'Ritiro → Destinazione', 'Container', 'Esito'], r.ok.slice(0, 40).map(t => `<tr><td>${esc(t.data)}</td><td>${esc(t.ora)}</td><td>${esc(t.cliente)}</td><td>${esc(t.compagnia)}</td><td>${esc(t.formato)}</td><td>${esc(locName(t.ritiro))} → ${esc(locName(t.destinazione))}</td><td>${esc(t.container || '—')}</td><td><span class="tag ok">valida${t.dh ? ' · sgancio + aggancio' : ''}</span></td></tr>`)) : ''}${r.err.slice(0, 20).map(x => `<p class="err">Riga ${x.riga}: ${esc(x.e.join('; '))}</p>`).join('')}<div class="row"><button class="btn" id="csvgo"${r.ok.length ? '' : ' disabled'}>Importa ${r.ok.length} viaggi validi</button></div>`) : ''}</section>`;
+}
+function viaggi34() {
+  const all = S.trips, C = new Map(all.map(t => [t.id, trCtx(t)])), SO = t => tripState(t, C.get(t.id));
+  const HF = t => tHints(t, all, { portOf: PORT, cont: C.get(t.id).cont, nave: C.get(t.id).nave, atRisk: C.get(t.id).atRisk });
+  const [a, z] = vw.mode === 'giorno' ? [vw.date, vw.date] : vw.mode === 'settimana' ? weekRange(vw.date) : [null, null];
+  const base = all.filter(t => a == null || inRange(t.data, a, z)), cnt = Object.fromEntries(STATES.map(s => [s.k, 0])); base.forEach(t => cnt[SO(t)]++);
+  const list = filterTrips(all, { q: vw.q, from: a, to: z, state: vw.f.startsWith('s:') ? vw.f.slice(2) : null, stateFn: SO, qf: vw.f.startsWith('q:') ? vw.f.slice(2) : null, hintFn: HF, drvFn: t => C.get(t.id).driver }).sort((x, y) => (x.data + x.ora).localeCompare(y.data + y.ora));
+  const chip = (k, t, n) => `<button class="fc${vw.f === k ? ' on' : ''}" data-f="${k}" aria-pressed="${vw.f === k}">${t}${n != null ? ` <b>${n}</b>` : ''}</button>`;
+  const days = [...new Set(list.map(t => t.data))], isW = wide();
+  const grp = d => { const L = list.filter(t => t.data === d), R = t => ({ c: C.get(t.id), H: HF(t), S0: SO(t) }); return `${vw.mode !== 'giorno' ? `<h3 class="dh">${esc(fdate(d))} <small>${L.length} viaggi</small></h3>` : ''}${isW ? `<div class="tw"><table class="vt"><thead><tr><th></th><th>Data/ora</th><th>Cliente</th><th>Stato</th><th>Compagnia</th><th>Formato</th><th>Percorso</th><th>Container</th><th>Autista</th><th></th></tr></thead><tbody>${L.map(t => { const r = R(t); return tRow(t, r.c, r.H, r.S0); }).join('')}</tbody></table></div>` : `<div class="vcards">${L.map(t => { const r = R(t); return tCard(t, r.c, r.H, r.S0); }).join('')}</div>`}`; };
+  const sn = vw.sel.size, others = all.length - base.length;
+  return `${flashMsg()}<section class="card vh"><div class="vh-top"><h2>Viaggi</h2><div class="dsel"><button data-vd="-1" aria-label="Precedente">‹</button><input type="date" id="vdate" value="${esc(vw.date)}" aria-label="Data"><button data-vd="1" aria-label="Successivo">›</button><button data-vd="0">Oggi</button></div><div class="seg" role="group" aria-label="Vista">${['giorno', 'settimana', 'tutti'].map(m => `<button data-vm="${m}" aria-pressed="${vw.mode === m}">${m[0].toUpperCase() + m.slice(1)}</button>`).join('')}</div></div>
+  <div class="vh-act"><input type="search" id="vq" placeholder="Cerca cliente, booking, container…" value="${esc(vw.q)}" aria-label="Ricerca istantanea"><button class="btn" id="vnew">＋ Nuovo viaggio</button><button class="btn alt" id="vimp">⇪ Importa viaggi</button><button class="btn ok" id="vgen"${all.length ? '' : ' disabled'}>⚡ Genera programmazione</button></div>
+  <div class="fchips" aria-label="Filtri rapidi">${chip('', 'Tutti', base.length)}${STATES.filter(s => cnt[s.k] || vw.f === 's:' + s.k).map(s => chip('s:' + s.k, s.i + ' ' + s.t, cnt[s.k])).join('')}<span class="sepv"></span>${chip('q:senza_autista', 'Senza autista')}${chip('q:combinazioni', '💡 Combinazioni')}${chip('q:urgenti', '🚨 Urgenti / a rischio')}${chip('q:dh', 'Sgancio + aggancio')}</div></section>
+  ${vw.panel ? viaggi() + viaggi30() : ''}${vw.imp ? importPanel() : ''}
+  ${sn ? `<section class="card bulk" role="region" aria-label="Selezione multipla"><b>${sn} selezionati</b><button class="btn alt sm" data-b="-1">−1 giorno</button><button class="btn alt sm" data-b="1">+1 giorno</button><input type="date" id="bdate" aria-label="Nuova data"><button class="btn sm" data-b="date">Sposta alla data</button><button class="btn alt sm" data-b="dup">Duplica</button><button class="btn alt sm" data-b="del">Elimina</button><button class="btn alt sm" data-b="none">Deseleziona</button></section>` : ''}
+  <p class="note" id="vcount" role="status">${list.length} viaggi${a ? ' · ' + (vw.mode === 'giorno' ? fdate(a) : fdate(a) + ' – ' + fdate(z)) : ''}${vw.f || vw.q ? ' (filtrati)' : ''}</p>
+  ${list.length ? days.map(grp).join('') : `<section class="card"><p>${all.length ? 'Nessun viaggio per questa selezione.' + (others ? ` ${others} viaggi sono in altre date.` : '') : 'Nessun viaggio inserito.'}</p><div class="row">${others || vw.f || vw.q ? '<button class="btn alt" id="vall">Mostra tutti</button>' : ''}<button class="btn" id="vnew2">＋ Nuovo viaggio</button></div></section>`}
+  <details class="adv"><summary>Altre azioni</summary><div class="row"><button class="btn alt" id="vclr">Svuota elenco viaggi</button></div></details><p class="note">Stati: ${STATES.map(s => s.i + ' ' + s.t).join(' · ')}. Disponibilità prevista e confermata sono sempre distinte; la prevista non conferma mai un ritiro. Una sola trasferta per sgancio e aggancio combinato; la navetta non è cumulabile.</p>`;
+}
+function bindViaggi34() {
+  const R = () => { vw.sel = new Set([...vw.sel].filter(id => S.trips.some(t => t.id === id))); render(); };
+  if (vw.panel) { bindViaggi(); bindViaggi30(); }
+  $('#vnew').onclick = () => { vw.panel = !vw.panel; R(); }; const n2 = $('#vnew2'); if (n2) n2.onclick = () => { vw.panel = true; R(); };
+  $('#vimp').onclick = () => { vw.imp = !vw.imp; R(); }; $('#vgen').onclick = () => $('#genbtn').click();
+  document.querySelectorAll('[data-vd]').forEach(b => b.onclick = () => { const k = +b.dataset.vd; vw.date = k === 0 ? today() : shiftDate(vw.date, k * (vw.mode === 'settimana' ? 7 : 1)); R(); });
+  $('#vdate').onchange = e => { if (e.target.value) { vw.date = e.target.value; R(); } };
+  document.querySelectorAll('[data-vm]').forEach(b => b.onclick = () => { vw.mode = b.dataset.vm; R(); });
+  document.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { vw.f = b.dataset.f; R(); });
+  const all = $('#vall'); if (all) all.onclick = () => { vw.mode = 'tutti'; vw.f = ''; vw.q = ''; R(); };
+  $('#vq').oninput = e => { vw.q = e.target.value; const q = vw.q.trim().toLowerCase(); let n = 0; document.querySelectorAll('#view [data-vq]').forEach(el => { const h = q && !el.dataset.vq.includes(q); el.hidden = h; if (!h && !el.classList.contains('vdr')) n++; }); $('#vcount').textContent = n + ' viaggi' + (q ? ' (filtrati)' : ''); };
+  if (vw.q) $('#vq').oninput({ target: $('#vq') });
+  document.querySelectorAll('[data-sel]').forEach(b => b.onchange = () => { b.checked ? vw.sel.add(b.dataset.sel) : vw.sel.delete(b.dataset.sel); R(); });
+  document.querySelectorAll('[data-op]').forEach(d => d.ontoggle = () => { d.open ? vw.open.add(d.dataset.op) : vw.open.delete(d.dataset.op); });
+  document.querySelectorAll('[data-tg]').forEach(b => b.onclick = () => { const id = b.dataset.tg; vw.open.has(id) ? vw.open.delete(id) : vw.open.add(id); R(); });
+  const dup = t => { const c = { ...t, id: 'V' + String(S.seq++).padStart(4, '0') }; delete c.container; delete c.esec; S.trips.push(c); return c; };
+  document.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
+    const t = S.trips.find(x => x.id === b.dataset.id); if (!t) return; const a = b.dataset.act;
+    if (a === 'edit') vw.edit = vw.edit === t.id ? null : t.id;
+    else if (a === 'dup') { dup(t); invalidatePlan(); flash = 'Viaggio duplicato (senza container collegato).'; }
+    else if (a === 'shift') { t.data = shiftDate(t.data, 1); invalidatePlan(); }
+    else if (a === 'del') { if (!confirm('Eliminare il viaggio ' + t.id + '?')) return; S.trips = S.trips.filter(x => x.id !== t.id); delete S.locks[t.id]; vw.sel.delete(t.id); invalidatePlan(); }
+    else if (a === 'next') { t.esec = nextExec(t); flash = t.id + ': ' + stateOf(t.esec).t + '.'; if (t.esec === 'completato') invalidatePlan(); }
+    else if (a === 'undo') { delete t.esec; invalidatePlan(); }
+    R();
+  });
+  document.querySelectorAll('[data-qe]').forEach(f => f.onsubmit = e => {
+    e.preventDefault(); const t = S.trips.find(x => x.id === f.dataset.qe), r = Object.fromEntries(new FormData(f)), n = { ...t, ...r, valore: r.valore === '' ? null : num(r.valore) };
+    if (!n.note) delete n.note; const er = validateTrip(normalizeTrip(n), env()); if (er.length) { f.querySelector('[data-qerr]').textContent = er.map(x => x[1]).join('; '); return; }
+    Object.assign(t, n); if (n.valore == null) t.valore = autoValue(t); vw.edit = null; invalidatePlan(); flash = 'Viaggio ' + t.id + ' modificato.'; R();
+  });
+  document.querySelectorAll('[data-b]').forEach(b => b.onclick = () => {
+    const ids = [...vw.sel], T = S.trips.filter(t => ids.includes(t.id)), k = b.dataset.b;
+    if (k === 'none') vw.sel.clear(); else if (k === 'del') { if (!confirm('Eliminare ' + T.length + ' viaggi?')) return; S.trips = S.trips.filter(t => !ids.includes(t.id)); ids.forEach(i => delete S.locks[i]); vw.sel.clear(); invalidatePlan(); }
+    else if (k === 'dup') { T.forEach(dup); invalidatePlan(); vw.sel.clear(); flash = T.length + ' viaggi duplicati.'; }
+    else { const d = k === 'date' ? $('#bdate').value : null; if (k === 'date' && !d) return; T.forEach(t => { t.data = d || shiftDate(t.data, +k); }); invalidatePlan(); flash = T.length + ' viaggi spostati.'; }
+    R();
+  });
+  $('#vclr').onclick = () => { if (confirm('Svuotare l’elenco viaggi?')) { S.trips = []; S.locks = {}; vw.sel.clear(); invalidatePlan(); R(); } };
+  if (vw.imp) {
+    const ver = text => { vw.it = text; vw.ir = csvImport(text); render(); };
+    $('#imp-ver').onclick = () => ver($('#imp-t').value);
+    const fi = $('#csvf'); fi.onchange = async () => { const f = fi.files[0]; if (/\.(xlsx?|pdf)$/i.test(f.name)) { flash = 'Formato non supportato (' + f.name.split('.').pop() + '): salva come CSV oppure incolla le celle copiate da Excel.'; return render(); } ver(await f.text()); };
+    const go = $('#csvgo'); if (go) go.onclick = () => { S.trips.push(...vw.ir.ok); S.seq += vw.ir.ok.length; flash = vw.ir.ok.length + ' viaggi importati.'; vw.mode = 'tutti'; vw.imp = false; vw.ir = null; vw.it = ''; invalidatePlan(); R(); };
+  }
+}
+addEventListener('resize', (() => { let w = wide(); return () => { if (wide() !== w) { w = wide(); if (tab === 'viaggi') render(); } }; })());
 function inv() {
   const I = inventory(CONT(), nowMin()), G = (t, a, empty) => `<section class="card"><h2>${t} (${a.length})</h2>${tbl(['Container', 'Compagnia', 'Stato', 'Posizione', 'Disp. prevista', 'Disp. confermata', 'Scadenza', 'Note'], a.map(c => `<tr><td>${esc(c.numero)}</td><td>${esc(c.compagnia)}</td><td>${esc(STATO_LABEL[c.stato])}</td><td>${esc(contLoc(c.posizione))}</td><td>${dt(c.dispPrevista)}</td><td>${c.dispConfermata ? dt(c.dispConfermata) : '<span class="tag warn">non confermata</span>'}</td><td>${dt(c.scadenzaRiconsegna)}</td><td>${presumed(c, nowMin()) ? '<span class="tag warn">ritiro non confermabile</span>' : ''}</td></tr>`), empty)}</section>`;
   return `${flashMsg()}<div class="kpis">${kpi(I.oggi.length, 'disponibili oggi')}${kpi(I.prossimi.length, 'disponibili nei prossimi giorni')}${kpi(I.daRitirare.length, 'ancora da ritirare')}${kpi(I.presso.length, 'presso clienti')}${kpi(I.scarico.length, 'in scarico')}${kpi(I.pronti.length, 'pronti per aggancio')}${kpi(I.recuperare.length, 'da recuperare')}${kpi(I.presunti.length, 'con disponibilità presunta')}</div>
@@ -862,12 +991,12 @@ function replanPanel() {
 }
 function bindReplan() {
   const go = $('#rpgo'); if (!go) return;
-  go.onclick = () => { const e = Object.fromEntries(new FormData($('#rpf'))); form.rp = e; const ev = { tipo: e.tipo, tripId: e.tripId, minuti: +e.minuti, driverId: e.driverId, data: e.data, numero: e.numero, fino: e.fino, booking: e.booking, cutoff: e.cutoff }; try { S.replan = replan(S.trips.map(boundTrip), S.drivers, env(), cfgEff(), ctx24(), { approved: S.locks || {}, evento: ev }); S.replanEv = ev; } catch (x) { flash = x.message; } render(); };
+  go.onclick = () => { const e = Object.fromEntries(new FormData($('#rpf'))); form.rp = e; const ev = { tipo: e.tipo, tripId: e.tripId, minuti: +e.minuti, driverId: e.driverId, data: e.data, numero: e.numero, fino: e.fino, booking: e.booking, cutoff: e.cutoff }; try { S.replan = replan(PT(), S.drivers, env(), cfgEff(), ctx24(), { approved: S.locks || {}, evento: ev }); S.replanEv = ev; } catch (x) { flash = x.message; } render(); };
   const ap = $('#rpap'); if (ap) ap.onclick = () => { if (confirm('Applicare la proposta di ricalcolo? Le assegnazioni approvate coinvolte vengono modificate e la programmazione torna in bozza.')) { applyRes(S.replan.best); S.opt = S.replan; S.replan = null; flash = 'Proposta applicata: la programmazione è in bozza e va riapprovata.'; render(); } };
 }
 
-const VIEWS = { truck, viaggi: () => viaggi() + viaggi30(), inv, risorse, torre, cont, recup, cal, mappa, opt,  dash, comp, term, genera, abbin, turni, econ, norm, reg, clienti, intel, memv, stat, imp: () => autisti() + config(), bk, lts };
-const BIND = { truck: bindTruck, inv: bindDash, viaggi: () => { bindViaggi(); bindViaggi30(); }, risorse: bindRisorse, torre: bindTorre, cont: bindCont, recup: bindRecup, cal: bindCal, mappa() {}, opt: bindOpt,  dash: bindDash, comp: bindComp, term: bindTerm, genera: bindGenera, abbin: bindAbbin, turni: bindTurni, econ: bindEcon, norm: bindNorm, reg: bindReg, clienti() {}, intel: bindIntel, memv() { $('#pf-go').onclick = async () => { const v = $('#pf').value.replace(/[^a-z0-9_-]/gi, '').slice(0, 40); await idbStore('lts-sp-meta').set('profile', v); PROFILE = v; await openMem(); applyMemory(S, MEM); invalidatePlan(); flash = 'Profilo memoria: ' + (v || 'predefinito'); render(); }; const b = $('#leg-del'); if (b) b.onclick = async () => { if (confirm('Eliminare definitivamente la memoria dimostrativa simulata? La memoria reale non viene toccata.')) { await idbStore('lts-sp-memory-demo').del('obs'); legacy = 0; render(); } }; }, stat() {}, imp: bindImp, bk: bindBk, lts: bindLts };
+const VIEWS = { truck, viaggi: viaggi34, inv, risorse, torre, cont, recup, cal, mappa, opt,  dash, comp, term, genera, abbin, turni, econ, norm, reg, clienti, intel, memv, stat, imp: () => autisti() + config(), bk, lts };
+const BIND = { truck: bindTruck, inv: bindDash, viaggi: bindViaggi34, risorse: bindRisorse, torre: bindTorre, cont: bindCont, recup: bindRecup, cal: bindCal, mappa() {}, opt: bindOpt,  dash: bindDash, comp: bindComp, term: bindTerm, genera: bindGenera, abbin: bindAbbin, turni: bindTurni, econ: bindEcon, norm: bindNorm, reg: bindReg, clienti() {}, intel: bindIntel, memv() { $('#pf-go').onclick = async () => { const v = $('#pf').value.replace(/[^a-z0-9_-]/gi, '').slice(0, 40); await idbStore('lts-sp-meta').set('profile', v); PROFILE = v; await openMem(); applyMemory(S, MEM); invalidatePlan(); flash = 'Profilo memoria: ' + (v || 'predefinito'); render(); }; const b = $('#leg-del'); if (b) b.onclick = async () => { if (confirm('Eliminare definitivamente la memoria dimostrativa simulata? La memoria reale non viene toccata.')) { await idbStore('lts-sp-memory-demo').del('obs'); legacy = 0; render(); } }; }, stat() {}, imp: bindImp, bk: bindBk, lts: bindLts };
 function render() {
   tabs(); document.body.dataset.tab = tab;
   const v = $('#view'); v.onchange = null;

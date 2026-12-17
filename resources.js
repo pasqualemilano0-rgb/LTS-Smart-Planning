@@ -18,7 +18,7 @@ export function checkResources(plan, tripOf) {
 const H = ['cliente', 'operazione', 'tipo', 'booking', 'container', 'compagnia', 'formato', 'data', 'ora', 'ritiro', 'destinazione', 'riconsegna', 'priorita', 'valore'];
 export function parseCsv(text) {
   const rows = []; let cur = [], f = '', q = false; const t = String(text).replace(/^\uFEFF/, '');
-  const sep = (t.split('\n')[0].match(/;/g) || []).length > (t.split('\n')[0].match(/,/g) || []).length ? ';' : ',';
+  const l0 = t.split('\n')[0], cnt = c => (l0.match(new RegExp(c === '\t' ? '\t' : '\\' + c, 'g')) || []).length, sep = [';', '\t', ','].reduce((b, c) => (cnt(c) > cnt(b) ? c : b), ',');
   for (let i = 0; i < t.length; i++) { const c = t[i]; if (q) { if (c === '"') { if (t[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; } else if (c === '"') q = true; else if (c === sep) { cur.push(f); f = ''; } else if (c === '\n' || c === '\r') { if (c === '\r' && t[i + 1] === '\n') i++; cur.push(f); f = ''; if (cur.some(x => x.trim())) rows.push(cur); cur = []; } else f += c; }
   if (f || cur.length) { cur.push(f); if (cur.some(x => x.trim())) rows.push(cur); }
   const head = (rows.shift() || []).map(h => h.trim().toLowerCase());

@@ -21,7 +21,7 @@ jobs:
       - uses: actions/configure-pages@v5
         with:
           enablement: true
-      - run: mkdir _site && cp -r index.html styles.css app.js engine.js legal.js memory.js containers.js optimizer.js vessels.js resources.js eta.js truck.js real.js terminals.js carriers.js lts-client.mjs lts-adapter.mjs manifest.json sw.js icons _site/
+      - run: mkdir _site && cp -r index.html styles.css app.js engine.js legal.js memory.js containers.js optimizer.js vessels.js resources.js eta.js truck.js trips.js real.js terminals.js carriers.js lts-client.mjs lts-adapter.mjs manifest.json sw.js icons _site/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
