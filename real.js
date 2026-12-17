@@ -2,7 +2,7 @@ import { cfgRealDefaults } from './engine.js';
 export const STRUCT = ['porto', 'terminal', 'deposito'];
 export const key = s => String(s ?? '').normalize('NFC').trim().replace(/\s+/gu, ' ').toLocaleUpperCase('it-IT');
 export const PORTI = [{ id: 'NA', nome: 'Porto di Napoli', tipo: 'porto', porto: 'NA' }, { id: 'SA', nome: 'Porto di Salerno', tipo: 'porto', porto: 'SA' }];
-export const realState = () => ({ mode: 'lts', cfg: cfgRealDefaults(), locations: structuredClone(PORTI), tt: {}, drivers: [], trips: [], plan: null, approval: null, seq: 1, locks: {}, learn: true, live: null });
+export const realState = () => ({ mode: 'lts', cfg: cfgRealDefaults(), locations: structuredClone(PORTI), tt: {}, drivers: [], trips: [], plan: null, approval: null, seq: 1, locks: {}, learn: true, live: null, adv: true, derived: {}, opt: null });
 /** Applica alla situazione corrente le informazioni inserite a mano e conservate nella memoria (per nome, mai per indice). */
 export function applyMemory(st, MEM) {
   for (const l of MEM.catalog('anagrafica', 'lid')) { const i = st.locations.findIndex(x => key(x.nome) === key(l.nome) || x.id === l.id); if (i >= 0) st.locations[i] = { ...l, id: st.locations[i].id }; else st.locations.push(l); }

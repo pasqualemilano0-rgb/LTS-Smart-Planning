@@ -43,7 +43,8 @@ export function travel(env, a, b) {
 
 export function normalizeTrip(t) {
   const di = dayIndex(t.data), tm = parseTime(t.ora);
-  return { ...t, valore: t.valore === null || t.valore === '' || t.valore === undefined ? null : Number.isFinite(+t.valore) ? +t.valore : null, start: di == null || tm == null ? null : di * 1440 + tm };
+  const via = (t.via || []).map(v => { const di = dayIndex(v.data), tm = parseTime(v.ora); return { ...v, start: di == null || tm == null ? null : di * 1440 + tm }; });
+  return { ...t, via, valore: t.valore === null || t.valore === '' || t.valore === undefined ? null : Number.isFinite(+t.valore) ? +t.valore : null, start: di == null || tm == null ? null : di * 1440 + tm };
 }
 export function validateTrip(t, env) {
   const e = [];
@@ -55,6 +56,7 @@ export function validateTrip(t, env) {
   if (t.priorita && !PRIORITA.includes(t.priorita)) e.push(['DATI', 'priorità non valida']);
   if (t.start == null) e.push(['DATI', 'data o orario non validi']);
   for (const k of ['ritiro', 'destinazione']) if (!env.loc[t[k]]) e.push(['DATI', k + ' non valido']);
+  for (const v of t.via || []) if (!env.loc[v.sito] || v.start == null) e.push(['DATI', 'tappa intermedia non valida']);
   if (t.tipo === 'diretto' && !env.loc[t.riconsegna]) e.push(['DATI', 'riconsegna mancante per operazione diretta']);
   if (t.tipo === 'sgancio' && t.riconsegna && !env.loc[t.riconsegna]) e.push(['DATI', 'riconsegna non valida']);
   e.push(...carrierProblems(env, t));
@@ -67,10 +69,15 @@ export function legs(t, env, cfg) {
   let svc = t.tipo === 'diretto' ? cfg.serviceDiretto : cfg.serviceSgancio, src = 'predefinito';
   if (t.tipo === 'diretto' && env.dwell) { const d = env.dwell(t); if (d && Number.isFinite(d.min)) { svc = d.min; src = d.source; } }
   L.push({ from: t.ritiro, to: t.destinazione, min: a, svc, src });
+  let prev = t.destinazione;
+  for (const v of t.via || []) {
+    const m = travel(env, prev, v.sito); if (m == null) return { err: 'percorrenza non definita ' + prev + '→' + v.sito };
+    L.push({ from: prev, to: v.sito, min: m, svc: v.svc ?? cfg.serviceDiretto, at: v.start, src: 'tappa' }); prev = v.sito;
+  }
   if (t.tipo === 'diretto') {
-    const b = travel(env, t.destinazione, t.riconsegna);
-    if (b == null) return { err: 'percorrenza non definita ' + t.destinazione + '→' + t.riconsegna };
-    L.push({ from: t.destinazione, to: t.riconsegna, min: b, svc: 0 });
+    const b = travel(env, prev, t.riconsegna);
+    if (b == null) return { err: 'percorrenza non definita ' + prev + '→' + t.riconsegna };
+    L.push({ from: prev, to: t.riconsegna, min: b, svc: 0 });
   }
   return { L };
 }
@@ -138,6 +145,7 @@ export function evaluate(driver, trips, env, cfg) {
       serve(portSvc(env, cfg, t.ritiro, time), t.ritiro);
       for (const l of R.L) {
         if (l.min > 0) drive(l.min, 'guida-carico', l.from, l.to);
+        if (l.at != null) { if (time > l.at + cfg.tolerance) return stop(t, 'APPUNTAMENTO', 'appuntamento intermedio non rispettato presso ' + l.to); if (time < l.at) { const brk = l.at - time >= cfg.breakMin; seg.push({ k: brk ? 'pausa' : 'attesa', from: time, to: l.at }); wait += l.at - time; if (brk) sinceBreak = 0; time = l.at; } }
         if (env.loc[l.to]?.orari && !(t.tipo === 'diretto' && l === R.L[R.L.length - 1])) { const cw = closedWhy(env, cfg, l.to, time); if (cw) return stop(t, 'PORTO_CHIUSO', 'destinazione: ' + cw); }
         if (l.svc) serve(l.svc, l.to);
       }

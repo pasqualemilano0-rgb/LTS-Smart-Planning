@@ -1,8 +1,8 @@
 import { RULES } from './legal.js';
 export const SCHEMA = 'lts-sp-memory/1';
-export const META = ['compagnia', 'anagrafica', 'tratta', 'profilo'];
+export const META = ['compagnia', 'anagrafica', 'tratta', 'profilo', 'container'];
 export const ORIGINI = ['reale', 'pubblica', 'stima', 'simulazione'];
-const TIPI = ['permanenza', 'percorrenza', 'ritardo', 'combinazione', 'correzione', 'previsione', 'cliente', 'terminale', 'compagnia', 'anagrafica', 'tratta', 'profilo'];
+const TIPI = ['permanenza', 'percorrenza', 'ritardo', 'combinazione', 'correzione', 'previsione', 'cliente', 'terminale', 'compagnia', 'anagrafica', 'tratta', 'profilo', 'container', 'recupero'];
 const norm = v => String(v ?? '').normalize('NFC').trim().replace(/\s+/gu, ' ').toLocaleUpperCase('it-IT');
 export const fascia = min => (min < 360 ? 'notte' : min < 720 ? 'mattina' : min < 1080 ? 'pomeriggio' : 'sera');
 const tm = s => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(s || '')); return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : null; };
@@ -92,6 +92,10 @@ export class Memory {
   termHook() { return (id, time, base) => this.termExtra(id, time, base); }
   catalog(tipo, key) { const m = new Map(); for (const o of this.obs) if (o.tipo === tipo && !o.annullata) m.set(o[key], o.dati); return [...m.values()]; }
   async setCatalog(tipo, key, dati, origine = 'stima') { return this.add({ tipo, origine, [key]: dati.id, dati }); }
+  async purge(tipo) { const ids = this.obs.filter(o => o.tipo === tipo && !o.annullata).map(o => o.id); for (const o of this.obs) if (ids.includes(o.id)) o.annullata = true; await this.save(); return ids.length; }
+  async registerRecovery({ cliente, giorni, origine = 'reale', container = '' }) { if (!(giorni >= 0)) throw new Error('Giorni non validi.'); return this.add({ tipo: 'recupero', origine, cliente: norm(cliente), giorni: +giorni, container }); }
+  recoveryDays(cliente) { const v = this.live('recupero').filter(o => o.cliente === norm(cliente)).map(o => o.giorni).sort((a, b) => a - b); return v.length >= this.minN ? { n: v.length, giorni: v[Math.floor((v.length - 1) / 2)] } : { n: v.length, giorni: null }; }
+  comboStats(firma) { const v = this.live('combinazione').filter(o => o.firma === firma && o.esito); const ok = v.filter(o => /ok|riuscit|positiv/i.test(o.esito)).length; return { n: v.length, ok, tasso: v.length ? ok / v.length : null }; }
   dwellHook() { return t => this.dwellEstimate(t); }
   travelRatio(a, b) {
     this._c ||= new Map(); const k = 'T' + (a < b ? a + '|' + b : b + '|' + a);

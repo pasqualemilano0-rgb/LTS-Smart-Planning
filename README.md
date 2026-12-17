@@ -1,4 +1,4 @@
-# LTS Smart Planning V2.2
+# LTS Smart Planning V2.4
 
 PWA indipendente (HTML, CSS, JavaScript, manifest, Service Worker) per proporre la programmazione di viaggi container su 25 autisti. **Solo dati reali** (da LTS in sola lettura o inseriti a mano), nessun backend proprio, nessun costo. I dati aziendali restano in memoria; si conservano solo memoria logistica e anagrafiche manuali (IndexedDB).
 
@@ -32,3 +32,6 @@ Timeline interattiva, anagrafica terminal con orari, catalogo compagnie, memoria
 
 ## V2.2 — Real Data Only
 Nessuna modalità DEMO. Dati reali da LTS (sola lettura, admin + Authenticator) o inserimento manuale; conferma bloccata se mancano informazioni. Dettagli: `docs/V2.2-RESOCONTO.md`.
+
+## V2.3–V2.4 — Container Lifecycle & Advanced Optimizer
+Schede container (ISO 6346, stati, storico), recupero sganciati, scadenze, ottimizzatore con confronto di 8 strategie, finestre di disponibilità, Street Turn solo se autorizzato, calendario, mappa, apprendimento dalla memoria. Dettagli e limiti: `docs/V2.3-V2.4-RESOCONTO.md`. Test: `npm test`, `npm run simulate:v24`.
