@@ -35,7 +35,7 @@ export function verify(plan, trips, env) {
       const t = byId[p.id];
       if (!compat(driver, t)) err.push('compatibilità ' + t.id);
       if (p.begin < t.start || p.begin > t.start + cfg.tolerance) err.push('appuntamento ' + t.id);
-      earn += t.valore;
+      earn += t.valore || 0;
       const pw = cfg.portHours[env.loc[t.ritiro].porto];
       if (pw) { const tod = p.begin % 1440; if (tod < pw[0] || tod > pw[1]) err.push('porto chiuso ' + t.id); }
     }

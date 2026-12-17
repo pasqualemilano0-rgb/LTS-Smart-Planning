@@ -1,0 +1,47 @@
+/** Client LTS in sola lettura. Token solo in memoria; nessuna scrittura su storage; endpoint e azioni in allowlist. */
+const ALLOWED = { reportEndpoint: ['overview', 'insights'], tariffsEndpoint: ['list'], adminRecordsEndpoint: ['list', 'read'], loginEndpoint: ['login', 'mfa-verify', 'session', 'logout'] };
+const HOST = /^[a-z0-9]{10,40}\.supabase\.co$/;
+
+export function checkConfig(cfg) {
+  const out = {};
+  for (const k of Object.keys(ALLOWED)) {
+    let u; try { u = new URL(cfg?.[k]); } catch { throw new Error('Endpoint non valido: ' + k); }
+    if (u.protocol !== 'https:' || !HOST.test(u.hostname) || u.port || u.username || u.search || u.hash || !/^\/functions\/v1\/lts-[a-z-]+$/.test(u.pathname)) throw new Error('Endpoint non consentito: ' + k);
+    out[k] = u.href;
+  }
+  return out;
+}
+
+export function createClient(config, fetchImpl = globalThis.fetch) {
+  const ep = checkConfig(config);
+  let token = null, user = null;
+  const call = async (which, body) => {
+    if (!ALLOWED[which]?.includes(body?.action)) throw new Error('Operazione non consentita (sola lettura): ' + body?.action);
+    const r = await fetchImpl(ep[which], { method: 'POST', credentials: 'omit', redirect: 'error', mode: 'cors', cache: 'no-store', headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { const e = new Error(r.status === 428 ? 'Verifica a due fattori richiesta.' : r.status === 401 || r.status === 403 ? 'Accesso non autorizzato.' : 'Servizio LTS non disponibile (' + r.status + ').'); e.status = r.status; throw e; }
+    return j;
+  };
+  return {
+    get authenticated() { return !!token && user?.role === 'admin' && user.mfa === true; },
+    async login(phone, password) {
+      const d = await call('loginEndpoint', { action: 'login', phone, password });
+      if (typeof d.access_token !== 'string' || d.role !== 'admin') { token = null; throw new Error('Serve un account amministratore.'); }
+      token = d.access_token; user = { id: d.user_id, role: d.role, mfa: d.mfa_verified === true };
+      return { mfa: user.mfa };
+    },
+    async verifyTotp(code) {
+      if (!token) throw new Error('Accedi prima.');
+      if (!/^\d{6}$/.test(code)) throw new Error('Codice a sei cifre richiesto.');
+      const d = await call('loginEndpoint', { action: 'mfa-verify', code });
+      if (d.role !== 'admin' || d.mfa_verified !== true || d.user_id !== user.id || typeof d.access_token !== 'string') throw new Error('Verifica a due fattori non confermata.');
+      token = d.access_token; user.mfa = true; return true;
+    },
+    async logout() { const t = token; token = null; user = null; if (t) try { await fetchImpl(ep.loginEndpoint, { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + t }, body: JSON.stringify({ action: 'logout' }) }); } catch {} },
+    need() { if (!this.authenticated) throw new Error('Accesso amministratore con Authenticator richiesto.'); },
+    async tariffs() { this.need(); return call('tariffsEndpoint', { action: 'list' }); },
+    async drivers() { this.need(); return call('adminRecordsEndpoint', { action: 'list' }); },
+    async archive(driverId) { this.need(); return call('adminRecordsEndpoint', { action: 'read', driverId }); },
+    async report(month, driverId = null, offset = 0, limit = 40) { this.need(); return call('reportEndpoint', { action: 'overview', month, offset, limit, ...(driverId ? { driverId } : {}) }); },
+  };
+}

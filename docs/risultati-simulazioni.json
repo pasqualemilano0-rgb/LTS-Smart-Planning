@@ -2,24 +2,24 @@
  "riepilogo": {
   "scenari": 240,
   "viaggiTotali": 32680,
-  "assegnati": 25387,
-  "nonAssegnati": 7293,
+  "assegnati": 25398,
+  "nonAssegnati": 7282,
   "percAssegnati": 77.7,
   "motiviNonAssegnati": {
    "PERCORRENZA": 280,
    "NESSUN_MEZZO_COMPATIBILE": 292,
-   "CAPACITA": 5433,
+   "CAPACITA": 5422,
    "PORTO_CHIUSO": 30,
    "IMPOSSIBILE_DA_SOLO": 1228,
    "DATI": 30
   },
   "iniezioniVerificate": 656,
   "iniezioniSegnalateCorrettamente": 656,
-  "scenariConMediaGiornalieraAlTarget": 155,
-  "abbinamentiTotali": 8082,
-  "navetteConteggiate": 907,
+  "scenariConMediaGiornalieraAlTarget": 154,
+  "abbinamentiTotali": 7901,
+  "navetteConteggiate": 993,
   "violazioni": 0,
-  "durataSec": 7.6
+  "durataSec": 7.5
  },
  "scenari": [
   {
@@ -30,13 +30,13 @@
    "mode": 1,
    "assigned": 165,
    "unassigned": 12,
-   "avgDay": 48.55,
+   "avgDay": 48.42,
    "targetDay": 35,
    "atTarget": 25,
-   "stdEarn": 25.91,
-   "stdH": 1.3,
-   "pairs": 32,
-   "nav": 3,
+   "stdEarn": 26.23,
+   "stdH": 1.62,
+   "pairs": 35,
+   "nav": 1,
    "codes": [
     [
      "PERCORRENZA",
@@ -52,13 +52,13 @@
    "mode": 2,
    "assigned": 208,
    "unassigned": 15,
-   "avgDay": 49.42,
+   "avgDay": 49.36,
    "targetDay": 25,
    "atTarget": 25,
-   "stdEarn": 19.41,
-   "stdH": 0.95,
-   "pairs": 53,
-   "nav": 10,
+   "stdEarn": 21.9,
+   "stdH": 1.27,
+   "pairs": 47,
+   "nav": 9,
    "codes": [
     [
      "NESSUN_MEZZO_COMPATIBILE",
@@ -72,15 +72,15 @@
    "days": 2,
    "scale": 1.5,
    "mode": 3,
-   "assigned": 207,
-   "unassigned": 36,
-   "avgDay": 186.47,
+   "assigned": 208,
+   "unassigned": 35,
+   "avgDay": 189.42,
    "targetDay": 50,
    "atTarget": 25,
-   "stdEarn": 43.06,
-   "stdH": 1.21,
-   "pairs": 157,
-   "nav": 14,
+   "stdEarn": 52.8,
+   "stdH": 1.48,
+   "pairs": 158,
+   "nav": 13,
    "codes": [
     [
      "NESSUN_MEZZO_COMPATIBILE",
@@ -88,7 +88,7 @@
     ],
     [
      "CAPACITA",
-     35
+     34
     ]
    ]
   },
@@ -122,13 +122,13 @@
    "mode": 5,
    "assigned": 87,
    "unassigned": 1,
-   "avgDay": 21.34,
+   "avgDay": 21.4,
    "targetDay": 25,
    "atTarget": 1,
-   "stdEarn": 14.88,
-   "stdH": 1.19,
-   "pairs": 1,
-   "nav": 3,
+   "stdEarn": 14.06,
+   "stdH": 1.15,
+   "pairs": 0,
+   "nav": 4,
    "codes": [
     [
      "IMPOSSIBILE_DA_SOLO",
@@ -147,9 +147,9 @@
    "avgDay": 26.92,
    "targetDay": 50,
    "atTarget": 0,
-   "stdEarn": 24.9,
-   "stdH": 2,
-   "pairs": 1,
+   "stdEarn": 17,
+   "stdH": 2.47,
+   "pairs": 0,
    "nav": 0,
    "codes": [
     [
@@ -168,13 +168,13 @@
    "days": 3,
    "scale": 3,
    "mode": 7,
-   "assigned": 111,
-   "unassigned": 90,
-   "avgDay": 65.38,
+   "assigned": 112,
+   "unassigned": 89,
+   "avgDay": 66.8,
    "targetDay": 25,
    "atTarget": 25,
-   "stdEarn": 22.92,
-   "stdH": 3.6,
+   "stdEarn": 32.31,
+   "stdH": 3.93,
    "pairs": 37,
    "nav": 0,
    "codes": [
@@ -184,7 +184,7 @@
     ],
     [
      "CAPACITA",
-     65
+     64
     ]
    ]
   },
@@ -194,19 +194,19 @@
    "days": 3,
    "scale": 1,
    "mode": 0,
-   "assigned": 131,
-   "unassigned": 28,
-   "avgDay": 74.47,
+   "assigned": 135,
+   "unassigned": 24,
+   "avgDay": 77.03,
    "targetDay": 35,
    "atTarget": 25,
-   "stdEarn": 35.51,
-   "stdH": 1,
-   "pairs": 56,
+   "stdEarn": 35.65,
+   "stdH": 1.17,
+   "pairs": 60,
    "nav": 18,
    "codes": [
     [
      "CAPACITA",
-     28
+     24
     ]
    ]
   },
@@ -218,13 +218,13 @@
    "mode": 1,
    "assigned": 181,
    "unassigned": 11,
-   "avgDay": 43.91,
+   "avgDay": 43.97,
    "targetDay": 25,
    "atTarget": 25,
-   "stdEarn": 31.85,
-   "stdH": 2.79,
-   "pairs": 26,
-   "nav": 12,
+   "stdEarn": 26.19,
+   "stdH": 2.88,
+   "pairs": 25,
+   "nav": 13,
    "codes": [
     [
      "PERCORRENZA",
@@ -244,13 +244,13 @@
    "mode": 2,
    "assigned": 120,
    "unassigned": 8,
-   "avgDay": 51.63,
+   "avgDay": 52.13,
    "targetDay": 25,
    "atTarget": 25,
-   "stdEarn": 18.8,
-   "stdH": 1.91,
-   "pairs": 28,
-   "nav": 7,
+   "stdEarn": 23.45,
+   "stdH": 3.07,
+   "pairs": 27,
+   "nav": 12,
    "codes": [
     [
      "NESSUN_MEZZO_COMPATIBILE",
@@ -322,13 +322,13 @@
    "mode": 5,
    "assigned": 181,
    "unassigned": 2,
-   "avgDay": 52.87,
+   "avgDay": 52.81,
    "targetDay": 35,
    "atTarget": 25,
-   "stdEarn": 26.75,
-   "stdH": 1.22,
-   "pairs": 49,
-   "nav": 6,
+   "stdEarn": 24,
+   "stdH": 1.75,
+   "pairs": 43,
+   "nav": 5,
    "codes": [
     [
      "IMPOSSIBILE_DA_SOLO",
@@ -344,13 +344,13 @@
    "mode": 6,
    "assigned": 56,
    "unassigned": 1,
-   "avgDay": 47.08,
+   "avgDay": 47.28,
    "targetDay": 35,
-   "atTarget": 25,
-   "stdEarn": 10.34,
-   "stdH": 1.12,
+   "atTarget": 24,
+   "stdEarn": 13.51,
+   "stdH": 1.25,
    "pairs": 9,
-   "nav": 5,
+   "nav": 6,
    "codes": [
     [
      "DATI",
@@ -366,13 +366,13 @@
    "mode": 7,
    "assigned": 250,
    "unassigned": 26,
-   "avgDay": 88.5,
+   "avgDay": 89.22,
    "targetDay": 25,
    "atTarget": 25,
-   "stdEarn": 22.6,
-   "stdH": 1.16,
-   "pairs": 127,
-   "nav": 33,
+   "stdEarn": 28.39,
+   "stdH": 2.47,
+   "pairs": 125,
+   "nav": 42,
    "codes": [
     [
      "CAPACITA",
@@ -510,13 +510,13 @@
    "mode": 5,
    "assigned": 61,
    "unassigned": 20,
-   "avgDay": 54.54,
+   "avgDay": 54.14,
    "targetDay": 35,
-   "atTarget": 24,
-   "stdEarn": 21.6,
-   "stdH": 1.37,
+   "atTarget": 25,
+   "stdEarn": 20.89,
+   "stdH": 1.24,
    "pairs": 11,
-   "nav": 7,
+   "nav": 5,
    "codes": [
     [
      "IMPOSSIBILE_DA_SOLO",
@@ -536,13 +536,13 @@
    "mode": 6,
    "assigned": 120,
    "unassigned": 116,
-   "avgDay": 97.38,
+   "avgDay": 97.18,
    "targetDay": 25,
    "atTarget": 25,
-   "stdEarn": 33.18,
-   "stdH": 1.6,
+   "stdEarn": 34.09,
+   "stdH": 1.71,
    "pairs": 70,
-   "nav": 7,
+   "nav": 6,
    "codes": [
     [
      "IMPOSSIBILE_DA_SOLO",
@@ -564,19 +564,19 @@
    "days": 6,
    "scale": 0.5,
    "mode": 7,
-   "assigned": 137,
-   "unassigned": 12,
-   "avgDay": 40.91,
+   "assigned": 138,
+   "unassigned": 11,
+   "avgDay": 41.23,
    "targetDay": 35,
    "atTarget": 24,
-   "stdEarn": 16.33,
-   "stdH": 1.26,
-   "pairs": 22,
-   "nav": 18,
+   "stdEarn": 20.96,
+   "stdH": 1.13,
+   "pairs": 21,
+   "nav": 19,
    "codes": [
     [
      "CAPACITA",
-     12
+     11
     ]
    ]
   },
@@ -588,13 +588,13 @@
    "mode": 0,
    "assigned": 108,
    "unassigned": 54,
-   "avgDay": 58.26,
+   "avgDay": 58.27,
    "targetDay": 50,
-   "atTarget": 19,
-   "stdEarn": 29.31,
-   "stdH": 3.13,
+   "atTarget": 15,
+   "stdEarn": 39.54,
+   "stdH": 3.04,
    "pairs": 33,
-   "nav": 1,
+   "nav": 0,
    "codes": [
     [
      "IMPOSSIBILE_DA_SOLO",
@@ -614,13 +614,13 @@
    "mode": 1,
    "assigned": 127,
    "unassigned": 14,
-   "avgDay": 43.83,
+   "avgDay": 43.99,
    "targetDay": 35,
-   "atTarget": 25,
-   "stdEarn": 18.15,
-   "stdH": 1.5,
-   "pairs": 24,
-   "nav": 13,
+   "atTarget": 24,
+   "stdEarn": 25.35,
+   "stdH": 1.61,
+   "pairs": 23,
+   "nav": 15,
    "codes": [
     [
      "PERCORRENZA",
@@ -638,15 +638,15 @@
    "days": 6,
    "scale": 2,
    "mode": 2,
-   "assigned": 157,
-   "unassigned": 22,
-   "avgDay": 44.59,
+   "assigned": 158,
+   "unassigned": 21,
+   "avgDay": 45.05,
    "targetDay": 50,
-   "atTarget": 4,
-   "stdEarn": 29.41,
-   "stdH": 2.02,
-   "pairs": 27,
-   "nav": 2,
+   "atTarget": 6,
+   "stdEarn": 39.66,
+   "stdH": 1.47,
+   "pairs": 22,
+   "nav": 4,
    "codes": [
     [
      "NESSUN_MEZZO_COMPATIBILE",
@@ -655,10 +655,6 @@
     [
      "IMPOSSIBILE_DA_SOLO",
      10
-    ],
-    [
-     "CAPACITA",
-     1
     ]
    ]
   },
@@ -716,15 +712,15 @@
    "days": 2,
    "scale": 1.5,
    "mode": 5,
-   "assigned": 155,
-   "unassigned": 55,
-   "avgDay": 140.97,
+   "assigned": 152,
+   "unassigned": 58,
+   "avgDay": 138,
    "targetDay": 50,
    "atTarget": 25,
-   "stdEarn": 51.06,
-   "stdH": 1.45,
-   "pairs": 105,
-   "nav": 13,
+   "stdEarn": 48.05,
+   "stdH": 1.71,
+   "pairs": 102,
+   "nav": 15,
    "codes": [
     [
      "IMPOSSIBILE_DA_SOLO",
@@ -732,7 +728,7 @@
     ],
     [
      "CAPACITA",
-     51
+     54
     ]
    ]
   },
@@ -742,14 +738,14 @@
    "days": 2,
    "scale": 1.5,
    "mode": 6,
-   "assigned": 113,
-   "unassigned": 30,
-   "avgDay": 100.67,
+   "assigned": 115,
+   "unassigned": 28,
+   "avgDay": 103.15,
    "targetDay": 25,
    "atTarget": 25,
-   "stdEarn": 33.88,
-   "stdH": 1.57,
-   "pairs": 63,
+   "stdEarn": 27.32,
+   "stdH": 2.33,
+   "pairs": 65,
    "nav": 0,
    "codes": [
     [
@@ -758,7 +754,7 @@
     ],
     [
      "CAPACITA",
-     29
+     27
     ]
    ]
   },
@@ -773,8 +769,8 @@
    "avgDay": 34.72,
    "targetDay": 50,
    "atTarget": 0,
-   "stdEarn": 14.33,
-   "stdH": 1.3,
+   "stdEarn": 16.74,
+   "stdH": 1.17,
    "pairs": 15,
    "nav": 1,
    "codes": [
@@ -792,13 +788,13 @@
    "mode": 0,
    "assigned": 170,
    "unassigned": 8,
-   "avgDay": 43.39,
+   "avgDay": 43.33,
    "targetDay": 25,
    "atTarget": 25,
-   "stdEarn": 27.26,
-   "stdH": 2.45,
+   "stdEarn": 40.85,
+   "stdH": 1.57,
    "pairs": 13,
-   "nav": 9,
+   "nav": 5,
    "codes": [
     [
      "CAPACITA",
@@ -814,12 +810,12 @@
    "mode": 1,
    "assigned": 182,
    "unassigned": 28,
-   "avgDay": 61.04,
+   "avgDay": 61.18,
    "targetDay": 35,
    "atTarget": 25,
-   "stdEarn": 20.37,
-   "stdH": 1.06,
-   "pairs": 61,
+   "stdEarn": 30.25,
+   "stdH": 1.13,
+   "pairs": 60,
    "nav": 3,
    "codes": [
     [
@@ -840,13 +836,13 @@
    "mode": 2,
    "assigned": 223,
    "unassigned": 12,
-   "avgDay": 65.64,
+   "avgDay": 65.84,
    "targetDay": 35,
    "atTarget": 25,
-   "stdEarn": 20.32,
-   "stdH": 1.15,
-   "pairs": 80,
-   "nav": 5,
+   "stdEarn": 19.75,
+   "stdH": 1.27,
+   "pairs": 76,
+   "nav": 8,
    "codes": [
     [
      "NESSUN_MEZZO_COMPATIBILE",
@@ -860,14 +856,14 @@
    "days": 2,
    "scale": 3,
    "mode": 3,
-   "assigned": 95,
-   "unassigned": 30,
-   "avgDay": 84.31,
+   "assigned": 96,
+   "unassigned": 29,
+   "avgDay": 84.89,
    "targetDay": 50,
    "atTarget": 25,
-   "stdEarn": 38.77,
-   "stdH": 2,
-   "pairs": 45,
+   "stdEarn": 33.15,
+   "stdH": 2.12,
+   "pairs": 46,
    "nav": 1,
    "codes": [
     [
@@ -880,7 +876,7 @@
     ],
     [
      "CAPACITA",
-     16
+     15
     ]
    ]
   },
@@ -892,13 +888,13 @@
    "mode": 4,
    "assigned": 109,
    "unassigned": 2,
-   "avgDay": 61.54,
+   "avgDay": 61.68,
    "targetDay": 35,
    "atTarget": 25,
-   "stdEarn": 24.82,
-   "stdH": 1.19,
+   "stdEarn": 21.69,
+   "stdH": 1.28,
    "pairs": 35,
-   "nav": 3,
+   "nav": 4,
    "codes": [
     [
      "PORTO_CHIUSO",
@@ -918,13 +914,13 @@
    "mode": 5,
    "assigned": 75,
    "unassigned": 1,
-   "avgDay": 43.52,
+   "avgDay": 44.19,
    "targetDay": 50,
-   "atTarget": 2,
-   "stdEarn": 11.9,
-   "stdH": 1.77,
-   "pairs": 15,
-   "nav": 1,
+   "atTarget": 5,
+   "stdEarn": 18.66,
+   "stdH": 1.16,
+   "pairs": 13,
+   "nav": 6,
    "codes": [
     [
      "IMPOSSIBILE_DA_SOLO",
@@ -938,15 +934,15 @@
    "days": 2,
    "scale": 1.5,
    "mode": 6,
-   "assigned": 92,
-   "unassigned": 4,
-   "avgDay": 73.96,
+   "assigned": 90,
+   "unassigned": 6,
+   "avgDay": 73.69,
    "targetDay": 35,
    "atTarget": 25,
-   "stdEarn": 25.29,
-   "stdH": 2.65,
-   "pairs": 42,
-   "nav": 4,
+   "stdEarn": 22.92,
+   "stdH": 1.58,
+   "pairs": 40,
+   "nav": 7,
    "codes": [
     [
      "IMPOSSIBILE_DA_SOLO",
@@ -958,7 +954,7 @@
     ],
     [
      "CAPACITA",
-     1
+     3
     ]
    ]
   },
@@ -968,19 +964,19 @@
    "days": 1,
    "scale": 0.5,
    "mode": 7,
-   "assigned": 122,
-   "unassigned": 50,
-   "avgDay": 216.41,
+   "assigned": 121,
+   "unassigned": 51,
+   "avgDay": 214.45,
    "targetDay": 35,
    "atTarget": 25,
-   "stdEarn": 35.33,
-   "stdH": 0.61,
-   "pairs": 97,
-   "nav": 3,
+   "stdEarn": 33.7,
+   "stdH": 0.71,
+   "pairs": 96,
+   "nav": 2,
    "codes": [
     [
      "CAPACITA",
-     50
+     51
     ]
    ]
   },
@@ -990,14 +986,14 @@
    "days": 2,
    "scale": 2,
    "mode": 0,
-   "assigned": 118,
-   "unassigned": 109,
-   "avgDay": 104.78,
+   "assigned": 116,
+   "unassigned": 111,
+   "avgDay": 102.26,
    "targetDay": 35,
    "atTarget": 25,
-   "stdEarn": 42.59,
-   "stdH": 1.43,
-   "pairs": 68,
+   "stdEarn": 39.03,
+   "stdH": 1.89,
+   "pairs": 66,
    "nav": 1,
    "codes": [
     [
@@ -1006,7 +1002,7 @@
     ],
     [
      "CAPACITA",
-     101
+     103
     ]
    ]
   },
@@ -1044,13 +1040,13 @@
    "mode": 2,
    "assigned": 217,
    "unassigned": 8,
-   "avgDay": 179.78,
+   "avgDay": 180.58,
    "targetDay": 25,
    "atTarget": 25,
-   "stdEarn": 10.19,
-   "stdH": 1.19,
+   "stdEarn": 7.32,
+   "stdH": 1.47,
    "pairs": 167,
-   "nav": 10,
+   "nav": 14,
    "codes": [
     [
      "NESSUN_MEZZO_COMPATIBILE",
@@ -1066,11 +1062,11 @@
    "mode": 3,
    "assigned": 197,
    "unassigned": 8,
-   "avgDay": 82.79,
+   "avgDay": 82.96,
    "targetDay": 35,
    "atTarget": 25,
-   "stdEarn": 24.4,
-   "stdH": 1.77,
+   "stdEarn": 34.86,
+   "stdH": 2.37,
    "pairs": 97,
    "nav": 5,
    "codes": [
@@ -1146,10 +1142,10 @@
    "unassigned": 1,
    "avgDay": 28.37,
    "targetDay": 35,
-   "atTarget": 2,
-   "stdEarn": 24.44,
-   "stdH": 1.25,
-   "pairs": 3,
+   "atTarget": 1,
+   "stdEarn": 16.37,
+   "stdH": 1.58,
+   "pairs": 1,
    "nav": 0,
    "codes": [
     [
@@ -1168,9 +1164,9 @@
    "unassigned": 15,
    "avgDay": 21.96,
    "targetDay": 25,
-   "atTarget": 7,
-   "stdEarn": 20.03,
-   "stdH": 1.96,
+   "atTarget": 6,
+   "stdEarn": 20.1,
+   "stdH": 1.84,
    "pairs": 4,
    "nav": 0,
    "codes": [
@@ -1186,14 +1182,14 @@
    "days": 5,
    "scale": 2,
    "mode": 0,
-   "assigned": 204,
-   "unassigned": 33,
-   "avgDay": 72.07,
+   "assigned": 206,
+   "unassigned": 31,
+   "avgDay": 72.74,
    "targetDay": 35,
    "atTarget": 25,
-   "stdEarn": 26.53,
-   "stdH": 1.63,
-   "pairs": 79,
+   "stdEarn": 43.35,
+   "stdH": 2.06,
+   "pairs": 81,
    "nav": 1,
    "codes": [
     [
@@ -1202,7 +1198,7 @@
     ],
     [
      "CAPACITA",
-     17
+     15
     ]
    ]
   },
@@ -1238,14 +1234,14 @@
    "days": 2,
    "scale": 2,
    "mode": 2,
-   "assigned": 118,
-   "unassigned": 10,
-   "avgDay": 100.86,
+   "assigned": 120,
+   "unassigned": 8,
+   "avgDay": 103.06,
    "targetDay": 25,
    "atTarget": 25,
-   "stdEarn": 22.44,
-   "stdH": 2.26,
-   "pairs": 68,
+   "stdEarn": 23.37,
+   "stdH": 2.78,
+   "pairs": 70,
    "nav": 6,
    "codes": [
     [
@@ -1255,10 +1251,6 @@
     [
      "IMPOSSIBILE_DA_SOLO",
      1
-    ],
-    [
-     "CAPACITA",
-     2
     ]
    ]
   },
@@ -1268,14 +1260,14 @@
    "days": 1,
    "scale": 3,
    "mode": 3,
-   "assigned": 43,
-   "unassigned": 152,
-   "avgDay": 79.12,
+   "assigned": 42,
+   "unassigned": 153,
+   "avgDay": 76.64,
    "targetDay": 50,
    "atTarget": 18,
-   "stdEarn": 40.98,
-   "stdH": 1.67,
-   "pairs": 18,
+   "stdEarn": 37.01,
+   "stdH": 1.59,
+   "pairs": 17,
    "nav": 0,
    "codes": [
     [
@@ -1288,7 +1280,7 @@
     ],
     [
      "CAPACITA",
-     101
+     102
     ]
    ]
   },
@@ -1303,9 +1295,9 @@
    "avgDay": 41.8,
    "targetDay": 50,
    "atTarget": 0,
-   "stdEarn": 30.43,
-   "stdH": 2.35,
-   "pairs": 21,
+   "stdEarn": 32.38,
+   "stdH": 2.07,
+   "pairs": 22,
    "nav": 0,
    "codes": [
     [
@@ -1326,13 +1318,13 @@
    "mode": 5,
    "assigned": 96,
    "unassigned": 3,
-   "avgDay": 57.67,
+   "avgDay": 58.87,
    "targetDay": 25,
    "atTarget": 25,
-   "stdEarn": 19.45,
-   "stdH": 1.77,
-   "pairs": 30,
-   "nav": 5,
+   "stdEarn": 22.48,
+   "stdH": 2.26,
+   "pairs": 24,
+   "nav": 14,
    "codes": [
     [
      "IMPOSSIBILE_DA_SOLO",
@@ -1452,13 +1444,13 @@
    "mode": 3,
    "assigned": 112,
    "unassigned": 1,
-   "avgDay": 60.48,
+   "avgDay": 60.61,
    "targetDay": 25,
    "atTarget": 25,
-   "stdEarn": 10.24,
-   "stdH": 1.69,
-   "pairs": 38,
-   "nav": 4,
+   "stdEarn": 12.81,
+   "stdH": 1.43,
+   "pairs": 39,
+   "nav": 5,
    "codes": [
     [
      "NESSUN_MEZZO_COMPATIBILE",
@@ -1474,13 +1466,13 @@
    "mode": 4,
    "assigned": 97,
    "unassigned": 16,
-   "avgDay": 157.4,
+   "avgDay": 157.02,
    "targetDay": 35,
    "atTarget": 25,
-   "stdEarn": 39.48,
-   "stdH": 1.09,
+   "stdEarn": 34.2,
+   "stdH": 0.94,
    "pairs": 72,
-   "nav": 2,
+   "nav": 3,
    "codes": [
     [
      "PORTO_CHIUSO",
@@ -1522,13 +1514,13 @@
    "mode": 6,
    "assigned": 126,
    "unassigned": 67,
-   "avgDay": 50.94,
+   "avgDay": 50.5,
    "targetDay": 25,
    "atTarget": 25,
-   "stdEarn": 32.19,
-   "stdH": 1.58,
+   "stdEarn": 33.71,
+   "stdH": 1.7,
    "pairs": 26,
-   "nav": 10,
+   "nav": 9,
    "codes": [
     [
      "DATI",
@@ -1551,9 +1543,9 @@
    "avgDay": 25.87,
    "targetDay": 35,
    "atTarget": 1,
-   "stdEarn": 25.35,
-   "stdH": 1.77,
-   "pairs": 2,
+   "stdEarn": 23.81,
+   "stdH": 2.15,
+   "pairs": 4,
    "nav": 2,
    "codes": [
     [
@@ -1572,15 +1564,15 @@
    "days": 7,
    "scale": 3,
    "mode": 0,
-   "assigned": 156,
-   "unassigned": 39,
-   "avgDay": 38.61,
+   "assigned": 155,
+   "unassigned": 40,
+   "avgDay": 38.22,
    "targetDay": 25,
    "atTarget": 25,
-   "stdEarn": 22.01,
-   "stdH": 1.78,
-   "pairs": 18,
-   "nav": 6,
+   "stdEarn": 25.17,
+   "stdH": 2.04,
+   "pairs": 16,
+   "nav": 4,
    "codes": [
     [
      "IMPOSSIBILE_DA_SOLO",
@@ -1588,7 +1580,7 @@
     ],
     [
      "CAPACITA",
-     1
+     2
     ]
    ]
   },
@@ -1629,7 +1621,7 @@
    "avgDay": 7.61,
    "targetDay": 50,
    "atTarget": 0,
-   "stdEarn": 15.79,
+   "stdEarn": 13.8,
    "stdH": 1.58,
    "pairs": 1,
    "nav": 0,
@@ -1646,15 +1638,15 @@
    "days": 3,
    "scale": 1,
    "mode": 3,
-   "assigned": 115,
-   "unassigned": 35,
-   "avgDay": 62.73,
+   "assigned": 116,
+   "unassigned": 34,
+   "avgDay": 63.66,
    "targetDay": 50,
    "atTarget": 23,
-   "stdEarn": 27.11,
-   "stdH": 1,
-   "pairs": 40,
-   "nav": 4,
+   "stdEarn": 26.68,
+   "stdH": 1.15,
+   "pairs": 41,
+   "nav": 5,
    "codes": [
     [
      "NESSUN_MEZZO_COMPATIBILE",
@@ -1662,7 +1654,7 @@
     ],
     [
      "CAPACITA",
-     34
+     33
     ]
    ]
   },
@@ -1674,13 +1666,13 @@
    "mode": 4,
    "assigned": 216,
    "unassigned": 2,
-   "avgDay": 61.73,
+   "avgDay": 61.8,
    "targetDay": 25,
    "atTarget": 25,
-   "stdEarn": 25.4,
-   "stdH": 1.86,
-   "pairs": 76,
-   "nav": 7,
+   "stdEarn": 21.86,
+   "stdH": 1.67,
+   "pairs": 71,
+   "nav": 8,
    "codes": [
     [
      "IMPOSSIBILE_DA_SOLO",
@@ -1700,13 +1692,13 @@
    "mode": 5,
    "assigned": 245,
    "unassigned": 4,
-   "avgDay": 59.89,
+   "avgDay": 59.78,
    "targetDay": 25,
    "atTarget": 25,
-   "stdEarn": 25.88,
-   "stdH": 1.3,
+   "stdEarn": 31.68,
+   "stdH": 2.01,
    "pairs": 75,
-   "nav": 7,
+   "nav": 5,
    "codes": [
     [
      "IMPOSSIBILE_DA_SOLO",
@@ -1724,10 +1716,10 @@
    "unassigned": 1,
    "avgDay": 42.48,
    "targetDay": 35,
-   "atTarget": 23,
-   "stdEarn": 22.34,
-   "stdH": 1.41,
-   "pairs": 13,
+   "atTarget": 25,
+   "stdEarn": 18.16,
+   "stdH": 1.04,
+   "pairs": 8,
    "nav": 5,
    "codes": [
     [
@@ -1744,13 +1736,13 @@
    "mode": 7,
    "assigned": 162,
    "unassigned": 24,
-   "avgDay": 42.27,
+   "avgDay": 42.21,
    "targetDay": 25,
    "atTarget": 25,
-   "stdEarn": 23.89,
-   "stdH": 1.35,
-   "pairs": 24,
-   "nav": 6,
+   "stdEarn": 20.43,
+   "stdH": 1.6,
+   "pairs": 21,
+   "nav": 5,
    "codes": [
     [
      "CAPACITA",
@@ -1766,13 +1758,13 @@
    "mode": 0,
    "assigned": 92,
    "unassigned": 7,
-   "avgDay": 26.5,
+   "avgDay": 26.37,
    "targetDay": 35,
-   "atTarget": 0,
-   "stdEarn": 19.71,
-   "stdH": 2.08,
-   "pairs": 3,
-   "nav": 6,
+   "atTarget": 1,
+   "stdEarn": 31.31,
+   "stdH": 1.6,
+   "pairs": 2,
+   "nav": 4,
    "codes": [
     [
      "IMPOSSIBILE_DA_SOLO",
@@ -1788,13 +1780,13 @@
    "mode": 1,
    "assigned": 81,
    "unassigned": 6,
-   "avgDay": 66.53,
+   "avgDay": 66.93,
    "targetDay": 35,
    "atTarget": 25,
-   "stdEarn": 17.07,
-   "stdH": 1.45,
-   "pairs": 33,
-   "nav": 1,
+   "stdEarn": 18.15,
+   "stdH": 2.04,
+   "pairs": 31,
+   "nav": 3,
    "codes": [
     [
      "PERCORRENZA",
@@ -1866,13 +1858,13 @@
    "mode": 4,
    "assigned": 133,
    "unassigned": 2,
-   "avgDay": 42.29,
+   "avgDay": 42.53,
    "targetDay": 50,
-   "atTarget": 0,
-   "stdEarn": 18.99,
-   "stdH": 1.52,
-   "pairs": 28,
-   "nav": 1,
+   "atTarget": 3,
+   "stdEarn": 27.29,
+   "stdH": 1.49,
+   "pairs": 19,
+   "nav": 4,
    "codes": [
     [
      "PORTO_CHIUSO",
@@ -1890,15 +1882,15 @@
    "days": 5,
    "scale": 3,
    "mode": 5,
-   "assigned": 172,
-   "unassigned": 70,
-   "avgDay": 59.26,
+   "assigned": 174,
+   "unassigned": 68,
+   "avgDay": 59.98,
    "targetDay": 50,
    "atTarget": 22,
-   "stdEarn": 42.53,
-   "stdH": 2.24,
-   "pairs": 50,
-   "nav": 2,
+   "stdEarn": 53.23,
+   "stdH": 2.42,
+   "pairs": 51,
+   "nav": 3,
    "codes": [
     [
      "IMPOSSIBILE_DA_SOLO",
@@ -1906,7 +1898,7 @@
     ],
     [
      "CAPACITA",
-     18
+     16
     ]
    ]
   },
@@ -1921,9 +1913,9 @@
    "avgDay": 34.65,
    "targetDay": 50,
    "atTarget": 0,
-   "stdEarn": 23.14,
-   "stdH": 0.94,
-   "pairs": 6,
+   "stdEarn": 26.88,
+   "stdH": 0.91,
+   "pairs": 5,
    "nav": 2,
    "codes": [
     [
@@ -1940,13 +1932,13 @@
    "mode": 7,
    "assigned": 141,
    "unassigned": 13,
-   "avgDay": 34.7,
+   "avgDay": 34.59,
    "targetDay": 35,
-   "atTarget": 8,
-   "stdEarn": 14.62,
-   "stdH": 0.95,
-   "pairs": 25,
-   "nav": 6,
+   "atTarget": 10,
+   "stdEarn": 13.75,
+   "stdH": 1.28,
+   "pairs": 27,
+   "nav": 4,
    "codes": [
     [
      "CAPACITA",
@@ -1962,11 +1954,11 @@
    "mode": 0,
    "assigned": 117,
    "unassigned": 22,
-   "avgDay": 68.64,
+   "avgDay": 68.28,
    "targetDay": 35,
    "atTarget": 25,
-   "stdEarn": 45.41,
-   "stdH": 2.83,
+   "stdEarn": 35.68,
+   "stdH": 3.44,
    "pairs": 42,
    "nav": 2,
    "codes": [
@@ -1986,19 +1978,23 @@
    "days": 3,
    "scale": 1,
    "mode": 1,
-   "assigned": 100,
-   "unassigned": 10,
-   "avgDay": 55.98,
+   "assigned": 99,
+   "unassigned": 11,
+   "avgDay": 55.42,
    "targetDay": 25,
    "atTarget": 25,
-   "stdEarn": 21.48,
-   "stdH": 1.42,
-   "pairs": 28,
-   "nav": 4,
+   "stdEarn": 17.99,
+   "stdH": 1.05,
+   "pairs": 25,
+   "nav": 3,
    "codes": [
     [
      "PERCORRENZA",
      10
+    ],
+    [
+     "CAPACITA",
+     1
     ]
    ]
   },
@@ -2010,13 +2006,13 @@
    "mode": 2,
    "assigned": 175,
    "unassigned": 11,
-   "avgDay": 73.88,
+   "avgDay": 74.08,
    "targetDay": 35,
    "atTarget": 25,
-   "stdEarn": 16.19,
-   "stdH": 1.43,
-   "pairs": 76,
-   "nav": 4,
+   "stdEarn": 30,
+   "stdH": 1.74,
+   "pairs": 77,
+   "nav": 6,
    "codes": [
     [
      "NESSUN_MEZZO_COMPATIBILE",
@@ -2036,13 +2032,13 @@
    "mode": 3,
    "assigned": 65,
    "unassigned": 4,
-   "avgDay": 35.22,
+   "avgDay": 35.09,
    "targetDay": 35,
-   "atTarget": 10,
-   "stdEarn": 17.33,
-   "stdH": 2.43,
-   "pairs": 11,
-   "nav": 2,
+   "atTarget": 11,
+   "stdEarn": 19.9,
+   "stdH": 2.06,
+   "pairs": 8,
+   "nav": 1,
    "codes": [
     [
      "IMPOSSIBILE_DA_SOLO",
@@ -2062,13 +2058,13 @@
    "mode": 4,
    "assigned": 71,
    "unassigned": 1,
-   "avgDay": 20,
+   "avgDay": 19.8,
    "targetDay": 35,
    "atTarget": 0,
-   "stdEarn": 18.48,
-   "stdH": 1.18,
-   "pairs": 2,
-   "nav": 3,
+   "stdEarn": 16.69,
+   "stdH": 1.22,
+   "pairs": 0,
+   "nav": 0,
    "codes": [
     [
      "PORTO_CHIUSO",
@@ -2106,13 +2102,13 @@
    "mode": 6,
    "assigned": 79,
    "unassigned": 8,
-   "avgDay": 43.4,
+   "avgDay": 43.54,
    "targetDay": 50,
-   "atTarget": 7,
-   "stdEarn": 25.52,
-   "stdH": 2.34,
-   "pairs": 14,
-   "nav": 0,
+   "atTarget": 5,
+   "stdEarn": 20.83,
+   "stdH": 1.57,
+   "pairs": 9,
+   "nav": 1,
    "codes": [
     [
      "IMPOSSIBILE_DA_SOLO",
@@ -2152,15 +2148,15 @@
    "days": 4,
    "scale": 2,
    "mode": 0,
-   "assigned": 197,
-   "unassigned": 10,
-   "avgDay": 82.98,
+   "assigned": 196,
+   "unassigned": 11,
+   "avgDay": 83,
    "targetDay": 35,
    "atTarget": 25,
-   "stdEarn": 23.81,
-   "stdH": 2.04,
-   "pairs": 97,
-   "nav": 3,
+   "stdEarn": 24.47,
+   "stdH": 2.17,
+   "pairs": 96,
+   "nav": 5,
    "codes": [
     [
      "IMPOSSIBILE_DA_SOLO",
@@ -2168,7 +2164,7 @@
     ],
     [
      "CAPACITA",
-     5
+     6
     ]
    ]
   },
@@ -2208,15 +2204,15 @@
    "days": 3,
    "scale": 2,
    "mode": 2,
-   "assigned": 147,
-   "unassigned": 69,
-   "avgDay": 85.21,
+   "assigned": 148,
+   "unassigned": 68,
+   "avgDay": 86.05,
    "targetDay": 25,
    "atTarget": 25,
-   "stdEarn": 35.11,
-   "stdH": 2.9,
-   "pairs": 72,
-   "nav": 12,
+   "stdEarn": 40.77,
+   "stdH": 2.81,
+   "pairs": 73,
+   "nav": 16,
    "codes": [
     [
      "IMPOSSIBILE_DA_SOLO",
@@ -2228,7 +2224,7 @@
     ],
     [
      "CAPACITA",
-     39
+     38
     ]
    ]
   },
@@ -2273,9 +2269,9 @@
    "avgDay": 24.81,
    "targetDay": 35,
    "atTarget": 0,
-   "stdEarn": 22.83,
-   "stdH": 0.96,
-   "pairs": 3,
+   "stdEarn": 24.37,
+   "stdH": 0.8,
+   "pairs": 1,
    "nav": 1,
    "codes": [
     [
@@ -2295,9 +2291,9 @@
    "avgDay": 18.03,
    "targetDay": 35,
    "atTarget": 0,
-   "stdEarn": 24.94,
-   "stdH": 1.92,
-   "pairs": 4,
+   "stdEarn": 28.31,
+   "stdH": 1.62,
+   "pairs": 2,
    "nav": 0,
    "codes": [
     [
@@ -2314,13 +2310,13 @@
    "mode": 6,
    "assigned": 148,
    "unassigned": 4,
-   "avgDay": 35.75,
+   "avgDay": 35.64,
    "targetDay": 50,
    "atTarget": 0,
-   "stdEarn": 37.2,
-   "stdH": 1.23,
-   "pairs": 14,
-   "nav": 2,
+   "stdEarn": 38.24,
+   "stdH": 1.4,
+   "pairs": 10,
+   "nav": 0,
    "codes": [
     [
      "IMPOSSIBILE_DA_SOLO",
@@ -2338,15 +2334,15 @@
    "days": 2,
    "scale": 3,
    "mode": 7,
-   "assigned": 80,
-   "unassigned": 165,
-   "avgDay": 64.39,
+   "assigned": 81,
+   "unassigned": 164,
+   "avgDay": 65.37,
    "targetDay": 25,
    "atTarget": 24,
-   "stdEarn": 43.45,
-   "stdH": 2.13,
-   "pairs": 30,
-   "nav": 1,
+   "stdEarn": 46.93,
+   "stdH": 2.47,
+   "pairs": 31,
+   "nav": 0,
    "codes": [
     [
      "IMPOSSIBILE_DA_SOLO",
@@ -2354,7 +2350,7 @@
     ],
     [
      "CAPACITA",
-     123
+     122
     ]
    ]
   },
@@ -2368,10 +2364,10 @@
    "unassigned": 1,
    "avgDay": 26.44,
    "targetDay": 25,
-   "atTarget": 15,
-   "stdEarn": 28.7,
-   "stdH": 2.05,
-   "pairs": 17,
+   "atTarget": 13,
+   "stdEarn": 37.92,
+   "stdH": 1.85,
+   "pairs": 8,
    "nav": 0,
    "codes": [
     [
@@ -2410,13 +2406,13 @@
    "mode": 2,
    "assigned": 79,
    "unassigned": 7,
-   "avgDay": 32.55,
+   "avgDay": 32.45,
    "targetDay": 35,
-   "atTarget": 4,
-   "stdEarn": 13.42,
-   "stdH": 2.12,
-   "pairs": 6,
-   "nav": 4,
+   "atTarget": 5,
+   "stdEarn": 14.64,
+   "stdH": 2.22,
+   "pairs": 5,
+   "nav": 3,
    "codes": [
     [
      "NESSUN_MEZZO_COMPATIBILE",
@@ -2434,15 +2430,15 @@
    "days": 1,
    "scale": 0.5,
    "mode": 3,
-   "assigned": 187,
-   "unassigned": 39,
-   "avgDay": 321.33,
+   "assigned": 184,
+   "unassigned": 42,
+   "avgDay": 312.48,
    "targetDay": 25,
    "atTarget": 25,
-   "stdEarn": 43.84,
-   "stdH": 0.68,
-   "pairs": 162,
-   "nav": 8,
+   "stdEarn": 37.64,
+   "stdH": 0.69,
+   "pairs": 159,
+   "nav": 6,
    "codes": [
     [
      "NESSUN_MEZZO_COMPATIBILE",
@@ -2450,7 +2446,7 @@
     ],
     [
      "CAPACITA",
-     38
+     41
     ]
    ]
   },
@@ -2460,15 +2456,15 @@
    "days": 5,
    "scale": 0.5,
    "mode": 4,
-   "assigned": 227,
-   "unassigned": 4,
-   "avgDay": 75.93,
+   "assigned": 229,
+   "unassigned": 2,
+   "avgDay": 76.88,
    "targetDay": 35,
    "atTarget": 25,
-   "stdEarn": 13.47,
-   "stdH": 0.63,
-   "pairs": 102,
-   "nav": 3,
+   "stdEarn": 15.42,
+   "stdH": 0.58,
+   "pairs": 104,
+   "nav": 7,
    "codes": [
     [
      "PORTO_CHIUSO",
@@ -2476,7 +2472,7 @@
     ],
     [
      "CAPACITA",
-     3
+     1
     ]
    ]
   },
@@ -2558,13 +2554,13 @@
    "mode": 0,
    "assigned": 226,
    "unassigned": 0,
-   "avgDay": 55.87,
+   "avgDay": 56.1,
    "targetDay": 35,
    "atTarget": 25,
-   "stdEarn": 22.1,
-   "stdH": 1.05,
-   "pairs": 60,
-   "nav": 14,
+   "stdEarn": 36.43,
+   "stdH": 0.78,
+   "pairs": 64,
+   "nav": 18,
    "codes": []
   },
   {
@@ -2578,9 +2574,9 @@
    "avgDay": 9.83,
    "targetDay": 25,
    "atTarget": 0,
-   "stdEarn": 35.61,
-   "stdH": 3.75,
-   "pairs": 2,
+   "stdEarn": 35.73,
+   "stdH": 3.74,
+   "pairs": 1,
    "nav": 0,
    "codes": [
     [
@@ -2601,13 +2597,13 @@
    "mode": 2,
    "assigned": 132,
    "unassigned": 3,
-   "avgDay": 116.7,
+   "avgDay": 116.5,
    "targetDay": 25,
    "atTarget": 25,
-   "stdEarn": 15.28,
-   "stdH": 2.32,
+   "stdEarn": 15.37,
+   "stdH": 2.9,
    "pairs": 82,
-   "nav": 18,
+   "nav": 17,
    "codes": [
     [
      "NESSUN_MEZZO_COMPATIBILE",
@@ -2705,13 +2701,13 @@
    "mode": 6,
    "assigned": 174,
    "unassigned": 3,
-   "avgDay": 47.83,
+   "avgDay": 47.9,
    "targetDay": 50,
-   "atTarget": 6,
-   "stdEarn": 28.48,
-   "stdH": 1.71,
-   "pairs": 52,
-   "nav": 1,
+   "atTarget": 7,
+   "stdEarn": 23.97,
+   "stdH": 1.72,
+   "pairs": 44,
+   "nav": 2,
    "codes": [
     [
      "IMPOSSIBILE_DA_SOLO",
@@ -2729,14 +2725,14 @@
    "days": 1,
    "scale": 3,
    "mode": 7,
-   "assigned": 50,
-   "unassigned": 158,
-   "avgDay": 82.17,
+   "assigned": 48,
+   "unassigned": 160,
+   "avgDay": 79.8,
    "targetDay": 50,
    "atTarget": 20,
-   "stdEarn": 28.71,
-   "stdH": 1.66,
-   "pairs": 25,
+   "stdEarn": 29.13,
+   "stdH": 1.54,
+   "pairs": 23,
    "nav": 0,
    "codes": [
     [
@@ -2745,7 +2741,7 @@
     ],
     [
      "CAPACITA",
-     127
+     129
     ]
    ]
   },
@@ -2777,9 +2773,9 @@
    "avgDay": 43.89,
    "targetDay": 35,
    "atTarget": 24,
-   "stdEarn": 37.39,
-   "stdH": 1.04,
-   "pairs": 46,
+   "stdEarn": 27.01,
+   "stdH": 1.39,
+   "pairs": 38,
    "nav": 5,
    "codes": [
     [
@@ -2800,13 +2796,13 @@
    "mode": 2,
    "assigned": 175,
    "unassigned": 13,
-   "avgDay": 48.81,
+   "avgDay": 48.74,
    "targetDay": 50,
-   "atTarget": 8,
-   "stdEarn": 26.71,
-   "stdH": 1.31,
+   "atTarget": 11,
+   "stdEarn": 24.76,
+   "stdH": 1.04,
    "pairs": 40,
-   "nav": 4,
+   "nav": 3,
    "codes": [
     [
      "NESSUN_MEZZO_COMPATIBILE",
@@ -2820,22 +2816,18 @@
    "days": 2,
    "scale": 1,
    "mode": 3,
-   "assigned": 130,
-   "unassigned": 2,
-   "avgDay": 108.34,
+   "assigned": 131,
+   "unassigned": 1,
+   "avgDay": 108.64,
    "targetDay": 25,
    "atTarget": 25,
-   "stdEarn": 12.05,
-   "stdH": 1.53,
-   "pairs": 80,
-   "nav": 4,
+   "stdEarn": 17.27,
+   "stdH": 2.9,
+   "pairs": 81,
+   "nav": 3,
    "codes": [
     [
      "NESSUN_MEZZO_COMPATIBILE",
-     1
-    ],
-    [
-     "CAPACITA",
      1
     ]
    ]
@@ -2848,13 +2840,13 @@
    "mode": 4,
    "assigned": 204,
    "unassigned": 20,
-   "avgDay": 60.14,
+   "avgDay": 59.82,
    "targetDay": 35,
    "atTarget": 25,
-   "stdEarn": 37.17,
-   "stdH": 1.25,
+   "stdEarn": 30.57,
+   "stdH": 1.23,
    "pairs": 56,
-   "nav": 7,
+   "nav": 8,
    "codes": [
     [
      "PORTO_CHIUSO",
@@ -2874,13 +2866,13 @@
    "mode": 5,
    "assigned": 180,
    "unassigned": 3,
-   "avgDay": 158.46,
+   "avgDay": 158.58,
    "targetDay": 25,
    "atTarget": 25,
-   "stdEarn": 13.03,
-   "stdH": 1.68,
+   "stdEarn": 19.64,
+   "stdH": 1.82,
    "pairs": 130,
-   "nav": 13,
+   "nav": 11,
    "codes": [
     [
      "IMPOSSIBILE_DA_SOLO",
@@ -2900,13 +2892,13 @@
    "mode": 6,
    "assigned": 124,
    "unassigned": 1,
-   "avgDay": 53.36,
+   "avgDay": 53.76,
    "targetDay": 35,
    "atTarget": 25,
-   "stdEarn": 24.04,
-   "stdH": 1.58,
-   "pairs": 35,
-   "nav": 3,
+   "stdEarn": 17.47,
+   "stdH": 1.3,
+   "pairs": 32,
+   "nav": 7,
    "codes": [
     [
      "DATI",
@@ -2922,13 +2914,13 @@
    "mode": 7,
    "assigned": 96,
    "unassigned": 28,
-   "avgDay": 78.04,
+   "avgDay": 78.95,
    "targetDay": 50,
-   "atTarget": 25,
-   "stdEarn": 25.63,
-   "stdH": 2.41,
+   "atTarget": 24,
+   "stdEarn": 27.41,
+   "stdH": 1.87,
    "pairs": 46,
-   "nav": 0,
+   "nav": 3,
    "codes": [
     [
      "IMPOSSIBILE_DA_SOLO",
@@ -2946,15 +2938,15 @@
    "days": 5,
    "scale": 2,
    "mode": 0,
-   "assigned": 183,
-   "unassigned": 9,
-   "avgDay": 60.67,
+   "assigned": 182,
+   "unassigned": 10,
+   "avgDay": 60.61,
    "targetDay": 35,
    "atTarget": 25,
-   "stdEarn": 32.88,
-   "stdH": 2.05,
-   "pairs": 67,
-   "nav": 2,
+   "stdEarn": 38.65,
+   "stdH": 2.1,
+   "pairs": 57,
+   "nav": 3,
    "codes": [
     [
      "IMPOSSIBILE_DA_SOLO",
@@ -2962,7 +2954,7 @@
     ],
     [
      "CAPACITA",
-     3
+     4
     ]
    ]
   },
@@ -3000,13 +2992,13 @@
    "mode": 2,
    "assigned": 132,
    "unassigned": 114,
-   "avgDay": 74.38,
+   "avgDay": 73.46,
    "targetDay": 35,
    "atTarget": 25,
-   "stdEarn": 36.72,
-   "stdH": 2.89,
+   "stdEarn": 33.35,
+   "stdH": 2.43,
    "pairs": 57,
-   "nav": 7,
+   "nav": 8,
    "codes": [
     [
      "NESSUN_MEZZO_COMPATIBILE",
@@ -3077,9 +3069,9 @@
    "avgDay": 10.46,
    "targetDay": 35,
    "atTarget": 0,
-   "stdEarn": 21.12,
-   "stdH": 0.85,
-   "pairs": 1,
+   "stdEarn": 20.98,
+   "stdH": 0.86,
+   "pairs": 0,
    "nav": 0,
    "codes": [
     [
@@ -3096,13 +3088,13 @@
    "mode": 6,
    "assigned": 204,
    "unassigned": 1,
-   "avgDay": 60,
+   "avgDay": 60.6,
    "targetDay": 35,
    "atTarget": 25,
-   "stdEarn": 23.2,
-   "stdH": 1.17,
-   "pairs": 66,
-   "nav": 6,
+   "stdEarn": 14.57,
+   "stdH": 1.66,
+   "pairs": 61,
+   "nav": 15,
    "codes": [
     [
      "DATI",
@@ -3121,8 +3113,8 @@
    "avgDay": 22.78,
    "targetDay": 50,
    "atTarget": 0,
-   "stdEarn": 19.39,
-   "stdH": 2.01,
+   "stdEarn": 19.87,
+   "stdH": 2.03,
    "pairs": 3,
    "nav": 0,
    "codes": [
@@ -3157,12 +3149,12 @@
    "mode": 1,
    "assigned": 71,
    "unassigned": 4,
-   "avgDay": 22.14,
+   "avgDay": 22.15,
    "targetDay": 35,
    "atTarget": 0,
-   "stdEarn": 15.23,
-   "stdH": 0.86,
-   "pairs": 4,
+   "stdEarn": 27.03,
+   "stdH": 0.96,
+   "pairs": 5,
    "nav": 1,
    "codes": [
     [
@@ -3179,13 +3171,13 @@
    "mode": 2,
    "assigned": 198,
    "unassigned": 54,
-   "avgDay": 65.51,
+   "avgDay": 66.09,
    "targetDay": 35,
    "atTarget": 25,
-   "stdEarn": 40.67,
-   "stdH": 3.1,
-   "pairs": 74,
-   "nav": 2,
+   "stdEarn": 36.61,
+   "stdH": 3.08,
+   "pairs": 73,
+   "nav": 0,
    "codes": [
     [
      "IMPOSSIBILE_DA_SOLO",
@@ -3211,10 +3203,10 @@
    "unassigned": 2,
    "avgDay": 16.19,
    "targetDay": 25,
-   "atTarget": 0,
-   "stdEarn": 22.17,
-   "stdH": 2.38,
-   "pairs": 2,
+   "atTarget": 1,
+   "stdEarn": 24.77,
+   "stdH": 2.22,
+   "pairs": 1,
    "nav": 0,
    "codes": [
     [
@@ -3263,10 +3255,10 @@
    "unassigned": 12,
    "avgDay": 35.06,
    "targetDay": 35,
-   "atTarget": 12,
-   "stdEarn": 26.08,
-   "stdH": 1.93,
-   "pairs": 6,
+   "atTarget": 13,
+   "stdEarn": 26.96,
+   "stdH": 2.01,
+   "pairs": 5,
    "nav": 3,
    "codes": [
     [
@@ -3287,13 +3279,13 @@
    "mode": 6,
    "assigned": 104,
    "unassigned": 7,
-   "avgDay": 175.41,
+   "avgDay": 175.99,
    "targetDay": 50,
    "atTarget": 25,
-   "stdEarn": 15.9,
-   "stdH": 1.06,
+   "stdEarn": 13.04,
+   "stdH": 1.23,
    "pairs": 79,
-   "nav": 8,
+   "nav": 7,
    "codes": [
     [
      "DATI",
@@ -3311,19 +3303,19 @@
    "days": 3,
    "scale": 1,
    "mode": 7,
-   "assigned": 228,
-   "unassigned": 33,
-   "avgDay": 130.07,
+   "assigned": 230,
+   "unassigned": 31,
+   "avgDay": 131.21,
    "targetDay": 50,
    "atTarget": 25,
-   "stdEarn": 20.9,
-   "stdH": 1.32,
-   "pairs": 153,
-   "nav": 9,
+   "stdEarn": 28.61,
+   "stdH": 2.21,
+   "pairs": 155,
+   "nav": 10,
    "codes": [
     [
      "CAPACITA",
-     33
+     31
     ]
    ]
   },
@@ -3377,9 +3369,9 @@
    "avgDay": 24.84,
    "targetDay": 35,
    "atTarget": 0,
-   "stdEarn": 21.7,
-   "stdH": 1.82,
-   "pairs": 6,
+   "stdEarn": 25.12,
+   "stdH": 1.7,
+   "pairs": 5,
    "nav": 0,
    "codes": [
     [
@@ -3400,11 +3392,11 @@
    "mode": 3,
    "assigned": 39,
    "unassigned": 57,
-   "avgDay": 64.19,
+   "avgDay": 64.94,
    "targetDay": 50,
    "atTarget": 20,
-   "stdEarn": 21.88,
-   "stdH": 2.02,
+   "stdEarn": 23.2,
+   "stdH": 1.96,
    "pairs": 14,
    "nav": 0,
    "codes": [
@@ -3450,22 +3442,18 @@
    "days": 2,
    "scale": 1.5,
    "mode": 5,
-   "assigned": 86,
-   "unassigned": 2,
-   "avgDay": 72.93,
+   "assigned": 87,
+   "unassigned": 1,
+   "avgDay": 73.95,
    "targetDay": 35,
    "atTarget": 25,
-   "stdEarn": 13.57,
-   "stdH": 2.21,
-   "pairs": 36,
-   "nav": 0,
+   "stdEarn": 17.79,
+   "stdH": 1.91,
+   "pairs": 38,
+   "nav": 2,
    "codes": [
     [
      "IMPOSSIBILE_DA_SOLO",
-     1
-    ],
-    [
-     "CAPACITA",
      1
     ]
    ]
@@ -3478,13 +3466,13 @@
    "mode": 6,
    "assigned": 207,
    "unassigned": 46,
-   "avgDay": 50.51,
+   "avgDay": 50.57,
    "targetDay": 35,
    "atTarget": 25,
-   "stdEarn": 35.56,
-   "stdH": 1.97,
-   "pairs": 35,
-   "nav": 4,
+   "stdEarn": 34.74,
+   "stdH": 2.46,
+   "pairs": 34,
+   "nav": 6,
    "codes": [
     [
      "DATI",
@@ -3502,15 +3490,15 @@
    "days": 7,
    "scale": 1.5,
    "mode": 7,
-   "assigned": 241,
-   "unassigned": 29,
-   "avgDay": 57.81,
+   "assigned": 240,
+   "unassigned": 30,
+   "avgDay": 57.64,
    "targetDay": 35,
    "atTarget": 25,
-   "stdEarn": 29.34,
-   "stdH": 2.18,
-   "pairs": 75,
-   "nav": 13,
+   "stdEarn": 29.45,
+   "stdH": 1.77,
+   "pairs": 70,
+   "nav": 15,
    "codes": [
     [
      "IMPOSSIBILE_DA_SOLO",
@@ -3518,7 +3506,7 @@
     ],
     [
      "CAPACITA",
-     26
+     27
     ]
    ]
   },
@@ -3533,9 +3521,9 @@
    "avgDay": 20.01,
    "targetDay": 35,
    "atTarget": 0,
-   "stdEarn": 20.84,
-   "stdH": 1.55,
-   "pairs": 4,
+   "stdEarn": 15.37,
+   "stdH": 1.31,
+   "pairs": 1,
    "nav": 1,
    "codes": []
   },
@@ -3547,13 +3535,13 @@
    "mode": 1,
    "assigned": 66,
    "unassigned": 3,
-   "avgDay": 15.27,
+   "avgDay": 15.21,
    "targetDay": 25,
    "atTarget": 0,
-   "stdEarn": 20.44,
-   "stdH": 1.42,
-   "pairs": 0,
-   "nav": 1,
+   "stdEarn": 17.76,
+   "stdH": 1.45,
+   "pairs": 1,
+   "nav": 0,
    "codes": [
     [
      "PERCORRENZA",
@@ -3669,13 +3657,13 @@
    "mode": 6,
    "assigned": 51,
    "unassigned": 1,
-   "avgDay": 96.21,
+   "avgDay": 95.41,
    "targetDay": 50,
    "atTarget": 25,
-   "stdEarn": 19.83,
-   "stdH": 1.98,
+   "stdEarn": 18.67,
+   "stdH": 1.78,
    "pairs": 26,
-   "nav": 4,
+   "nav": 2,
    "codes": [
     [
      "DATI",
@@ -3711,15 +3699,15 @@
    "days": 3,
    "scale": 2,
    "mode": 0,
-   "assigned": 168,
-   "unassigned": 41,
-   "avgDay": 97.94,
+   "assigned": 166,
+   "unassigned": 43,
+   "avgDay": 98.65,
    "targetDay": 50,
    "atTarget": 25,
-   "stdEarn": 31.45,
-   "stdH": 2.48,
-   "pairs": 93,
-   "nav": 16,
+   "stdEarn": 37.42,
+   "stdH": 2.94,
+   "pairs": 91,
+   "nav": 21,
    "codes": [
     [
      "IMPOSSIBILE_DA_SOLO",
@@ -3727,7 +3715,7 @@
     ],
     [
      "CAPACITA",
-     32
+     34
     ]
    ]
   },
@@ -3765,11 +3753,11 @@
    "mode": 2,
    "assigned": 128,
    "unassigned": 29,
-   "avgDay": 54.1,
+   "avgDay": 54.29,
    "targetDay": 35,
    "atTarget": 25,
-   "stdEarn": 29.93,
-   "stdH": 2.64,
+   "stdEarn": 22.45,
+   "stdH": 2.96,
    "pairs": 28,
    "nav": 6,
    "codes": [
@@ -3811,14 +3799,14 @@
    "days": 2,
    "scale": 3,
    "mode": 4,
-   "assigned": 93,
-   "unassigned": 131,
-   "avgDay": 78.62,
+   "assigned": 99,
+   "unassigned": 125,
+   "avgDay": 84.72,
    "targetDay": 50,
-   "atTarget": 24,
-   "stdEarn": 26.06,
-   "stdH": 2.43,
-   "pairs": 43,
+   "atTarget": 25,
+   "stdEarn": 31.94,
+   "stdH": 2.11,
+   "pairs": 49,
    "nav": 2,
    "codes": [
     [
@@ -3831,7 +3819,7 @@
     ],
     [
      "CAPACITA",
-     73
+     67
     ]
    ]
   },
@@ -3843,13 +3831,13 @@
    "mode": 5,
    "assigned": 74,
    "unassigned": 1,
-   "avgDay": 31.84,
+   "avgDay": 31.64,
    "targetDay": 25,
-   "atTarget": 20,
-   "stdEarn": 21.09,
-   "stdH": 1.43,
+   "atTarget": 23,
+   "stdEarn": 18.94,
+   "stdH": 1.11,
    "pairs": 5,
-   "nav": 2,
+   "nav": 0,
    "codes": [
     [
      "IMPOSSIBILE_DA_SOLO",
@@ -3865,13 +3853,13 @@
    "mode": 6,
    "assigned": 141,
    "unassigned": 3,
-   "avgDay": 76.93,
+   "avgDay": 77.2,
    "targetDay": 50,
    "atTarget": 25,
-   "stdEarn": 20.66,
-   "stdH": 1.48,
-   "pairs": 68,
-   "nav": 0,
+   "stdEarn": 30.57,
+   "stdH": 1.47,
+   "pairs": 66,
+   "nav": 2,
    "codes": [
     [
      "IMPOSSIBILE_DA_SOLO",
@@ -3894,10 +3882,10 @@
    "avgDay": 64.72,
    "targetDay": 35,
    "atTarget": 25,
-   "stdEarn": 29.64,
-   "stdH": 0.89,
-   "pairs": 73,
-   "nav": 19,
+   "stdEarn": 33.4,
+   "stdH": 1,
+   "pairs": 72,
+   "nav": 18,
    "codes": [
     [
      "CAPACITA",
@@ -3915,10 +3903,10 @@
    "unassigned": 2,
    "avgDay": 30.11,
    "targetDay": 35,
-   "atTarget": 5,
-   "stdEarn": 26.03,
-   "stdH": 1.32,
-   "pairs": 8,
+   "atTarget": 3,
+   "stdEarn": 24.17,
+   "stdH": 1.58,
+   "pairs": 2,
    "nav": 0,
    "codes": [
     [
@@ -3959,15 +3947,15 @@
    "days": 6,
    "scale": 3,
    "mode": 2,
-   "assigned": 179,
-   "unassigned": 66,
-   "avgDay": 50.5,
+   "assigned": 177,
+   "unassigned": 68,
+   "avgDay": 49.54,
    "targetDay": 50,
    "atTarget": 13,
-   "stdEarn": 31.01,
-   "stdH": 3,
-   "pairs": 36,
-   "nav": 4,
+   "stdEarn": 43.25,
+   "stdH": 3.7,
+   "pairs": 34,
+   "nav": 2,
    "codes": [
     [
      "IMPOSSIBILE_DA_SOLO",
@@ -3979,7 +3967,7 @@
     ],
     [
      "CAPACITA",
-     1
+     3
     ]
    ]
   },
@@ -3991,13 +3979,13 @@
    "mode": 3,
    "assigned": 154,
    "unassigned": 1,
-   "avgDay": 45.83,
+   "avgDay": 45.69,
    "targetDay": 50,
-   "atTarget": 4,
-   "stdEarn": 26,
-   "stdH": 0.96,
-   "pairs": 31,
-   "nav": 9,
+   "atTarget": 3,
+   "stdEarn": 23.35,
+   "stdH": 1.45,
+   "pairs": 27,
+   "nav": 7,
    "codes": [
     [
      "NESSUN_MEZZO_COMPATIBILE",
@@ -4016,9 +4004,9 @@
    "avgDay": 63.25,
    "targetDay": 50,
    "atTarget": 25,
-   "stdEarn": 38.41,
-   "stdH": 0.68,
-   "pairs": 73,
+   "stdEarn": 30.68,
+   "stdH": 1.25,
+   "pairs": 62,
    "nav": 7,
    "codes": [
     [
@@ -4035,13 +4023,13 @@
    "mode": 5,
    "assigned": 162,
    "unassigned": 3,
-   "avgDay": 57.09,
+   "avgDay": 56.85,
    "targetDay": 25,
    "atTarget": 25,
-   "stdEarn": 20.17,
-   "stdH": 1.27,
-   "pairs": 41,
-   "nav": 8,
+   "stdEarn": 17.83,
+   "stdH": 1.06,
+   "pairs": 43,
+   "nav": 5,
    "codes": [
     [
      "IMPOSSIBILE_DA_SOLO",
@@ -4091,13 +4079,13 @@
    "mode": 7,
    "assigned": 110,
    "unassigned": 117,
-   "avgDay": 28,
+   "avgDay": 28.06,
    "targetDay": 35,
-   "atTarget": 2,
-   "stdEarn": 31.44,
-   "stdH": 2.08,
-   "pairs": 14,
-   "nav": 1,
+   "atTarget": 1,
+   "stdEarn": 30.62,
+   "stdH": 2.19,
+   "pairs": 8,
+   "nav": 2,
    "codes": [
     [
      "IMPOSSIBILE_DA_SOLO",
@@ -4135,13 +4123,13 @@
    "mode": 1,
    "assigned": 113,
    "unassigned": 7,
-   "avgDay": 36.43,
+   "avgDay": 36.59,
    "targetDay": 35,
-   "atTarget": 19,
-   "stdEarn": 12.75,
-   "stdH": 0.95,
-   "pairs": 11,
-   "nav": 9,
+   "atTarget": 16,
+   "stdEarn": 13.8,
+   "stdH": 1.08,
+   "pairs": 9,
+   "nav": 11,
    "codes": [
     [
      "PERCORRENZA",
@@ -4160,9 +4148,9 @@
    "avgDay": 63.36,
    "targetDay": 35,
    "atTarget": 25,
-   "stdEarn": 24.59,
-   "stdH": 1.98,
-   "pairs": 60,
+   "stdEarn": 30.93,
+   "stdH": 2.06,
+   "pairs": 59,
    "nav": 3,
    "codes": [
     [
@@ -4183,13 +4171,13 @@
    "mode": 3,
    "assigned": 160,
    "unassigned": 1,
-   "avgDay": 37.76,
+   "avgDay": 37.88,
    "targetDay": 25,
    "atTarget": 25,
-   "stdEarn": 19.91,
-   "stdH": 0.95,
+   "stdEarn": 24.14,
+   "stdH": 0.82,
    "pairs": 10,
-   "nav": 5,
+   "nav": 7,
    "codes": [
     [
      "NESSUN_MEZZO_COMPATIBILE",
@@ -4203,15 +4191,15 @@
    "days": 3,
    "scale": 3,
    "mode": 4,
-   "assigned": 100,
-   "unassigned": 48,
-   "avgDay": 56.23,
+   "assigned": 101,
+   "unassigned": 47,
+   "avgDay": 56.57,
    "targetDay": 50,
-   "atTarget": 17,
-   "stdEarn": 38.55,
-   "stdH": 2.18,
+   "atTarget": 15,
+   "stdEarn": 38.01,
+   "stdH": 3.11,
    "pairs": 26,
-   "nav": 1,
+   "nav": 0,
    "codes": [
     [
      "IMPOSSIBILE_DA_SOLO",
@@ -4223,7 +4211,7 @@
     ],
     [
      "CAPACITA",
-     9
+     8
     ]
    ]
   },
@@ -4235,13 +4223,13 @@
    "mode": 5,
    "assigned": 81,
    "unassigned": 1,
-   "avgDay": 69.91,
+   "avgDay": 68.51,
    "targetDay": 25,
    "atTarget": 25,
-   "stdEarn": 11.62,
-   "stdH": 1.63,
-   "pairs": 32,
-   "nav": 11,
+   "stdEarn": 13.54,
+   "stdH": 1.59,
+   "pairs": 31,
+   "nav": 4,
    "codes": [
     [
      "IMPOSSIBILE_DA_SOLO",
@@ -4257,11 +4245,11 @@
    "mode": 6,
    "assigned": 94,
    "unassigned": 65,
-   "avgDay": 164.15,
+   "avgDay": 164.83,
    "targetDay": 35,
    "atTarget": 25,
-   "stdEarn": 46.11,
-   "stdH": 1,
+   "stdEarn": 41.76,
+   "stdH": 1.06,
    "pairs": 69,
    "nav": 1,
    "codes": [
@@ -4290,8 +4278,8 @@
    "avgDay": 25.1,
    "targetDay": 35,
    "atTarget": 0,
-   "stdEarn": 20.53,
-   "stdH": 0.71,
+   "stdEarn": 22.21,
+   "stdH": 0.73,
    "pairs": 8,
    "nav": 5,
    "codes": [
@@ -4309,13 +4297,13 @@
    "mode": 0,
    "assigned": 237,
    "unassigned": 0,
-   "avgDay": 67.31,
+   "avgDay": 67.98,
    "targetDay": 25,
    "atTarget": 25,
-   "stdEarn": 12.43,
-   "stdH": 1.29,
-   "pairs": 94,
-   "nav": 7,
+   "stdEarn": 17.98,
+   "stdH": 1.27,
+   "pairs": 97,
+   "nav": 17,
    "codes": []
   },
   {
@@ -4326,13 +4314,13 @@
    "mode": 1,
    "assigned": 158,
    "unassigned": 10,
-   "avgDay": 93.22,
+   "avgDay": 93.89,
    "targetDay": 35,
    "atTarget": 25,
-   "stdEarn": 17.05,
-   "stdH": 1.89,
-   "pairs": 83,
-   "nav": 2,
+   "stdEarn": 22.66,
+   "stdH": 1.68,
+   "pairs": 84,
+   "nav": 7,
    "codes": [
     [
      "PERCORRENZA",
@@ -4348,13 +4336,13 @@
    "mode": 2,
    "assigned": 189,
    "unassigned": 10,
-   "avgDay": 155.46,
+   "avgDay": 155.66,
    "targetDay": 25,
    "atTarget": 25,
-   "stdEarn": 5.89,
-   "stdH": 1.83,
+   "stdEarn": 6.82,
+   "stdH": 2.08,
    "pairs": 139,
-   "nav": 12,
+   "nav": 13,
    "codes": [
     [
      "NESSUN_MEZZO_COMPATIBILE",
@@ -4368,14 +4356,14 @@
    "days": 3,
    "scale": 2,
    "mode": 3,
-   "assigned": 149,
-   "unassigned": 45,
-   "avgDay": 83.56,
+   "assigned": 147,
+   "unassigned": 47,
+   "avgDay": 82.19,
    "targetDay": 35,
    "atTarget": 25,
-   "stdEarn": 26.3,
-   "stdH": 1.96,
-   "pairs": 74,
+   "stdEarn": 29.73,
+   "stdH": 2.1,
+   "pairs": 72,
    "nav": 7,
    "codes": [
     [
@@ -4388,7 +4376,7 @@
     ],
     [
      "CAPACITA",
-     32
+     34
     ]
    ]
   },
@@ -4398,15 +4386,15 @@
    "days": 6,
    "scale": 2,
    "mode": 4,
-   "assigned": 206,
-   "unassigned": 29,
-   "avgDay": 56.98,
+   "assigned": 209,
+   "unassigned": 26,
+   "avgDay": 58.03,
    "targetDay": 50,
    "atTarget": 23,
-   "stdEarn": 43.66,
-   "stdH": 1.94,
-   "pairs": 58,
-   "nav": 4,
+   "stdEarn": 45.28,
+   "stdH": 2.95,
+   "pairs": 60,
+   "nav": 5,
    "codes": [
     [
      "PORTO_CHIUSO",
@@ -4414,7 +4402,7 @@
     ],
     [
      "CAPACITA",
-     28
+     25
     ]
    ]
   },
@@ -4424,15 +4412,15 @@
    "days": 6,
    "scale": 0.5,
    "mode": 5,
-   "assigned": 182,
-   "unassigned": 10,
-   "avgDay": 53.3,
+   "assigned": 183,
+   "unassigned": 9,
+   "avgDay": 53.41,
    "targetDay": 25,
    "atTarget": 25,
-   "stdEarn": 18.67,
-   "stdH": 1.04,
+   "stdEarn": 22.22,
+   "stdH": 1.18,
    "pairs": 35,
-   "nav": 15,
+   "nav": 13,
    "codes": [
     [
      "IMPOSSIBILE_DA_SOLO",
@@ -4440,7 +4428,7 @@
     ],
     [
      "CAPACITA",
-     9
+     8
     ]
    ]
   },
@@ -4450,15 +4438,15 @@
    "days": 4,
    "scale": 3,
    "mode": 6,
-   "assigned": 150,
-   "unassigned": 49,
-   "avgDay": 66.39,
+   "assigned": 151,
+   "unassigned": 48,
+   "avgDay": 66.88,
    "targetDay": 35,
    "atTarget": 25,
-   "stdEarn": 33.86,
-   "stdH": 3.1,
-   "pairs": 51,
-   "nav": 2,
+   "stdEarn": 44.64,
+   "stdH": 2.07,
+   "pairs": 53,
+   "nav": 0,
    "codes": [
     [
      "IMPOSSIBILE_DA_SOLO",
@@ -4470,7 +4458,7 @@
     ],
     [
      "CAPACITA",
-     8
+     7
     ]
    ]
   },
@@ -4639,9 +4627,9 @@
    "avgDay": 45.67,
    "targetDay": 35,
    "atTarget": 25,
-   "stdEarn": 29.09,
-   "stdH": 1.62,
-   "pairs": 24,
+   "stdEarn": 33.66,
+   "stdH": 1.35,
+   "pairs": 23,
    "nav": 5,
    "codes": [
     [
@@ -4662,13 +4650,13 @@
    "mode": 7,
    "assigned": 68,
    "unassigned": 9,
-   "avgDay": 35.23,
+   "avgDay": 35.1,
    "targetDay": 35,
-   "atTarget": 9,
-   "stdEarn": 16.72,
-   "stdH": 1.11,
-   "pairs": 14,
-   "nav": 3,
+   "atTarget": 10,
+   "stdEarn": 11.08,
+   "stdH": 1.15,
+   "pairs": 12,
+   "nav": 2,
    "codes": [
     [
      "CAPACITA",
@@ -4684,13 +4672,13 @@
    "mode": 0,
    "assigned": 89,
    "unassigned": 0,
-   "avgDay": 20.21,
+   "avgDay": 20.27,
    "targetDay": 25,
    "atTarget": 0,
-   "stdEarn": 19.24,
-   "stdH": 1.02,
-   "pairs": 2,
-   "nav": 2,
+   "stdEarn": 17.48,
+   "stdH": 0.95,
+   "pairs": 0,
+   "nav": 3,
    "codes": []
   },
   {
@@ -4701,13 +4689,13 @@
    "mode": 1,
    "assigned": 82,
    "unassigned": 8,
-   "avgDay": 147.92,
+   "avgDay": 149.12,
    "targetDay": 35,
    "atTarget": 25,
-   "stdEarn": 18.69,
-   "stdH": 1.13,
+   "stdEarn": 15.16,
+   "stdH": 1.6,
    "pairs": 57,
-   "nav": 0,
+   "nav": 3,
    "codes": [
     [
      "PERCORRENZA",
@@ -4725,10 +4713,10 @@
    "unassigned": 52,
    "avgDay": 36,
    "targetDay": 35,
-   "atTarget": 12,
-   "stdEarn": 29.59,
-   "stdH": 2.21,
-   "pairs": 9,
+   "atTarget": 15,
+   "stdEarn": 27.96,
+   "stdH": 3.17,
+   "pairs": 7,
    "nav": 0,
    "codes": [
     [
@@ -4777,15 +4765,15 @@
    "days": 7,
    "scale": 1.5,
    "mode": 4,
-   "assigned": 153,
-   "unassigned": 3,
-   "avgDay": 38.65,
+   "assigned": 151,
+   "unassigned": 5,
+   "avgDay": 38.37,
    "targetDay": 35,
-   "atTarget": 23,
-   "stdEarn": 20.75,
-   "stdH": 0.91,
-   "pairs": 5,
-   "nav": 10,
+   "atTarget": 24,
+   "stdEarn": 14.39,
+   "stdH": 1.12,
+   "pairs": 2,
+   "nav": 11,
    "codes": [
     [
      "PORTO_CHIUSO",
@@ -4793,7 +4781,7 @@
     ],
     [
      "CAPACITA",
-     2
+     4
     ]
    ]
   },
@@ -4877,16 +4865,21 @@
    "days": 5,
    "scale": 1.5,
    "mode": 0,
-   "assigned": 233,
-   "unassigned": 0,
-   "avgDay": 80.99,
+   "assigned": 232,
+   "unassigned": 1,
+   "avgDay": 81.48,
    "targetDay": 35,
    "atTarget": 25,
-   "stdEarn": 34.05,
-   "stdH": 2.01,
-   "pairs": 112,
-   "nav": 9,
-   "codes": []
+   "stdEarn": 31.57,
+   "stdH": 2.93,
+   "pairs": 110,
+   "nav": 19,
+   "codes": [
+    [
+     "CAPACITA",
+     1
+    ]
+   ]
   },
   {
    "s": 201,
@@ -4894,14 +4887,14 @@
    "days": 2,
    "scale": 1.5,
    "mode": 1,
-   "assigned": 130,
-   "unassigned": 78,
-   "avgDay": 112.69,
+   "assigned": 131,
+   "unassigned": 77,
+   "avgDay": 113.03,
    "targetDay": 35,
    "atTarget": 25,
-   "stdEarn": 27.96,
-   "stdH": 1.46,
-   "pairs": 80,
+   "stdEarn": 34.75,
+   "stdH": 1.37,
+   "pairs": 81,
    "nav": 7,
    "codes": [
     [
@@ -4910,7 +4903,7 @@
     ],
     [
      "CAPACITA",
-     53
+     52
     ]
    ]
   },
@@ -4922,13 +4915,13 @@
    "mode": 2,
    "assigned": 94,
    "unassigned": 7,
-   "avgDay": 30.55,
+   "avgDay": 30.47,
    "targetDay": 25,
-   "atTarget": 24,
-   "stdEarn": 16.91,
-   "stdH": 1.28,
-   "pairs": 5,
-   "nav": 4,
+   "atTarget": 22,
+   "stdEarn": 18.82,
+   "stdH": 1.72,
+   "pairs": 8,
+   "nav": 3,
    "codes": [
     [
      "NESSUN_MEZZO_COMPATIBILE",
@@ -4942,15 +4935,15 @@
    "days": 2,
    "scale": 1.5,
    "mode": 3,
-   "assigned": 129,
-   "unassigned": 34,
-   "avgDay": 112.65,
+   "assigned": 127,
+   "unassigned": 36,
+   "avgDay": 111.43,
    "targetDay": 25,
    "atTarget": 25,
-   "stdEarn": 17.71,
-   "stdH": 2.09,
-   "pairs": 79,
-   "nav": 3,
+   "stdEarn": 28.15,
+   "stdH": 1.52,
+   "pairs": 77,
+   "nav": 6,
    "codes": [
     [
      "IMPOSSIBILE_DA_SOLO",
@@ -4962,7 +4955,7 @@
     ],
     [
      "CAPACITA",
-     30
+     32
     ]
    ]
   },
@@ -4974,13 +4967,13 @@
    "mode": 4,
    "assigned": 161,
    "unassigned": 1,
-   "avgDay": 38.85,
+   "avgDay": 38.91,
    "targetDay": 50,
    "atTarget": 0,
-   "stdEarn": 23.03,
-   "stdH": 0.62,
-   "pairs": 14,
-   "nav": 7,
+   "stdEarn": 25.33,
+   "stdH": 0.68,
+   "pairs": 12,
+   "nav": 8,
    "codes": [
     [
      "PORTO_CHIUSO",
@@ -4999,8 +4992,8 @@
    "avgDay": 17.27,
    "targetDay": 35,
    "atTarget": 0,
-   "stdEarn": 23.34,
-   "stdH": 0.63,
+   "stdEarn": 20.67,
+   "stdH": 0.62,
    "pairs": 0,
    "nav": 5,
    "codes": [
@@ -5016,15 +5009,15 @@
    "days": 4,
    "scale": 1.5,
    "mode": 6,
-   "assigned": 233,
-   "unassigned": 10,
-   "avgDay": 103.26,
+   "assigned": 232,
+   "unassigned": 11,
+   "avgDay": 103.48,
    "targetDay": 35,
    "atTarget": 25,
-   "stdEarn": 25.02,
-   "stdH": 1.82,
+   "stdEarn": 38.18,
+   "stdH": 2.28,
    "pairs": 133,
-   "nav": 4,
+   "nav": 7,
    "codes": [
     [
      "IMPOSSIBILE_DA_SOLO",
@@ -5036,7 +5029,7 @@
     ],
     [
      "CAPACITA",
-     8
+     9
     ]
    ]
   },
@@ -5070,13 +5063,13 @@
    "mode": 0,
    "assigned": 163,
    "unassigned": 1,
-   "avgDay": 49.28,
+   "avgDay": 49.1,
    "targetDay": 50,
-   "atTarget": 10,
-   "stdEarn": 16.88,
-   "stdH": 1.06,
-   "pairs": 29,
-   "nav": 6,
+   "atTarget": 11,
+   "stdEarn": 17.02,
+   "stdH": 1.38,
+   "pairs": 27,
+   "nav": 4,
    "codes": [
     [
      "CAPACITA",
@@ -5094,10 +5087,10 @@
    "unassigned": 29,
    "avgDay": 31.41,
    "targetDay": 35,
-   "atTarget": 6,
-   "stdEarn": 20.26,
-   "stdH": 2.16,
-   "pairs": 3,
+   "atTarget": 8,
+   "stdEarn": 27.19,
+   "stdH": 2.57,
+   "pairs": 1,
    "nav": 0,
    "codes": [
     [
@@ -5118,13 +5111,13 @@
    "mode": 2,
    "assigned": 174,
    "unassigned": 11,
-   "avgDay": 100.98,
+   "avgDay": 101.11,
    "targetDay": 50,
    "atTarget": 25,
-   "stdEarn": 16.23,
-   "stdH": 1.53,
-   "pairs": 99,
-   "nav": 1,
+   "stdEarn": 31.37,
+   "stdH": 1.76,
+   "pairs": 100,
+   "nav": 2,
    "codes": [
     [
      "NESSUN_MEZZO_COMPATIBILE",
@@ -5144,13 +5137,13 @@
    "mode": 3,
    "assigned": 109,
    "unassigned": 1,
-   "avgDay": 38.42,
+   "avgDay": 38.1,
    "targetDay": 35,
    "atTarget": 21,
-   "stdEarn": 15.57,
-   "stdH": 0.96,
-   "pairs": 9,
-   "nav": 9,
+   "stdEarn": 16.42,
+   "stdH": 0.77,
+   "pairs": 4,
+   "nav": 5,
    "codes": [
     [
      "NESSUN_MEZZO_COMPATIBILE",
@@ -5166,13 +5159,13 @@
    "mode": 4,
    "assigned": 100,
    "unassigned": 1,
-   "avgDay": 41.5,
+   "avgDay": 41.8,
    "targetDay": 50,
    "atTarget": 1,
-   "stdEarn": 20.07,
-   "stdH": 0.77,
-   "pairs": 15,
-   "nav": 5,
+   "stdEarn": 22.28,
+   "stdH": 0.9,
+   "pairs": 12,
+   "nav": 8,
    "codes": [
     [
      "PORTO_CHIUSO",
@@ -5186,15 +5179,15 @@
    "days": 3,
    "scale": 3,
    "mode": 5,
-   "assigned": 176,
-   "unassigned": 20,
-   "avgDay": 98.04,
+   "assigned": 179,
+   "unassigned": 17,
+   "avgDay": 99.76,
    "targetDay": 35,
    "atTarget": 25,
-   "stdEarn": 24.37,
-   "stdH": 2.26,
-   "pairs": 101,
-   "nav": 10,
+   "stdEarn": 22.81,
+   "stdH": 2.95,
+   "pairs": 104,
+   "nav": 8,
    "codes": [
     [
      "IMPOSSIBILE_DA_SOLO",
@@ -5202,7 +5195,7 @@
     ],
     [
      "CAPACITA",
-     14
+     11
     ]
    ]
   },
@@ -5236,13 +5229,13 @@
    "mode": 7,
    "assigned": 99,
    "unassigned": 13,
-   "avgDay": 57.12,
+   "avgDay": 56.72,
    "targetDay": 35,
    "atTarget": 25,
-   "stdEarn": 18.51,
-   "stdH": 1.7,
-   "pairs": 27,
-   "nav": 10,
+   "stdEarn": 21.07,
+   "stdH": 1.54,
+   "pairs": 28,
+   "nav": 7,
    "codes": [
     [
      "CAPACITA",
@@ -5300,15 +5293,15 @@
    "days": 3,
    "scale": 3,
    "mode": 2,
-   "assigned": 159,
-   "unassigned": 91,
-   "avgDay": 91.48,
+   "assigned": 154,
+   "unassigned": 96,
+   "avgDay": 90.6,
    "targetDay": 50,
    "atTarget": 25,
-   "stdEarn": 53.25,
-   "stdH": 2.95,
-   "pairs": 84,
-   "nav": 3,
+   "stdEarn": 43.11,
+   "stdH": 2.9,
+   "pairs": 79,
+   "nav": 4,
    "codes": [
     [
      "IMPOSSIBILE_DA_SOLO",
@@ -5320,7 +5313,7 @@
     ],
     [
      "CAPACITA",
-     65
+     70
     ]
    ]
   },
@@ -5332,13 +5325,13 @@
    "mode": 3,
    "assigned": 152,
    "unassigned": 1,
-   "avgDay": 129.18,
+   "avgDay": 129.78,
    "targetDay": 50,
    "atTarget": 25,
-   "stdEarn": 12.09,
-   "stdH": 1.13,
+   "stdEarn": 13.89,
+   "stdH": 0.98,
    "pairs": 102,
-   "nav": 10,
+   "nav": 13,
    "codes": [
     [
      "NESSUN_MEZZO_COMPATIBILE",
@@ -5352,15 +5345,15 @@
    "days": 1,
    "scale": 1.5,
    "mode": 4,
-   "assigned": 62,
-   "unassigned": 29,
-   "avgDay": 105.81,
+   "assigned": 63,
+   "unassigned": 28,
+   "avgDay": 108.27,
    "targetDay": 25,
    "atTarget": 25,
-   "stdEarn": 24.59,
-   "stdH": 1.09,
-   "pairs": 37,
-   "nav": 2,
+   "stdEarn": 22.2,
+   "stdH": 1.16,
+   "pairs": 38,
+   "nav": 4,
    "codes": [
     [
      "IMPOSSIBILE_DA_SOLO",
@@ -5372,7 +5365,7 @@
     ],
     [
      "CAPACITA",
-     27
+     26
     ]
    ]
   },
@@ -5384,13 +5377,13 @@
    "mode": 5,
    "assigned": 87,
    "unassigned": 1,
-   "avgDay": 47.45,
+   "avgDay": 47.58,
    "targetDay": 35,
-   "atTarget": 22,
-   "stdEarn": 26.51,
-   "stdH": 1.38,
-   "pairs": 20,
-   "nav": 2,
+   "atTarget": 25,
+   "stdEarn": 18.58,
+   "stdH": 1.85,
+   "pairs": 16,
+   "nav": 3,
    "codes": [
     [
      "IMPOSSIBILE_DA_SOLO",
@@ -5409,8 +5402,8 @@
    "avgDay": 13.57,
    "targetDay": 50,
    "atTarget": 0,
-   "stdEarn": 26.03,
-   "stdH": 0.75,
+   "stdEarn": 24.65,
+   "stdH": 0.82,
    "pairs": 5,
    "nav": 0,
    "codes": [
@@ -5428,13 +5421,13 @@
    "mode": 7,
    "assigned": 234,
    "unassigned": 14,
-   "avgDay": 88.42,
+   "avgDay": 87.94,
    "targetDay": 35,
    "atTarget": 25,
-   "stdEarn": 16.45,
-   "stdH": 0.65,
-   "pairs": 111,
-   "nav": 23,
+   "stdEarn": 23.64,
+   "stdH": 0.83,
+   "pairs": 113,
+   "nav": 17,
    "codes": [
     [
      "CAPACITA",
@@ -5448,19 +5441,19 @@
    "days": 5,
    "scale": 1,
    "mode": 0,
-   "assigned": 205,
-   "unassigned": 9,
-   "avgDay": 72.25,
+   "assigned": 208,
+   "unassigned": 6,
+   "avgDay": 72.98,
    "targetDay": 25,
    "atTarget": 25,
-   "stdEarn": 21.58,
-   "stdH": 1.23,
-   "pairs": 82,
-   "nav": 13,
+   "stdEarn": 21.71,
+   "stdH": 1.07,
+   "pairs": 83,
+   "nav": 11,
    "codes": [
     [
      "CAPACITA",
-     9
+     6
     ]
    ]
   },
@@ -5472,13 +5465,13 @@
    "mode": 1,
    "assigned": 186,
    "unassigned": 17,
-   "avgDay": 52.98,
+   "avgDay": 53.11,
    "targetDay": 50,
-   "atTarget": 19,
-   "stdEarn": 30.95,
-   "stdH": 1.72,
-   "pairs": 54,
-   "nav": 4,
+   "atTarget": 17,
+   "stdEarn": 42.55,
+   "stdH": 1.88,
+   "pairs": 50,
+   "nav": 6,
    "codes": [
     [
      "PERCORRENZA",
@@ -5524,13 +5517,13 @@
    "mode": 3,
    "assigned": 161,
    "unassigned": 1,
-   "avgDay": 133.79,
+   "avgDay": 134.39,
    "targetDay": 25,
    "atTarget": 25,
-   "stdEarn": 7.03,
-   "stdH": 1.75,
+   "stdEarn": 14.8,
+   "stdH": 1.76,
    "pairs": 111,
-   "nav": 14,
+   "nav": 17,
    "codes": [
     [
      "NESSUN_MEZZO_COMPATIBILE",
@@ -5546,13 +5539,13 @@
    "mode": 4,
    "assigned": 191,
    "unassigned": 2,
-   "avgDay": 55.17,
+   "avgDay": 55.71,
    "targetDay": 35,
    "atTarget": 25,
-   "stdEarn": 29.85,
-   "stdH": 1.49,
-   "pairs": 50,
-   "nav": 2,
+   "stdEarn": 36.21,
+   "stdH": 1.28,
+   "pairs": 46,
+   "nav": 10,
    "codes": [
     [
      "IMPOSSIBILE_DA_SOLO",
@@ -5574,10 +5567,10 @@
    "unassigned": 4,
    "avgDay": 24.82,
    "targetDay": 25,
-   "atTarget": 11,
-   "stdEarn": 21.63,
-   "stdH": 1.72,
-   "pairs": 6,
+   "atTarget": 14,
+   "stdEarn": 17.73,
+   "stdH": 2.08,
+   "pairs": 4,
    "nav": 0,
    "codes": [
     [
@@ -5620,13 +5613,13 @@
    "mode": 7,
    "assigned": 178,
    "unassigned": 17,
-   "avgDay": 49.47,
+   "avgDay": 49.13,
    "targetDay": 50,
-   "atTarget": 8,
-   "stdEarn": 26.55,
-   "stdH": 1.16,
+   "atTarget": 10,
+   "stdEarn": 15.67,
+   "stdH": 1.81,
    "pairs": 41,
-   "nav": 10,
+   "nav": 5,
    "codes": [
     [
      "CAPACITA",
@@ -5642,13 +5635,13 @@
    "mode": 0,
    "assigned": 72,
    "unassigned": 0,
-   "avgDay": 119.34,
+   "avgDay": 120.14,
    "targetDay": 50,
    "atTarget": 25,
-   "stdEarn": 20.63,
-   "stdH": 1.65,
+   "stdEarn": 21.3,
+   "stdH": 1.93,
    "pairs": 47,
-   "nav": 5,
+   "nav": 7,
    "codes": []
   },
   {
@@ -5659,13 +5652,13 @@
    "mode": 1,
    "assigned": 97,
    "unassigned": 6,
-   "avgDay": 49.06,
+   "avgDay": 48.92,
    "targetDay": 25,
    "atTarget": 25,
-   "stdEarn": 11.92,
-   "stdH": 1.64,
-   "pairs": 28,
-   "nav": 1,
+   "stdEarn": 22.46,
+   "stdH": 2.17,
+   "pairs": 29,
+   "nav": 0,
    "codes": [
     [
      "PERCORRENZA",
@@ -5701,9 +5694,9 @@
    "avgDay": 25.65,
    "targetDay": 25,
    "atTarget": 16,
-   "stdEarn": 16.01,
-   "stdH": 1.64,
-   "pairs": 3,
+   "stdEarn": 17.83,
+   "stdH": 1.54,
+   "pairs": 2,
    "nav": 0,
    "codes": [
     [
@@ -5727,9 +5720,9 @@
    "avgDay": 9,
    "targetDay": 35,
    "atTarget": 0,
-   "stdEarn": 21.1,
-   "stdH": 1.99,
-   "pairs": 1,
+   "stdEarn": 22.25,
+   "stdH": 1.77,
+   "pairs": 0,
    "nav": 0,
    "codes": [
     [
@@ -5748,14 +5741,14 @@
    "days": 1,
    "scale": 3,
    "mode": 5,
-   "assigned": 51,
-   "unassigned": 21,
-   "avgDay": 85.41,
+   "assigned": 52,
+   "unassigned": 20,
+   "avgDay": 86.85,
    "targetDay": 35,
    "atTarget": 24,
-   "stdEarn": 23.8,
-   "stdH": 1.3,
-   "pairs": 26,
+   "stdEarn": 22.87,
+   "stdH": 1.31,
+   "pairs": 27,
    "nav": 0,
    "codes": [
     [
@@ -5764,7 +5757,7 @@
     ],
     [
      "CAPACITA",
-     17
+     16
     ]
    ]
   },
@@ -5776,13 +5769,13 @@
    "mode": 6,
    "assigned": 65,
    "unassigned": 1,
-   "avgDay": 20.67,
+   "avgDay": 20.75,
    "targetDay": 35,
    "atTarget": 0,
-   "stdEarn": 20.18,
+   "stdEarn": 16.83,
    "stdH": 0.98,
-   "pairs": 1,
-   "nav": 1,
+   "pairs": 2,
+   "nav": 2,
    "codes": [
     [
      "DATI",

@@ -1,4 +1,4 @@
-# LTS Smart Planning V1.0
+# LTS Smart Planning V1.1
 
 PWA indipendente (HTML, CSS, JavaScript, manifest, Service Worker) per proporre la programmazione di viaggi container su 25 autisti. **Solo dati dimostrativi**: nessun collegamento a sistemi LTS, nessun backend, nessun costo. Tutti i dati restano nel `localStorage` del dispositivo.
 
@@ -20,3 +20,6 @@ Viaggi → inserimento (cliente, compagnia, formato, data/ora, diretto/sgancio, 
 
 ## Limitazioni
 Interpretazioni, non requisiti verificati: "obiettivo" riferito a ogni autista; "navetta" = trasferimento a vuoto tra i due porti; sgancio termina in destinazione (la riconsegna del vuoto è un viaggio separato). Non modellati: riposo settimanale, guida estesa 10 h, tempi di attesa non di guida reali, lavori non di guida, ADR, manutenzione mezzi, traffico, orari clienti. Ottimizzazione euristica, non ottimo garantito. Non sostituisce cronotachigrafo né consulenza legale.
+
+## V1.1 — Collegamento LTS (sola lettura)
+Modalità DEMO (predefinita, dati locali) e LTS (solo amministratore con Authenticator, dati solo in memoria). Vedi `docs/INTEGRAZIONE-LTS-V1.1.md`. Nessuna credenziale o dato aziendale nel repository.
