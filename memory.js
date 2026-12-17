@@ -1,0 +1,119 @@
+import { RULES } from './legal.js';
+export const SCHEMA = 'lts-sp-memory/1';
+export const ORIGINI = ['reale', 'pubblica', 'stima', 'simulazione'];
+const TIPI = ['permanenza', 'percorrenza', 'ritardo', 'combinazione', 'correzione', 'previsione', 'cliente'];
+const norm = v => String(v ?? '').normalize('NFC').trim().replace(/\s+/gu, ' ').toLocaleUpperCase('it-IT');
+export const fascia = min => (min < 360 ? 'notte' : min < 720 ? 'mattina' : min < 1080 ? 'pomeriggio' : 'sera');
+const tm = s => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(s || '')); return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : null; };
+/** Permanenza arrivo→partenza con passaggio della mezzanotte (massimo 24 h: partenza uguale all'arrivo = 0). */
+export function dwellMinutes(arrivo, partenza) { const a = tm(arrivo), p = tm(partenza); return a == null || p == null ? null : (p - a + 1440) % 1440; }
+
+export function wquantile(vals, w, q) {
+  const o = vals.map((v, i) => [v, w[i]]).sort((a, b) => a[0] - b[0]), tot = o.reduce((s, x) => s + x[1], 0); let c = 0;
+  for (const [v, x] of o) { c += x; if (c >= q * tot - 1e-9) return v; }
+  return o.at(-1)?.[0] ?? null;
+}
+export function wstats(items, now = Date.now(), halfLifeDays = 90, prolungata = 120) {
+  const v = items.map(i => i.min), w = items.map(i => Math.pow(0.5, Math.max(0, now - i.ts) / (halfLifeDays * 86400000)));
+  const n = v.length; if (!n) return { n: 0 };
+  const sw = w.reduce((a, b) => a + b, 0), mean = v.reduce((s, x, i) => s + x * w[i], 0) / sw, sd = Math.sqrt(v.reduce((s, x, i) => s + w[i] * (x - mean) ** 2, 0) / sw);
+  const nEff = sw * sw / w.reduce((s, x) => s + x * x, 0), cv = mean ? sd / mean : 0;
+  return { n, nEff: +nEff.toFixed(2), media: +mean.toFixed(1), min: Math.min(...v), max: Math.max(...v), mediana: wquantile(v, w, 0.5), p80: wquantile(v, w, 0.8), p90: wquantile(v, w, 0.9), freqProlungate: +(v.filter(x => x > prolungata).length / n).toFixed(2), attendibilita: n < 5 ? 'bassa' : n < 15 || cv > 0.6 ? 'media' : 'alta' };
+}
+
+export function memStore() { const m = new Map(); return { async get(k) { return m.get(k); }, async set(k, v) { m.set(k, v); }, async del(k) { m.delete(k); } }; }
+export function idbStore(name) {
+  const open = () => new Promise((res, rej) => { const r = indexedDB.open(name, 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  const tx = async (mode, f) => { const db = await open(); return new Promise((res, rej) => { const t = db.transaction('kv', mode), r = f(t.objectStore('kv')); t.oncomplete = () => { db.close(); res(r.result); }; t.onerror = () => rej(t.error); }); };
+  return { get: k => tx('readonly', s => s.get(k)), set: (k, v) => tx('readwrite', s => s.put(v, k)), del: k => tx('readwrite', s => s.delete(k)) };
+}
+const fnv = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(16); };
+
+export class Memory {
+  constructor(store, { origini = ['reale'], now = () => Date.now(), minN = 3, quantile = 0.8, prolungata = 120 } = {}) { Object.assign(this, { store, origini, now, minN, quantile, prolungata, obs: [], seq: 0 }); }
+  inval() { this._c = new Map(); this._t = null; }
+  nowc() { return (this._t ??= this.now()); }
+  nid() { return 'M' + ++this.seq + '-' + Math.random().toString(36).slice(2, 7); }
+  async load() { this.obs = (await this.store.get('obs')) || []; this.seq = this.obs.reduce((m, o) => Math.max(m, parseInt(o.id.slice(1), 10) || 0), 0); return this; }
+  async save() { this.inval(); await this.store.set('obs', this.obs); }
+  async add(o) {
+    if (!TIPI.includes(o.tipo) || !ORIGINI.includes(o.origine)) throw new Error('Osservazione non valida (tipo/origine).');
+    const r = { ...o, id: this.nid(), ts: o.ts ?? this.now() }; this.obs.push(r); await this.save(); return r;
+  }
+  async registerDwell({ cliente, sito, op, data, arrivo, partenza, formato, origine, prevista = null }) {
+    const min = dwellMinutes(arrivo, partenza); if (min == null) throw new Error('Orari non validi (HH:MM).');
+    const d = new Date(data + 'T00:00:00Z'); if (Number.isNaN(+d)) throw new Error('Data non valida.');
+    const r = await this.add({ tipo: 'permanenza', origine, cliente: norm(cliente), sito: sito || '', op, data, arrivo, partenza, min, formato: formato || '', giorno: d.getUTCDay(), fascia: fascia(tm(arrivo)) });
+    if (prevista != null) await this.add({ tipo: 'previsione', origine, grandezza: 'permanenza', prevista, reale: min, rif: r.id });
+    return r;
+  }
+  async correct(id, patch) {
+    const o = this.obs.find(x => x.id === id); if (!o) throw new Error('Osservazione inesistente.');
+    if (o.tipo === 'permanenza' && (patch.arrivo || patch.partenza)) { patch.min = dwellMinutes(patch.arrivo ?? o.arrivo, patch.partenza ?? o.partenza); if (patch.min == null) throw new Error('Orari non validi.'); patch.fascia = fascia(tm(patch.arrivo ?? o.arrivo)); }
+    this.obs.push({ id: this.nid(), tipo: 'correzione', origine: o.origine, ts: this.now(), rif: id, da: { ...o }, a: patch });
+    Object.assign(o, patch, { corretto: true }); await this.save(); return o;
+  }
+  async remove(id) { const o = this.obs.find(x => x.id === id); if (!o) return; o.annullata = true; this.obs.push({ id: this.nid(), tipo: 'correzione', origine: o.origine, ts: this.now(), rif: id, da: { ...o }, a: { annullata: true } }); await this.save(); }
+  live(tipo) { return this.obs.filter(o => o.tipo === tipo && !o.annullata && this.origini.includes(o.origine)); }
+  /** Stima permanenza dal livello più specifico con almeno minN osservazioni. null se la memoria non è sufficiente: nessun valore inventato. */
+  dwellEstimate(t) {
+    this._c ||= new Map();
+    const key = [t.cliente, t.destinazione, t.operazione, t.data, t.formato, Math.floor(((t.start ?? 0) % 1440) / 60)].join('|');
+    if (this._c.has(key)) return this._c.get(key);
+    const v = this._dwell(t); this._c.set(key, v); return v;
+  }
+  _dwell(t) {
+    const cl = norm(t.cliente), op = t.operazione || 'scarico', d = new Date(t.data + 'T00:00:00Z').getUTCDay(), f = fascia(((t.start ?? 0) % 1440 + 1440) % 1440);
+    const all = this.live('permanenza').filter(o => o.cliente === cl); if (!all.length) return null;
+    const lv = [['cliente+sito+op+giorno+fascia+formato', o => o.sito === t.destinazione && o.op === op && o.giorno === d && o.fascia === f && o.formato === t.formato], ['cliente+sito+op+fascia', o => o.sito === t.destinazione && o.op === op && o.fascia === f], ['cliente+sito+op', o => o.sito === t.destinazione && o.op === op], ['cliente+op', o => o.op === op], ['cliente', () => true]];
+    for (const [name, f2] of lv) { const items = all.filter(f2); if (items.length >= this.minN) { const s = wstats(items, this.nowc(), 90, this.prolungata); return { min: Math.ceil(s[this.quantile >= 0.9 ? 'p90' : 'p80']), source: 'appreso', livello: name, ...s }; } }
+    return null;
+  }
+  portCongestion(p) { this._c ||= new Map(); const k = 'P' + p; if (this._c.has(k)) return this._c.get(k); const v = this._port(p); this._c.set(k, v); return v; }
+  _port(p) { const it = this.live('ritardo').filter(o => o.causa === 'porto' && o.porto === p); if (it.length < this.minN) return null; return Math.max(0, Math.round(it.reduce((s, o) => s + o.minuti, 0) / it.length)); }
+  dwellHook() { return t => this.dwellEstimate(t); }
+  travelRatio(a, b) {
+    this._c ||= new Map(); const k = 'T' + (a < b ? a + '|' + b : b + '|' + a);
+    if (this._c.has(k)) return this._c.get(k);
+    const v = this._ratio(a, b); this._c.set(k, v); return v;
+  }
+  _ratio(a, b) {
+    const it = this.live('percorrenza').filter(o => (o.a === a && o.b === b) || (o.a === b && o.b === a)); if (it.length < this.minN) return null;
+    const w = it.map(o => Math.pow(0.5, Math.max(0, this.nowc() - o.ts) / (90 * 86400000))), sw = w.reduce((s, x) => s + x, 0);
+    return Math.min(3, Math.max(0.5, it.reduce((s, o, i) => s + w[i] * (o.effettivi / o.previsti), 0) / sw));
+  }
+  adjHook() { return (a, b, v) => v * (this.travelRatio(a, b) ?? 1); }
+  accuracy(grandezza = 'permanenza') {
+    const it = this.live('previsione').filter(o => o.grandezza === grandezza); if (!it.length) return null;
+    return { n: it.length, mae: +(it.reduce((s, o) => s + Math.abs(o.prevista - o.reale), 0) / it.length).toFixed(1), bias: +(it.reduce((s, o) => s + (o.prevista - o.reale), 0) / it.length).toFixed(1) };
+  }
+  /** Ricorrenze: cliente/giorno/fascia con permanenze prolungate frequenti (n≥minN). */
+  ricorrenze() {
+    const g = {}; for (const o of this.live('permanenza')) { const k = `${o.cliente}|${o.giorno}|${o.fascia}`; (g[k] ||= []).push(o); }
+    return Object.entries(g).filter(([, a]) => a.length >= this.minN).map(([k, a]) => ({ chiave: k, n: a.length, freqProlungate: +(a.filter(o => o.min > this.prolungata).length / a.length).toFixed(2) })).filter(r => r.freqProlungate >= 0.5);
+  }
+  statsFor(cliente) { const cl = norm(cliente); return ['carico', 'scarico'].map(op => ({ op, ...wstats(this.live('permanenza').filter(o => o.cliente === cl && o.op === op), this.now(), 90, this.prolungata) })); }
+  summary() {
+    const c = {}; for (const o of this.obs.filter(x => !x.annullata)) { c[o.tipo] ||= {}; c[o.tipo][o.origine] = (c[o.tipo][o.origine] || 0) + 1; }
+    return { totale: this.obs.filter(o => !o.annullata).length, perTipo: c, accuratezza: this.accuracy(), ricorrenze: this.ricorrenze() };
+  }
+  async snapshot(label = '') {
+    const vs = (await this.store.get('versions')) || [], v = { id: 'v' + (vs.length ? +vs.at(-1).id.slice(1) + 1 : 1), label, ts: this.now(), n: this.obs.length, data: JSON.stringify(this.obs) };
+    vs.push(v); await this.store.set('versions', vs.slice(-10)); return { id: v.id, label, ts: v.ts, n: v.n };
+  }
+  async versions() { return ((await this.store.get('versions')) || []).map(({ id, label, ts, n }) => ({ id, label, ts, n })); }
+  async restore(id) {
+    const vs = (await this.store.get('versions')) || [], v = vs.find(x => x.id === id); if (!v) throw new Error('Versione inesistente.');
+    await this.snapshot('automatico prima del ripristino'); this.obs = JSON.parse(v.data); await this.save(); return this.obs.length;
+  }
+  exportJSON() { const obs = this.obs; return JSON.stringify({ formato: SCHEMA, creato: new Date(this.now()).toISOString(), regoleNormative: RULES.version, checksum: fnv(JSON.stringify(obs)), obs }); }
+  async importJSON(text, mode = 'merge') {
+    let j; try { j = JSON.parse(text); } catch { throw new Error('File non valido.'); }
+    if (j?.formato !== SCHEMA || !Array.isArray(j.obs)) throw new Error('Formato memoria non supportato.');
+    if (j.checksum !== fnv(JSON.stringify(j.obs))) throw new Error('Checksum non valido: file alterato o corrotto.');
+    for (const o of j.obs) if (!o || typeof o.id !== 'string' || !TIPI.includes(o.tipo) || !ORIGINI.includes(o.origine) || !Number.isFinite(o.ts)) throw new Error('Osservazione non valida nel file.');
+    await this.snapshot('automatico prima dell’importazione');
+    if (mode === 'replace') this.obs = j.obs; else { const ids = new Set(this.obs.map(o => o.id)); this.obs.push(...j.obs.filter(o => !ids.has(o.id))); }
+    this.seq = this.obs.reduce((m, o) => Math.max(m, parseInt(o.id.slice(1), 10) || 0), 0); await this.save(); return this.obs.length;
+  }
+}

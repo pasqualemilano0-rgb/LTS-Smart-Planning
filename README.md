@@ -1,4 +1,4 @@
-# LTS Smart Planning V1.1
+# LTS Smart Planning V2.0
 
 PWA indipendente (HTML, CSS, JavaScript, manifest, Service Worker) per proporre la programmazione di viaggi container su 25 autisti. **Solo dati dimostrativi**: nessun collegamento a sistemi LTS, nessun backend, nessun costo. Tutti i dati restano nel `localStorage` del dispositivo.
 
@@ -16,10 +16,13 @@ Viaggi → inserimento (cliente, compagnia, formato, data/ora, diretto/sgancio, 
 - Nessuna tariffa o percorrenza reale: valori e minuti sono sintetici o inseriti dall'utente; cella percorrenza vuota = viaggio impossibile.
 
 ## Test
-`npm test` (7 test unitari) · `npm run simulate` (240 scenari, verifica indipendente dei vincoli; risultati in `docs/risultati-simulazioni.json`).
+`npm test` (29 test) · `npm run simulate` (2000 scenari; risultati in `docs/risultati-simulazioni-v2.json`).
 
 ## Limitazioni
 Interpretazioni, non requisiti verificati: "obiettivo" riferito a ogni autista; "navetta" = trasferimento a vuoto tra i due porti; sgancio termina in destinazione (la riconsegna del vuoto è un viaggio separato). Non modellati: riposo settimanale, guida estesa 10 h, tempi di attesa non di guida reali, lavori non di guida, ADR, manutenzione mezzi, traffico, orari clienti. Ottimizzazione euristica, non ottimo garantito. Non sostituisce cronotachigrafo né consulenza legale.
 
 ## V1.1 — Collegamento LTS (sola lettura)
 Modalità DEMO (predefinita, dati locali) e LTS (solo amministratore con Authenticator, dati solo in memoria). Vedi `docs/INTEGRAZIONE-LTS-V1.1.md`. Nessuna credenziale o dato aziendale nel repository.
+
+## V2.0
+Legal Engine versionato, memoria logistica persistente (IndexedDB), apprendimento tempi cliente, ottimizzatore con priorità/blocchi/alternative, 16 sezioni. Stato reale e limiti: `docs/V2.0-RESOCONTO.md`.
