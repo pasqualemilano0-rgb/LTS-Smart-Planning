@@ -21,6 +21,7 @@ export function blockers(st) {
   const nv = tr.filter(t => t.valore === null || t.valore === undefined || t.valore === ''); if (nv.length) out.push(nv.length + ' viaggi senza tariffa/compenso: inseriscila (nessuna stima).');
   const used = new Set(tr.flatMap(t => [t.ritiro, t.destinazione, t.tipo === 'diretto' ? t.riconsegna : t.riconsegna || null].filter(Boolean)));
   const no = [...used].map(i => L[i]).filter(l => l && STRUCT.includes(l.tipo) && !l.orari).map(l => l.nome); if (no.length) out.push('Orari non disponibili (apertura non verificabile): ' + no.join(', ') + '.');
+  out.push(...(st.extraBlock || []));
   if (!st.cfg.svcOk) out.push('Parametri di servizio (permanenze e tempi in porto) non confermati dall’amministratore.');
   return out;
 }

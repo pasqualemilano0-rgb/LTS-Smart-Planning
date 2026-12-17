@@ -44,7 +44,9 @@ export function travel(env, a, b) {
 export function normalizeTrip(t) {
   const di = dayIndex(t.data), tm = parseTime(t.ora);
   const via = (t.via || []).map(v => { const di = dayIndex(v.data), tm = parseTime(v.ora); return { ...v, start: di == null || tm == null ? null : di * 1440 + tm }; });
-  return { ...t, via, valore: t.valore === null || t.valore === '' || t.valore === undefined ? null : Number.isFinite(+t.valore) ? +t.valore : null, start: di == null || tm == null ? null : di * 1440 + tm };
+  const ts = x => { if (!x) return null; const d = dayIndex(String(x).slice(0, 10)), m = parseTime(String(x).slice(11, 16)); return d == null || m == null ? null : d * 1440 + m; };
+  const acc = t.accettazione ? { a: ts(t.accettazione.apertura), z: ts(t.accettazione.cutoff) } : null;
+  return { ...t, acc, via, valore: t.valore === null || t.valore === '' || t.valore === undefined ? null : Number.isFinite(+t.valore) ? +t.valore : null, start: di == null || tm == null ? null : di * 1440 + tm };
 }
 export function validateTrip(t, env) {
   const e = [];
@@ -56,6 +58,7 @@ export function validateTrip(t, env) {
   if (t.priorita && !PRIORITA.includes(t.priorita)) e.push(['DATI', 'priorità non valida']);
   if (t.start == null) e.push(['DATI', 'data o orario non validi']);
   for (const k of ['ritiro', 'destinazione']) if (!env.loc[t[k]]) e.push(['DATI', k + ' non valido']);
+  if (t.accettazione && (t.acc.a == null && t.acc.z == null || (t.acc.a != null && t.acc.z != null && t.acc.z < t.acc.a))) e.push(['DATI', 'finestra di accettazione non valida']);
   for (const v of t.via || []) if (!env.loc[v.sito] || v.start == null) e.push(['DATI', 'tappa intermedia non valida']);
   if (t.tipo === 'diretto' && !env.loc[t.riconsegna]) e.push(['DATI', 'riconsegna mancante per operazione diretta']);
   if (t.tipo === 'sgancio' && t.riconsegna && !env.loc[t.riconsegna]) e.push(['DATI', 'riconsegna non valida']);
@@ -66,8 +69,8 @@ export function legs(t, env, cfg) {
   const L = [];
   const a = travel(env, t.ritiro, t.destinazione);
   if (a == null) return { err: 'percorrenza non definita ' + t.ritiro + '→' + t.destinazione };
-  let svc = t.tipo === 'diretto' ? cfg.serviceDiretto : cfg.serviceSgancio, src = 'predefinito';
-  if (t.tipo === 'diretto' && env.dwell) { const d = env.dwell(t); if (d && Number.isFinite(d.min)) { svc = d.min; src = d.source; } }
+  let svc = t.tipo === 'diretto' && !t.dh ? cfg.serviceDiretto : cfg.serviceSgancio, src = t.dh ? 'drop&hook' : 'predefinito';
+  if (t.tipo === 'diretto' && !t.dh && env.dwell) { const d = env.dwell(t); if (d && Number.isFinite(d.min)) { svc = d.min; src = d.source; } }
   L.push({ from: t.ritiro, to: t.destinazione, min: a, svc, src });
   let prev = t.destinazione;
   for (const v of t.via || []) {
@@ -150,6 +153,10 @@ export function evaluate(driver, trips, env, cfg) {
         if (l.svc) serve(l.svc, l.to);
       }
       const last = R.L[R.L.length - 1].to;
+      if (t.acc && (t.acc.a != null || t.acc.z != null)) {
+        if (t.acc.z != null && time > t.acc.z) return stop(t, 'ACCETTAZIONE_CUTOFF', 'riconsegna oltre il cut-off (' + hm(t.acc.z) + ')');
+        if (t.acc.a != null && time < t.acc.a) { if (t.acc.a - time > (cfg.maxAccWait ?? 120)) return stop(t, 'ACCETTAZIONE_NON_APERTA', 'riconsegna prima dell’apertura accettazione (' + hm(t.acc.a) + ')'); seg.push({ k: 'attesa', from: time, to: t.acc.a }); wait += t.acc.a - time; time = t.acc.a; }
+      }
       if (t.tipo === 'diretto') {
         { const cw = closedWhy(env, cfg, last, time); if (cw) return stop(t, 'PORTO_CHIUSO', 'riconsegna: ' + cw); }
         serve(portSvc(env, cfg, last, time), last);

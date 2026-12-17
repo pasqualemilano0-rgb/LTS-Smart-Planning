@@ -1,8 +1,8 @@
 import { RULES } from './legal.js';
 export const SCHEMA = 'lts-sp-memory/1';
-export const META = ['compagnia', 'anagrafica', 'tratta', 'profilo', 'container'];
+export const META = ['compagnia', 'anagrafica', 'tratta', 'profilo', 'container', 'nave', 'risorsa', 'config'];
 export const ORIGINI = ['reale', 'pubblica', 'stima', 'simulazione'];
-const TIPI = ['permanenza', 'percorrenza', 'ritardo', 'combinazione', 'correzione', 'previsione', 'cliente', 'terminale', 'compagnia', 'anagrafica', 'tratta', 'profilo', 'container', 'recupero'];
+const TIPI = ['permanenza', 'percorrenza', 'ritardo', 'combinazione', 'correzione', 'previsione', 'cliente', 'terminale', 'compagnia', 'anagrafica', 'tratta', 'profilo', 'container', 'recupero', 'nave', 'risorsa', 'config'];
 const norm = v => String(v ?? '').normalize('NFC').trim().replace(/\s+/gu, ' ').toLocaleUpperCase('it-IT');
 export const fascia = min => (min < 360 ? 'notte' : min < 720 ? 'mattina' : min < 1080 ? 'pomeriggio' : 'sera');
 const tm = s => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(s || '')); return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : null; };
