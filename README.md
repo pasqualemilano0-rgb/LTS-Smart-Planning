@@ -1,1 +1,22 @@
-# LTS-Smart-Planning
+# LTS Smart Planning V1.0
+
+PWA indipendente (HTML, CSS, JavaScript, manifest, Service Worker) per proporre la programmazione di viaggi container su 25 autisti. **Solo dati dimostrativi**: nessun collegamento a sistemi LTS, nessun backend, nessun costo. Tutti i dati restano nel `localStorage` del dispositivo.
+
+## Uso
+Viaggi → inserimento (cliente, compagnia, formato, data/ora, diretto/sgancio, ritiro, destinazione, riconsegna, valore €) · Programmazione → genera, controlla impossibili, approva manualmente, esporta JSON · Autisti → formati e compagnie ammesse · Configurazione → obiettivi (35 €/giorno, 980 €/mese), pesi, limiti, orari porti, matrice percorrenze.
+
+## Regole del motore (`engine.js`)
+- Abbinamento: i viaggi sono concatenati sullo stesso autista se l'appuntamento successivo è raggiungibile (tolleranza configurabile); assegnazione greedy per ordine di orario + miglioramento locale a spostamenti, deterministico.
+- Obiettivo: minimizza dispersione economica, dispersione ore di impegno, mancato obiettivo giornaliero e guida a vuoto (pesi configurabili).
+- Compatibilità: formato container e compagnia ammessa per mezzo/autista.
+- Porti Napoli (NA) e Salerno (SA): orari di apertura e servizio in porto configurabili.
+- Limiti (Reg. CE 561/2006 semplificato): guida 540 min/giorno, 270 min continui poi pausa 45, impegno 780 min, riposo 660 min, 3360 min/settimana.
+- Navetta: trasferimento a vuoto tra porti diversi; il valore è accreditato una sola volta per autista al giorno, le successive sono segnalate come non conteggiate.
+- Impossibili segnalati con codice: `DATI`, `PERCORRENZA`, `PORTO_CHIUSO`, `NESSUN_MEZZO_COMPATIBILE`, `IMPOSSIBILE_DA_SOLO`, `CAPACITA`. Nessun viaggio viene scartato in silenzio.
+- Nessuna tariffa o percorrenza reale: valori e minuti sono sintetici o inseriti dall'utente; cella percorrenza vuota = viaggio impossibile.
+
+## Test
+`npm test` (7 test unitari) · `npm run simulate` (240 scenari, verifica indipendente dei vincoli; risultati in `docs/risultati-simulazioni.json`).
+
+## Limitazioni
+Interpretazioni, non requisiti verificati: "obiettivo" riferito a ogni autista; "navetta" = trasferimento a vuoto tra i due porti; sgancio termina in destinazione (la riconsegna del vuoto è un viaggio separato). Non modellati: riposo settimanale, guida estesa 10 h, tempi di attesa non di guida reali, lavori non di guida, ADR, manutenzione mezzi, traffico, orari clienti. Ottimizzazione euristica, non ottimo garantito. Non sostituisce cronotachigrafo né consulenza legale.
