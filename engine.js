@@ -1,6 +1,7 @@
 export const FORMATI = ['20', '40', '40HC', '45'];
 export const TIPI = ['diretto', 'sgancio'];
 import { RULES } from './legal.js';
+import { isOpen, carrierProblems } from './terminals.js';
 export const PRIORITA = ['alta', 'normale', 'bassa'];
 export const OPERAZIONI = ['carico', 'scarico'];
 export const DEFAULTS = {
@@ -29,7 +30,7 @@ export const weekKey = d => d - ((d + 3) % 7);
 
 export function makeEnv(locations, tt, hooks = {}) {
   const loc = {}; for (const l of locations) loc[l.id] = l;
-  return { locations, loc, tt: tt || {}, dwell: hooks.dwell, adj: hooks.adj };
+  return { locations, loc, tt: tt || {}, dwell: hooks.dwell, adj: hooks.adj, term: hooks.term, carr: hooks.carr };
 }
 export function travel(env, a, b) {
   if (a === b) return 0;
@@ -54,6 +55,7 @@ export function validateTrip(t, env) {
   for (const k of ['ritiro', 'destinazione']) if (!env.loc[t[k]]) e.push(['DATI', k + ' non valido']);
   if (t.tipo === 'diretto' && !env.loc[t.riconsegna]) e.push(['DATI', 'riconsegna mancante per operazione diretta']);
   if (t.tipo === 'sgancio' && t.riconsegna && !env.loc[t.riconsegna]) e.push(['DATI', 'riconsegna non valida']);
+  e.push(...carrierProblems(env, t));
   return e;
 }
 export function legs(t, env, cfg) {
@@ -72,12 +74,17 @@ export function legs(t, env, cfg) {
 }
 export const compat = (d, t) => d.formati.includes(t.formato) && (!d.compagnie?.length || d.compagnie.includes(t.compagnia));
 
-const portOk = (env, cfg, id, time) => {
-  const p = env.loc[id]?.porto; if (!p) return true;
-  const w = cfg.portHours[p]; if (!w) return true;
-  const tod = ((time % 1440) + 1440) % 1440; return tod >= w[0] && tod <= w[1];
+const closedWhy = (env, cfg, id, time) => {
+  const l = env.loc[id]; if (l?.orari) { const r = isOpen(l, time); return r.ok ? null : l.nome + ': ' + r.why + ' (' + hm(time) + ')'; }
+  const p = l?.porto; if (!p) return null;
+  const w = cfg.portHours[p]; if (!w) return null;
+  const tod = ((time % 1440) + 1440) % 1440; return tod >= w[0] && tod <= w[1] ? null : 'fuori dall’apertura del porto (' + hm(time) + ')';
 };
-const portSvc = (env, cfg, id) => { const p = env.loc[id]?.porto; return p ? cfg.portService + (cfg.portCongestion?.[p] || 0) : 0; };
+const portSvc = (env, cfg, id, time) => {
+  const l = env.loc[id], p = l?.porto; if (!p) return 0;
+  const base = l.ingresso != null || l.uscita != null ? (l.ingresso || 0) + (l.uscita || 0) : cfg.portService, x = env.term?.(id, time, base);
+  return base + (x != null ? x : cfg.portCongestion?.[p] || 0);
+};
 const nightHit = (a, b) => { for (let d = Math.floor(a / 1440); d <= Math.floor(b / 1440); d++) if (a < d * 1440 + 240 && b > d * 1440) return true; return false; };
 const banHit = (cfg, a, b) => (cfg.divieti || []).find(v => { const d = dayIndex(v.data); if (d == null) return false; const s = d * 1440 + (parseTime(v.da) ?? 0), e = d * 1440 + (parseTime(v.a) ?? 1440); return a < e && b > s; });
 
@@ -125,16 +132,17 @@ export function evaluate(driver, trips, env, cfg) {
       if (time > S + cfg.tolerance) return stop(t, 'APPUNTAMENTO', 'appuntamento non rispettato dopo pausa obbligatoria');
       if (time < S) { const brk = S - time >= cfg.breakMin; seg.push({ k: brk ? 'pausa' : 'attesa', from: time, to: S }); wait += S - time; if (brk) sinceBreak = 0; time = S; }
       const begin = time;
-      if (!portOk(env, cfg, t.ritiro, time)) return stop(t, 'PORTO_CHIUSO', 'ritiro in porto fuori orario (' + hm(time) + ')');
-      serve(portSvc(env, cfg, t.ritiro), t.ritiro);
+      { const cw = closedWhy(env, cfg, t.ritiro, time); if (cw) return stop(t, 'PORTO_CHIUSO', 'ritiro: ' + cw); }
+      serve(portSvc(env, cfg, t.ritiro, time), t.ritiro);
       for (const l of R.L) {
         if (l.min > 0) drive(l.min, 'guida-carico', l.from, l.to);
+        if (env.loc[l.to]?.orari && !(t.tipo === 'diretto' && l === R.L[R.L.length - 1])) { const cw = closedWhy(env, cfg, l.to, time); if (cw) return stop(t, 'PORTO_CHIUSO', 'destinazione: ' + cw); }
         if (l.svc) serve(l.svc, l.to);
       }
       const last = R.L[R.L.length - 1].to;
       if (t.tipo === 'diretto') {
-        if (!portOk(env, cfg, last, time)) return stop(t, 'PORTO_CHIUSO', 'riconsegna in porto fuori orario (' + hm(time) + ')');
-        serve(portSvc(env, cfg, last), last);
+        { const cw = closedWhy(env, cfg, last, time); if (cw) return stop(t, 'PORTO_CHIUSO', 'riconsegna: ' + cw); }
+        serve(portSvc(env, cfg, last, time), last);
       }
       duty.end = time; duty.n++;
       const span = time - duty.start;
@@ -179,7 +187,7 @@ export function planTrips(rawTrips, drivers, env, cfg, opts = {}) {
     if (e.length) { unassigned.push({ id: t.id, code: e[0][0], reason: e.map(x => x[1]).join('; ') }); continue; }
     const R = legs(t, env, cfg);
     if (R.err) { unassigned.push({ id: t.id, code: 'PERCORRENZA', reason: R.err }); continue; }
-    if (!portOk(env, cfg, t.ritiro, t.start)) { unassigned.push({ id: t.id, code: 'PORTO_CHIUSO', reason: 'orario di ritiro fuori dall’apertura del porto' }); continue; }
+    { const cw = closedWhy(env, cfg, t.ritiro, t.start); if (cw) { unassigned.push({ id: t.id, code: 'PORTO_CHIUSO', reason: 'ritiro: ' + cw }); continue; } }
     const cand = drivers.filter(d => compat(d, t));
     if (!cand.length) { unassigned.push({ id: t.id, code: 'NESSUN_MEZZO_COMPATIBILE', reason: (drivers.every(d => !d.formati?.length) ? 'nessun autista con formati configurati; ' : '') + 'nessun autista/mezzo compatibile con formato ' + t.formato + ' e compagnia ' + t.compagnia }); continue; }
     const solo = cand.map(d => evaluate(d, [t], env, cfg));

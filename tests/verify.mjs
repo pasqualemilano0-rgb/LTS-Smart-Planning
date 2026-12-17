@@ -1,3 +1,4 @@
+import { isOpen } from '../terminals.js';
 import { compat, travel, weekKey, normalizeTrip } from '../engine.js';
 
 const night = (a, b) => { for (let d = Math.floor(a / 1440); d <= Math.floor(b / 1440); d++) if (a < d * 1440 + 240 && b > d * 1440) return true; return false; };
@@ -51,7 +52,8 @@ export function verify(plan, trips, env) {
       if (!compat(driver, t)) err.push('compatibilità ' + t.id);
       if (p.begin < t.start || p.begin > t.start + cfg.tolerance) err.push('appuntamento ' + t.id);
       earn += t.valore || 0;
-      const pw = cfg.portHours[env.loc[t.ritiro].porto];
+      const pw = env.loc[t.ritiro].orari ? null : cfg.portHours[env.loc[t.ritiro].porto];
+      if (env.loc[t.ritiro].orari && !isOpen(env.loc[t.ritiro], p.begin).ok) err.push('porto chiuso ' + t.id);
       if (pw) { const tod = p.begin % 1440; if (tod < pw[0] || tod > pw[1]) err.push('porto chiuso ' + t.id); }
       if (driver.indisponibile?.length && driver.indisponibile.some(d => Math.floor(Date.parse(d + 'T00:00:00Z') / 86400000) === Math.floor(t.start / 1440))) err.push('autista indisponibile ' + t.id);
     }

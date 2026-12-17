@@ -1,7 +1,7 @@
 import { RULES } from './legal.js';
 export const SCHEMA = 'lts-sp-memory/1';
 export const ORIGINI = ['reale', 'pubblica', 'stima', 'simulazione'];
-const TIPI = ['permanenza', 'percorrenza', 'ritardo', 'combinazione', 'correzione', 'previsione', 'cliente'];
+const TIPI = ['permanenza', 'percorrenza', 'ritardo', 'combinazione', 'correzione', 'previsione', 'cliente', 'terminale', 'compagnia', 'anagrafica'];
 const norm = v => String(v ?? '').normalize('NFC').trim().replace(/\s+/gu, ' ').toLocaleUpperCase('it-IT');
 export const fascia = min => (min < 360 ? 'notte' : min < 720 ? 'mattina' : min < 1080 ? 'pomeriggio' : 'sera');
 const tm = s => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(s || '')); return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : null; };
@@ -71,6 +71,24 @@ export class Memory {
   }
   portCongestion(p) { this._c ||= new Map(); const k = 'P' + p; if (this._c.has(k)) return this._c.get(k); const v = this._port(p); this._c.set(k, v); return v; }
   _port(p) { const it = this.live('ritardo').filter(o => o.causa === 'porto' && o.porto === p); if (it.length < this.minN) return null; return Math.max(0, Math.round(it.reduce((s, o) => s + o.minuti, 0) / it.length)); }
+  async registerTerminal(o) {
+    const min = dwellMinutes(o.arrivo, o.uscita); if (min == null || !o.sito) throw new Error('Dati terminal non validi (sito, arrivo, uscita).');
+    const d = new Date(o.data + 'T00:00:00Z').getUTCDay(); return this.add({ tipo: 'terminale', origine: o.origine, sito: o.sito, data: o.data, giorno: d, arrivo: o.arrivo, uscita: o.uscita, min, fascia: fascia(tm(o.arrivo)), nota: o.nota || '' });
+  }
+  termStats(id) {
+    const it = this.live('terminale').filter(o => o.sito === id), out = { id, tutte: wstats(it, this.nowc(), 90, this.prolungata), fasce: {} };
+    for (const f of ['notte', 'mattina', 'pomeriggio', 'sera']) { const s = it.filter(o => o.fascia === f); if (s.length) out.fasce[f] = wstats(s, this.nowc(), 90, this.prolungata); }
+    const ok = Object.entries(out.fasce).filter(([, s]) => s.n >= this.minN).sort((a, b) => a[1].media - b[1].media);
+    out.convenienti = ok.map(([f, s]) => ({ fascia: f, media: s.media, p80: s.p80, n: s.n })); out.critiche = it.filter(o => o.nota).slice(-5).map(o => o.nota); return out;
+  }
+  termExtra(id, time, base) {
+    this._c ||= new Map(); const f = fascia(((time % 1440) + 1440) % 1440), k = 'X' + id + f + '|' + base; if (this._c.has(k)) return this._c.get(k);
+    const s = this.live('terminale').filter(o => o.sito === id && o.fascia === f), v = s.length >= this.minN ? Math.max(0, Math.ceil(wstats(s, this.nowc(), 90, this.prolungata).p80) - base) : null;
+    this._c.set(k, v); return v;
+  }
+  termHook() { return (id, time, base) => this.termExtra(id, time, base); }
+  catalog(tipo, key) { const m = new Map(); for (const o of this.obs) if (o.tipo === tipo && !o.annullata) m.set(o[key], o.dati); return [...m.values()]; }
+  async setCatalog(tipo, key, dati, origine = 'stima') { return this.add({ tipo, origine, [key]: dati.id, dati }); }
   dwellHook() { return t => this.dwellEstimate(t); }
   travelRatio(a, b) {
     this._c ||= new Map(); const k = 'T' + (a < b ? a + '|' + b : b + '|' + a);
@@ -94,8 +112,8 @@ export class Memory {
   }
   statsFor(cliente) { const cl = norm(cliente); return ['carico', 'scarico'].map(op => ({ op, ...wstats(this.live('permanenza').filter(o => o.cliente === cl && o.op === op), this.now(), 90, this.prolungata) })); }
   summary() {
-    const c = {}; for (const o of this.obs.filter(x => !x.annullata)) { c[o.tipo] ||= {}; c[o.tipo][o.origine] = (c[o.tipo][o.origine] || 0) + 1; }
-    return { totale: this.obs.filter(o => !o.annullata).length, perTipo: c, accuratezza: this.accuracy(), ricorrenze: this.ricorrenze() };
+    const c = {}; for (const o of this.obs.filter(x => !x.annullata && !['compagnia', 'anagrafica'].includes(x.tipo))) { c[o.tipo] ||= {}; c[o.tipo][o.origine] = (c[o.tipo][o.origine] || 0) + 1; }
+    return { totale: this.obs.filter(o => !o.annullata && !['compagnia', 'anagrafica'].includes(o.tipo)).length, perTipo: c, accuratezza: this.accuracy(), ricorrenze: this.ricorrenze() };
   }
   async snapshot(label = '') {
     const vs = (await this.store.get('versions')) || [], v = { id: 'v' + (vs.length ? +vs.at(-1).id.slice(1) + 1 : 1), label, ts: this.now(), n: this.obs.length, data: JSON.stringify(this.obs) };
