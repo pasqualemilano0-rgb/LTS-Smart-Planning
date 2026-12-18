@@ -32,9 +32,19 @@ export function cleanTariffs(resp) {
     if (d > 0) seen.set(k, e);
   }
   const fares = [...seen.values()];
-  const extras = {}, rawX = Array.isArray(resp?.extraRates) ? resp.extraRates : [];
-  for (const x of rawX) if (EXTRA_KEYS.includes(x?.serviceKey)) { const c = cents(x.cents); if (c !== null && !(x.serviceKey in extras)) extras[x.serviceKey] = c; else if (x.serviceKey in extras) issues.push({ code: 'EXTRA_DUPLICATO', msg: 'Extra duplicato: ' + x.serviceKey }); }
-  for (const k of EXTRA_KEYS) if (!(k in extras)) { issues.push({ code: 'EXTRA_MANCANTE', msg: 'Extra senza importo: ' + k }); extras[k] = null; }
+  const extras = {}, rawX = Array.isArray(resp?.extraRates) ? resp.extraRates : [], xs = new Map(), xbad = new Set();
+  for (const x of rawX) {
+    if (!EXTRA_KEYS.includes(x?.serviceKey) || xbad.has(x.serviceKey)) continue;
+    const c = cents(x.cents), o = xs.get(x.serviceKey); if (c === null) continue;
+    if (!o) { xs.set(x.serviceKey, { ...x, cents: c }); continue; }
+    const d = cmp(x, o);
+    if (o.cents === c) { issues.push({ code: 'EXTRA_DUPLICATO', msg: 'Extra duplicato: ' + x.serviceKey }); if (d > 0) xs.set(x.serviceKey, { ...x, cents: c }); continue; }
+    if (d === 0) { xs.delete(x.serviceKey); xbad.add(x.serviceKey); issues.push({ code: 'EXTRA_CONFLITTO_BLOCCANTE', msg: 'Importi extra discordanti senza revisione più recente: ' + x.serviceKey + '. Correggere in LTS.', partial: true, blocking: true }); continue; }
+    issues.push({ code: 'EXTRA_CONFLITTO', msg: 'Importi extra discordanti per ' + x.serviceKey + ': usata la revisione più recente.', partial: true });
+    if (d > 0) xs.set(x.serviceKey, { ...x, cents: c });
+  }
+  for (const [k, x] of xs) extras[k] = x.cents;
+  for (const k of EXTRA_KEYS) if (!(k in extras)) { if (!xbad.has(k)) issues.push({ code: 'EXTRA_MANCANTE', msg: 'Extra senza importo: ' + k }); extras[k] = null; }
   return { fares, extras, issues };
 }
 export function cleanDrivers(resp) {

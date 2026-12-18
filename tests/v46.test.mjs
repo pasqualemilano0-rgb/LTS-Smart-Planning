@@ -224,3 +224,24 @@ test('V4.6.2-3: sedi — cliente, città e indirizzo distinti; nessuna associazi
   assert.equal(S.trips[0].ritiro, 'M1'); const lts = S.locations.find(l => l.fonte === 'lts' && l.cliente === 'Acme'); assert.equal(lts.indirizzo, 'Via 9');
   apply(S, data); assert.equal(S.locations.length, 3);
 });
+
+// ===== V4.6.3 =====
+test('V4.6.3-1: logout locale immediato e richiesta server con il token; esito dichiarato', async () => {
+  const sent = [];
+  const f = fail => async (u, o) => { const a = JSON.parse(o.body).action; sent.push([a, o.headers.Authorization, o.redirect, o.cache]); return a === 'login' ? { ok: true, status: 200, json: async () => login } : { ok: !fail, status: fail ? 500 : 200, json: async () => ({}) }; };
+  const c = realCreate(CFG, f(false), undefined, PINS); await c.login('1', 'x');
+  const p = c.logout(); assert.equal(c.authenticated, false); assert.deepEqual(await p, { server: true });
+  assert.deepEqual(sent.at(-1).slice(0, 2), ['logout', 'Bearer tok']); assert.equal(sent.at(-1)[2], 'error'); assert.equal(sent.at(-1)[3], 'no-store');
+  const c2 = realCreate(CFG, f(true), undefined, PINS); await c2.login('1', 'x'); assert.deepEqual(await c2.logout(), { server: false }); assert.equal(c2.authenticated, false);
+  assert.deepEqual(await c2.logout(), { server: false });
+  const c3 = realCreate(CFG, async (u, o) => { if (JSON.parse(o.body).action === 'login') return { ok: true, status: 200, json: async () => login }; throw new TypeError('net'); }, undefined, PINS); await c3.login('1', 'x'); assert.deepEqual(await c3.logout(), { server: false });
+  const src = readFileSync(new URL('../app.js', import.meta.url), 'utf8'); assert.match(src, /p = c\?\.logout\(\); ltsWipe/);
+});
+test('V4.6.3-3: extra — revisione più recente anche a importi uguali; discordanti non verificabili bloccano', () => {
+  const X = (k, c, r, u) => ({ serviceKey: k, cents: c, revision: r, updatedAt: u });
+  const ok = cleanTariffs({ tariffs: [], extraRates: [X('adr', 100, 1), X('adr', 200, 4), X('reefer', 7, 2), X('reefer', 7, 6)] });
+  assert.equal(ok.extras.adr, 200); assert.equal(ok.extras.reefer, 7); assert.ok(!ok.issues.some(i => i.blocking));
+  const bad = cleanTariffs({ tariffs: [], extraRates: [X('adr', 100, 2), X('adr', 200, 2), X('adr', 300, 9), X('pernotto', 5, 1, '2026-01-01T00:00:00Z'), X('pernotto', 6, 1, '2026-02-01T00:00:00Z')] });
+  assert.equal(bad.extras.adr, null); assert.equal(bad.extras.pernotto, 6); assert.ok(bad.issues.some(i => i.code === 'EXTRA_CONFLITTO_BLOCCANTE' && i.blocking));
+  const d = collect({ tariffs: { tariffs: [], extraRates: [X('adr', 100, 2), X('adr', 200, 2)] }, drivers: drv, states: [] }); assert.equal(d.blocked, true); assert.throws(() => apply(fresh(), d), /bloccata/);
+});

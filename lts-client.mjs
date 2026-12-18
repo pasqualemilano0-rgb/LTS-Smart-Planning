@@ -55,7 +55,8 @@ export function createClient(config, fetchImpl = globalThis.fetch, onExpire = ()
       if (d.role !== 'admin' || d.mfa_verified !== true || d.user_id !== user.id || typeof d.access_token !== 'string') throw new Error('Verifica a due fattori non confermata.');
       token = d.access_token; user.mfa = true; return true;
     },
-    async logout() { const t = token; drop(); if (t) try { await fetchImpl(ep.loginEndpoint, { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + t }, body: JSON.stringify({ action: 'logout' }) }); } catch {} },
+    /** Cancella subito lo stato locale (sincrono), poi chiede al server di chiudere la sessione; esito { server } = chiusura confermata. */
+    async logout() { const t = token; drop(); if (!t || !(await verify())) return { server: false }; try { const r = await fetchImpl(ep.loginEndpoint, { method: 'POST', credentials: 'omit', redirect: 'error', mode: 'cors', cache: 'no-store', headers: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: 'Bearer ' + t }, body: JSON.stringify({ action: 'logout' }) }); return { server: r.ok === true }; } catch { return { server: false }; } },
     need() { if (!this.authenticated) throw new Error('Accesso amministratore con Authenticator richiesto.'); },
     async tariffs() { this.need(); return call('tariffsEndpoint', { action: 'list' }); },
     async drivers() { this.need(); return call('adminRecordsEndpoint', { action: 'list' }); },

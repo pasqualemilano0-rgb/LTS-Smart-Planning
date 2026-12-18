@@ -80,3 +80,6 @@ Correzioni PR #2: endpoint e token vincolati al progetto LTS verificato, tariffe
 
 ## V4.6.2 — Final Security & Integrity
 Logout durante l'importazione, deduplicazione tariffe per revisione, identificazione sedi per cliente/città/indirizzo. Vedi docs/V4.6-RESOCONTO.md.
+
+## V4.6.3 — Session & Extra Integrity
+Chiusura sessione lato server, nessun dato precedente durante nuovo accesso o autenticazione fallita, extra discordanti bloccati, test sui flussi reali dell'interfaccia. Vedi docs/V4.6-RESOCONTO.md.
