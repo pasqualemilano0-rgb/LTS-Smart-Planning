@@ -77,3 +77,6 @@ Collegamento LTS solo lettura rafforzato: anteprima dell'importazione, identific
 
 ## V4.6.1 — Security & Data Integrity
 Correzioni PR #2: endpoint e token vincolati al progetto LTS verificato, tariffe non perse nella deduplicazione, autisti omonimi per id, disattivati esclusi, pulizia al logout con lavoro manuale preservato. Vedi docs/V4.6-RESOCONTO.md.
+
+## V4.6.2 — Final Security & Integrity
+Logout durante l'importazione, deduplicazione tariffe per revisione, identificazione sedi per cliente/città/indirizzo. Vedi docs/V4.6-RESOCONTO.md.

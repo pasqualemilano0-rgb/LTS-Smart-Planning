@@ -5,7 +5,7 @@ import { createClient as realCreate, checkConfig, PINNED } from '../lts-client.m
 import { createHash } from 'node:crypto';
 const PINS = [createHash('sha256').update('abcdefghijkl.supabase.co').digest('hex')];
 const createClient = (c, f, e) => realCreate(c, f, e, PINS);
-import { cleanTariffs, cleanDrivers, cleanSites, cleanHistory, collect, plan, apply, wipe, siteId, EXTRA_KEYS } from '../lts-import.mjs';
+import { cleanTariffs, cleanDrivers, cleanSites, cleanHistory, collect, plan, apply, wipe, canApply, siteId, EXTRA_KEYS } from '../lts-import.mjs';
 const U = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
 const CFG = { loginEndpoint: 'https://abcdefghijkl.supabase.co/functions/v1/lts-phone-auth', reportEndpoint: 'https://abcdefghijkl.supabase.co/functions/v1/lts-company-report', tariffsEndpoint: 'https://abcdefghijkl.supabase.co/functions/v1/lts-company-tariffs', adminRecordsEndpoint: 'https://abcdefghijkl.supabase.co/functions/v1/lts-admin-records' };
 const extras = Object.fromEntries(EXTRA_KEYS.map((k, i) => [k, 1000 + i]));
@@ -41,8 +41,8 @@ test('V4.6: report accetta solo mese e limiti validi', async () => {
 });
 test('V4.6: tariffe — duplicati, importi mancanti, id non validi, troncamento', () => {
   const r = cleanTariffs({ tariffs: [{ id: U(1), client: 'A', city: 'x', cents: 100 }, { id: U(2), client: 'a ', city: 'X', cents: 200 }, { id: U(3), client: 'B', city: 'y', cents: null }, { id: 'zz', client: 'C', city: 'z', cents: 5 }, { id: U(4), client: 'D', city: 'd', cents: 1.5 }], extraRates: [{ serviceKey: 'adr', cents: 300 }, { serviceKey: 'evil', cents: 1 }] });
-  assert.equal(r.fares.length, 1); const codes = r.issues.map(i => i.code);
-  for (const k of ['TARIFFA_CONFLITTO', 'TARIFFA_MANCANTE', 'TARIFFA_SCARTATA']) assert.ok(codes.includes(k), k);
+  assert.equal(r.fares.length, 0); const codes = r.issues.map(i => i.code);
+  for (const k of ['TARIFFA_CONFLITTO_BLOCCANTE', 'TARIFFA_MANCANTE', 'TARIFFA_SCARTATA']) assert.ok(codes.includes(k), k);
   assert.equal(r.extras.adr, 300); assert.equal(r.extras.reefer, null); assert.ok(!('evil' in r.extras));
   const big = cleanTariffs({ tariffs: Array.from({ length: 500 }, (_, i) => ({ id: U(i + 1), client: 'C' + i, city: 'X', cents: 1 })) });
   assert.ok(big.issues.some(i => i.code === 'TARIFFE_TRONCATE' && i.partial));
@@ -77,12 +77,12 @@ test('V4.6: anteprima non modifica lo stato; applicazione senza perdita di viagg
   S.trips.push({ id: 'T1', ritiro: 'M1', destinazione: 'K-old', riconsegna: 'NA' }, { id: 'T2', ritiro: 'NA', destinazione: 'NA' });
   const snap = JSON.stringify(S), data = collect({ tariffs: tar, drivers: drv, states });
   const p = plan(S, data); assert.equal(JSON.stringify(S), snap);
-  assert.equal(p.drv.link.length, 1); assert.equal(p.drv.add.length, 1); assert.equal(p.loc.link.length, 1); assert.equal(p.loc.add.length, 1); assert.equal(p.trips, 2);
+  assert.equal(p.drv.link.length, 1); assert.equal(p.drv.add.length, 1); assert.equal(p.loc.amb.length, 1); assert.equal(p.loc.add.length, 1); assert.equal(p.trips, 2);
   apply(S, data);
   assert.equal(S.trips.length, 2); assert.equal(S.drivers.length, 2);
   const r = S.drivers.find(d => d.ref === U(11)); assert.equal(r.id, 'L01'); assert.equal(r.base, 'NA'); assert.deepEqual(r.formati, ['40']); assert.equal(r.nome, 'rossi mario');
   const n = S.drivers.find(d => d.ref === U(12)); assert.equal(n.id, 'L:' + U(12)); assert.equal(n.base, null); assert.deepEqual(n.formati, []);
-  assert.ok(S.locations.some(l => l.id === 'K-old' && l.orari === 'x')); assert.equal(S.locations.filter(l => /acme/i.test(l.nome)).length, 1);
+  assert.ok(S.locations.some(l => l.id === 'K-old' && l.orari === 'x')); assert.equal(S.locations.filter(l => /acme/i.test(l.nome)).length, 2); assert.equal(new Set(S.locations.map(l => l.nome.toUpperCase())).size, S.locations.length);
   assert.equal(S.live.idx.fares.get('ACME|NAPOLI'), 5000); assert.equal(S.live.idx.extras.adr, 1000 + 3);
   const again = apply(S, collect({ tariffs: tar, drivers: drv, states })); assert.equal(again.drv.add.length, 0); assert.equal(again.loc.add.length, 0); assert.equal(S.drivers.length, 2);
 });
@@ -133,7 +133,7 @@ test('V4.6.1-2: la deduplicazione non perde tariffe valide', () => {
   const r = cleanTariffs({ tariffs: [T(1, 'A', 'x', 100, { revision: 1 }), T(2, 'a', 'X', 200, { revision: 3 }), T(3, 'A', 'x', 150, { revision: 2 }), T(4, 'B', 'y', 50), T(5, 'B', 'y', 50)] });
   assert.equal(r.fares.length, 2); assert.equal(r.fares.find(f => f.k === 'A|X').cents, 200); assert.equal(r.fares.find(f => f.k === 'B|Y').cents, 50);
   assert.ok(r.issues.some(i => i.code === 'TARIFFA_CONFLITTO' && i.partial));
-  assert.equal(collect({ tariffs: { tariffs: [T(1, 'A', 'x', 100), T(2, 'A', 'x', 999)], extraRates: [] }, drivers: drv, states: [] }).idx.fares.get('A|X'), 100);
+  const bl = collect({ tariffs: { tariffs: [T(1, 'A', 'x', 100), T(2, 'A', 'x', 999)], extraRates: [] }, drivers: drv, states: [] }); assert.equal(bl.idx.fares.has('A|X'), false); assert.equal(bl.blocked, true);
 });
 test('V4.6.1-3: autisti omonimi distinti per identificativo, mai associati per nome', () => {
   const two = { drivers: [{ id: U(21), name: 'Rossi Mario', status: 'active' }, { id: U(22), name: 'ROSSI MARIO', status: 'active' }] };
@@ -174,4 +174,53 @@ test('V4.6.1-5: logout cancella i dati sensibili e conserva il lavoro manuale', 
   assert.equal(S.tt.NA[k], 30); assert.deepEqual(S.drivers.find(x => x.ref === U(11)).formati, ['40']);
   const app = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
   assert.match(app, /fonte === 'lts'/); assert.doesNotMatch(app, /setCatalog\('tratta', 'tid', trattaOf\(S, a\.id, b\.id, m\)/);
+});
+
+// ===== V4.6.2 — regressioni =====
+const login = { access_token: 'tok', role: 'admin', user_id: 'u', mfa_verified: true };
+test('V4.6.2-1: logout durante l’importazione annulla le richieste e invalida l’anteprima', async () => {
+  let pending = null, signalSeen = null;
+  const f = async (u, o) => { const a = JSON.parse(o.body).action; if (a === 'login' || a === 'logout') return { ok: true, status: 200, json: async () => login }; signalSeen = o.signal; return new Promise((res, rej) => { pending = () => res({ ok: true, status: 200, json: async () => ({ tariffs: [], extraRates: [] }) }); o.signal?.addEventListener('abort', () => rej(Object.assign(new Error('aborted'), { name: 'AbortError' }))); }); };
+  const c = realCreate(CFG, f, undefined, PINS); await c.login('1', 'x'); const e0 = c.epoch;
+  const p = c.tariffs(); await new Promise(r => setTimeout(r, 10));
+  const pr = assert.rejects(p, /aborted/); await c.logout(); await pr; assert.ok(signalSeen.aborted); assert.notEqual(c.epoch, e0); assert.equal(c.authenticated, false);
+  await assert.rejects(() => c.drivers(), /Accesso amministratore/);
+});
+test('V4.6.2-1b: risposta tardiva dopo il logout scartata; anteprima non applicabile senza sessione valida', async () => {
+  let release;
+  const f = async (u, o) => { const a = JSON.parse(o.body).action; if (a === 'login') return { ok: true, status: 200, json: async () => login }; if (a === 'logout') return { ok: true, status: 200, json: async () => ({}) }; await new Promise(r => { release = r; }); return { ok: true, status: 200, json: async () => ({ tariffs: [] }) }; };
+  const c = realCreate(CFG, f, undefined, PINS); await c.login('1', 'x');
+  const p = c.tariffs(); await new Promise(r => setTimeout(r, 10)); const prev = { epoch: c.epoch, data: { blocked: false } };
+  assert.equal(canApply(c, prev), true); const pr = assert.rejects(p, e => e.ended === true); await c.logout(); release(); await pr;
+  assert.equal(canApply(c, prev), false); assert.equal(canApply(null, prev), false);
+  const c2 = realCreate(CFG, f, undefined, PINS); await c2.login('1', 'x'); assert.equal(canApply(c2, prev), false);
+  assert.equal(canApply(c2, { epoch: c2.epoch, data: { blocked: true } }), false);
+  const app = readFileSync(new URL('../app.js', import.meta.url), 'utf8'); assert.match(app, /canApply\(client, ltsPrev\)/); assert.match(app, /client\?\.abort\(\)/);
+});
+test('V4.6.2-1c: sessione senza MFA o scaduta (401) non applica nulla', async () => {
+  const f = async (u, o) => { const a = JSON.parse(o.body).action; return a === 'login' ? { ok: true, status: 200, json: async () => ({ ...login, mfa_verified: false }) } : { ok: false, status: 401, json: async () => ({}) }; };
+  const c = realCreate(CFG, f, undefined, PINS); await c.login('1', 'x'); assert.equal(canApply(c, { epoch: c.epoch, data: {} }), false);
+});
+test('V4.6.2-2: tariffe — revisione più recente anche a importi uguali; conflitti irrisolvibili bloccano', () => {
+  const r = cleanTariffs({ tariffs: [T(1, 'A', 'x', 100, { revision: 1 }), T(2, 'A', 'x', 100, { revision: 5 }), T(3, 'A', 'x', 100, { revision: 3 })] });
+  assert.equal(r.fares.length, 1); assert.equal(r.fares[0].id, U(2)); assert.equal(r.fares[0].revision, 5);
+  const d = cleanTariffs({ tariffs: [T(1, 'B', 'y', 10, { updatedAt: '2026-01-01T00:00:00Z' }), T(2, 'B', 'y', 10, { updatedAt: '2026-02-01T00:00:00Z' })] }); assert.equal(d.fares[0].id, U(2));
+  const u = cleanTariffs({ tariffs: [T(1, 'C', 'z', 10, { revision: 2 }), T(2, 'C', 'z', 20, { revision: 2 }), T(3, 'C', 'z', 30, { revision: 9 }), T(4, 'D', 'k', 5)] });
+  assert.deepEqual(u.fares.map(f => f.k), ['D|K']); assert.ok(u.issues.some(i => i.blocking));
+  const data = collect({ tariffs: { tariffs: [T(1, 'C', 'z', 10), T(2, 'C', 'z', 20)], extraRates: [] }, drivers: drv, states: [] });
+  assert.equal(data.blocked, true); assert.equal(plan(fresh(), data).blocked, true);
+  assert.throws(() => apply(fresh(), data), /bloccata/);
+  const ok = cleanTariffs({ tariffs: [T(1, 'E', 'w', 10, { revision: 1 }), T(2, 'E', 'w', 20, { revision: 2 })] }); assert.equal(ok.fares[0].cents, 20); assert.ok(!ok.issues.some(i => i.blocking));
+});
+test('V4.6.2-3: sedi — cliente, città e indirizzo distinti; nessuna associazione automatica ambigua', () => {
+  const st = [{ customers: [{ name: 'Acme', city: 'Napoli', address: 'Via 1' }, { name: 'Acme', city: 'Napoli', address: 'Via 2' }, { name: 'Acme', city: 'Salerno', address: 'Via 1' }] }];
+  const r = cleanSites(st); assert.equal(r.locations.length, 3); assert.equal(new Set(r.locations.map(l => l.nome.toUpperCase())).size, 3);
+  assert.ok(r.issues.some(i => i.code === 'SEDI_OMONIME')); assert.ok(r.locations.every(l => 'indirizzo' in l));
+  assert.notEqual(siteId('Acme', 'Napoli', 'Via 1'), siteId('Acme', 'Napoli', 'Via 2')); assert.notEqual(siteId('Acme', 'Napoli', 'Via 1'), siteId('Acme', 'Salerno', 'Via 1'));
+  const S = fresh(); S.locations.push({ id: 'M1', nome: 'Acme — Napoli', tipo: 'cliente' }); S.trips.push({ id: 'T1', ritiro: 'M1', destinazione: 'NA' });
+  const data = collect({ tariffs: tar, drivers: drv, states: [{ customers: [{ name: 'Acme', city: 'Napoli', address: 'Via 9' }] }] });
+  const p = plan(S, data); assert.equal(p.loc.amb.length, 1); apply(S, data);
+  assert.ok(S.locations.some(l => l.id === 'M1' && !l.fonte)); assert.equal(S.locations.length, 3); assert.equal(new Set(S.locations.map(l => l.nome.toUpperCase())).size, 3);
+  assert.equal(S.trips[0].ritiro, 'M1'); const lts = S.locations.find(l => l.fonte === 'lts' && l.cliente === 'Acme'); assert.equal(lts.indirizzo, 'Via 9');
+  apply(S, data); assert.equal(S.locations.length, 3);
 });

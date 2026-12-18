@@ -44,7 +44,7 @@ test('V4.0: shell, quattro sezioni, menu Altro, Lucide, file in cache offline', 
   assert.match(html, /v4\.css/); assert.match(html, /icons\/lts-logo\.png/); assert.match(html, /id="newbtn"/); assert.match(html, /id="fab"/); assert.match(html, /id="more"/); assert.match(html, /theme-color" content="#0b2a5b"/);
   assert.match(app, /const PRIM = \['Home', 'Viaggi', 'Programmazione', 'Archivio'\]/);
   for (const f of ['v4.css', 'v40.js', 'icons.js', 'app.js', 'styles.css']) { assert.ok(sw.includes("'" + f + "'"), 'sw ' + f); assert.ok(pg.includes(f), 'pages ' + f); assert.ok(existsSync(new URL('../' + f, import.meta.url))); }
-  assert.match(sw, /lts-sp-v4\.6\.0-1/); assert.match(man.name, /V4.6.1/);
+  assert.match(sw, /lts-sp-v4\.6\.0-2/); assert.match(man.name, /V4.6.2/);
   assert.match(css, /aria-current=page/); assert.match(css, /prefers-color-scheme:dark/); assert.match(css, /pointer:coarse/); assert.match(css, /--ex:#1d5fd1/); assert.match(css, /--im:#0f7a4f/);
 });
 test('V4.0: sicurezza e regole preservate (approvazione bloccata, nessun demo, nessuna scrittura LTS, nessun segreto)', () => {

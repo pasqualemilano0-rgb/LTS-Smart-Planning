@@ -15,16 +15,21 @@ export function cleanTariffs(resp) {
   const issues = [], seen = new Map();
   const list = Array.isArray(resp?.tariffs) ? resp.tariffs : (issues.push({ code: 'TARIFFE_FORMATO', msg: 'Risposta tariffe non valida.' }), []);
   if (list.length >= LIMITS.tariffs) issues.push({ code: 'TARIFFE_TRONCATE', msg: 'Raggiunto il limite di ' + LIMITS.tariffs + ' tariffe: elenco possibilmente incompleto.', partial: true });
-  const newer = (a, b) => (Number.isSafeInteger(a.revision) && Number.isSafeInteger(b.revision) && a.revision !== b.revision ? a.revision > b.revision : String(a.updatedAt ?? '') > String(b.updatedAt ?? ''));
+  const cmp = (a, b) => (Number.isSafeInteger(a.revision) && Number.isSafeInteger(b.revision) && a.revision !== b.revision ? Math.sign(a.revision - b.revision) : (typeof a.updatedAt === 'string' && typeof b.updatedAt === 'string' && a.updatedAt !== b.updatedAt ? (a.updatedAt > b.updatedAt ? 1 : -1) : 0));
+  const bad = new Set();
   for (const t of list) {
     const client = txt(t?.client), city = txt(t?.city), c = cents(t?.cents);
     if (!UUID.test(t?.id || '') || !client || !city) { issues.push({ code: 'TARIFFA_SCARTATA', msg: 'Tariffa senza id, cliente o città validi.' }); continue; }
     if (c === null) { issues.push({ code: 'TARIFFA_MANCANTE', msg: 'Importo mancante: ' + client + ' — ' + city }); continue; }
-    const k = normKey(client) + '|' + normKey(city), e = { id: t.id, k, client, city, cents: c, revision: t.revision, updatedAt: t.updatedAt }, o = seen.get(k);
+    const k = normKey(client) + '|' + normKey(city), e = { id: t.id, k, client, city, cents: c, revision: t.revision, updatedAt: t.updatedAt };
+    if (bad.has(k)) continue;
+    const o = seen.get(k);
     if (!o) { seen.set(k, e); continue; }
-    if (o.cents === c) { issues.push({ code: 'TARIFFA_DUPLICATA', msg: 'Duplicata: ' + client + ' — ' + city }); continue; }
-    issues.push({ code: 'TARIFFA_CONFLITTO', msg: 'Importi diversi per ' + client + ' — ' + city + ': usata la versione più recente, da verificare in LTS.', partial: true });
-    if (newer(e, o)) seen.set(k, e);
+    const d = cmp(e, o);
+    if (o.cents === c) { issues.push({ code: 'TARIFFA_DUPLICATA', msg: 'Duplicata: ' + client + ' — ' + city }); if (d > 0) seen.set(k, e); continue; }
+    if (d === 0) { seen.delete(k); bad.add(k); issues.push({ code: 'TARIFFA_CONFLITTO_BLOCCANTE', msg: 'Importi diversi senza revisione più recente: ' + client + ' — ' + city + '. Correggere in LTS.', partial: true, blocking: true }); continue; }
+    issues.push({ code: 'TARIFFA_CONFLITTO', msg: 'Importi diversi per ' + client + ' — ' + city + ': usata la revisione più recente.', partial: true });
+    if (d > 0) seen.set(k, e);
   }
   const fares = [...seen.values()];
   const extras = {}, rawX = Array.isArray(resp?.extraRates) ? resp.extraRates : [];
@@ -59,8 +64,10 @@ export function cleanSites(states, depots = []) {
     if (!citta) issues.push({ code: 'CLIENTE_SENZA_CITTA', msg: 'Città mancante: ' + nome });
     const id = siteId(nome, citta, ind);
     if (sites.has(id)) { issues.push({ code: 'CLIENTE_DUPLICATO', msg: 'Sede duplicata fra archivi: ' + nome + (citta ? ' — ' + citta : '') }); continue; }
-    sites.set(id, { id, tipo: 'cliente', nome: nome + (citta ? ' — ' + citta : ''), cliente: nome, citta, porto: null, fonte: 'lts' });
+    sites.set(id, { id, tipo: 'cliente', nome: nome + (citta ? ' — ' + citta : ''), cliente: nome, citta, indirizzo: ind, porto: null, fonte: 'lts' });
   }
+  const cnt = new Map(); for (const l of sites.values()) cnt.set(normKey(l.nome), (cnt.get(normKey(l.nome)) ?? 0) + 1);
+  for (const l of sites.values()) if (cnt.get(normKey(l.nome)) > 1) { l.nome += ' — ' + (l.indirizzo || 'sede ' + l.id.slice(2, 8)); issues.push({ code: 'SEDI_OMONIME', msg: 'Più sedi con stesso cliente e città: distinte per indirizzo (' + l.nome + ').' }); }
   const dep = depots.filter(n => txt(n)).map(n => ({ id: depotId(n), tipo: 'deposito', nome: 'Deposito ' + n, porto: null, fonte: 'lts' }));
   return { locations: [...sites.values(), ...dep], issues };
 }
@@ -84,7 +91,7 @@ export function collect({ tariffs, drivers, states, archiveErrors = 0, report = 
   const issues = [...t.issues, ...d.issues, ...s.issues, ...h.issues];
   if (archiveErrors > 0) issues.push({ code: 'ARCHIVI_NON_LETTI', msg: archiveErrors + ' archivi autista non letti: clienti/destinazioni incompleti.', partial: true });
   const idx = { fares: new Map(t.fares.map(f => [f.k, f.cents])), extras: t.extras };
-  return { idx, driversNew: d.drivers, activeRefs: d.activeRefs, driversComplete: d.complete, locationsNew: s.locations, history: h.history, ports, issues, partial: issues.some(i => i.partial), importedAt: new Date().toISOString() };
+  return { idx, driversNew: d.drivers, activeRefs: d.activeRefs, driversComplete: d.complete, locationsNew: s.locations, history: h.history, ports, issues, partial: issues.some(i => i.partial), blocked: issues.some(i => i.blocking), importedAt: new Date().toISOString() };
 }
 
 const same = (a, b) => normKey(a) === normKey(b);
@@ -92,7 +99,7 @@ const ids = t => [t.ritiro, t.destinazione, t.riconsegna || t.ritiro];
 const finalName = (S, n) => (S.drivers.some(d => d.ref !== n.ref && same(d.nome, n.nome)) && !n.omonimo ? n.nome + ' (' + n.ref.slice(-6) + ')' : n.nome);
 /** Piano di applicazione: nessun viaggio o associazione esistente viene rimosso. Gli omonimi non si associano mai per nome. */
 export function plan(S, data) {
-  const drv = { add: [], link: [], update: [], same: [], back: [], off: [] }, loc = { add: [], link: [], same: [] };
+  const drv = { add: [], link: [], update: [], same: [], back: [], off: [] }, loc = { add: [], amb: [], same: [] };
   for (const n of data.driversNew) {
     const byRef = S.drivers.find(d => d.ref === n.ref), back = !byRef && (S.inattivi ?? []).find(d => d.ref === n.ref);
     const man = S.drivers.filter(d => !d.ref && same(d.nome, n.nome));
@@ -100,13 +107,14 @@ export function plan(S, data) {
   }
   if (data.driversComplete) drv.off = S.drivers.filter(d => d.ref && !data.activeRefs.has(d.ref));
   for (const n of data.locationsNew) {
-    const byId = S.locations.find(l => l.id === n.id), byName = !byId && S.locations.find(l => same(l.nome, n.nome));
-    if (byId) loc.same.push({ n }); else if (byName) loc.link.push({ n, l: byName }); else loc.add.push({ n });
+    const byId = S.locations.find(l => l.id === n.id), clash = !byId && S.locations.some(l => same(l.nome, n.nome));
+    if (byId) loc.same.push({ n }); else { (clash ? loc.amb : loc.add).push({ n }); }
   }
   const restored = (S.sospesi ?? []).filter(t => ids(t).every(x => S.locations.some(l => l.id === x) || data.locationsNew.some(l => l.id === x))).length;
-  return { drv, loc, restored, trips: S.trips.length, issues: data.issues, partial: data.partial, tariffs: data.idx.fares.size, extras: Object.values(data.idx.extras).filter(v => v !== null).length };
+  return { drv, loc, restored, trips: S.trips.length, issues: data.issues, partial: data.partial, blocked: data.blocked, tariffs: data.idx.fares.size, extras: Object.values(data.idx.extras).filter(v => v !== null).length };
 }
 export function apply(S, data) {
+  if (data.blocked) throw new Error('Importazione bloccata: conflitti non risolvibili.');
   const p = plan(S, data), before = S.trips.length; S.inattivi ??= []; S.priv ??= { loc: {}, tt: {}, prof: {} };
   for (const { n, d } of p.drv.back) { S.inattivi = S.inattivi.filter(x => x !== d); S.drivers.push(d); p.drv.update.push({ n, d }); }
   for (const { n, d } of [...p.drv.update, ...p.drv.link]) { d.ref = n.ref; if (d.fonte === 'lts') d.nome = finalName(S, n); }
@@ -114,6 +122,7 @@ export function apply(S, data) {
   const off = new Set(p.drv.off.map(d => d.id));
   S.inattivi.push(...p.drv.off); S.drivers = S.drivers.filter(d => !off.has(d.id));
   for (const k of Object.keys(S.locks ?? {})) if (off.has(S.locks[k])) delete S.locks[k];
+  for (const { n } of p.loc.amb) S.locations.push({ ...n, nome: n.nome + ' — ' + (n.indirizzo || 'sede ' + n.id.slice(2, 8)) + ' [LTS]' });
   for (const { n } of p.loc.add) S.locations.push(n);
   for (const l of S.locations) if (l.fonte === 'lts' && S.priv.loc[l.id]) Object.assign(l, S.priv.loc[l.id]);
   for (const [k, m] of Object.entries(S.priv.tt)) { const [a, b] = k.split('|'); if (S.locations.some(l => l.id === a) && S.locations.some(l => l.id === b)) { (S.tt[a] ||= {})[b] = m; (S.tt[b] ||= {})[a] = m; } }
@@ -144,3 +153,5 @@ export function wipe(S) {
   S.live = null; S.plan = null; S.approval = null; S.opt = null; S.assign = undefined; S.derived = {}; S.extraBlock = [];
   return S;
 }
+/** Un'anteprima si applica solo con sessione amministratore+MFA ancora valida, della stessa sessione che l'ha prodotta, e senza conflitti bloccanti. */
+export const canApply = (client, prev) => !!prev && !!client?.authenticated && prev.epoch === client.epoch && !prev.data?.blocked;
