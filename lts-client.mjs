@@ -2,23 +2,31 @@
 const ALLOWED = { reportEndpoint: ['overview', 'insights'], tariffsEndpoint: ['list'], adminRecordsEndpoint: ['list', 'read'], loginEndpoint: ['login', 'mfa-verify', 'session', 'logout'] };
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i, MONTH = /^20\d{2}-(0[1-9]|1[0-2])$/;
 const HOST = /^[a-z0-9]{10,40}\.supabase\.co$/;
+const FN = { loginEndpoint: 'lts-phone-auth', reportEndpoint: 'lts-company-report', tariffsEndpoint: 'lts-company-tariffs', adminRecordsEndpoint: 'lts-admin-records' };
+/** SHA-256 dell'host del solo progetto LTS Registro Viaggi verificato (l'host in chiaro non è nel repository pubblico). */
+export const PINNED = ['e89d4f486e50d3b49d9681f6e86d36523841f8e7c39ba3df3d44848f3281146e'];
+export const sha256 = async s => [...new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, '0')).join('');
 
 export function checkConfig(cfg) {
   const out = {};
   for (const k of Object.keys(ALLOWED)) {
     let u; try { u = new URL(cfg?.[k]); } catch { throw new Error('Endpoint non valido: ' + k); }
-    if (u.protocol !== 'https:' || !HOST.test(u.hostname) || u.port || u.username || u.search || u.hash || !/^\/functions\/v1\/lts-[a-z-]+$/.test(u.pathname)) throw new Error('Endpoint non consentito: ' + k);
+    if (u.protocol !== 'https:' || !HOST.test(u.hostname) || u.port || u.username || u.search || u.hash || u.pathname !== '/functions/v1/' + FN[k]) throw new Error('Endpoint non consentito: ' + k);
     out[k] = u.href;
   }
+  if (new Set(Object.values(out).map(h => new URL(h).hostname)).size !== 1) throw new Error('Gli endpoint devono appartenere allo stesso progetto.');
   return out;
 }
 
-export function createClient(config, fetchImpl = globalThis.fetch, onExpire = () => {}) {
+export function createClient(config, fetchImpl = globalThis.fetch, onExpire = () => {}, pins = PINNED) {
   const ep = checkConfig(config);
+  let pinned = null;
+  const verify = () => (pinned ??= sha256(new URL(ep.loginEndpoint).hostname).then(h => pins.includes(h)));
   let token = null, user = null;
   const drop = () => { token = null; user = null; };
   const call = async (which, body) => {
     if (!ALLOWED[which]?.includes(body?.action)) throw new Error('Operazione non consentita (sola lettura): ' + body?.action);
+    if (!(await verify())) throw new Error('Progetto LTS non verificato: endpoint rifiutato, nessuna richiesta inviata.');
     const r = await fetchImpl(ep[which], { method: 'POST', credentials: 'omit', redirect: 'error', mode: 'cors', cache: 'no-store', headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: JSON.stringify(body) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { if (token && [401, 403, 428].includes(r.status) && which !== 'loginEndpoint') { drop(); try { onExpire(r.status); } catch {} } const e = new Error(r.status === 428 ? 'Verifica a due fattori richiesta.' : r.status === 401 || r.status === 403 ? 'Accesso non autorizzato.' : 'Servizio LTS non disponibile (' + r.status + ').'); e.status = r.status; throw e; }

@@ -74,3 +74,6 @@ Calendario con tutte le date di esecuzione, compensi riconciliati, modifica manu
 
 ## V4.6 — Real Data Integration
 Collegamento LTS solo lettura rafforzato: anteprima dell'importazione, identificativi stabili, segnalazione di dati mancanti/duplicati/parziali, pulizia dei dati aziendali al logout. Grafica V4.5 e motore V3.6 invariati. Vedi docs/V4.6-RESOCONTO.md.
+
+## V4.6.1 — Security & Data Integrity
+Correzioni PR #2: endpoint e token vincolati al progetto LTS verificato, tariffe non perse nella deduplicazione, autisti omonimi per id, disattivati esclusi, pulizia al logout con lavoro manuale preservato. Vedi docs/V4.6-RESOCONTO.md.

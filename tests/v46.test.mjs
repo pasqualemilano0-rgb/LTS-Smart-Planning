@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createClient } from '../lts-client.mjs';
+import { createClient as realCreate, checkConfig, PINNED } from '../lts-client.mjs';
+import { createHash } from 'node:crypto';
+const PINS = [createHash('sha256').update('abcdefghijkl.supabase.co').digest('hex')];
+const createClient = (c, f, e) => realCreate(c, f, e, PINS);
 import { cleanTariffs, cleanDrivers, cleanSites, cleanHistory, collect, plan, apply, wipe, siteId, EXTRA_KEYS } from '../lts-import.mjs';
 const U = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
 const CFG = { loginEndpoint: 'https://abcdefghijkl.supabase.co/functions/v1/lts-phone-auth', reportEndpoint: 'https://abcdefghijkl.supabase.co/functions/v1/lts-company-report', tariffsEndpoint: 'https://abcdefghijkl.supabase.co/functions/v1/lts-company-tariffs', adminRecordsEndpoint: 'https://abcdefghijkl.supabase.co/functions/v1/lts-admin-records' };
@@ -38,8 +41,8 @@ test('V4.6: report accetta solo mese e limiti validi', async () => {
 });
 test('V4.6: tariffe — duplicati, importi mancanti, id non validi, troncamento', () => {
   const r = cleanTariffs({ tariffs: [{ id: U(1), client: 'A', city: 'x', cents: 100 }, { id: U(2), client: 'a ', city: 'X', cents: 200 }, { id: U(3), client: 'B', city: 'y', cents: null }, { id: 'zz', client: 'C', city: 'z', cents: 5 }, { id: U(4), client: 'D', city: 'd', cents: 1.5 }], extraRates: [{ serviceKey: 'adr', cents: 300 }, { serviceKey: 'evil', cents: 1 }] });
-  assert.equal(r.fares.length, 0); const codes = r.issues.map(i => i.code);
-  for (const k of ['TARIFFA_DUPLICATA', 'TARIFFA_MANCANTE', 'TARIFFA_SCARTATA']) assert.ok(codes.includes(k), k);
+  assert.equal(r.fares.length, 1); const codes = r.issues.map(i => i.code);
+  for (const k of ['TARIFFA_CONFLITTO', 'TARIFFA_MANCANTE', 'TARIFFA_SCARTATA']) assert.ok(codes.includes(k), k);
   assert.equal(r.extras.adr, 300); assert.equal(r.extras.reefer, null); assert.ok(!('evil' in r.extras));
   const big = cleanTariffs({ tariffs: Array.from({ length: 500 }, (_, i) => ({ id: U(i + 1), client: 'C' + i, city: 'X', cents: 1 })) });
   assert.ok(big.issues.some(i => i.code === 'TARIFFE_TRONCATE' && i.partial));
@@ -52,7 +55,7 @@ test('V4.6: tariffe duplicate identiche: una sola, segnalata', () => {
 test('V4.6: autisti — solo attivi con id UUID; senza nome e duplicati segnalati', () => {
   const r = cleanDrivers({ drivers: [...drv.drivers, { id: U(14), name: 'Autista senza nome', status: 'active' }, { id: U(11), name: 'Dup', status: 'active' }, { id: 'x', name: 'Bad', status: 'active' }, { id: U(15), name: 'rossi mario', status: 'active' }] });
   assert.deepEqual(r.drivers.map(d => d.ref), [U(11), U(12), U(15)]);
-  const c = r.issues.map(i => i.code); for (const k of ['AUTISTA_SENZA_NOME', 'AUTISTA_DUPLICATO', 'AUTISTA_SCARTATO', 'NOME_AUTISTA_DUPLICATO']) assert.ok(c.includes(k), k);
+  const c = r.issues.map(i => i.code); for (const k of ['AUTISTA_SENZA_NOME', 'AUTISTA_DUPLICATO', 'AUTISTI_OMONIMI']) assert.ok(c.includes(k), k);
 });
 test('V4.6: id sede stabili e indipendenti dall’ordine', () => {
   const a = cleanSites(states).locations.map(l => l.id).sort(), b = cleanSites([{ customers: [...states[0].customers].reverse() }]).locations.map(l => l.id).sort();
@@ -77,7 +80,7 @@ test('V4.6: anteprima non modifica lo stato; applicazione senza perdita di viagg
   assert.equal(p.drv.link.length, 1); assert.equal(p.drv.add.length, 1); assert.equal(p.loc.link.length, 1); assert.equal(p.loc.add.length, 1); assert.equal(p.trips, 2);
   apply(S, data);
   assert.equal(S.trips.length, 2); assert.equal(S.drivers.length, 2);
-  const r = S.drivers.find(d => d.ref === U(11)); assert.equal(r.id, 'L01'); assert.equal(r.base, 'NA'); assert.deepEqual(r.formati, ['40']); assert.equal(r.nome, 'Rossi Mario');
+  const r = S.drivers.find(d => d.ref === U(11)); assert.equal(r.id, 'L01'); assert.equal(r.base, 'NA'); assert.deepEqual(r.formati, ['40']); assert.equal(r.nome, 'rossi mario');
   const n = S.drivers.find(d => d.ref === U(12)); assert.equal(n.id, 'L:' + U(12)); assert.equal(n.base, null); assert.deepEqual(n.formati, []);
   assert.ok(S.locations.some(l => l.id === 'K-old' && l.orari === 'x')); assert.equal(S.locations.filter(l => /acme/i.test(l.nome)).length, 1);
   assert.equal(S.live.idx.fares.get('ACME|NAPOLI'), 5000); assert.equal(S.live.idx.extras.adr, 1000 + 3);
@@ -112,4 +115,63 @@ test('V4.6: motore V3.6 e grafica invariati (solo livello di integrazione)', asy
   assert.equal(d, '');
   let c; try { c = execSync('git diff --name-only 1769b8b -- engine.js optimizer.js flow.js v36.js legal.js memory.js containers.js eta.js truck.js trips.js terminals.js carriers.js vessels.js resources.js real.js styles.css v4.css v40.js icons.js index.html', { cwd: new URL('..', import.meta.url), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return; }
   assert.ok(!/^(engine|optimizer|flow|v36|legal|memory|containers|eta|truck|trips|terminals|carriers|vessels|resources|real)\.js$/m.test(c) && !/css/.test(c));
+});
+
+// ===== V4.6.1 — regressioni sulle cinque anomalie =====
+const T = (n, client, city, cents, extra = {}) => ({ id: U(n), client, city, cents, ...extra });
+test('V4.6.1-1: endpoint e token vincolati al solo progetto verificato', async () => {
+  const log = [], f = async (...a) => { log.push(a); return { ok: true, status: 200, json: async () => ({}) }; };
+  const unpinned = realCreate(CFG, f, undefined, PINNED);
+  await assert.rejects(() => unpinned.login('1', 'segreta'), /non verificato/); assert.equal(log.length, 0);
+  assert.equal(PINNED.length, 1); assert.match(PINNED[0], /^[a-f0-9]{64}$/);
+  const mixed = { ...CFG, reportEndpoint: 'https://zzzzzzzzzzzz.supabase.co/functions/v1/lts-company-report' };
+  assert.throws(() => checkConfig(mixed), /stesso progetto/);
+  assert.throws(() => checkConfig({ ...CFG, tariffsEndpoint: 'https://abcdefghijkl.supabase.co/functions/v1/lts-altro' }), /non consentito/);
+  const src = readFileSync(new URL('../lts-client.mjs', import.meta.url), 'utf8'); assert.doesNotMatch(src, /[a-z0-9]{20}\.supabase\.co/);
+});
+test('V4.6.1-2: la deduplicazione non perde tariffe valide', () => {
+  const r = cleanTariffs({ tariffs: [T(1, 'A', 'x', 100, { revision: 1 }), T(2, 'a', 'X', 200, { revision: 3 }), T(3, 'A', 'x', 150, { revision: 2 }), T(4, 'B', 'y', 50), T(5, 'B', 'y', 50)] });
+  assert.equal(r.fares.length, 2); assert.equal(r.fares.find(f => f.k === 'A|X').cents, 200); assert.equal(r.fares.find(f => f.k === 'B|Y').cents, 50);
+  assert.ok(r.issues.some(i => i.code === 'TARIFFA_CONFLITTO' && i.partial));
+  assert.equal(collect({ tariffs: { tariffs: [T(1, 'A', 'x', 100), T(2, 'A', 'x', 999)], extraRates: [] }, drivers: drv, states: [] }).idx.fares.get('A|X'), 100);
+});
+test('V4.6.1-3: autisti omonimi distinti per identificativo, mai associati per nome', () => {
+  const two = { drivers: [{ id: U(21), name: 'Rossi Mario', status: 'active' }, { id: U(22), name: 'ROSSI MARIO', status: 'active' }] };
+  const d = collect({ tariffs: tar, drivers: two, states: [] }), names = d.driversNew.map(x => x.nome);
+  assert.equal(new Set(names.map(n => n.toUpperCase())).size, 2);
+  const S = fresh(); S.drivers.push({ id: 'M1', nome: 'Rossi Mario', base: 'NA', formati: ['40'], compagnie: [] });
+  const p = apply(S, d); assert.equal(p.drv.link.length, 0); assert.equal(S.drivers.length, 3); assert.equal(S.drivers.find(x => x.id === 'M1').ref, undefined);
+  assert.equal(new Set(S.drivers.map(x => x.id)).size, 3); assert.equal(new Set(S.drivers.map(x => x.nome.toUpperCase())).size, 3);
+  const S2 = fresh(); S2.drivers.push({ id: 'M1', nome: 'Rossi Mario' }, { id: 'M2', nome: 'rossi mario' });
+  assert.equal(plan(S2, collect({ tariffs: tar, drivers: { drivers: [two.drivers[0]] }, states: [] })).drv.link.length, 0);
+});
+test('V4.6.1-4: autisti disattivati esclusi dalla programmazione, riattivabili', () => {
+  const S = fresh(); S.drivers.push({ id: 'M1', nome: 'Manuale', base: 'NA' });
+  apply(S, collect({ tariffs: tar, drivers: drv, states: [] })); assert.equal(S.drivers.length, 3);
+  S.locks = { T1: 'L:' + U(12) }; S.trips.push({ id: 'T1', ritiro: 'NA', destinazione: 'NA' });
+  const off = { drivers: [{ id: U(11), name: 'Rossi Mario', status: 'active' }, { id: U(12), name: 'Bianchi Luca', status: 'disabled' }] };
+  const p = plan(S, collect({ tariffs: tar, drivers: off, states: [] })); assert.equal(p.drv.off.length, 1);
+  apply(S, collect({ tariffs: tar, drivers: off, states: [] }));
+  assert.deepEqual(S.drivers.map(d => d.nome).sort(), ['Manuale', 'Rossi Mario']); assert.equal(S.inattivi.length, 1); assert.deepEqual(S.locks, {}); assert.equal(S.trips.length, 1);
+  const gone = { drivers: [{ id: U(11), name: 'Rossi Mario', status: 'active' }] }; apply(S, collect({ tariffs: tar, drivers: gone, states: [] })); assert.equal(S.drivers.length, 2);
+  apply(S, collect({ tariffs: tar, drivers: drv, states: [] })); assert.equal(S.drivers.length, 3); assert.equal(S.inattivi.length, 0);
+  const S3 = fresh(); apply(S3, collect({ tariffs: tar, drivers: drv, states: [] }));
+  apply(S3, collect({ tariffs: tar, drivers: { drivers: 'x' }, states: [] })); assert.equal(S3.drivers.length, 2);
+});
+test('V4.6.1-5: logout cancella i dati sensibili e conserva il lavoro manuale', () => {
+  const S = fresh(); S.cfg = { navettaValue: 0 };
+  const data = collect({ tariffs: tar, drivers: drv, states }); apply(S, data);
+  const k = S.locations.find(l => l.cliente === 'Acme').id, d = S.drivers.find(x => x.ref === U(11));
+  S.priv = { loc: { [k]: { orari: '8-12' } }, tt: { ['NA|' + k]: 30 }, prof: { [d.id]: { formati: ['40'], compagnie: [], base: 'NA' } } };
+  S.cfg.navettaValue = 12; S.cfg.navettaLts = true;
+  S.trips.push({ id: 'T1', cliente: 'Acme', ritiro: 'NA', destinazione: k, valore: 50, vlts: true }, { id: 'T2', cliente: 'Libero', ritiro: 'NA', destinazione: 'NA', valore: 10 }, { id: 'T3', cliente: 'Libero', ritiro: 'NA', destinazione: 'NA', valore: 55, vlts: true });
+  wipe(S);
+  const dump = JSON.stringify(S); for (const x of ['Acme', 'Rossi', 'Bianchi', 'Salerno']) assert.ok(!dump.includes(x), x);
+  assert.equal(S.cfg.navettaValue, 0); assert.equal(S.live, null);
+  assert.deepEqual(S.trips.map(t => [t.id, t.valore]), [['T2', 10], ['T3', null]]); assert.equal(S.sospesi[0].cliente, ''); assert.equal(S.sospesi[0].valore, null); assert.ok(S.priv.loc[k].orari);
+  apply(S, data);
+  assert.equal(S.trips.length, 3); assert.equal(S.trips.find(t => t.id === 'T1').cliente, 'Acme'); assert.equal(S.locations.find(l => l.id === k).orari, '8-12');
+  assert.equal(S.tt.NA[k], 30); assert.deepEqual(S.drivers.find(x => x.ref === U(11)).formati, ['40']);
+  const app = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  assert.match(app, /fonte === 'lts'/); assert.doesNotMatch(app, /setCatalog\('tratta', 'tid', trattaOf\(S, a\.id, b\.id, m\)/);
 });

@@ -12,37 +12,44 @@ export const siteId = (n, c, a) => 'K:' + shash(siteKey(n, c, a));
 export const depotId = n => 'D:' + shash(normKey(n));
 
 export function cleanTariffs(resp) {
-  const issues = [], fares = [], seen = new Map();
+  const issues = [], seen = new Map();
   const list = Array.isArray(resp?.tariffs) ? resp.tariffs : (issues.push({ code: 'TARIFFE_FORMATO', msg: 'Risposta tariffe non valida.' }), []);
   if (list.length >= LIMITS.tariffs) issues.push({ code: 'TARIFFE_TRONCATE', msg: 'Raggiunto il limite di ' + LIMITS.tariffs + ' tariffe: elenco possibilmente incompleto.', partial: true });
+  const newer = (a, b) => (Number.isSafeInteger(a.revision) && Number.isSafeInteger(b.revision) && a.revision !== b.revision ? a.revision > b.revision : String(a.updatedAt ?? '') > String(b.updatedAt ?? ''));
   for (const t of list) {
     const client = txt(t?.client), city = txt(t?.city), c = cents(t?.cents);
     if (!UUID.test(t?.id || '') || !client || !city) { issues.push({ code: 'TARIFFA_SCARTATA', msg: 'Tariffa senza id, cliente o città validi.' }); continue; }
     if (c === null) { issues.push({ code: 'TARIFFA_MANCANTE', msg: 'Importo mancante: ' + client + ' — ' + city }); continue; }
-    const k = normKey(client) + '|' + normKey(city);
-    if (seen.has(k)) { issues.push({ code: 'TARIFFA_DUPLICATA', msg: 'Duplicata: ' + client + ' — ' + city + (seen.get(k) !== c ? ' (importi diversi: esclusa)' : '') }); if (seen.get(k) !== c) fares.splice(fares.findIndex(f => f.k === k), 1); seen.set(k, -1); continue; }
-    seen.set(k, c); fares.push({ id: t.id, k, client, city, cents: c });
+    const k = normKey(client) + '|' + normKey(city), e = { id: t.id, k, client, city, cents: c, revision: t.revision, updatedAt: t.updatedAt }, o = seen.get(k);
+    if (!o) { seen.set(k, e); continue; }
+    if (o.cents === c) { issues.push({ code: 'TARIFFA_DUPLICATA', msg: 'Duplicata: ' + client + ' — ' + city }); continue; }
+    issues.push({ code: 'TARIFFA_CONFLITTO', msg: 'Importi diversi per ' + client + ' — ' + city + ': usata la versione più recente, da verificare in LTS.', partial: true });
+    if (newer(e, o)) seen.set(k, e);
   }
+  const fares = [...seen.values()];
   const extras = {}, rawX = Array.isArray(resp?.extraRates) ? resp.extraRates : [];
   for (const x of rawX) if (EXTRA_KEYS.includes(x?.serviceKey)) { const c = cents(x.cents); if (c !== null && !(x.serviceKey in extras)) extras[x.serviceKey] = c; else if (x.serviceKey in extras) issues.push({ code: 'EXTRA_DUPLICATO', msg: 'Extra duplicato: ' + x.serviceKey }); }
   for (const k of EXTRA_KEYS) if (!(k in extras)) { issues.push({ code: 'EXTRA_MANCANTE', msg: 'Extra senza importo: ' + k }); extras[k] = null; }
   return { fares, extras, issues };
 }
 export function cleanDrivers(resp) {
-  const issues = [], out = [], ids = new Set(), names = new Map();
-  const list = Array.isArray(resp?.drivers) ? resp.drivers : (issues.push({ code: 'AUTISTI_FORMATO', msg: 'Elenco autisti non valido.' }), []);
-  if (list.length > LIMITS.drivers) issues.push({ code: 'AUTISTI_TRONCATI', msg: 'Oltre ' + LIMITS.drivers + ' autisti: elenco incompleto.', partial: true });
+  const issues = [], out = [], ids = new Set(), activeRefs = new Set();
+  let complete = Array.isArray(resp?.drivers);
+  const list = complete ? resp.drivers : (issues.push({ code: 'AUTISTI_FORMATO', msg: 'Elenco autisti non valido.' }), []);
+  if (list.length > LIMITS.drivers) { complete = false; issues.push({ code: 'AUTISTI_TRONCATI', msg: 'Oltre ' + LIMITS.drivers + ' autisti: elenco incompleto, nessun autista disattivato.', partial: true }); }
   for (const d of list.slice(0, LIMITS.drivers)) {
-    if (d?.status !== 'active') continue;
+    if (!UUID.test(d?.id || '')) { if (d?.status === 'active') issues.push({ code: 'AUTISTA_SCARTATO', msg: 'Autista senza identificativo valido.' }); complete = false; continue; }
+    if (d.status !== 'active') continue;
+    if (ids.has(d.id)) { issues.push({ code: 'AUTISTA_DUPLICATO', msg: 'Identificativo duplicato.' }); continue; }
+    ids.add(d.id); activeRefs.add(d.id);
     const nome = txt(d.name, 120);
-    if (!UUID.test(d.id || '')) { issues.push({ code: 'AUTISTA_SCARTATO', msg: 'Autista senza identificativo valido.' }); continue; }
-    if (ids.has(d.id)) { issues.push({ code: 'AUTISTA_DUPLICATO', msg: 'Identificativo duplicato: ' + (nome || '?') }); continue; }
-    ids.add(d.id);
     if (!nome || nome === 'Autista senza nome') { issues.push({ code: 'AUTISTA_SENZA_NOME', msg: 'Autista attivo senza nome: non importato.' }); continue; }
-    const k = normKey(nome); if (names.has(k)) issues.push({ code: 'NOME_AUTISTA_DUPLICATO', msg: 'Nome duplicato: ' + nome + ' (la memoria logistica è associata per nome).' }); names.set(k, d.id);
     out.push({ ref: d.id, nome });
   }
-  return { drivers: out, issues };
+  const g = new Map(); for (const d of out) g.set(normKey(d.nome), (g.get(normKey(d.nome)) ?? 0) + 1);
+  for (const d of out) if (g.get(normKey(d.nome)) > 1) { d.omonimo = true; d.nome += ' (' + d.ref.slice(-6) + ')'; }
+  if ([...g.values()].some(n => n > 1)) issues.push({ code: 'AUTISTI_OMONIMI', msg: 'Autisti omonimi: distinti dal codice finale dell’identificativo, nessuna associazione per nome.' });
+  return { drivers: out, issues, activeRefs, complete };
 }
 export function cleanSites(states, depots = []) {
   const issues = [], sites = new Map();
@@ -77,43 +84,63 @@ export function collect({ tariffs, drivers, states, archiveErrors = 0, report = 
   const issues = [...t.issues, ...d.issues, ...s.issues, ...h.issues];
   if (archiveErrors > 0) issues.push({ code: 'ARCHIVI_NON_LETTI', msg: archiveErrors + ' archivi autista non letti: clienti/destinazioni incompleti.', partial: true });
   const idx = { fares: new Map(t.fares.map(f => [f.k, f.cents])), extras: t.extras };
-  return { idx, driversNew: d.drivers, locationsNew: s.locations, history: h.history, ports, issues, partial: issues.some(i => i.partial), importedAt: new Date().toISOString() };
+  return { idx, driversNew: d.drivers, activeRefs: d.activeRefs, driversComplete: d.complete, locationsNew: s.locations, history: h.history, ports, issues, partial: issues.some(i => i.partial), importedAt: new Date().toISOString() };
 }
 
 const same = (a, b) => normKey(a) === normKey(b);
-/** Piano di applicazione: nessun viaggio o associazione esistente viene rimosso. */
+const ids = t => [t.ritiro, t.destinazione, t.riconsegna || t.ritiro];
+const finalName = (S, n) => (S.drivers.some(d => d.ref !== n.ref && same(d.nome, n.nome)) && !n.omonimo ? n.nome + ' (' + n.ref.slice(-6) + ')' : n.nome);
+/** Piano di applicazione: nessun viaggio o associazione esistente viene rimosso. Gli omonimi non si associano mai per nome. */
 export function plan(S, data) {
-  const drv = { add: [], link: [], update: [], same: [] }, loc = { add: [], link: [], same: [] };
+  const drv = { add: [], link: [], update: [], same: [], back: [], off: [] }, loc = { add: [], link: [], same: [] };
   for (const n of data.driversNew) {
-    const byRef = S.drivers.find(d => d.ref === n.ref), byName = !byRef && S.drivers.find(d => !d.ref && same(d.nome, n.nome));
-    if (byRef) (byRef.nome === n.nome ? drv.same : drv.update).push({ n, d: byRef }); else if (byName) drv.link.push({ n, d: byName }); else drv.add.push({ n });
+    const byRef = S.drivers.find(d => d.ref === n.ref), back = !byRef && (S.inattivi ?? []).find(d => d.ref === n.ref);
+    const man = S.drivers.filter(d => !d.ref && same(d.nome, n.nome));
+    if (byRef) (byRef.fonte !== 'lts' || byRef.nome === finalName(S, n) ? drv.same : drv.update).push({ n, d: byRef }); else if (back) drv.back.push({ n, d: back }); else if (!n.omonimo && man.length === 1) drv.link.push({ n, d: man[0] }); else drv.add.push({ n });
   }
+  if (data.driversComplete) drv.off = S.drivers.filter(d => d.ref && !data.activeRefs.has(d.ref));
   for (const n of data.locationsNew) {
     const byId = S.locations.find(l => l.id === n.id), byName = !byId && S.locations.find(l => same(l.nome, n.nome));
     if (byId) loc.same.push({ n }); else if (byName) loc.link.push({ n, l: byName }); else loc.add.push({ n });
   }
-  const restored = (S.sospesi ?? []).filter(t => [t.ritiro, t.destinazione, t.riconsegna || t.ritiro].every(x => S.locations.some(l => l.id === x) || data.locationsNew.some(l => l.id === x))).length;
+  const restored = (S.sospesi ?? []).filter(t => ids(t).every(x => S.locations.some(l => l.id === x) || data.locationsNew.some(l => l.id === x))).length;
   return { drv, loc, restored, trips: S.trips.length, issues: data.issues, partial: data.partial, tariffs: data.idx.fares.size, extras: Object.values(data.idx.extras).filter(v => v !== null).length };
 }
 export function apply(S, data) {
-  const p = plan(S, data), before = S.trips.length;
-  for (const { n, d } of [...p.drv.update, ...p.drv.link]) { d.ref = n.ref; d.nome = n.nome; }
-  for (const { n } of p.drv.add) S.drivers.push({ id: driverId(n.ref), ref: n.ref, nome: n.nome, base: null, formati: [], compagnie: [], fonte: 'lts' });
+  const p = plan(S, data), before = S.trips.length; S.inattivi ??= []; S.priv ??= { loc: {}, tt: {}, prof: {} };
+  for (const { n, d } of p.drv.back) { S.inattivi = S.inattivi.filter(x => x !== d); S.drivers.push(d); p.drv.update.push({ n, d }); }
+  for (const { n, d } of [...p.drv.update, ...p.drv.link]) { d.ref = n.ref; if (d.fonte === 'lts') d.nome = finalName(S, n); }
+  for (const { n } of p.drv.add) S.drivers.push({ id: driverId(n.ref), ref: n.ref, nome: finalName(S, n), base: null, formati: [], compagnie: [], fonte: 'lts' });
+  const off = new Set(p.drv.off.map(d => d.id));
+  S.inattivi.push(...p.drv.off); S.drivers = S.drivers.filter(d => !off.has(d.id));
+  for (const k of Object.keys(S.locks ?? {})) if (off.has(S.locks[k])) delete S.locks[k];
   for (const { n } of p.loc.add) S.locations.push(n);
+  for (const l of S.locations) if (l.fonte === 'lts' && S.priv.loc[l.id]) Object.assign(l, S.priv.loc[l.id]);
+  for (const [k, m] of Object.entries(S.priv.tt)) { const [a, b] = k.split('|'); if (S.locations.some(l => l.id === a) && S.locations.some(l => l.id === b)) { (S.tt[a] ||= {})[b] = m; (S.tt[b] ||= {})[a] = m; } }
+  for (const d of S.drivers) if (d.ref && S.priv.prof[d.id]) { const q = S.priv.prof[d.id]; d.formati = q.formati; d.compagnie = q.compagnie; if (!q.base || S.locations.some(l => l.id === q.base)) d.base = q.base; }
   S.live = { idx: data.idx, history: data.history, ports: data.ports, importedAt: data.importedAt, partial: data.partial };
   const sp = S.sospesi ?? []; S.sospesi = [];
-  for (const t of sp) (([t.ritiro, t.destinazione, t.riconsegna || t.ritiro].every(x => S.locations.some(l => l.id === x))) ? S.trips : S.sospesi).push(t);
+  for (const t of sp) {
+    if (!ids(t).every(x => S.locations.some(l => l.id === x))) { S.sospesi.push(t); continue; }
+    if (t._ch !== undefined) { const c = ids(t).map(x => S.locations.find(l => l.id === x)?.cliente).find(c => c && shash(normKey(c)) === t._ch); t.cliente = c ?? ''; delete t._ch; }
+    S.trips.push(t);
+  }
   if (S.trips.length < before) throw new Error('Invariante violata: viaggi persi.');
   return p;
 }
-/** Logout / sessione scaduta: rimuove i dati aziendali LTS dalla sessione. Viaggi con sedi rimosse sono sospesi (non cancellati) e tornano con le stesse sedi. */
+/** Logout / sessione scaduta: rimuove ogni dato aziendale LTS dalla sessione. Il lavoro manuale resta (in sessione, senza nomi): viaggi su sedi LTS sospesi con cliente/compenso oscurati, annotazioni per id stabile. */
 export function wipe(S) {
-  const gone = new Set(S.locations.filter(l => l.fonte === 'lts').map(l => l.id));
+  const gone = new Set(S.locations.filter(l => l.fonte === 'lts').map(l => l.id)), touch = t => ids(t).some(x => gone.has(x));
   S.locations = S.locations.filter(l => !gone.has(l.id));
-  S.drivers = S.drivers.filter(d => d.fonte !== 'lts'); S.drivers.forEach(d => { delete d.ref; });
-  const hit = t => [t.ritiro, t.destinazione, t.riconsegna || t.ritiro].some(x => gone.has(x));
-  S.sospesi = [...(S.sospesi ?? []), ...S.trips.filter(hit)]; S.trips = S.trips.filter(t => !hit(t));
+  const lg = new Set(S.drivers.filter(d => d.fonte === 'lts').map(d => d.id));
+  S.drivers = S.drivers.filter(d => d.fonte !== 'lts'); S.inattivi = (S.inattivi ?? []).filter(d => d.fonte !== 'lts');
+  for (const d of [...S.drivers, ...S.inattivi]) delete d.ref;
+  const red = t => { const r = { ...t }; if (r.vlts) { r.valore = null; delete r.vlts; } if (r.cliente) { r._ch = shash(normKey(r.cliente)); r.cliente = ''; } return r; };
+  const keep = S.trips.filter(t => !touch(t)).map(t => { if (!t.vlts) return t; const r = { ...t, valore: null }; delete r.vlts; return r; });
+  S.sospesi = [...(S.sospesi ?? []), ...S.trips.filter(touch).map(red)]; S.trips = keep;
   for (const k of Object.keys(S.tt)) { if (gone.has(k)) delete S.tt[k]; else for (const j of Object.keys(S.tt[k])) if (gone.has(j)) delete S.tt[k][j]; }
-  S.live = null; S.plan = null; S.approval = null; S.opt = null; S.assign = {}; S.locks = {};
+  for (const k of Object.keys(S.locks ?? {})) if (lg.has(S.locks[k]) || !S.trips.some(t => t.id === k)) delete S.locks[k];
+  if (S.cfg?.navettaLts) { S.cfg.navettaValue = 0; delete S.cfg.navettaLts; }
+  S.live = null; S.plan = null; S.approval = null; S.opt = null; S.assign = undefined; S.derived = {}; S.extraBlock = [];
   return S;
 }

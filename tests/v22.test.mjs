@@ -4,7 +4,9 @@ import fs from 'node:fs';
 import { realState, blockers, applyMemory, trattaOf, key } from '../real.js';
 import { Memory, memStore } from '../memory.js';
 import { planTrips, makeEnv, normalizeTrip } from '../engine.js';
-import { createClient, checkConfig } from '../lts-client.mjs';
+import { createClient as realCreate, checkConfig } from '../lts-client.mjs';
+import { createHash } from 'node:crypto';
+const createClient = (c, f, e) => realCreate(c, f, e, ['abcdefghijkl.supabase.co'].map(h => createHash('sha256').update(h).digest('hex')));
 const DEPLOY = ['index.html', 'app.js', 'engine.js', 'real.js', 'terminals.js', 'carriers.js', 'memory.js', 'legal.js', 'sw.js', 'manifest.json', 'lts-client.mjs', 'lts-adapter.mjs', 'styles.css'];
 test('nessun dato o codice dimostrativo nei file pubblicati', () => {
   for (const f of DEPLOY) { const t = fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8'); assert.doesNotMatch(t, /demo\.js|simulation\.js|Cliente demo|Terminal demo|Deposito demo|Compagnia [A-D]['"\s]|demoEnv|demoTrips|DEMO/, f); }
