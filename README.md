@@ -1,4 +1,4 @@
-# LTS Smart Planning V3.6
+# LTS Smart Planning V4.5
 
 PWA indipendente (HTML, CSS, JavaScript, manifest, Service Worker) per proporre la programmazione di viaggi container su 25 autisti. **Solo dati reali** (da LTS in sola lettura o inseriti a mano), nessun backend proprio, nessun costo. I dati aziendali restano in memoria; si conservano solo memoria logistica e anagrafiche manuali (IndexedDB).
 
@@ -53,3 +53,21 @@ Import/Export: selettore EXPORT — Carico / IMPORT — Scarico, ruoli delle str
 
 ## V3.6
 Combinazioni con fattibilità, riequilibrio compensi, apprendimento IMPORT/EXPORT con ETA, blocco approvazione per dati mancanti, sabati lavorati configurabili. Vedi docs/V3.6-RESOCONTO.md e docs/V3.6-ROUTING.md.
+
+## V4.0 — Professional Hybrid
+Interfaccia del prototipo D approvato integrata nel motore V3.6 (file del motore invariati, verificato da test). Home, Viaggi, Programmazione, Archivio + menu Altro; inserimento viaggio unico con precompilazione suggerito/confermato; timeline interattiva per autista (PC) e schede cronologiche (smartphone); tema chiaro/scuro; icone Lucide (ISC). Vedi docs/V4.0-RESOCONTO.md (stato reale dei test, confronto V3.6/V4.0, limiti, rollback). Nessun deploy né merge: Pull Request in bozza.
+
+## V4.1 — Correzioni post-audit PR #1
+Cinque anomalie di accessibilità e usabilità corrette, grafica V4.0 e motore V3.6 invariati. Vedi docs/V4.1-CORREZIONI.md.
+
+## V4.2 — Cinque anomalie PR #1
+Precompilazione cliente, spostamenti su viaggi originali, compensi con navette, trascinamento verticale, indicatore di approvazione. Vedi docs/V4.2-CORREZIONI.md.
+
+## V4.3 — Compensi a cavallo della mezzanotte e spostamenti
+Vedi docs/V4.3-CORREZIONI.md.
+
+## V4.4 — Final Fix
+Compensi giornalieri riconciliati col motore; spostamenti e modifiche manuali atomici. Vedi docs/V4.4-CORREZIONI.md.
+
+## V4.5 — Congelamento funzionale
+Calendario con tutte le date di esecuzione, compensi riconciliati, modifica manuale protetta anche per gli abbinati. Nessuna nuova funzione. Vedi docs/V4.5-CORREZIONI.md.
