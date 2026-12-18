@@ -69,3 +69,27 @@ export function tryMove(c, id, delta, drv) {
   if (!r.ok) return { ok: false, reason: r.fresh ? (r.fresh.reason || r.fresh.code) + ' (' + r.fresh.id + ')' : r.bad, from, to: from, ids };
   return { ok: true, from, to: c.getPlan().byDriver.find(b => b.trips.some(t => t.id === id)).driver.id, ids };
 }
+
+/** Tutte le date effettive di esecuzione del piano: dal giorno di partenza (anche a vuoto) a quello di fine di ogni viaggio, più eventuali giorni extra (es. non assegnati). */
+export function planDays(plan, extra = []) {
+  const s = new Set(extra.filter(d => d != null));
+  for (const b of plan.byDriver) for (const x of b.ev.per) for (let d = Math.floor((x.begin - (x.empty || 0)) / 1440), e = Math.floor((x.end - 1) / 1440); d <= e; d++) s.add(d);
+  return [...s].sort((a, b) => a - b);
+}
+const toMin = (d, o) => Date.parse(d + 'T' + o + ':00Z') / 60000;
+/**
+ * Modifica manuale (data, ora, compenso) applicata ai viaggi ORIGINALI, mai alle copie derivate, in modo atomico.
+ * Per un abbinato lo scostamento orario è applicato a entrambi gli originali; il compenso dell'abbinato (somma) non è
+ * modificabile qui. Se non può essere applicata realmente (originale mancante, abbinamento sciolto, nuovi non assegnati)
+ * ripristina integralmente lo stato precedente. f: { data, ora, valore? }. Restituisce { ok, reason? }.
+ */
+export function editTrip(c, id, f) {
+  const p = c.getPlan(), shown = p.byDriver.flatMap(b => b.trips).find(t => t.id === id), ids = shown?.merged || [id], orig = ids.map(i => c.trips.find(t => t.id === i));
+  if (orig.some(t => !t)) return { ok: false, reason: 'viaggio originale non trovato: nessuna modifica applicata' };
+  if (ids.length > 1 && 'valore' in f && (f.valore ?? null) !== (shown.valore ?? null)) return { ok: false, reason: 'il compenso di un abbinato si modifica sui singoli viaggi' };
+  const r = atomically(c, () => {
+    if (ids.length > 1) { const d = toMin(f.data, f.ora) - toMin(shown.data, shown.ora); if (d) orig.forEach(t => Object.assign(t, shiftTime(t.data, t.ora, d))); }
+    else { Object.assign(orig[0], { data: f.data, ora: f.ora }); if ('valore' in f) orig[0].valore = f.valore; }
+  }, q => (ids.length > 1 && !q.byDriver.some(b => b.trips.some(t => t.id === id)) ? 'l’abbinamento non è più valido' : null));
+  return r.ok ? { ok: true } : { ok: false, reason: r.fresh ? (r.fresh.reason || r.fresh.code) + ' (' + r.fresh.id + ')' : r.bad };
+}

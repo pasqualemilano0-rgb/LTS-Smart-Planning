@@ -50,5 +50,5 @@ test('V4.4-2c: modifica manuale protetta allo stesso modo: rifiutata → riprist
 test('V4.4: l’app usa lo snapshot atomico per spostamenti e modifica manuale', () => {
   const app = readFileSync('app.js', 'utf8');
   assert.match(app, /const AC = \{[\s\S]*snapshot:[\s\S]*approval: S\.approval[\s\S]*restore:/);
-  assert.match(app, /atomically\(AC, \(\) => \{ t\.data = nd; t\.ora = no;/); assert.match(app, /Modifica rifiutata/);
+  assert.match(app, /editTrip\(AC, id, \{ data: nd, ora: no/); assert.match(app, /Modifica rifiutata/);
 });

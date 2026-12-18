@@ -17,7 +17,7 @@ test('V4.2-1: la precompilazione cliente non cambia l’operazione scelta e usa 
   assert.doesNotMatch(app, /pf\.values\.operazione/);
 });
 test('V4.2-2: la modifica manuale dell’orario agisce sul viaggio originale', () => {
-  assert.match(app, /const id = selTrip \|\| form\.unSel, t = S\.trips\.find\(x => x\.id === id\) \|\| TF\(/);
+  assert.match(app, /editTrip\(AC, id, \{ data: nd, ora: no/);
 });
 const L = [{ id: 'NA', porto: 'NA' }, { id: 'SA', porto: 'SA' }, { id: 'D', porto: null }, { id: 'C', porto: null }];
 const env = makeEnv(L, { NA: { SA: 60, D: 30, C: 40 }, SA: { D: 50, C: 45 }, D: { C: 20 } }), cfg = { ...DEFAULTS };

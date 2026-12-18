@@ -16,7 +16,7 @@ import { cutoffPlan, trafficProfile } from './eta.js';
 import { checkRestrictions, routeCost } from './truck.js';
 import { validateIso6346, STATI_UI as STATI, inventory, presumed, notYetAvailable, tsOf, STATI as STATI_ALL, STATO_LABEL, canMove, normContainer, addEvent, setStato, risk, recoveries, recoveryTrip, tripFromContainer } from './containers.js';
 import { ico } from './icons.js';
-import { dayEarn, atomically, tryMove, shiftTime, snapMin, dayWindow, prefill, urgentAcceptances, driversFree, archiveGroups } from './v40.js';
+import { dayEarn, planDays, editTrip, atomically, tryMove, shiftTime, snapMin, dayWindow, prefill, urgentAcceptances, driversFree, archiveGroups } from './v40.js';
 import { realState, applyMemory, blockers, trattaOf, key as rkey, STRUCT } from './real.js';
 
 const $ = s => document.querySelector(s);
@@ -591,7 +591,7 @@ const SI = { da_ritirare: 'package', pronto: 'circle-check', attesa_disp: 'clock
 function turni() {
   const p = S.plan, head = (extra = '') => `<div class="pg"><h1>Programmazione</h1><button class="btn alt" id="aprT"${p && status() !== 'approvata' ? '' : ' disabled'}>${ico('circle-check', 16)} Approva</button><button class="btn ok" id="genT"${S.trips.length ? '' : ' disabled'}>${ico('zap', 16)} Genera</button></div>${extra}`;
   if (!p) return `${flashMsg()}${head()}<p class="empty">Nessuna programmazione. Inserisci i viaggi e premi <b>Genera</b>: l’applicazione cerca le combinazioni migliori e verifica disponibilità, orari e normativa.</p>`;
-  const days = [...new Set([...p.byDriver.flatMap(b => b.ev.per.map(x => Math.floor(x.start / 1440))), ...p.unassigned.map(u => dayIndex(TF(t => t.id === u.id)?.data)).filter(d => d != null)])].sort();
+  const days = planDays(p, p.unassigned.map(u => dayIndex(TF(t => t.id === u.id)?.data)));
   if (selDay == null || !days.includes(selDay)) selDay = days[0];
   const d0 = selDay * 1440, onDay = x => x.end > d0 && x.begin < d0 + 1440, rows = p.byDriver.filter(b => b.ev.per.some(onDay) || form.allDrv), tripOf = id => normalizeTrip(TF(t => t.id === id));
   const W = dayWindow(rows.flatMap(b => b.ev.per.filter(onDay).map(x => ({ from: x.begin - x.empty, to: x.end }))), d0), a = W.a, z = W.z, pos = v => (((v - a) / (z - a)) * 100).toFixed(2), wd = (v, w) => Math.max(.3, ((Math.min(w, z) - Math.max(v, a)) / (z - a)) * 100).toFixed(2);
@@ -646,7 +646,7 @@ function bindTurni() {
     b.onkeydown = e => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); applyMove(id, e.key === 'ArrowRight' ? 30 : -30, null); } else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(); } };
   });
   document.querySelectorAll('[data-un]').forEach(b => b.onclick = () => { form.unSel = b.dataset.un; selTrip = null; render(); });
-  const ed = $('#b-ed'); if (ed) ed.onclick = () => { const id = selTrip || form.unSel, t = S.trips.find(x => x.id === id) || TF(x => x.id === id), nd = $('#ed-d').value, no = $('#ed-o').value; if (!nd || !no) return; const r = atomically(AC, () => { t.data = nd; t.ora = no; if ($('#ed-v')) t.valore = num($('#ed-v').value); }); flash = r.ok ? id + ' modificato: programmazione ricalcolata e riverificata.' : 'Modifica rifiutata: ' + (r.fresh.reason || r.fresh.code) + ' (' + r.fresh.id + '). Programmazione, assegnazioni e approvazione ripristinate.'; render(); };
+  const ed = $('#b-ed'); if (ed) ed.onclick = () => { const id = selTrip || form.unSel, nd = $('#ed-d').value, no = $('#ed-o').value; if (!nd || !no) return; const r = editTrip(AC, id, { data: nd, ora: no, ...($('#ed-v') ? { valore: num($('#ed-v').value) } : {}) }); flash = r.ok ? id + ' modificato: programmazione ricalcolata e riverificata.' : 'Modifica rifiutata: ' + r.reason + '. Programmazione, assegnazioni e approvazione ripristinate.'; render(); };
   const mv = $('#b-mv'); if (mv) mv.onclick = () => { const v = $('#mv').value; if (v) moveTrip(selTrip, v); };
   const lk = $('#b-lk'); if (lk) lk.onclick = () => { if (S.locks[selTrip]) delete S.locks[selTrip]; else S.locks[selTrip] = S.plan.byDriver.find(b => b.trips.some(t => t.id === selTrip)).driver.id; save(); render(); };
 }
@@ -755,12 +755,12 @@ function recup() {
 function bindRecup() { document.querySelectorAll('[data-rc]').forEach(b => b.onclick = () => { const c = byNum()[b.dataset.rc], n = S.seq++; S.trips.push({ ...recoveryTrip(c, n, { data: today(), ora: '08:00' }) }); invalidatePlan(); flash = 'Viaggio di recupero creato (' + c.numero + '): inserisci data, ora e compenso in Viaggi.'; tab = 'viaggi'; render(); }); }
 function cal() {
   const p = S.plan; if (!p) return `${flashMsg()}<section class="card"><p>Nessuna programmazione. Premi <b>GENERA PROGRAMMAZIONE</b>.</p></section>`;
-  const days = [...new Set(p.byDriver.flatMap(b => b.ev.per.map(x => Math.floor(x.begin / 1440))))].sort((a, b) => a - b); if (!days.length) return '<section class="card"><p>Nessun viaggio assegnato.</p></section>';
+  const days = planDays(p); if (!days.length) return '<section class="card"><p>Nessun viaggio assegnato.</p></section>';
   const d0 = form.cd != null && days.includes(+form.cd) ? +form.cd : days[0], wk = weekKey(d0), wd = Array.from({ length: 7 }, (_, i) => wk + i), mode = form.cm || 'w';
   const rows = p.byDriver.filter(b => b.ev.per.length);
   const head = `<div class="row"><button class="btn${mode === 'g' ? '' : ' alt'} sm" data-cm="g">Giorno</button><button class="btn${mode === 'w' ? '' : ' alt'} sm" data-cm="w">Settimana</button><select id="cdsel">${days.map(d => `<option value="${d}"${d === d0 ? ' selected' : ''}>${dayToDate(d)}</option>`).join('')}</select></div>`;
   if (mode === 'g') { const ev = rows.flatMap(b => b.ev.per.filter(x => Math.floor(x.begin / 1440) === d0).map(x => ({ b, x, t: TF(y => y.id === x.id) }))).sort((a, b) => a.x.begin - b.x.begin); return `${flashMsg()}<section class="card"><h2>Calendario giornaliero ${dayToDate(d0)}</h2>${head}${tbl(['Ora', 'Autista', 'Viaggio', 'Cliente', 'Percorso', 'Accettazione', 'Fine', '€'], ev.map(({ b, x, t }) => `<tr><td>${hm(x.begin)}</td><td>${esc(b.driver.nome)}</td><td>${esc(x.id)}${t?.merged ? ' <span class="tag ok">Street Turn</span>' : ''}</td><td>${esc(t?.cliente || '')}</td><td>${esc(locName(t?.ritiro))} → ${esc(locName(t?.destinazione))}${t?.via?.length ? ' → ' + esc(t.via.map(v => locName(v.sito)).join(' → ')) : ''}</td><td>${t?.accettazione ? dt(t.accettazione.apertura) + ' → ' + dt(t.accettazione.cutoff) : '—'}${t?.dh ? ' <span class="tag ok">Drop&Hook</span>' : ''}</td><td>${hm(x.end)}</td><td>${t?.valore ?? '—'}</td></tr>`), 'Nessun viaggio.')}</section>`; }
-  return `${flashMsg()}<section class="card"><h2>Calendario settimanale</h2>${head}${tbl(['Autista', ...wd.map(d => dayToDate(d).slice(5))], rows.map(b => `<tr><td>${esc(b.driver.nome)}</td>${wd.map(d => { const v = b.ev.per.filter(x => Math.floor(x.begin / 1440) === d); const e = v.reduce((s, x) => s + (TF(y => y.id === x.id)?.valore || 0), 0); return `<td>${v.length ? `<b>${v.length}</b> viaggi<br><small>${e.toFixed(0)} €</small>` : '·'}</td>`; }).join('')}</tr>`))}</section>`;
+  return `${flashMsg()}<section class="card"><h2>Calendario settimanale</h2>${head}${tbl(['Autista', ...wd.map(d => dayToDate(d).slice(5))], rows.map(b => `<tr><td>${esc(b.driver.nome)}</td>${wd.map(d => { const v = b.ev.per.filter(x => Math.floor(x.begin / 1440) === d); const e = dayEarn(b.ev.per, id => TF(y => y.id === id)?.valore, b.ev.navs, d, p.cfg.navettaValue); return `<td>${v.length ? `<b>${v.length}</b> viaggi<br><small>${e.toFixed(0)} €</small>` : '·'}</td>`; }).join('')}</tr>`))}</section>`;
 }
 function bindCal() { document.querySelectorAll('[data-cm]').forEach(b => b.onclick = () => { form.cm = b.dataset.cm; render(); }); const s = $('#cdsel'); if (s) s.onchange = () => { form.cd = s.value; render(); }; }
 function mappa() {
