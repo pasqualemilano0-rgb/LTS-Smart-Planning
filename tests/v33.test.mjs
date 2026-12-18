@@ -5,15 +5,15 @@ const R = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const html = R('index.html'), css = R('styles.css'), app = R('app.js'), sw = R('sw.js');
 test('V3.3: logo LTS, tema e navigazione presenti e in cache offline', () => {
   assert.ok(existsSync(new URL('../icons/lts-logo.png', import.meta.url))); assert.match(html, /icons\/lts-logo\.png/); assert.match(sw, /icons\/lts-logo\.png/);
-  assert.match(html, /id="theme"/); assert.match(html, /id="more"/); assert.match(sw, /v3\.[3456]\.0/);
+  assert.match(html, /id="theme"/); assert.match(html, /id="more"/); assert.match(sw, /v[34]\.\d\.0/);
 });
 test('V3.3: tema scuro e layout responsive (barra inferiore mobile, laterale ≥900px)', () => {
   assert.match(css, /\[data-theme=dark\]/); assert.match(css, /prefers-color-scheme:dark/); assert.match(css, /@media\(min-width:900px\)/); assert.match(css, /#tabs\{position:fixed;left:0;right:0;bottom:0/); assert.match(css, /prefers-reduced-motion/);
 });
 test('V3.3: tema salvato in IndexedDB (nessun localStorage.setItem), flusso a 3 passi in Home', () => {
   assert.doesNotMatch(app, /localStorage\.setItem/); assert.match(app, /idbStore\('lts-sp-meta'\)\.set\('theme'/);
-  for (const t of ['Inserisci viaggi', 'Genera programmazione', 'Approva']) assert.ok(app.includes('<h3>' + t + '</h3>'));
-  assert.match(app, /Dettagli avanzati/);
+  for (const t of ['Nuovo viaggio', 'Genera programmazione', 'Approva']) assert.ok(app.includes(t), t);
+  assert.match(app, /Indicatori avanzati/);
 });
 test('V3.3: regole di blocco dell’approvazione non aggirate dalla Home', () => {
   assert.match(app, /const approva = \(\) => \{ if \(blockers\(S\)\.length\)/); assert.match(app, /a2\.onclick = approva/); assert.match(app, /\$\('#apr'\)\.onclick = approva/);

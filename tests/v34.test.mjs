@@ -46,7 +46,7 @@ test('importazione: separatore tabulazione (incolla da Excel), ; e ,', () => {
 });
 test('UI V3.4: funzioni richieste presenti nel codice, nessun demo', () => {
   const app = R('app.js'), sw = R('sw.js');
-  for (const k of ['Salva e inserisci altro', 'Importa viaggi', 'Nuovo viaggio', 'Genera programmazione', 'Selezione multipla', 'Modifica rapida', 'Duplica', 'Sposta', 'Giorno', 'Settimana', 'Ricerca istantanea', 'Filtri rapidi']) assert.ok(app.includes(k), k);
+  for (const k of ['Salva e aggiungi altro', 'Importa', 'Nuovo viaggio', 'Genera programmazione', 'Selezione multipla', 'Modifica', 'Duplica', 'Sposta', 'Giorno', 'Settimana', 'Ricerca istantanea', 'Filtri rapidi']) assert.ok(app.includes(k), k);
   assert.match(app, /xlsx\?\|pdf/); assert.match(sw, /trips\.js/); assert.doesNotMatch(app, /modalità demo/i);
   assert.match(app, /isDH\(f\.cliente\)/); assert.match(app, /esec !== 'completato'/);
 });
