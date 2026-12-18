@@ -71,3 +71,6 @@ Compensi giornalieri riconciliati col motore; spostamenti e modifiche manuali at
 
 ## V4.5 — Congelamento funzionale
 Calendario con tutte le date di esecuzione, compensi riconciliati, modifica manuale protetta anche per gli abbinati. Nessuna nuova funzione. Vedi docs/V4.5-CORREZIONI.md.
+
+## V4.6 — Real Data Integration
+Collegamento LTS solo lettura rafforzato: anteprima dell'importazione, identificativi stabili, segnalazione di dati mancanti/duplicati/parziali, pulizia dei dati aziendali al logout. Grafica V4.5 e motore V3.6 invariati. Vedi docs/V4.6-RESOCONTO.md.

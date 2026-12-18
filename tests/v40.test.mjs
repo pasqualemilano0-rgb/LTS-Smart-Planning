@@ -44,7 +44,7 @@ test('V4.0: shell, quattro sezioni, menu Altro, Lucide, file in cache offline', 
   assert.match(html, /v4\.css/); assert.match(html, /icons\/lts-logo\.png/); assert.match(html, /id="newbtn"/); assert.match(html, /id="fab"/); assert.match(html, /id="more"/); assert.match(html, /theme-color" content="#0b2a5b"/);
   assert.match(app, /const PRIM = \['Home', 'Viaggi', 'Programmazione', 'Archivio'\]/);
   for (const f of ['v4.css', 'v40.js', 'icons.js', 'app.js', 'styles.css']) { assert.ok(sw.includes("'" + f + "'"), 'sw ' + f); assert.ok(pg.includes(f), 'pages ' + f); assert.ok(existsSync(new URL('../' + f, import.meta.url))); }
-  assert.match(sw, /lts-sp-v4\.5\.0/); assert.match(man.name, /V4.5/);
+  assert.match(sw, /lts-sp-v4\.6\.0/); assert.match(man.name, /V4.6/);
   assert.match(css, /aria-current=page/); assert.match(css, /prefers-color-scheme:dark/); assert.match(css, /pointer:coarse/); assert.match(css, /--ex:#1d5fd1/); assert.match(css, /--im:#0f7a4f/);
 });
 test('V4.0: sicurezza e regole preservate (approvazione bloccata, nessun demo, nessuna scrittura LTS, nessun segreto)', () => {
@@ -56,6 +56,6 @@ test('V4.0: sicurezza e regole preservate (approvazione bloccata, nessun demo, n
 });
 test('V4.0: motore logistico V3.6 invariato (file del motore non modificati)', async () => {
   const { execSync } = await import('node:child_process');
-  let d; try { d = execSync('git diff --name-only d87aedd2907c9a25ff737b1236ff83a338ba9730 -- engine.js optimizer.js flow.js v36.js legal.js memory.js containers.js eta.js truck.js trips.js terminals.js carriers.js vessels.js resources.js real.js lts-client.mjs lts-adapter.mjs', { cwd: new URL('..', import.meta.url), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return; }
+  let d; try { d = execSync('git diff --name-only d87aedd2907c9a25ff737b1236ff83a338ba9730 -- engine.js optimizer.js flow.js v36.js legal.js memory.js containers.js eta.js truck.js trips.js terminals.js carriers.js vessels.js resources.js real.js', { cwd: new URL('..', import.meta.url), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return; }
   assert.equal(d, '');
 });

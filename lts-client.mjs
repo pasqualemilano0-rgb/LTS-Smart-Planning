@@ -1,5 +1,6 @@
 /** Client LTS in sola lettura. Token solo in memoria; nessuna scrittura su storage; endpoint e azioni in allowlist. */
 const ALLOWED = { reportEndpoint: ['overview', 'insights'], tariffsEndpoint: ['list'], adminRecordsEndpoint: ['list', 'read'], loginEndpoint: ['login', 'mfa-verify', 'session', 'logout'] };
+const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i, MONTH = /^20\d{2}-(0[1-9]|1[0-2])$/;
 const HOST = /^[a-z0-9]{10,40}\.supabase\.co$/;
 
 export function checkConfig(cfg) {
@@ -12,21 +13,22 @@ export function checkConfig(cfg) {
   return out;
 }
 
-export function createClient(config, fetchImpl = globalThis.fetch) {
+export function createClient(config, fetchImpl = globalThis.fetch, onExpire = () => {}) {
   const ep = checkConfig(config);
   let token = null, user = null;
+  const drop = () => { token = null; user = null; };
   const call = async (which, body) => {
     if (!ALLOWED[which]?.includes(body?.action)) throw new Error('Operazione non consentita (sola lettura): ' + body?.action);
     const r = await fetchImpl(ep[which], { method: 'POST', credentials: 'omit', redirect: 'error', mode: 'cors', cache: 'no-store', headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: JSON.stringify(body) });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) { const e = new Error(r.status === 428 ? 'Verifica a due fattori richiesta.' : r.status === 401 || r.status === 403 ? 'Accesso non autorizzato.' : 'Servizio LTS non disponibile (' + r.status + ').'); e.status = r.status; throw e; }
+    if (!r.ok) { if (token && [401, 403, 428].includes(r.status) && which !== 'loginEndpoint') { drop(); try { onExpire(r.status); } catch {} } const e = new Error(r.status === 428 ? 'Verifica a due fattori richiesta.' : r.status === 401 || r.status === 403 ? 'Accesso non autorizzato.' : 'Servizio LTS non disponibile (' + r.status + ').'); e.status = r.status; throw e; }
     return j;
   };
   return {
     get authenticated() { return !!token && user?.role === 'admin' && user.mfa === true; },
     async login(phone, password) {
       const d = await call('loginEndpoint', { action: 'login', phone, password });
-      if (typeof d.access_token !== 'string' || d.role !== 'admin') { token = null; throw new Error('Serve un account amministratore.'); }
+      if (typeof d.access_token !== 'string' || !d.access_token || d.role !== 'admin' || typeof d.user_id !== 'string') { drop(); throw new Error('Serve un account amministratore.'); }
       token = d.access_token; user = { id: d.user_id, role: d.role, mfa: d.mfa_verified === true };
       return { mfa: user.mfa };
     },
@@ -42,6 +44,6 @@ export function createClient(config, fetchImpl = globalThis.fetch) {
     async tariffs() { this.need(); return call('tariffsEndpoint', { action: 'list' }); },
     async drivers() { this.need(); return call('adminRecordsEndpoint', { action: 'list' }); },
     async archive(driverId) { this.need(); return call('adminRecordsEndpoint', { action: 'read', driverId }); },
-    async report(month, driverId = null, offset = 0, limit = 40) { this.need(); return call('reportEndpoint', { action: 'overview', month, offset, limit, ...(driverId ? { driverId } : {}) }); },
+    async report(month, driverId = null, offset = 0, limit = 40) { this.need(); if (!MONTH.test(month || '') || (driverId && !UUID.test(driverId)) || !Number.isSafeInteger(offset) || offset < 0 || !Number.isSafeInteger(limit) || limit < 1 || limit > 40) throw new Error('Parametri report non validi.'); return call('reportEndpoint', { action: 'overview', month, offset, limit, ...(driverId ? { driverId } : {}) }); },
   };
 }
