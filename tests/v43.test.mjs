@@ -20,9 +20,13 @@ test('V4.3-1: un viaggio a cavallo della mezzanotte è contato una sola volta (g
   assert.equal(tot, r.earn); assert.equal(tot, 100);
 });
 
+export const wire = st => { st.approval = null; st.assign = { x: 1 };
+  st.snapshot = () => ({ trips: structuredClone(st.trips), locks: { ...st.locks }, plan: st.plan, approval: st.approval, assign: st.assign });
+  st.restore = o => { st.trips.splice(0, st.trips.length, ...o.trips); for (const k of Object.keys(st.locks)) delete st.locks[k]; Object.assign(st.locks, o.locks); st.plan = o.plan; st.approval = o.approval; st.assign = o.assign; };
+  const rg = st.regenerate; st.regenerate = () => { rg(); st.approval = null; st.assign = { y: 2 }; }; return st; };
 const mk = s => {
   const sc = scenarioV36(s), ctx = { now: sc.now, byNum: sc.byNum }, st = { trips: structuredClone(sc.trips), locks: {}, plan: null };
-  st.getPlan = () => st.plan; st.regenerate = () => { st.plan = runStrategies(st.trips, sc.drivers, sc.env, sc.cfg, ctx, { seed: s, locks: st.locks }).best.plan; }; st.regenerate(); return st;
+  st.getPlan = () => st.plan; st.regenerate = () => { st.plan = runStrategies(st.trips, sc.drivers, sc.env, sc.cfg, ctx, { seed: s, locks: st.locks }).best.plan; }; st.regenerate(); return wire(st);
 };
 const shown = (st, id) => st.plan.byDriver.flatMap(b => b.trips).find(t => t.id === id);
 
@@ -52,7 +56,7 @@ test('V4.3-2d: viaggi abbinati (Street Turn): spostamento su entrambi gli origin
   const byNum = { CSQU3054383: { ...base, condizioni: 'idoneo', streetTurn: { autorizzato: true, riferimento: 'RIF-1' } }, MSKU0000000: { ...base, numero: 'MSKU0000000', condizioni: 'idoneo', direzione: 'export', pienoVuoto: 'vuoto' } };
   const st = { trips: [tr('A', { container: 'CSQU3054383' }), tr('B', { container: 'MSKU0000000', destinazione: 'Y', ora: '09:30', operazione: 'carico', booking: 'BK1' })], locks: {}, plan: null };
   const ctx = { now: tsOf('2026-12-21', '00:00'), byNum };
-  st.getPlan = () => st.plan; st.regenerate = () => { const m = streetTurns(st.trips, byNum, E2, DEFAULTS, { ...ctx, locked: st.locks }), drop = new Set(m.flatMap(x => [x.a.id, x.b.id])); st.plan = planTrips([...st.trips.filter(t => !drop.has(t.id)), ...m.map(x => x.merged)], drivers, E2, DEFAULTS, { locks: st.locks }); st.plan.merges = m.map(x => ({ a: x.a.id, b: x.b.id, id: x.merged.id })); }; st.regenerate();
+  st.getPlan = () => st.plan; st.regenerate = () => { const m = streetTurns(st.trips, byNum, E2, DEFAULTS, { ...ctx, locked: st.locks }), drop = new Set(m.flatMap(x => [x.a.id, x.b.id])); st.plan = planTrips([...st.trips.filter(t => !drop.has(t.id)), ...m.map(x => x.merged)], drivers, E2, DEFAULTS, { locks: st.locks }); st.plan.merges = m.map(x => ({ a: x.a.id, b: x.b.id, id: x.merged.id })); }; st.regenerate(); wire(st);
   assert.ok(st.plan.merges?.length === 1, 'precondizione: A e B abbinati'); const mid = 'A+B', a0 = st.trips[0].ora, b0 = st.trips[1].ora;
   const r = tryMove(st, mid, 30);
   assert.ok(r.ok, r.reason); assert.deepEqual(r.ids, ['A', 'B']);
@@ -64,5 +68,5 @@ test('V4.3-2d: viaggi abbinati (Street Turn): spostamento su entrambi gli origin
   assert.equal(tryMove(st, 'nope', 30).ok, false); assert.equal(JSON.stringify(st.trips), snap); void a0; void b0;
 });
 test('V4.3: l’app usa tryMove e dayEarn; motore invariato', () => {
-  const app = readFileSync('app.js', 'utf8'); assert.match(app, /const r = tryMove\(\{ trips: S\.trips, locks: S\.locks, getPlan: \(\) => S\.plan, regenerate: generate \}/);
+  const app = readFileSync('app.js', 'utf8'); assert.match(app, /const r = tryMove\(AC, id, delta, drv\)/);
 });

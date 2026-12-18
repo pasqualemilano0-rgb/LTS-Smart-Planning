@@ -16,7 +16,7 @@ import { cutoffPlan, trafficProfile } from './eta.js';
 import { checkRestrictions, routeCost } from './truck.js';
 import { validateIso6346, STATI_UI as STATI, inventory, presumed, notYetAvailable, tsOf, STATI as STATI_ALL, STATO_LABEL, canMove, normContainer, addEvent, setStato, risk, recoveries, recoveryTrip, tripFromContainer } from './containers.js';
 import { ico } from './icons.js';
-import { dayEarn, tryMove, shiftTime, snapMin, dayWindow, prefill, urgentAcceptances, driversFree, archiveGroups } from './v40.js';
+import { dayEarn, atomically, tryMove, shiftTime, snapMin, dayWindow, prefill, urgentAcceptances, driversFree, archiveGroups } from './v40.js';
 import { realState, applyMemory, blockers, trattaOf, key as rkey, STRUCT } from './real.js';
 
 const $ = s => document.querySelector(s);
@@ -574,8 +574,13 @@ function preview(t, cur) {
   const e = env(), c = S.plan.cfg;
   return S.plan.byDriver.filter(b => b !== cur).map(b => { if (!compat(b.driver, t)) return { b, ok: false, txt: 'formato/compagnia non compatibili' }; const r = evaluate(b.driver, [...b.trips, t].sort(byStartT), e, c); return r.ok ? { b, ok: true, txt: 'ok · vuoto ' + (r.empty - b.ev.empty >= 0 ? '+' : '') + (r.empty - b.ev.empty) + ' min · totale ' + r.earn.toFixed(2) + ' €' } : { b, ok: false, txt: r.code + ': ' + r.reason }; });
 }
+const AC = {
+  get trips() { return S.trips; }, get locks() { return S.locks; }, getPlan: () => S.plan, regenerate: generate,
+  snapshot: () => ({ trips: structuredClone(S.trips), locks: { ...S.locks }, plan: S.plan, assign: S.assign, derived: S.derived, opt: S.opt, approval: S.approval, extraBlock: S.extraBlock }),
+  restore: s => { S.trips.splice(0, S.trips.length, ...s.trips); for (const k of Object.keys(S.locks)) delete S.locks[k]; Object.assign(S.locks, s.locks); Object.assign(S, { plan: s.plan, assign: s.assign, derived: s.derived, opt: s.opt, approval: s.approval, extraBlock: s.extraBlock }); },
+};
 function applyMove(id, delta, drv) {
-  const r = tryMove({ trips: S.trips, locks: S.locks, getPlan: () => S.plan, regenerate: generate }, id, delta, drv), nm = x => S.drivers.find(d => d.id === x)?.nome || x;
+  const r = tryMove(AC, id, delta, drv), nm = x => S.drivers.find(d => d.id === x)?.nome || x;
   flash = r.ok ? id + (delta ? ' spostato di ' + (delta > 0 ? '+' : '') + delta + ' min' : '') + (r.to !== r.from ? ' su ' + nm(r.to) : '') + ' e bloccato su ' + nm(r.to) + '; compensi, guida, impegno e vincoli ricalcolati e verificati.' : 'Spostamento rifiutato: ' + r.reason + '. Programmazione ripristinata.';
   selTrip = id; render(); document.querySelector(`.tb[data-trip="${id}"]`)?.focus();
 }
@@ -641,7 +646,7 @@ function bindTurni() {
     b.onkeydown = e => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); applyMove(id, e.key === 'ArrowRight' ? 30 : -30, null); } else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(); } };
   });
   document.querySelectorAll('[data-un]').forEach(b => b.onclick = () => { form.unSel = b.dataset.un; selTrip = null; render(); });
-  const ed = $('#b-ed'); if (ed) ed.onclick = () => { const id = selTrip || form.unSel, t = S.trips.find(x => x.id === id) || TF(x => x.id === id), nd = $('#ed-d').value, no = $('#ed-o').value; if (!nd || !no) return; t.data = nd; t.ora = no; if ($('#ed-v')) t.valore = num($('#ed-v').value); generate(); flash = id + ' modificato: programmazione ricalcolata e riverificata.'; render(); };
+  const ed = $('#b-ed'); if (ed) ed.onclick = () => { const id = selTrip || form.unSel, t = S.trips.find(x => x.id === id) || TF(x => x.id === id), nd = $('#ed-d').value, no = $('#ed-o').value; if (!nd || !no) return; const r = atomically(AC, () => { t.data = nd; t.ora = no; if ($('#ed-v')) t.valore = num($('#ed-v').value); }); flash = r.ok ? id + ' modificato: programmazione ricalcolata e riverificata.' : 'Modifica rifiutata: ' + (r.fresh.reason || r.fresh.code) + ' (' + r.fresh.id + '). Programmazione, assegnazioni e approvazione ripristinate.'; render(); };
   const mv = $('#b-mv'); if (mv) mv.onclick = () => { const v = $('#mv').value; if (v) moveTrip(selTrip, v); };
   const lk = $('#b-lk'); if (lk) lk.onclick = () => { if (S.locks[selTrip]) delete S.locks[selTrip]; else S.locks[selTrip] = S.plan.byDriver.find(b => b.trips.some(t => t.id === selTrip)).driver.id; save(); render(); };
 }
