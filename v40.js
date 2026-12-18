@@ -17,10 +17,10 @@ export function dayWindow(items, dayStart) {
   return { a, z };
 }
 /** Valori proposti per un cliente: confermati se provengono dall'anagrafica LTS (stabilimento), suggeriti se dall'ultimo viaggio. */
-export function prefill(trips, locations, cliente, nz) {
+export function prefill(trips, locations, cliente, nz, operazione) {
   const n = nz(cliente || ''); if (!n) return { values: {}, prov: {} };
-  const last = [...trips].reverse().find(t => nz(t.cliente) === n), site = locations.find(l => l.cliente && nz(l.cliente) === n), values = {}, prov = {};
-  if (last) for (const k of ['compagnia', 'formato', 'operazione', 'tipo', 'ora', 'ritiro', 'destinazione', 'riconsegna']) if (last[k] != null && last[k] !== '') { values[k] = last[k]; prov[k] = 'suggerito'; }
+  const last = [...trips].reverse().find(t => nz(t.cliente) === n && (!operazione || t.operazione === operazione)), site = locations.find(l => l.cliente && nz(l.cliente) === n), values = {}, prov = {};
+  if (last) for (const k of ['compagnia', 'formato', 'tipo', 'ora', 'ritiro', 'destinazione', 'riconsegna']) if (last[k] != null && last[k] !== '') { values[k] = last[k]; prov[k] = 'suggerito'; }
   if (site) { values.destinazione = site.id; prov.destinazione = 'confermato'; }
   return { values, prov, da: last ? last.id : null };
 }
@@ -35,4 +35,8 @@ export function archiveGroups(trips, q = '') {
   const s = q.trim().toLowerCase(), L = trips.filter(t => t.esec === 'completato' && (!s || [t.id, t.cliente, t.compagnia, t.booking, t.container].filter(Boolean).join(' ').toLowerCase().includes(s))).sort((a, b) => (b.data + b.ora).localeCompare(a.data + a.ora)), m = new Map();
   for (const t of L) { const g = m.get(t.data) || { data: t.data, trips: [], tot: 0 }; g.trips.push(t); g.tot += +t.valore || 0; m.set(t.data, g); }
   return [...m.values()];
+}
+/** Compenso del giorno: valore dei viaggi + navetta riconosciuta dal motore (una sola per giorno, mai doppia). */
+export function dayEarn(per, valueOf, navs, day, navettaValue) {
+  return per.reduce((q, y) => q + (+valueOf(y.id) || 0), 0) + ((navs || []).some(n => n.credited && n.day === day) ? +navettaValue || 0 : 0);
 }
