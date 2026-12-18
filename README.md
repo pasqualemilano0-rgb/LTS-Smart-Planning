@@ -1,4 +1,4 @@
-# LTS Smart Planning V4.0
+# LTS Smart Planning V4.1
 
 PWA indipendente (HTML, CSS, JavaScript, manifest, Service Worker) per proporre la programmazione di viaggi container su 25 autisti. **Solo dati reali** (da LTS in sola lettura o inseriti a mano), nessun backend proprio, nessun costo. I dati aziendali restano in memoria; si conservano solo memoria logistica e anagrafiche manuali (IndexedDB).
 
@@ -56,3 +56,6 @@ Combinazioni con fattibilità, riequilibrio compensi, apprendimento IMPORT/EXPOR
 
 ## V4.0 — Professional Hybrid
 Interfaccia del prototipo D approvato integrata nel motore V3.6 (file del motore invariati, verificato da test). Home, Viaggi, Programmazione, Archivio + menu Altro; inserimento viaggio unico con precompilazione suggerito/confermato; timeline interattiva per autista (PC) e schede cronologiche (smartphone); tema chiaro/scuro; icone Lucide (ISC). Vedi docs/V4.0-RESOCONTO.md (stato reale dei test, confronto V3.6/V4.0, limiti, rollback). Nessun deploy né merge: Pull Request in bozza.
+
+## V4.1 — Correzioni post-audit PR #1
+Cinque anomalie di accessibilità e usabilità corrette, grafica V4.0 e motore V3.6 invariati. Vedi docs/V4.1-CORREZIONI.md.
