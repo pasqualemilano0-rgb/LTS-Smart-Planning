@@ -46,7 +46,7 @@ export function normLoc(l) {
   for (const k of ['ingresso', 'uscita']) if (n[k] === '' || n[k] == null) delete n[k]; else if (!(+n[k] >= 0)) throw new Error('Tempo ' + k + ' non valido'); else n[k] = +n[k];
   return n;
 }
-export const isStruct = l => ['porto', 'terminal', 'deposito'].includes(l?.tipo);
+export const isStruct = l => ['porto', 'terminal', 'terminal_esterno', 'deposito'].includes(l?.tipo);
 export function carrierProblems(env, t) {
   const out = [], comp = norm(t.compagnia);
   if (!comp) return out;

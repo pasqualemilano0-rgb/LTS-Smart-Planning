@@ -25,6 +25,7 @@ export function normContainer(c) {
   if (c.stato === 'sganciato_cliente' && !c.sganciatoPresso) e.push('Sgancio: indicare il cliente');
   for (const k of ['disponibileDal', 'disponibilePerAggancio', 'scadenzaRiconsegna', 'scadenzaPortuale', 'dispPrevista', 'dispConfermata', 'scadenzaRitiro']) if (c[k] && tsOf(c[k].slice(0, 10), c[k].slice(11, 16)) == null) e.push('Data non valida: ' + k);
   if (c.penaleGiornaliera != null && c.penaleGiornaliera !== '' && !(+c.penaleGiornaliera >= 0)) e.push('Penale non valida');
+  if (c.condizioni && !['idoneo', 'danneggiato', 'da_verificare'].includes(c.condizioni)) e.push('Condizioni container non valide');
   if (c.streetTurn?.autorizzato && !String(c.streetTurn.riferimento || '').trim()) e.push('Street Turn: indicare il riferimento dell’autorizzazione della compagnia');
   return { errori: e, rec: { ...c, numero: v.numero, penaleGiornaliera: c.penaleGiornaliera === '' || c.penaleGiornaliera == null ? null : +c.penaleGiornaliera, storico: c.storico || [] } };
 }
@@ -58,7 +59,7 @@ export function recoveries(list, nowMin, locName = x => x) {
 }
 /** Viaggio di recupero: ritiro presso il cliente (aggancio) → riconsegna al terminal/deposito indicato. Nessun dato inventato: mancanti = null. */
 export function recoveryTrip(c, n, { data, ora }) {
-  return { id: 'R' + String(n).padStart(4, '0'), cliente: c.sganciatoPresso, compagnia: c.compagnia, formato: c.formato, data, ora, tipo: 'diretto', operazione: 'carico', priorita: 'alta', ritiro: c.sganciatoPresso || c.posizione, destinazione: c.riconsegnaA, riconsegna: c.riconsegnaA, valore: null, container: c.numero, recupero: true };
+  return { id: 'R' + String(n).padStart(4, '0'), cliente: c.sganciatoPresso, compagnia: c.compagnia, formato: c.formato, data, ora, tipo: 'diretto', operazione: c.direzione === 'import' ? 'scarico' : 'carico', priorita: 'alta', ritiro: c.sganciatoPresso || c.posizione, destinazione: c.riconsegnaA, riconsegna: c.riconsegnaA, valore: null, container: c.numero, recupero: true };
 }
 export function tripFromContainer(c, n, { data, ora, destinazione }) {
   const imp = c.direzione === 'import';

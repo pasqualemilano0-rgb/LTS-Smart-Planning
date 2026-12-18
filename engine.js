@@ -2,6 +2,7 @@ export const FORMATI = ['20', '40', '40HC', '45'];
 export const TIPI = ['diretto', 'sgancio'];
 import { RULES } from './legal.js';
 import { isOpen, carrierProblems } from './terminals.js';
+import { roleProblems, dirOf } from './flow.js';
 export const PRIORITA = ['alta', 'normale', 'bassa'];
 export const OPERAZIONI = ['carico', 'scarico'];
 export const DEFAULTS = {
@@ -62,7 +63,7 @@ export function validateTrip(t, env) {
   for (const v of t.via || []) if (!env.loc[v.sito] || v.start == null) e.push(['DATI', 'tappa intermedia non valida']);
   if (t.tipo === 'diretto' && !env.loc[t.riconsegna]) e.push(['DATI', 'riconsegna mancante per operazione diretta']);
   if (t.tipo === 'sgancio' && t.riconsegna && !env.loc[t.riconsegna]) e.push(['DATI', 'riconsegna non valida']);
-  e.push(...carrierProblems(env, t));
+  e.push(...carrierProblems(env, t), ...roleProblems(env, t));
   return e;
 }
 export function legs(t, env, cfg) {
@@ -92,9 +93,9 @@ const closedWhy = (env, cfg, id, time) => {
   const w = cfg.portHours[p]; if (!w) return null;
   const tod = ((time % 1440) + 1440) % 1440; return tod >= w[0] && tod <= w[1] ? null : 'fuori dall’apertura del porto (' + hm(time) + ')';
 };
-const portSvc = (env, cfg, id, time) => {
+const portSvc = (env, cfg, id, time, dir) => {
   const l = env.loc[id], p = l?.porto; if (!p) return 0;
-  const base = l.ingresso != null || l.uscita != null ? (l.ingresso || 0) + (l.uscita || 0) : cfg.portService, x = env.term?.(id, time, base);
+  const base = l.ingresso != null || l.uscita != null ? (l.ingresso || 0) + (l.uscita || 0) : cfg.portService, x = env.term?.(id, time, base, dir);
   return base + (x != null ? x : cfg.portCongestion?.[p] || 0);
 };
 const nightHit = (a, b) => { for (let d = Math.floor(a / 1440); d <= Math.floor(b / 1440); d++) if (a < d * 1440 + 240 && b > d * 1440) return true; return false; };
@@ -145,7 +146,7 @@ export function evaluate(driver, trips, env, cfg) {
       if (time < S) { const brk = S - time >= cfg.breakMin; seg.push({ k: brk ? 'pausa' : 'attesa', from: time, to: S }); wait += S - time; if (brk) sinceBreak = 0; time = S; }
       const begin = time;
       { const cw = closedWhy(env, cfg, t.ritiro, time); if (cw) return stop(t, 'PORTO_CHIUSO', 'ritiro: ' + cw); }
-      serve(portSvc(env, cfg, t.ritiro, time), t.ritiro);
+      serve(portSvc(env, cfg, t.ritiro, time, dirOf(t)), t.ritiro);
       for (const l of R.L) {
         if (l.min > 0) drive(l.min, 'guida-carico', l.from, l.to);
         if (l.at != null) { if (time > l.at + cfg.tolerance) return stop(t, 'APPUNTAMENTO', 'appuntamento intermedio non rispettato presso ' + l.to); if (time < l.at) { const brk = l.at - time >= cfg.breakMin; seg.push({ k: brk ? 'pausa' : 'attesa', from: time, to: l.at }); wait += l.at - time; if (brk) sinceBreak = 0; time = l.at; } }
@@ -159,7 +160,7 @@ export function evaluate(driver, trips, env, cfg) {
       }
       if (t.tipo === 'diretto') {
         { const cw = closedWhy(env, cfg, last, time); if (cw) return stop(t, 'PORTO_CHIUSO', 'riconsegna: ' + cw); }
-        serve(portSvc(env, cfg, last, time), last);
+        serve(portSvc(env, cfg, last, time, dirOf(t)), last);
       }
       duty.end = time; duty.n++;
       const span = time - duty.start;

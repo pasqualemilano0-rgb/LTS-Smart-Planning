@@ -1,5 +1,6 @@
 import { planTrips, evaluate, normalizeTrip, travel, dayToDate, dayIndex, hm, rng, compat } from './engine.js';
 import { risk, tsOf, presumed } from './containers.js';
+import { reuseEval } from './flow.js';
 
 const clone = o => structuredClone(o);
 const mtOf = t => { const n = normalizeTrip(t); return n.start; };
@@ -14,7 +15,7 @@ export function streetTurns(trips, byNum, env, cfg, ctx = {}) {
   const B = trips.filter(t => !ctx.locked?.[t.id] && t.container && byNum[t.container]?.direzione === 'export' && byNum[t.container]?.pienoVuoto === 'vuoto');
   const cand = [], tr = (a, b) => travel(env, a, b);
   for (const a of A) for (const b of B) {
-    const ca = byNum[a.container], cb = byNum[b.container]; if (a.id === b.id || ca.compagnia !== cb.compagnia || ca.formato !== cb.formato || a.compagnia !== b.compagnia || a.formato !== b.formato) continue;
+    const ca = byNum[a.container], cb = byNum[b.container]; if (a.id === b.id || !reuseEval(a, b, { byNum, carrierAllows: ctx.carrierAllows }).ok || ca.compagnia !== cb.compagnia || ca.formato !== cb.formato || a.compagnia !== b.compagnia || a.formato !== b.formato) continue;
     const X = a.destinazione, Y = b.destinazione, Di = a.riconsegna, De = b.ritiro, T = b.riconsegna;
     const xy = tr(X, Y), xd = Di ? tr(X, Di) : null, dy = tr(De, Y); if ([xy, xd, dy].some(v => v == null)) continue;
     const sa = mtOf(a), sb = mtOf(b), t1 = tr(a.ritiro, X); if (t1 == null || sa == null || sb == null) continue;
@@ -58,6 +59,8 @@ const dispOf = c => { const v = c?.dispConfermata || c?.dispPrevista; return v ?
 /** Nessun ritiro prima della disponibilità: sposta dentro la finestra consentita, altrimenti il viaggio resta escluso (non confermabile). */
 export function availAdjust(trips, byNum) {
   const held = [], ok = trips.map(t => {
+    const c0 = byNum[t.container], dep = c0 && (c0.depositiAutorizzati?.length ? c0.depositiAutorizzati : c0.riconsegnaA ? [c0.riconsegnaA] : null);
+    if (c0 && t.operazione === 'scarico' && t.riconsegna && dep && !dep.includes(t.riconsegna)) { held.push({ id: t.id, code: 'RICONSEGNA_NON_AUTORIZZATA', reason: 'riconsegna del vuoto presso struttura non autorizzata per il container' }); return null; }
     const d = dispOf(byNum[t.container]), st = mtOf(t); if (d == null || st == null) return t;
     if (st >= d) { const w0 = winOf(t); return w0 && w0[0] < d ? { ...t, finestra: { ...t.finestra, da: new Date(d * 60000).toISOString().slice(0, 16) } } : t; }
     const w = winOf(t); if (w && d <= w[1]) return { ...setStart(t, d), finestra: { ...t.finestra, da: new Date(d * 60000).toISOString().slice(0, 16) }, spostatoDa: t.ora }; held.push({ id: t.id, code: 'DISPONIBILITA_NON_CONFERMATA', reason: 'ritiro previsto prima della disponibilità del container (' + new Date(d * 60000).toISOString().slice(0, 16).replace('T', ' ') + '): nessun ritiro basato su disponibilità presunta' }); return null;

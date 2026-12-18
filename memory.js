@@ -3,7 +3,7 @@ import { buildModel, estimate as etaEstimate, wquantile as wq2 } from './eta.js'
 export const SCHEMA = 'lts-sp-memory/1';
 export const META = ['compagnia', 'anagrafica', 'tratta', 'profilo', 'container', 'nave', 'risorsa', 'config', 'restrizione', 'veicolo'];
 export const ORIGINI = ['reale', 'pubblica', 'stima', 'simulazione'];
-const TIPI = ['permanenza', 'percorrenza', 'ritardo', 'combinazione', 'correzione', 'previsione', 'cliente', 'terminale', 'compagnia', 'anagrafica', 'tratta', 'profilo', 'container', 'recupero', 'nave', 'risorsa', 'config', 'restrizione', 'veicolo'];
+const TIPI = ['permanenza', 'percorrenza', 'ritardo', 'combinazione', 'correzione', 'previsione', 'cliente', 'terminale', 'compagnia', 'anagrafica', 'tratta', 'profilo', 'container', 'recupero', 'nave', 'risorsa', 'config', 'restrizione', 'veicolo', 'compenso'];
 const norm = v => String(v ?? '').normalize('NFC').trim().replace(/\s+/gu, ' ').toLocaleUpperCase('it-IT');
 export const fascia = min => (min < 360 ? 'notte' : min < 720 ? 'mattina' : min < 1080 ? 'pomeriggio' : 'sera');
 const tm = s => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(s || '')); return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : null; };
@@ -46,7 +46,7 @@ export class Memory {
   async registerDwell({ cliente, sito, op, modo = '', data, arrivo, partenza, formato, origine, prevista = null }) {
     const min = dwellMinutes(arrivo, partenza); if (min == null) throw new Error('Orari non validi (HH:MM).');
     const d = new Date(data + 'T00:00:00Z'); if (Number.isNaN(+d)) throw new Error('Data non valida.');
-    const r = await this.add({ tipo: 'permanenza', origine, cliente: norm(cliente), sito: sito || '', op, modo: modo || '', data, arrivo, partenza, min, formato: formato || '', giorno: d.getUTCDay(), fascia: fascia(tm(arrivo)) });
+    const r = await this.add({ tipo: 'permanenza', origine, cliente: norm(cliente), sito: sito || '', op, modo: modo || '', data, arrivo, partenza, min, formato: formato || '', dir: op === 'carico' ? 'export' : 'import', giorno: d.getUTCDay(), fascia: fascia(tm(arrivo)) });
     if (prevista != null) await this.add({ tipo: 'previsione', origine, grandezza: 'permanenza', prevista, reale: min, rif: r.id });
     return r;
   }
@@ -77,20 +77,27 @@ export class Memory {
   _port(p) { const it = this.live('ritardo').filter(o => o.causa === 'porto' && o.porto === p); if (it.length < this.minN) return null; return Math.max(0, Math.round(it.reduce((s, o) => s + o.minuti, 0) / it.length)); }
   async registerTerminal(o) {
     const min = dwellMinutes(o.arrivo, o.uscita); if (min == null || !o.sito) throw new Error('Dati terminal non validi (sito, arrivo, uscita).');
-    const d = new Date(o.data + 'T00:00:00Z').getUTCDay(); return this.add({ tipo: 'terminale', origine: o.origine, sito: o.sito, data: o.data, giorno: d, arrivo: o.arrivo, uscita: o.uscita, min, fascia: fascia(tm(o.arrivo)), nota: o.nota || '' });
+    const d = new Date(o.data + 'T00:00:00Z').getUTCDay(); return this.add({ tipo: 'terminale', origine: o.origine, sito: o.sito, data: o.data, giorno: d, arrivo: o.arrivo, uscita: o.uscita, min, fascia: fascia(tm(o.arrivo)), nota: o.nota || '', dir: o.dir || '' });
   }
-  termStats(id) {
-    const it = this.live('terminale').filter(o => o.sito === id), out = { id, tutte: wstats(it, this.nowc(), 90, this.prolungata), fasce: {} };
+  termStats(id, dir) {
+    const it = this.live('terminale').filter(o => o.sito === id && (!dir || o.dir === dir)), out = { id, tutte: wstats(it, this.nowc(), 90, this.prolungata), fasce: {} };
     for (const f of ['notte', 'mattina', 'pomeriggio', 'sera']) { const s = it.filter(o => o.fascia === f); if (s.length) out.fasce[f] = wstats(s, this.nowc(), 90, this.prolungata); }
     const ok = Object.entries(out.fasce).filter(([, s]) => s.n >= this.minN).sort((a, b) => a[1].media - b[1].media);
     out.convenienti = ok.map(([f, s]) => ({ fascia: f, media: s.media, p80: s.p80, n: s.n })); out.critiche = it.filter(o => o.nota).slice(-5).map(o => o.nota); return out;
   }
-  termExtra(id, time, base) {
-    this._c ||= new Map(); const f = fascia(((time % 1440) + 1440) % 1440), k = 'X' + id + f + '|' + base; if (this._c.has(k)) return this._c.get(k);
-    const s = this.live('terminale').filter(o => o.sito === id && o.fascia === f), v = s.length >= this.minN ? Math.max(0, Math.ceil(wstats(s, this.nowc(), 90, this.prolungata).p80) - base) : null;
+  termExtra(id, time, base, dir) {
+    this._c ||= new Map(); const f = fascia(((time % 1440) + 1440) % 1440), k = 'X' + id + f + '|' + base + (dir || ''); if (this._c.has(k)) return this._c.get(k);
+    const s0 = this.live('terminale').filter(o => o.sito === id && o.fascia === f), sd = dir ? s0.filter(o => o.dir === dir) : s0, s = sd.length >= this.minN ? sd : s0, v = s.length >= this.minN ? Math.max(0, Math.ceil(wstats(s, this.nowc(), 90, this.prolungata).p80) - base) : null;
     this._c.set(k, v); return v;
   }
-  termHook() { return (id, time, base) => this.termExtra(id, time, base); }
+  async registerCompenso({ dir, autista = '', importo, km = 0, vuotoKm = 0, data, origine = 'reale' }) { if (!['import', 'export'].includes(dir) || !(importo >= 0)) throw new Error('Compenso non valido.'); return this.add({ tipo: 'compenso', origine, dir, autista, importo: +importo, km: +km, vuotoKm: +vuotoKm, data: data || '' }); }
+  /** Statistiche separate IMPORT/EXPORT: ritiro, percorrenza, permanenza, riconsegna, congestione, km a vuoto, compensi. */
+  dirStats(dir) {
+    const m = a => (a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : null), L = t => this.live(t).filter(o => o.dir === dir);
+    const term = L('terminale'), perm = this.live('permanenza').filter(o => (o.op === 'carico' ? 'export' : 'import') === dir), comp = L('compenso'), perc = L('percorrenza');
+    return { dir, permanenzaCliente: { n: perm.length, min: m(perm.map(o => o.min)) }, terminal: { n: term.length, min: m(term.map(o => o.min)) }, percorrenze: { n: perc.length, min: m(perc.map(o => o.effettivi ?? o.min).filter(v => v != null)) }, compensi: { n: comp.length, medio: m(comp.map(o => o.importo)), kmVuoto: m(comp.map(o => o.vuotoKm)) } };
+  }
+  termHook() { return (id, time, base, dir) => this.termExtra(id, time, base, dir); }
   catalog(tipo, key) { const m = new Map(); for (const o of this.obs) if (o.tipo === tipo && !o.annullata) m.set(o[key], o.dati); return [...m.values()]; }
   async setCatalog(tipo, key, dati, origine = 'stima') { return this.add({ tipo, origine, [key]: dati.id, dati }); }
   async purge(tipo) { const ids = this.obs.filter(o => o.tipo === tipo && !o.annullata).map(o => o.id); for (const o of this.obs) if (ids.includes(o.id)) o.annullata = true; await this.save(); return ids.length; }
@@ -100,7 +107,7 @@ export class Memory {
   async registerRoute({ a, b, previsti, effettivi, ora, data, origine = 'reale', ...rest }) {
     if (!a || !b || a === b) throw new Error('Origine e destinazione non valide.'); if (!(+effettivi > 0) || !(+previsti > 0)) throw new Error('Tempi non validi.');
     if (ora && !/^\d{1,2}:\d{2}$/.test(ora)) throw new Error('Orario non valido.'); if (data && Number.isNaN(Date.parse(data + 'T00:00:00Z'))) throw new Error('Data non valida.');
-    const num = k => (rest[k] === '' || rest[k] == null || !Number.isFinite(+rest[k]) ? undefined : +rest[k]), o = { tipo: 'percorrenza', origine, a, b, previsti: +previsti, effettivi: +effettivi, ora: ora || undefined, data: data || undefined, giorno: data ? new Date(data + 'T00:00:00Z').getUTCDay() : undefined, pienoVuoto: rest.pienoVuoto || undefined, km: num('km'), guidaMin: num('guidaMin'), soste: num('soste'), ritardo: num('ritardo'), pedaggio: num('pedaggio'), litri: num('litri'), mezzo: rest.mezzo || undefined, fonte: rest.fonte || 'inserimento manuale', attendibilita: rest.attendibilita || 'media' };
+    const num = k => (rest[k] === '' || rest[k] == null || !Number.isFinite(+rest[k]) ? undefined : +rest[k]), o = { tipo: 'percorrenza', origine, a, b, previsti: +previsti, effettivi: +effettivi, ora: ora || undefined, data: data || undefined, giorno: data ? new Date(data + 'T00:00:00Z').getUTCDay() : undefined, pienoVuoto: rest.pienoVuoto || undefined, dir: rest.dir || undefined, km: num('km'), guidaMin: num('guidaMin'), soste: num('soste'), ritardo: num('ritardo'), pedaggio: num('pedaggio'), litri: num('litri'), mezzo: rest.mezzo || undefined, fonte: rest.fonte || 'inserimento manuale', attendibilita: rest.attendibilita || 'media' };
     return this.add(o);
   }
   etaModel(opt = {}) { const k = 'E' + this.obs.length + JSON.stringify(opt); if (this._em?.k !== k) this._em = { k, M: buildModel(this.live('percorrenza').filter(o => o.previsti > 0 && o.effettivi > 0), { now: this.now(), ...opt }) }; return this._em.M; }

@@ -44,5 +44,5 @@ export function filterTrips(list, { q = '', from = null, to = null, state = null
   const n = String(q).trim().toLowerCase();
   return list.filter(t => (from == null || inRange(t.data, from, to)) && (!state || stateFn(t) === state)
     && (!n || [t.id, t.cliente, t.compagnia, t.booking, t.container, t.data, t.ora, t.note].filter(Boolean).join(' ').toLowerCase().includes(n))
-    && (!qf || (qf === 'senza_autista' ? !drvFn(t) : qf === 'combinazioni' ? hintFn(t).some(h => ['dh', 'catena', 'na_sa'].includes(h.k)) : qf === 'urgenti' ? hintFn(t).some(h => h.k === 'urg' || h.k === 'rischio') : qf === 'dh' ? isDhTrip(t) : true)));
+    && (!qf || (qf === 'senza_autista' ? !drvFn(t) : qf === 'combinazioni' ? hintFn(t).some(h => ['dh', 'catena', 'na_sa'].includes(h.k)) : qf === 'urgenti' ? hintFn(t).some(h => h.k === 'urg' || h.k === 'rischio') : qf === 'dh' ? isDhTrip(t) : qf === 'export' ? t.operazione === 'carico' : qf === 'import' ? t.operazione !== 'carico' : true)));
 }

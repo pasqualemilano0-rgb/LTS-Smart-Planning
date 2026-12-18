@@ -47,8 +47,8 @@ test('tappa intermedia con appuntamento: rispettata o non assegnata', () => {
   const bad = planTrips([tr('B', { via: [{ sito: 'Y', data: '2026-12-22', ora: '08:10' }] })], drivers, env, DEFAULTS); assert.equal(bad.unassigned.length, 1);
   assert.ok(validateTrip(normalizeTrip(tr('Z', { via: [{ sito: 'Q', data: '2026-12-22', ora: '10:00' }] })), env).length);
 });
-const pair = (aut, extra = {}) => { const { env, drivers } = mk(); const a = tr('A', { container: 'CSQU3054383', ora: '08:00' }), b = tr('B', { container: 'MSKU0000000', destinazione: 'Y', ora: '08:50', ritiro: 'NA' });
-  const byNum = { CSQU3054383: { ...base, direzione: 'import', pienoVuoto: 'pieno', streetTurn: aut ? { autorizzato: true, riferimento: 'RIF-1' } : undefined }, MSKU0000000: { ...base, numero: 'MSKU0000000', direzione: 'export', pienoVuoto: 'vuoto' } };
+const pair = (aut, extra = {}) => { const { env, drivers } = mk(); const a = tr('A', { container: 'CSQU3054383', ora: '08:00' }), b = tr('B', { container: 'MSKU0000000', destinazione: 'Y', ora: '08:50', ritiro: 'NA', operazione: 'carico', booking: 'BK1' });
+  const byNum = { CSQU3054383: { ...base, direzione: 'import', condizioni: 'idoneo', pienoVuoto: 'pieno', streetTurn: aut ? { autorizzato: true, riferimento: 'RIF-1' } : undefined }, MSKU0000000: { ...base, numero: 'MSKU0000000', condizioni: 'idoneo', direzione: 'export', pienoVuoto: 'vuoto' } };
   return { env, drivers, trips: [a, b], byNum, ...extra }; };
 test('Street Turn: mai senza autorizzazione esplicita, mai se la compagnia lo vieta o il viaggio è bloccato', () => {
   const s = pair(false); assert.equal(streetTurns(s.trips, s.byNum, s.env, DEFAULTS, {}).length, 0);
