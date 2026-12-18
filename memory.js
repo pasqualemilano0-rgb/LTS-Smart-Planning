@@ -77,7 +77,7 @@ export class Memory {
   _port(p) { const it = this.live('ritardo').filter(o => o.causa === 'porto' && o.porto === p); if (it.length < this.minN) return null; return Math.max(0, Math.round(it.reduce((s, o) => s + o.minuti, 0) / it.length)); }
   async registerTerminal(o) {
     const min = dwellMinutes(o.arrivo, o.uscita); if (min == null || !o.sito) throw new Error('Dati terminal non validi (sito, arrivo, uscita).');
-    const d = new Date(o.data + 'T00:00:00Z').getUTCDay(); return this.add({ tipo: 'terminale', origine: o.origine, sito: o.sito, data: o.data, giorno: d, arrivo: o.arrivo, uscita: o.uscita, min, fascia: fascia(tm(o.arrivo)), nota: o.nota || '', dir: o.dir || '' });
+    const d = new Date(o.data + 'T00:00:00Z').getUTCDay(); return this.add({ tipo: 'terminale', origine: o.origine, sito: o.sito, data: o.data, giorno: d, arrivo: o.arrivo, uscita: o.uscita, min, fascia: fascia(tm(o.arrivo)), nota: o.nota || '', dir: o.dir || '', kind: o.kind || '' });
   }
   termStats(id, dir) {
     const it = this.live('terminale').filter(o => o.sito === id && (!dir || o.dir === dir)), out = { id, tutte: wstats(it, this.nowc(), 90, this.prolungata), fasce: {} };
@@ -97,6 +97,23 @@ export class Memory {
     const term = L('terminale'), perm = this.live('permanenza').filter(o => (o.op === 'carico' ? 'export' : 'import') === dir), comp = L('compenso'), perc = L('percorrenza');
     return { dir, permanenzaCliente: { n: perm.length, min: m(perm.map(o => o.min)) }, terminal: { n: term.length, min: m(term.map(o => o.min)) }, percorrenze: { n: perc.length, min: m(perc.map(o => o.effettivi ?? o.min).filter(v => v != null)) }, compensi: { n: comp.length, medio: m(comp.map(o => o.importo)), kmVuoto: m(comp.map(o => o.vuotoKm)) } };
   }
+  /** ETA probabile/prudenziale per flusso e stato del container: usa le sole osservazioni del flusso se sufficienti (≥ minN sulla tratta), altrimenti ripiega sul complessivo e lo dichiara. */
+  etaFlow(a, b, base, when, { dir, pienoVuoto, ...opt } = {}) {
+    const all = this.live('percorrenza').filter(o => o.previsti > 0 && o.effettivi > 0), on = o => (o.a === a && o.b === b) || (o.a === b && o.b === a);
+    const sel = all.filter(o => (!dir || o.dir === dir) && (!pienoVuoto || o.pienoVuoto === pienoVuoto)), use = sel.filter(on).length >= this.minN ? sel : all;
+    const M = buildModel(use, { now: this.now(), ...opt }), e = etaEstimate(M, a, b, base, when, opt);
+    const att = !e || e.n >= 12 ? (e?.n >= 12 ? 'alta' : 'nessuna') : e.n >= 6 ? 'media' : e.n >= 3 ? 'bassa' : 'nessuna';
+    return { ...e, attendibilita: att, flusso: use === sel && (dir || pienoVuoto) ? [dir, pienoVuoto].filter(Boolean).join('/') : 'complessivo', ripiego: use !== sel && !!(dir || pienoVuoto) };
+  }
+  async registerWait({ sito, kind, dir, data, arrivo, uscita, origine = 'reale', nota = '' }) {
+    if (!['terminal', 'deposito', 'terminal_esterno'].includes(kind) || !['import', 'export'].includes(dir)) throw new Error('Attesa: indicare tipo struttura e flusso.');
+    return this.registerTerminal({ sito, data, arrivo, uscita, origine, nota, dir, kind });
+  }
+  /** Attese medie per tipo di struttura (terminal portuale / deposito esterno) e flusso. */
+  waitStats(kind, dir) { const it = this.live('terminale').filter(o => o.kind === kind && (!dir || o.dir === dir)); return { n: it.length, media: it.length ? Math.round(it.reduce((s, o) => s + o.min, 0) / it.length) : null, ...(it.length ? { p80: wstats(it, this.nowc(), 90, this.prolungata).p80 } : {}) }; }
+  async registerCombo({ firma, dir, esito, kmVuoto = 0, nota = '', origine = 'reale' }) { if (!firma || !/^(ok|riuscit|positiv|inefficien|fallit|negativ)/i.test(esito || '')) throw new Error('Combinazione: firma ed esito (riuscita/inefficiente) obbligatori.'); return this.add({ tipo: 'combinazione', origine, firma, dir: dir || '', esito, kmVuoto: +kmVuoto || 0, nota }); }
+  comboReport() { const m = {}; for (const o of this.live('combinazione')) { const g = (m[o.firma] ||= { firma: o.firma, riuscite: 0, inefficienti: 0, kmVuoto: 0 }); if (/inefficien|fallit|negativ/i.test(o.esito)) g.inefficienti++; else g.riuscite++; g.kmVuoto += o.kmVuoto || 0; } return Object.values(m).map(g => ({ ...g, tasso: g.riuscite / (g.riuscite + g.inefficienti) })).sort((a, b) => b.tasso - a.tasso); }
+  dhStats() { const it = this.live('permanenza').filter(o => o.modo === 'dh' || /sgancio|aggancio/.test(o.modo || '')); return { n: it.length, media: it.length ? Math.round(it.reduce((s, o) => s + o.min, 0) / it.length) : null }; }
   termHook() { return (id, time, base, dir) => this.termExtra(id, time, base, dir); }
   catalog(tipo, key) { const m = new Map(); for (const o of this.obs) if (o.tipo === tipo && !o.annullata) m.set(o[key], o.dati); return [...m.values()]; }
   async setCatalog(tipo, key, dati, origine = 'stima') { return this.add({ tipo, origine, [key]: dati.id, dati }); }

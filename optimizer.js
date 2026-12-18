@@ -39,6 +39,8 @@ const STRATS = [
   { id: 'rolling', nome: 'Rolling horizon (giorno per giorno)', w: {}, ord: true, adv: false, alg: 'rolling' },
   { id: 'rolling-avanzata', nome: 'Rolling horizon con combinazioni avanzate', w: { empty: 2, econ: 2, hours: 1.5, burden: 1.5 }, ord: true, adv: true, alg: 'rolling' },
   { id: 'alns', nome: 'ALNS (distruzione/ricostruzione) su strategia avanzata', w: { empty: 2, econ: 2, hours: 1.5, burden: 1.5 }, ord: true, adv: true, alg: 'alns' },
+  { id: 'equita-compensi', nome: 'Equità dei compensi con riequilibrio (V3.6)', w: { econ: 2.5, hours: 2, burden: 2 }, ord: true, adv: false, eq: true },
+  { id: 'completa-v36', nome: 'Combinazioni avanzate, meno vuoto, equità e riequilibrio (V3.6)', w: { empty: 2, econ: 2.5, hours: 1.5, burden: 1.5 }, ord: true, adv: true, eq: true },
   { id: 'avanzata-vuoto', nome: 'Combinazioni avanzate, meno vuoto', w: { empty: 3 }, ord: true, adv: true },
 ];
 export const strategyList = () => STRATS.map(({ id, nome }) => ({ id, nome }));
@@ -79,6 +81,7 @@ function runOne(S, trips0, drivers, env, cfg, ctx, opts) {
   if (merges.length) { const bad = new Set(plan.unassigned.map(u => u.id)), back = merges.filter(m => bad.has(m.merged.id)); if (back.length) { const ids = new Set(back.map(m => m.merged.id)); trips = [...trips.filter(t => !ids.has(t.id)), ...back.flatMap(m => [m.a, m.b])]; merges = merges.filter(m => !ids.has(m.merged.id)); plan = mk(); } }
   if (merges.length) notes.push(merges.length + ' Street Turn applicati (' + Math.round(merges.reduce((s, m) => s + m.save, 0)) + ' min di percorrenza a vuoto evitati, stimati)');
   if (S.adv) { const r = flexible(plan, trips, drivers, env, c2, ctx, opts); if (r) { plan = r.plan; trips = r.trips; notes.push(...r.notes); } }
+  if (S.eq) { const r = equalize(plan, trips, drivers, env, c2, opts); if (r) { plan = r.plan; notes.push('Riequilibrio compensi: ' + r.moved + ' viaggi spostati tra autisti (convalidati dal motore normativo)'); } }
   if (S.alg === 'alns') { const r = alns(plan, trips, drivers, env, c2, opts, opts.seed ?? 1, opts.alnsIters ?? 10); if (r) { plan = r; notes.push('ALNS: soluzione migliorata rispetto alla costruzione iniziale'); } }
   plan.unassigned = [...plan.unassigned, ...av.held]; plan.held = av.held.length;
   plan.merges = merges.map(m => ({ a: m.a.id, b: m.b.id, id: m.merged.id, save: m.save, container: m.merged.container }));
@@ -154,6 +157,30 @@ export function rolling(trips, drivers, env, cfg, locks = {}) {
 }
 const stdv = a => { const m = a.reduce((s, x) => s + x, 0) / (a.length || 1); return Math.sqrt(a.reduce((s, x) => s + (x - m) ** 2, 0) / (a.length || 1)); };
 /** ALNS: distrugge una parte del piano (casuale + stesso giorno), ricostruisce per inserimento al minimo costo, accetta se migliora. Ogni sequenza è validata da evaluate. */
+/** V3.6 — riequilibrio dei compensi: sposta/scambia viaggi tra il più ricco e il più povero, accetta solo se il motore normativo convalida entrambe le sequenze e il costo (dispersione compensi + vuoto + attese) cala. */
+export function equalize(plan, trips, drivers, env, cfg, opts = {}) {
+  const locks = opts.locks || {}, T = Object.fromEntries(trips.map(t => [t.id, normalizeTrip(t)])), D = Object.fromEntries(drivers.map(d => [d.id, d]));
+  const seq = Object.fromEntries(plan.byDriver.map(b => [b.driver.id, b.trips.map(t => T[t.id] || normalizeTrip(t))])), ev = Object.fromEntries(plan.byDriver.map(b => [b.driver.id, b.ev]));
+  const dc = e => (e.empty / 60) * 3 + e.wait / 60, cost = E => 6 * stdv(Object.values(E).map(e => e.earn)) / 10 + Object.values(E).reduce((s, e) => s + dc(e), 0) / 4 + stdv(Object.values(E).map(e => e.engaged / 60));
+  let best = cost(ev), moved = 0;
+  for (let it = 0; it < (opts.eqIters ?? 30); it++) {
+    const ids = Object.keys(ev).sort((x, y) => ev[y].earn - ev[x].earn), his = ids.slice(0, 4), los = ids.filter(i => !D[i]?.indisponibile?.length).slice(-8).reverse();
+    let found = null;
+    for (const hi of his) for (const lo of los) {
+      if (hi === lo || ev[hi].earn - ev[lo].earn < 1) continue;
+      for (const t of seq[hi]) {
+        if (locks[t.id] || t.merged || !compat(D[lo], t)) continue;
+        const b = [...seq[lo], t].sort((x, y) => x.start - y.start), a = seq[hi].filter(x => x.id !== t.id), eb = evaluate(D[lo], b, env, cfg); if (!eb.ok) continue;
+        const ea = evaluate(D[hi], a, env, cfg); if (ea.ok) { const c = cost({ ...ev, [hi]: ea, [lo]: eb }); if (c < best - 1e-9 && (!found || c < found.c)) found = { hi, lo, a, b, ea, eb, c }; }
+        for (const u of seq[lo]) { if (locks[u.id] || u.merged || (u.valore || 0) >= (t.valore || 0) || !compat(D[hi], u)) continue; const a2 = [...a, u].sort((x, y) => x.start - y.start), b2 = b.filter(x => x.id !== u.id), ea2 = evaluate(D[hi], a2, env, cfg), eb2 = ea2.ok ? evaluate(D[lo], b2, env, cfg) : null; if (!ea2.ok || !eb2.ok) continue; const c = cost({ ...ev, [hi]: ea2, [lo]: eb2 }); if (c < best - 1e-9 && (!found || c < found.c)) found = { hi, lo, a: a2, b: b2, ea: ea2, eb: eb2, c }; }
+      }
+    }
+    if (!found) break; seq[found.hi] = found.a; seq[found.lo] = found.b; ev[found.hi] = found.ea; ev[found.lo] = found.eb; best = found.c; moved++;
+  }
+  if (!moved) return null;
+  const asg = Object.fromEntries(Object.entries(seq).flatMap(([d, v]) => v.map(t => [t.id, d]))), p2 = planTrips(trips, drivers, env, cfg, { locks: { ...asg, ...locks } });
+  return p2.unassigned.length <= plan.unassigned.length ? { plan: p2, moved } : null;
+}
 export function alns(plan, trips, drivers, env, cfg, opts, seed, iters) {
   const r = rng(seed * 7919 + 13), locks = opts.locks || {}, T = Object.fromEntries(trips.map(t => [t.id, normalizeTrip(t)]));
   const seq = Object.fromEntries(plan.byDriver.map(b => [b.driver.id, b.trips.map(t => T[t.id] || normalizeTrip(t))])), ev = Object.fromEntries(plan.byDriver.map(b => [b.driver.id, b.ev]));

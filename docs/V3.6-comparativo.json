@@ -1,0 +1,62 @@
+{
+ "v35": {
+  "scenari": 10000,
+  "compensoGiornalieroMedio": 30.12,
+  "proiezioneMensile": 752.9,
+  "dispersioneCompensi": 23.627,
+  "kmVuotoMinTot": 24050768,
+  "viaggiCompletati": 527397,
+  "nonAssegnati": 759926,
+  "oreImpegnoMedie": 3.136,
+  "puntualitaPercent": 96.48,
+  "cutoffRispettatoPercent": 93.26,
+  "violazioniNormative": 0,
+  "msPerScenario": 516.2,
+  "streetTurn": 44
+ },
+ "v36": {
+  "scenari": 10000,
+  "compensoGiornalieroMedio": 30.11,
+  "proiezioneMensile": 752.8,
+  "dispersioneCompensi": 20.182,
+  "kmVuotoMinTot": 24161504,
+  "viaggiCompletati": 527512,
+  "nonAssegnati": 759811,
+  "oreImpegnoMedie": 3.141,
+  "puntualitaPercent": 96.54,
+  "cutoffRispettatoPercent": 93.31,
+  "violazioniNormative": 0,
+  "msPerScenario": 608.6,
+  "streetTurn": 44
+ },
+ "variazionePercent": {
+  "compensoGiornalieroMedio": -0.03,
+  "proiezioneMensile": -0.01,
+  "dispersioneCompensi": -14.58,
+  "kmVuotoMinTot": 0.46,
+  "viaggiCompletati": 0.02,
+  "nonAssegnati": -0.02,
+  "oreImpegnoMedie": 0.16,
+  "puntualitaPercent": 0.06,
+  "cutoffRispettatoPercent": 0.05,
+  "violazioniNormative": null,
+  "msPerScenario": 17.9,
+  "streetTurn": 0
+ },
+ "eta": {
+  "maeV35": 4.98,
+  "maeV36": 3.286,
+  "variazionePercent": -34.02
+ },
+ "scenari": {
+  "dispersioneMigliorata": 4076,
+  "dispersionePeggiorata": 106,
+  "vuotoMigliorato": 1399,
+  "vuotoPeggiorato": 2387,
+  "nonAssegnatiMeglio": 103,
+  "nonAssegnatiPeggio": 0,
+  "compensoMedioMeglio": 1153,
+  "compensoMedioPeggio": 775,
+  "uguali": 5817
+ }
+}

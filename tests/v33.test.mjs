@@ -5,7 +5,7 @@ const R = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const html = R('index.html'), css = R('styles.css'), app = R('app.js'), sw = R('sw.js');
 test('V3.3: logo LTS, tema e navigazione presenti e in cache offline', () => {
   assert.ok(existsSync(new URL('../icons/lts-logo.png', import.meta.url))); assert.match(html, /icons\/lts-logo\.png/); assert.match(sw, /icons\/lts-logo\.png/);
-  assert.match(html, /id="theme"/); assert.match(html, /id="more"/); assert.match(sw, /v3\.[345]\.0/);
+  assert.match(html, /id="theme"/); assert.match(html, /id="more"/); assert.match(sw, /v3\.[3456]\.0/);
 });
 test('V3.3: tema scuro e layout responsive (barra inferiore mobile, laterale ≥900px)', () => {
   assert.match(css, /\[data-theme=dark\]/); assert.match(css, /prefers-color-scheme:dark/); assert.match(css, /@media\(min-width:900px\)/); assert.match(css, /#tabs\{position:fixed;left:0;right:0;bottom:0/); assert.match(css, /prefers-reduced-motion/);

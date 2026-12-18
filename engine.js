@@ -6,7 +6,7 @@ import { roleProblems, dirOf } from './flow.js';
 export const PRIORITA = ['alta', 'normale', 'bassa'];
 export const OPERAZIONI = ['carico', 'scarico'];
 export const DEFAULTS = {
-  targetDay: 35, targetMonth: 980, monthDays: 28, remainingDays: 28, workSaturdays: true,
+  targetDay: 35, targetMonth: 980, monthDays: 28, remainingDays: 28, workSaturdays: true, saturdaysWorked: 2, drivers: 25,
   tolerance: 15, ...RULES.params, riskSlack: 15, heavyMin: 240, prolungata: 120,
   portService: 30, serviceDiretto: 60, serviceSgancio: 15, navettaValue: 10,
   portHours: { NA: [360, 1320], SA: [360, 1320] }, portCongestion: { NA: 0, SA: 0 }, divieti: [],
@@ -15,8 +15,8 @@ export const DEFAULTS = {
 /** Configurazione operativa: nessun orario porto presunto, nessun valore navetta presunto; parametri di servizio da confermare. */
 export const cfgRealDefaults = () => ({ ...structuredClone(DEFAULTS), portHours: { NA: null, SA: null }, navettaValue: 0, svcOk: false });
 export function workingDays(year, month, saturdays = true, fromDay = 1) {
-  let n = 0; const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
-  for (let d = fromDay; d <= last; d++) { const w = new Date(Date.UTC(year, month - 1, d)).getUTCDay(); if (w >= 1 && w <= 5 || (saturdays && w === 6)) n++; }
+  let n = 0, sat = 0; const last = new Date(Date.UTC(year, month, 0)).getUTCDate(), maxSat = saturdays === true ? Infinity : +saturdays || 0;
+  for (let d = fromDay; d <= last; d++) { const w = new Date(Date.UTC(year, month - 1, d)).getUTCDay(); if (w >= 1 && w <= 5) n++; else if (w === 6 && sat < maxSat) { n++; sat++; } }
   return n;
 }
 export const needDaily = (cfg, d) => Math.max(0, (cfg.targetMonth - (d?.mtd?.earned || 0)) / Math.max(1, cfg.remainingDays ?? cfg.monthDays));
