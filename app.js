@@ -16,7 +16,7 @@ import { cutoffPlan, trafficProfile } from './eta.js';
 import { checkRestrictions, routeCost } from './truck.js';
 import { validateIso6346, STATI_UI as STATI, inventory, presumed, notYetAvailable, tsOf, STATI as STATI_ALL, STATO_LABEL, canMove, normContainer, addEvent, setStato, risk, recoveries, recoveryTrip, tripFromContainer } from './containers.js';
 import { ico } from './icons.js';
-import { dayEarn, shiftTime, snapMin, dayWindow, prefill, urgentAcceptances, driversFree, archiveGroups } from './v40.js';
+import { dayEarn, tryMove, shiftTime, snapMin, dayWindow, prefill, urgentAcceptances, driversFree, archiveGroups } from './v40.js';
 import { realState, applyMemory, blockers, trattaOf, key as rkey, STRUCT } from './real.js';
 
 const $ = s => document.querySelector(s);
@@ -575,12 +575,8 @@ function preview(t, cur) {
   return S.plan.byDriver.filter(b => b !== cur).map(b => { if (!compat(b.driver, t)) return { b, ok: false, txt: 'formato/compagnia non compatibili' }; const r = evaluate(b.driver, [...b.trips, t].sort(byStartT), e, c); return r.ok ? { b, ok: true, txt: 'ok · vuoto ' + (r.empty - b.ev.empty >= 0 ? '+' : '') + (r.empty - b.ev.empty) + ' min · totale ' + r.earn.toFixed(2) + ' €' } : { b, ok: false, txt: r.code + ': ' + r.reason }; });
 }
 function applyMove(id, delta, drv) {
-  const t = S.trips.find(x => x.id === id) || TF(x => x.id === id), old = { data: t.data, ora: t.ora }, prev = S.locks[id], cur = S.plan.byDriver.find(b => b.trips.some(x => x.id === id))?.driver.id, d = S.drivers.find(x => x.id === (drv || cur));
-  if (delta) Object.assign(t, shiftTime(t.data, t.ora, delta));
-  S.locks[id] = drv || cur; generate();
-  const u = S.plan.unassigned.find(x => x.id === id);
-  if (u) { Object.assign(t, old); if (prev) S.locks[id] = prev; else delete S.locks[id]; generate(); flash = 'Spostamento rifiutato: ' + (u.reason || u.code) + '. Programmazione ripristinata.'; }
-  else flash = id + (delta ? ' spostato di ' + (delta > 0 ? '+' : '') + delta + ' min' : '') + (drv && drv !== cur ? ' su ' + d.nome : '') + ' e bloccato su ' + d.nome + '; compensi, guida, impegno e vincoli ricalcolati e verificati.';
+  const r = tryMove({ trips: S.trips, locks: S.locks, getPlan: () => S.plan, regenerate: generate }, id, delta, drv), nm = x => S.drivers.find(d => d.id === x)?.nome || x;
+  flash = r.ok ? id + (delta ? ' spostato di ' + (delta > 0 ? '+' : '') + delta + ' min' : '') + (r.to !== r.from ? ' su ' + nm(r.to) : '') + ' e bloccato su ' + nm(r.to) + '; compensi, guida, impegno e vincoli ricalcolati e verificati.' : 'Spostamento rifiutato: ' + r.reason + '. Programmazione ripristinata.';
   selTrip = id; render(); document.querySelector(`.tb[data-trip="${id}"]`)?.focus();
 }
 const moveTrip = (id, drv) => applyMove(id, 0, drv);

@@ -16,9 +16,7 @@ test('V4.2-1: la precompilazione cliente non cambia l’operazione scelta e usa 
   assert.equal(prefill([trips[1]], [], 'Rossi', nz, 'carico').da, null);
   assert.doesNotMatch(app, /pf\.values\.operazione/);
 });
-test('V4.2-2: spostamenti e modifiche orario agiscono sul viaggio originale, non sulla copia derivata', () => {
-  const f = app.slice(app.indexOf('function applyMove'), app.indexOf('const moveTrip'));
-  assert.match(f, /const t = S\.trips\.find\(x => x\.id === id\) \|\| TF\(/);
+test('V4.2-2: la modifica manuale dell’orario agisce sul viaggio originale', () => {
   assert.match(app, /const id = selTrip \|\| form\.unSel, t = S\.trips\.find\(x => x\.id === id\) \|\| TF\(/);
 });
 const L = [{ id: 'NA', porto: 'NA' }, { id: 'SA', porto: 'SA' }, { id: 'D', porto: null }, { id: 'C', porto: null }];

@@ -36,7 +36,28 @@ export function archiveGroups(trips, q = '') {
   for (const t of L) { const g = m.get(t.data) || { data: t.data, trips: [], tot: 0 }; g.trips.push(t); g.tot += +t.valore || 0; m.set(t.data, g); }
   return [...m.values()];
 }
-/** Compenso del giorno: valore dei viaggi + navetta riconosciuta dal motore (una sola per giorno, mai doppia). */
+/** Compenso del giorno: viaggi che iniziano nel giorno (un viaggio a cavallo della mezzanotte conta solo nel giorno di inizio) + navetta riconosciuta dal motore (una per giorno). */
 export function dayEarn(per, valueOf, navs, day, navettaValue) {
-  return per.reduce((q, y) => q + (+valueOf(y.id) || 0), 0) + ((navs || []).some(n => n.credited && n.day === day) ? +navettaValue || 0 : 0);
+  return per.filter(y => Math.floor(y.begin / 1440) === day).reduce((q, y) => q + (+valueOf(y.id) || 0), 0) + ((navs || []).some(n => n.credited && n.day === day) ? +navettaValue || 0 : 0);
+}
+/**
+ * Sposta un viaggio (o un abbinato) partendo dall'orario visualizzato nel piano e agendo sui viaggi originali.
+ * c: { trips (originali), locks, getPlan(), regenerate() }. Rifiuta e ripristina se compaiono nuovi viaggi non assegnati
+ * o se un abbinato si scioglie. Restituisce { ok, reason?, from, to, ids }.
+ */
+export function tryMove(c, id, delta, drv) {
+  const p0 = c.getPlan(), failed0 = new Set(p0.unassigned.map(u => u.id));
+  const hit = p0.byDriver.flatMap(b => b.trips.map(t => [t, b.driver.id])).find(([t]) => t.id === id);
+  if (!hit) return { ok: false, reason: 'viaggio non assegnato: nessuna base per lo spostamento', ids: [id] };
+  const [shown, from] = hit, ids = shown.merged || [id], orig = ids.map(i => c.trips.find(t => t.id === i));
+  if (orig.some(t => !t)) return { ok: false, reason: 'viaggio originale non trovato', ids };
+  const snap = orig.map(t => ({ t, data: t.data, ora: t.ora })), prev = c.locks[id];
+  if (delta) { if (ids.length === 1) Object.assign(orig[0], shiftTime(shown.data, shown.ora, delta)); else orig.forEach(t => Object.assign(t, shiftTime(t.data, t.ora, delta))); }
+  c.locks[id] = drv || from; c.regenerate();
+  const p1 = c.getPlan(), fresh = p1.unassigned.find(u => !failed0.has(u.id)), kept = p1.byDriver.some(b => b.trips.some(t => t.id === id));
+  if (fresh || !kept) {
+    snap.forEach(s => Object.assign(s.t, { data: s.data, ora: s.ora })); if (prev) c.locks[id] = prev; else delete c.locks[id]; c.regenerate();
+    return { ok: false, reason: fresh ? (fresh.reason || fresh.code) + ' (' + fresh.id + ')' : 'l’abbinamento non è più valido', from, to: from, ids };
+  }
+  return { ok: true, from, to: p1.byDriver.find(b => b.trips.some(t => t.id === id)).driver.id, ids };
 }
