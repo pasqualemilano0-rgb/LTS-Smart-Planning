@@ -240,3 +240,47 @@ test('UI V4.7.2: modifica rapida del viaggio con date italiane e ora a 24 ore, c
     await p.click('#vall').catch(() => {}); await p.evaluate(() => { const i = document.querySelector('#vdate'); i.value = '2027-02-10'; i.dispatchEvent(new Event('change', { bubbles: true })); }); await p.waitForTimeout(200); assert.match(await T.text(), /07:05/);
   } finally { await T.close(); }
 });
+
+// ---- V4.7.3 ----
+test('UI V4.7.3-1: percorrenze: nel riepilogo sono verificati tutti i tratti del viaggio', { skip }, async () => {
+  const T = await open('desktop'); try {
+    const p = T.page; await flow(T, { dir: 'scarico', mode: 'diretto' }); let vf = await p.locator('.vf').innerText();
+    assert.match(vf, /Percorrenza[\s\S]*Non valutabile[\s\S]*ritiro→cliente, cliente→riconsegna/);
+    await p.click('[data-go=modo]'); await p.click('.dir.im'); await p.click('[data-mode=sgancio]'); await T.next(); await p.fill('#tf [name=cliente]', 'Cliente S'); await T.site('Cliente S', 'Nola', 'Via 1'); await T.next(); await p.fill('#tf [name=ora]', '09:00'); await T.next(); await p.fill('#tf [name=compagnia]', 'MSC'); await p.selectOption('#tf [name=formato]', '40'); await T.next(); await T.pick('ritiro'); await T.next();
+    vf = await p.locator('.vf').innerText(); assert.match(vf, /Non valutabile: tempo non registrato per ritiro→cliente/); assert.doesNotMatch(vf, /cliente→riconsegna/);
+  } finally { await T.close(); }
+});
+test('UI V4.7.3-2: nave: nessun esito positivo con accettazione o cut-off mancanti', { skip }, async () => {
+  const T = await open('desktop'); try {
+    const p = T.page; await flow(T, { dir: 'carico', mode: 'diretto' }); await p.click('[data-go=container]');
+    await p.evaluate(() => { document.querySelector('#bkc details.adv').open = true; });
+    const save = async (a, z) => { await p.fill('#ac-a', a); await p.fill('#ac-z', z); await p.fill('#ac-n', 'MSC Test'); await p.click('#ac-save'); await p.waitForTimeout(250); await p.click('[data-go=riepilogo]'); const t = await p.locator('.vf li', { hasText: 'Nave' }).innerText(); await p.click('[data-go=container]'); await p.evaluate(() => { document.querySelector('#bkc details.adv').open = true; }); return t; };
+    let t = await save('', '2027-01-04T10:00'); assert.match(t, /Non valutabile/); assert.match(t, /apertura accettazione mancante/); assert.doesNotMatch(t, /\bok\b/);
+    t = await save('2027-01-03T08:00', ''); assert.match(t, /Non valutabile.*cut-off mancante/s);
+    t = await save('2027-01-03T08:00', '2027-01-04T10:00'); assert.match(t, /MSC Test/); assert.doesNotMatch(t, /Non valutabile/);
+  } finally { await T.close(); }
+});
+for (const dev of ['desktop', 'android', 'iphone']) test(`UI V4.7.3-3 [${dev}]: ricerca per sigillo valida anche cambiando data, filtro e vista`, { skip }, async () => {
+  const T = await open(dev); try {
+    const p = T.page; await flow(T, { dir: 'scarico', mode: 'sgancio' }); await p.click('#add'); await p.waitForTimeout(300);
+    const n = () => p.locator('.vc:visible').count(), sleep = () => p.waitForTimeout(200);
+    await p.fill('#vq', 'SL123456'); await sleep(); assert.equal(await n(), 1);
+    await p.evaluate(() => { const i = document.querySelector('#vdate'); i.value = '2027-01-06'; i.dispatchEvent(new Event('change', { bubbles: true })); }); await sleep(); assert.equal(await n(), 0, 'altra data: nessun viaggio');
+    await p.evaluate(() => { const i = document.querySelector('#vdate'); i.value = '2027-01-05'; i.dispatchEvent(new Event('change', { bubbles: true })); }); await sleep(); assert.equal(await p.inputValue('#vq'), 'SL123456'); assert.equal(await n(), 1, 'data tornata: ricerca per sigillo ancora valida');
+    await p.getByRole('button', { name: 'Tutti', exact: true }).first().click(); await sleep(); assert.equal(await n(), 1, 'vista Tutti');
+    await p.click('[data-f="q:import"]'); await sleep(); assert.equal(await n(), 1, 'filtro IMPORT'); await p.click('[data-f="q:export"]'); await sleep(); assert.equal(await n(), 0, 'filtro EXPORT');
+    await p.click('[data-f="q:export"]'); await sleep(); await p.fill('#vq', 'zz-nessuno'); await sleep(); assert.equal(await n(), 0); assert.deepEqual(T.errs, []);
+  } finally { await T.close(); }
+});
+test('UI V4.7.3-4: modifica rapida: niente booking dopo EXPORT→IMPORT, niente riconsegna dopo lo sgancio', { skip }, async () => {
+  const T = await open('desktop'); try {
+    const p = T.page; await flow(T, { dir: 'carico', mode: 'diretto' }); await p.click('#add'); await p.waitForTimeout(300);
+    const open1 = async () => { await p.evaluate(() => { const b = document.querySelector('.vhb'); if (b.getAttribute('aria-expanded') !== 'true') b.click(); }); await p.click('[data-act=edit]'); };
+    const sub = async () => { await p.evaluate(() => document.querySelector('[data-qe]').requestSubmit()); await p.waitForTimeout(250); };
+    await p.evaluate(() => document.querySelector('.vhb').click()); assert.match(await p.locator('.vdet').innerText(), /BOOKING\s*BK123/i); await p.click('[data-act=edit]');
+    await p.selectOption('[data-qe] [name=operazione]', 'scarico'); await sub(); assert.match(await T.text(), /azzerati.*Booking/); await open1(); assert.match(await p.locator('.vdet').innerText(), /BOOKING\s*—/i); assert.doesNotMatch(await T.text(), /BK123/);
+    assert.doesNotMatch(await p.locator('.vdet').innerText(), /RICONSEGNA\s*da definire/i);
+    await p.selectOption('[data-qe] [name=tipo]', 'sgancio'); await sub(); assert.match(await T.text(), /azzerati.*Riconsegna/); await open1(); assert.match(await p.locator('.vdet').innerText(), /RICONSEGNA\s*da definire/i);
+    assert.deepEqual(T.errs, []);
+  } finally { await T.close(); }
+});

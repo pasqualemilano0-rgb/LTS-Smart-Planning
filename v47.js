@@ -94,11 +94,12 @@ export function reconcile(f, locations) {
 }
 export const NV = 'Non valutabile';
 /** Verifiche con stato ok / bad / nv (non valutabile per mancanza di dati): mai un esito positivo senza dati. */
-export function verifiche(f, { tariff, travel, compat = {}, nave } = {}) {
+export function verifiche(f, { tariff, travel, legs, compat = {}, nave } = {}) {
   const v = [], has = x => x != null && x !== '';
   v.push(has(tariff) ? { k: 'tariffa', label: 'Tariffa', st: 'ok', txt: '€ ' + Number(tariff).toFixed(2).replace('.', ',') } : { k: 'tariffa', label: 'Tariffa', st: 'nv', txt: NV + ': nessuna tariffa disponibile' });
-  v.push(has(travel) ? { k: 'percorrenza', label: 'Percorrenza', st: 'ok', txt: travel + ' min' } : { k: 'percorrenza', label: 'Percorrenza', st: 'nv', txt: NV + ': tempo di percorrenza non registrato' });
+  const L = legs ?? [{ label: '', min: travel }], miss = L.filter(x => !has(x.min));
+  v.push(L.length && !miss.length ? { k: 'percorrenza', label: 'Percorrenza', st: 'ok', txt: L.map(x => (x.label ? x.label + ': ' : '') + x.min + ' min').join(' · ') } : { k: 'percorrenza', label: 'Percorrenza', st: 'nv', txt: NV + ': tempo non registrato per ' + (miss.map(x => x.label).filter(Boolean).join(', ') || 'il percorso') });
   for (const [slot, lab] of [['ritiro', 'Ritiro'], ['riconsegna', 'Riconsegna']]) if (f[slot]) { const s = compat[slot]; v.push(s === 'compatibile' ? { k: 'compat-' + slot, label: 'Compagnia · ' + lab, st: 'ok', txt: 'compatibile' } : s === 'incompatibile' ? { k: 'compat-' + slot, label: 'Compagnia · ' + lab, st: 'bad', txt: 'incompatibile con la compagnia' } : { k: 'compat-' + slot, label: 'Compagnia · ' + lab, st: 'nv', txt: NV + ': compatibilità non verificata' }); }
-  if (f.operazione === 'carico' && String(f.booking || '').trim()) v.push(nave ? { k: 'nave', label: 'Nave e accettazione', st: 'ok', txt: nave } : { k: 'nave', label: 'Nave e accettazione', st: 'nv', txt: NV + ': nave non associata al booking' });
+  if (f.operazione === 'carico' && String(f.booking || '').trim()) { const n = typeof nave === 'string' ? { nave, apertura: true, cutoff: true } : nave, miss = !n?.nave ? 'nave non associata al booking' : !n.apertura && !n.cutoff ? 'accettazione e cut-off mancanti' : !n.apertura ? 'apertura accettazione mancante' : !n.cutoff ? 'cut-off mancante' : ''; v.push(miss ? { k: 'nave', label: 'Nave e accettazione', st: 'nv', txt: NV + ': ' + miss } : { k: 'nave', label: 'Nave e accettazione', st: 'ok', txt: n.nave }); }
   return v;
 }

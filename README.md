@@ -101,3 +101,6 @@ Aggancio con ruoli del motore (ritiro presso il cliente; riconsegna vuoto per IM
 
 ## V4.7.2 — Operational Final Fix
 Cinque correzioni: nome cliente (non id) nei viaggi di aggancio; secondo aggancio dello stesso container bloccato; compenso negativo/non numerico rifiutato; modifica rapida con data `gg/mm/aaaa` e ora 24 ore validate; messaggi di azzeramento non più obsoleti nel percorso. Vedi `docs/V4.7.2-RESOCONTO.md`.
+
+## V4.7.3
+Percorrenze verificate su tutti i tratti; nave «Non valutabile» senza accettazione/cut-off; ricerca per sigillo valida con qualsiasi data, filtro e vista; modifica rapida senza booking residuo (EXPORT→IMPORT) né riconsegna residua (sgancio). Vedi `docs/V4.7.3-RESOCONTO.md`.

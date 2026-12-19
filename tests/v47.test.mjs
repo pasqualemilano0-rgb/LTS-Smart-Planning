@@ -117,3 +117,14 @@ test('V4.7.2-2: secondo aggancio dello stesso container bloccato; container già
   assert.equal(ag([{ id: 'R0001', container: c.numero, recupero: true, esec: 'completato' }]).errors.length, 0);
   assert.match(run(base({ container: c.numero }), { trips: [{ id: 'V0003', container: c.numero }] }).warnings.join(), /già nel viaggio V0003/);
 });
+test('V4.7.3-1: percorrenza non valutabile se manca anche un solo tratto', () => {
+  const f = { operazione: 'scarico' }, st = legs => verifiche(f, { legs }).find(x => x.k === 'percorrenza');
+  const full = st([{ label: 'ritiro→cliente', min: 40 }, { label: 'cliente→riconsegna', min: 25 }]); assert.equal(full.st, 'ok'); assert.match(full.txt, /40 min.*25 min/);
+  const part = st([{ label: 'ritiro→cliente', min: 40 }, { label: 'cliente→riconsegna', min: null }]); assert.equal(part.st, 'nv'); assert.match(part.txt, /cliente→riconsegna/); assert.doesNotMatch(part.txt, /ritiro→cliente,/);
+  assert.equal(st([]).st, 'nv'); assert.equal(st([{ label: 'a→b', min: 0 }]).st, 'ok');
+});
+test('V4.7.3-2: nave mai positiva senza accettazione e cut-off', () => {
+  const nv = nave => verifiche({ operazione: 'carico', booking: 'B' }, { nave }).find(x => x.k === 'nave');
+  for (const [n, re] of [[null, /non associata/], [{ nave: 'X' }, /accettazione e cut-off mancanti/], [{ nave: 'X', cutoff: '2027-01-04T10:00' }, /apertura accettazione mancante/], [{ nave: 'X', apertura: '2027-01-03T08:00' }, /cut-off mancante/]]) { const r = nv(n); assert.equal(r.st, 'nv'); assert.match(r.txt, re); }
+  assert.equal(nv({ nave: 'X', apertura: '2027-01-03T08:00', cutoff: '2027-01-04T10:00' }).st, 'ok');
+});
