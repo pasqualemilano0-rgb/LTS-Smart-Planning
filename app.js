@@ -8,6 +8,7 @@ import { createSync, createPeriodic, stateSig, previewFresh, suspendReason } fro
 import { tripValue, navettaCandidate, portsInfo } from './lts-adapter.mjs';
 import { searchCustomers, siteTariff } from './customer-search.mjs';
 import { applyCalibration } from './calibration.js';
+import { REFERENCE_PORT, seedPorts, portsOf, portPredicate, hoursOf, setHours } from './ports.js';
 import { UUID, canApply, scrubForm, collect, plan as impPlan, apply as impApply, wipe as impWipe } from './lts-import.mjs';
 import { isOpen, carrierProblems, parseIntervals, fmtIntervals, hhmm, pt, normLoc } from './terminals.js';
 import { seedCarriers, search, suggest, carrierMap, norm as nz, sigla } from './carriers.js';
@@ -35,7 +36,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 const tbl = (heads, rows, empty = 'Nessun dato.') => `<div class="tw"><table><thead><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.length ? rows.join('') : `<tr><td colspan="${heads.length}">${empty}</td></tr>`}</tbody></table></div>`;
 const kpi = (b, s) => `<div class="kpi"><b>${b}</b><span>${s}</span></div>`;
 
-let S = realState(); applyCalibration(S.cfg);
+let S = realState(); applyCalibration(S.cfg); seedPorts(S.locations);
 try { localStorage.removeItem('lts-smart-planning-v1'); } catch {}
 let legacy = 0, client = null, MEM = null, ltsState = 'non connesso';
 const live = () => true;
@@ -122,7 +123,7 @@ function viaggi() {
   const f = { compagnia: '', formato: '', ora: '', cliente: '', ritiro: '', destinazione: '', riconsegna: '', priorita: 'normale', valore: '', ...form }, mode = modeOf(f), st = stepsOf(f), cur = st.some(s => s[0] === f.step) ? f.step : 'modo', idx = st.findIndex(s => s[0] === cur), C = chk(f);
   const car = CARR().find(c => nz(c.nome) === nz(f.compagnia)), stMap = compMarks(f.compagnia), mk = { compatibile: '✓ ', incompatibile: '✕ ', 'non verificato': '? ' };
   const R0 = roles({ operazione: f.operazione || 'scarico', tipo: mode === 'sgancio' ? 'sgancio' : 'diretto', dh: mode === 'dh' });
-  const opts = (sel, kinds, pred = () => true) => '<option value="">— seleziona —</option>' + S.locations.filter(l => l.id === sel || (kinds.includes(l.tipo) && pred(l))).sort((a, b) => nz(a.nome).localeCompare(nz(b.nome), 'it')).map(l => `<option value="${esc(l.id)}"${l.id === sel ? ' selected' : ''}>${stMap[l.id] ? mk[stMap[l.id]] : ''}${esc(l.nome)}${['terminal', 'terminal_esterno', 'deposito'].includes(l.tipo) ? ' · ' + KINDS[l.tipo] : ''}${l.tipo === 'cliente' && siteTariff(l, S.live?.idx) != null ? ' · € ' + siteTariff(l, S.live.idx).toFixed(2).replace('.', ',') : ''}</option>`).join('');
+  const opts = (sel, kinds, pred = () => true) => '<option value="">— seleziona —</option>' + S.locations.filter(l => l.id === sel || (kinds.includes(l.tipo) && pred(l))).sort((a, b) => nz(a.nome).localeCompare(nz(b.nome), 'it')).map(l => `<option value="${esc(l.id)}"${l.id === sel ? ' selected' : ''}>${stMap[l.id] ? mk[stMap[l.id]] : ''}${esc(l.nome)}${['terminal', 'terminal_esterno', 'deposito'].includes(l.tipo) ? ' · ' + KINDS[l.tipo] : ''}${l.tipo === 'terminal' && !l.porto ? ' · porto non assegnato' : ''}${l.tipo === 'cliente' && siteTariff(l, S.live?.idx) != null ? ' · € ' + siteTariff(l, S.live.idx).toFixed(2).replace('.', ',') : ''}</option>`).join('');
   const chips = search(CARR(), '', carrierUse()).slice(0, 8).map(c => `<button type="button" class="chip${car?.id === c.id ? ' on' : ''}" data-cc="${esc(c.nome)}">${mono(c)}${esc(c.nome.split(' ')[0])}</button>`).join('');
   const P = k => (form.prov?.[k] ? ` data-p="${form.prov[k]}"` : ''), names = [...new Set([...S.trips.map(t => t.cliente), ...S.locations.filter(l => l.cliente).map(l => l.cliente)])].filter(c => c && !structNames(S.locations).has(nz(c)));
   const sec = (k, h, body) => `<section class="vs" data-s="${k}"${cur === k ? '' : ' hidden'}><h2>${h}</h2>${body}</section>`, ex = f.operazione === 'carico';
@@ -141,11 +142,11 @@ function viaggi() {
     <div><label${P('riconsegna')}>${cSel ? esc(RR.riconsegna.lab[0].toUpperCase() + RR.riconsegna.lab.slice(1)) : 'Riconsegna'}<select name="riconsegna"${cSel ? (cSel.riconsegnaA ? ' disabled' : '') : ' disabled'}>${cSel ? opts(f.riconsegna || cSel.riconsegnaA || '', RR.riconsegna.k) : '<option value="">— seleziona prima il container —</option>'}</select></label></div></div>${cSel ? `<p class="note">Ritiro presso <b>${esc(rl?.nome || '—')}</b> · ${cSel.direzione === 'import' ? 'IMPORT (riconsegna vuoto)' : 'EXPORT (consegna pieno al terminal)'}</p>` : ''}${rec.length ? '' : '<p class="note">Nessun container sganciato da recuperare.</p>'}`)
     : sec('container', 'Container', `<div class="grid"><div><label${P('compagnia')}>Compagnia marittima<input name="compagnia" list="comp" value="${esc(f.compagnia)}" autocomplete="off"></label><datalist id="comp">${companies().map(c => `<option value="${esc(c)}">`).join('')}</datalist></div>
     <div><label${P('formato')}>Formato<select name="formato"><option value="">— seleziona —</option>${FORMATI.map(x => `<option${x === f.formato ? ' selected' : ''}>${x}</option>`).join('')}</select></label></div>
-    <div><label>Numero container (facoltativo: senza numero il viaggio resta DA RITIRARE)<input name="container" list="ct-dl" value="${esc(f.container || '')}" autocomplete="off" autocapitalize="characters"></label><datalist id="ct-dl">${CONT().filter(c => c.stato !== 'riconsegnato').map(c => `<option value="${esc(c.numero)}">${esc(c.compagnia)}</option>`).join('')}</datalist></div>
+    <div><label>Numero container (facoltativo: senza numero il viaggio resta DA RITIRARE)<input name="container" list="ct-dl" value="${esc(f.container || '')}" autocomplete="off" autocapitalize="characters"></label><span class="tag warn" id="cst" data-cphase="da_ritirare"${String(f.container || '').trim() ? ' hidden' : ''}>DA RITIRARE</span><datalist id="ct-dl">${CONT().filter(c => c.stato !== 'riconsegnato').map(c => `<option value="${esc(c.numero)}">${esc(c.compagnia)}</option>`).join('')}</datalist></div>
     <div${ex ? '' : ' hidden'}><label>Booking<input name="booking" value="${esc(f.booking || '')}" autocomplete="off"></label></div>
     <div><label>Sigillo (facoltativo)<input name="sigillo" value="${esc(f.sigillo || '')}" autocomplete="off"></label></div></div><div class="chips" aria-label="Compagnie rapide">${chips}</div>`);
-  const S5 = mode === 'aggancio' ? '' : sec('terminal', 'Terminal di ritiro e riconsegna', `<div class="grid"><div><label${P('ritiro')}>${R0.ritiro.lab[0].toUpperCase() + R0.ritiro.lab.slice(1)}<select name="ritiro">${opts(f.ritiro, R0.ritiro.k)}</select></label></div>
-    ${R0.riconsegna ? `<div><label${P('riconsegna')}>${ex ? 'Consegna pieno al terminal' : 'Riconsegna vuoto'}${mode === 'sgancio' ? ' (facoltativa)' : ''}<select name="riconsegna">${opts(f.riconsegna, R0.riconsegna.k)}</select></label></div>` : ''}</div><p class="note">Nessun terminal è preimpostato. ✓ compatibile con la compagnia · ✕ incompatibile · ? non verificato.</p>`);
+  const portSel = f.portoSel || REFERENCE_PORT, pp = portPredicate(portSel), S5 = mode === 'aggancio' ? '' : sec('terminal', 'Terminal di ritiro e riconsegna', `<div class="grid"><div><label>Porto<select name="portoSel">${portsOf(S.locations).map(l => `<option value="${esc(l.porto)}"${l.porto === portSel ? ' selected' : ''}>${esc(l.nome)}${l.porto === REFERENCE_PORT ? ' · riferimento' : ''}</option>`).join('')}</select></label></div><div><label${P('ritiro')}>${R0.ritiro.lab[0].toUpperCase() + R0.ritiro.lab.slice(1)}<select name="ritiro">${opts(f.ritiro, R0.ritiro.k, pp)}</select></label></div>
+    ${R0.riconsegna ? `<div><label${P('riconsegna')}>${ex ? 'Consegna pieno al terminal' : 'Riconsegna vuoto'}${mode === 'sgancio' ? ' (facoltativa)' : ''}<select name="riconsegna">${opts(f.riconsegna, R0.riconsegna.k, pp)}</select></label></div>` : ''}</div><p class="note">Nessun terminal è preimpostato. ✓ compatibile con la compagnia · ✕ incompatibile · ? non verificato.</p>`);
   const v = num(f.valore), E0 = makeEnv(S.locations, S.tt, {}), cc = mode === 'aggancio' ? byNum()[f.cs] : null, pa = cc ? (cc.sganciatoPresso || cc.posizione) : f.ritiro, pb2 = cc ? (cc.riconsegnaA || f.riconsegna) : f.destinazione;
   const tar = v ?? (C.complete ? autoValue({ ritiro: pa, destinazione: pb2 }) : null), nv = f.booking ? NAVI()[f.booking] : null;
   const ids = { ritiro: pa, destinazione: pb2, riconsegna: cc ? pb2 : f.riconsegna }, LB = { ritiro: 'ritiro', destinazione: 'cliente', riconsegna: 'riconsegna' };
@@ -198,6 +199,8 @@ function bindViaggi() {
       const px = $('#pfx'); if (px) { px.hidden = !pf.da; px.querySelector('span').innerHTML = pf.da ? 'Valori <b>suggeriti</b> dall’ultimo viaggio ' + esc(pf.da) + ': confermali o modificali. Quelli presenti in anagrafica sono già <b>confermati</b>.' : ''; }
     }
     if (n === 'container' && form.container) { const c = byNum()[form.container.trim().toUpperCase()]; if (c) { f.querySelector('[name=compagnia]').value = c.compagnia; f.querySelector('[name=formato]').value = c.formato; if (c.riconsegnaA && f.querySelector('[name=riconsegna]')) f.querySelector('[name=riconsegna]').value = c.riconsegnaA; form = read(); Object.assign(form.prov, { compagnia: 'confermato', formato: 'confermato' }); } }
+    if (n === 'portoSel') { for (const k of ['ritiro', 'riconsegna']) { const l = S.locations.find(x => x.id === form[k]); if (l && l.tipo === 'terminal' && l.porto && l.porto !== form.portoSel) { delete form[k]; delete form.prov[k]; } } render(); return; }
+    if (n === 'container') { const b = $('#cst'); if (b) b.hidden = !!String(form.container || '').trim(); }
     if (n === 'cs') { delete form.riconsegna; delete form.prov.riconsegna; render(); return; }
     if (['booking', 'compagnia', 'riconsegna'].includes(n) && $('#bkc')) { $('#bkc').innerHTML = viaggi30(); bindViaggi30(); }
   };
@@ -788,6 +791,7 @@ function bindComp() {
   };
 }
 function term() {
+  seedPorts(S.locations);
   const L = structs(), flt = form.tp || '', list = L.filter(l => !flt || l.porto === flt), sel = L.find(l => l.id === form.term) || list[0];
   const ports = [...new Set(L.map(l => l.porto).filter(Boolean))];
   const tx = sel ? orariText(sel) : {}, st = sel ? MEM.termStats(sel.id) : null, miss = sel ? S.locations.filter(l => l.id !== sel.id && travel(env(), sel.id, l.id) == null).length : 0;
@@ -802,6 +806,7 @@ function term() {
   <div><label>Porto di appartenenza<input name="porto" value="${esc(sel.porto ?? '')}" placeholder="NA, SA…"></label></div><div><label>Indirizzo<input name="indirizzo" value="${esc(sel.indirizzo ?? '')}"></label></div>
   <div><label>Latitudine GPS<input name="lat" value="${esc(sel.lat ?? '')}"></label></div><div><label>Longitudine GPS<input name="lon" value="${esc(sel.lon ?? '')}"></label></div>
   <div><label>Compagnie servite (separate da virgola; vuoto = non dichiarate)<input name="compagnie" value="${esc((sel.compagnie || []).join(', '))}" list="comp"></label></div>
+  <div><label>Apertura (HH:MM)<input type="time" name="apertura" value="${esc(hoursOf(sel).apertura ?? '')}"></label></div><div><label>Chiusura (HH:MM)<input type="time" name="chiusura" value="${esc(hoursOf(sel).chiusura ?? '')}"></label></div>
   <div><label>Orario predefinito (es. 06:00-12:00, 13:00-22:00)<input name="o_*" value="${esc(tx['*'])}"></label></div>
   ${DOWN.map((d, i) => `<div><label>${d} (vuoto = predefinito, “chiuso”)<input name="o_${i}" value="${esc(tx[i])}"></label></div>`).join('')}
   <div><label>Ultimo orario utile di ingresso<input type="time" name="li" value="${hh(sel.ultimoIngresso?.['*'])}"></label></div><div><label>Tempo medio ingresso (min)<input type="number" min="0" name="ingresso" value="${esc(sel.ingresso ?? '')}"></label></div><div><label>Tempo medio uscita (min)<input type="number" min="0" name="uscita" value="${esc(sel.uscita ?? '')}"></label></div>
@@ -836,7 +841,8 @@ function bindTerm() {
     const f = Object.fromEntries(new FormData($('#tf2'))), o = {};
     for (const k of ['*', 0, 1, 2, 3, 4, 5, 6]) { const v = String(f['o_' + k] ?? '').trim(); if (v) o[k] = /^chiuso$/i.test(v) ? [] : parseIntervals(v); }
     const li = pt(f.li), l = normLoc({ ...sel, nome: f.nome.trim(), tipo: f.tipo, porto: f.porto.trim() || null, indirizzo: f.indirizzo, lat: f.lat, lon: f.lon, ingresso: f.ingresso, uscita: f.uscita, formati: f.formati.split(',').map(x => x.trim()).filter(Boolean), operazioni: Object.keys(OPS).filter(k => f['op_' + k]), restrizioni: f.restrizioni, compagnie: f.compagnie.split(',').map(x => x.trim()).filter(Boolean), chiusoFestivi: !!f.chiusoFestivi, fonteOrari: f.fonteOrari, verificatoIl: f.verificatoIl || null, baseOperativa: f.baseOperativa ? true : undefined });
-    if (Object.keys(o).length) l.orari = o; else delete l.orari; l.ultimoIngresso = li != null ? { '*': li } : {}; if (!l.nome) throw new Error('Nome obbligatorio'); return l;
+    if (Object.keys(o).length) l.orari = o; else delete l.orari;
+    if (!o['*']) setHours(l, f.apertura, f.chiusura); l.ultimoIngresso = li != null ? { '*': li } : {}; if (!l.nome) throw new Error('Nome obbligatorio'); return l;
   };
   const act = fn => async () => { try { await fn(); } catch (e) { $('#terr2').textContent = e.message; } };
   $('#t-save').onclick = act(async () => { await saveLoc(rd()); flash = 'Struttura salvata (anagrafica e memoria logistica).'; render(); });

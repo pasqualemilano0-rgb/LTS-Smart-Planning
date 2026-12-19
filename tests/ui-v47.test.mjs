@@ -167,7 +167,7 @@ test('UI V4.7.1: il cambio import/export e modalità azzera i campi residui non 
   const T = await open('desktop'); try {
     const p = T.page; await mkTerminal(T, 'Terminal Prova'); await T.nuovo(); await p.click('.dir.ex'); await T.next(); await T.next(); await T.next();
     await p.fill('#tf [name=booking]', 'BK777'); await T.next(); const v = await p.$$eval('#tf [name=ritiro] option', os => os.find(o => /Terminal Prova/.test(o.textContent)).value);
-    await p.selectOption('#tf [name=ritiro]', v); await p.selectOption('#tf [name=riconsegna]', 'SA');
+    await p.selectOption('#tf [name=ritiro]', v); await p.selectOption('#tf [name=portoSel]', 'SA'); await p.selectOption('#tf [name=riconsegna]', 'SA');
     await p.click('[data-go=modo]'); await p.click('.dir.im'); await p.waitForTimeout(150); assert.match(await T.text(), /Campi azzerati.*Booking/);
     await p.click('[data-go=container]'); assert.equal(await p.inputValue('#tf [name=booking]'), '', 'booking azzerato'); assert.equal(await p.locator('#tf [name=booking]').isVisible(), false); await p.click('[data-go=terminal]'); assert.equal(await p.inputValue('#tf [name=ritiro]'), v); assert.equal(await p.inputValue('#tf [name=riconsegna]'), 'SA');
     await p.click('[data-go=modo]'); await p.click('[data-mode=sgancio]'); await p.waitForTimeout(150); assert.match(await T.text(), /Campi azzerati.*Riconsegna/); await p.click('[data-go=terminal]'); assert.equal(await p.locator('#tf [name=riconsegna]').count(), 0); assert.equal(await p.inputValue('#tf [name=ritiro]'), v);
