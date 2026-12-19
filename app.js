@@ -5,6 +5,7 @@ import { RULES } from './legal.js';
 import { Memory, idbStore, memStore, dwellMinutes, ORIGINI } from './memory.js';
 import { createClient, LTS_ENDPOINTS, retryAfterMs } from './lts-client.mjs';
 import { readCloud, cloudImport } from './cloud51.mjs';
+import { cloudCoverage } from './memory-bridge.mjs';
 import { createSync, createPeriodic, stateSig, previewFresh, suspendReason } from './sync49.mjs';
 import { tripValue, navettaCandidate, portsInfo } from './lts-adapter.mjs';
 import { UUID, canApply, scrubForm, collect, plan as impPlan, apply as impApply, wipe as impWipe } from './lts-import.mjs';
@@ -536,7 +537,7 @@ function cloudCard(c) {
   <p class="note">Il job Supabase è indipendente dall’accesso amministratore.</p>
   ${c ? `<div class="row"><button id="l-cloud-mode" class="btn alt"${ltsBusy ? ' disabled' : ''}>${cloudMode ? 'Torna al lettore diretto' : 'Usa lettore cloud'}</button>
     ${cloudMode ? `<button id="l-cloud-read" class="btn"${ltsBusy ? ' disabled' : ''}>Aggiorna dati cloud</button>` : ''}</div>` : ''}
-  ${memory.length ? `<h3>Memoria logistica · viaggi registrati negli ultimi 90 giorni</h3>${tbl(['Località', 'Viaggi', 'Giorni osservati'], memory.map(row => `<tr><td>${esc(row.city)}</td><td>${row.trips}</td><td>${row.days}</td></tr>`))}` : ''}
+  ${memory.length ? `<h3>Memoria logistica · viaggi registrati negli ultimi 90 giorni</h3>${tbl(['Località', 'Viaggi', 'Giorni osservati', 'Affidabilità frequenza', 'Permanenze misurate', 'Permanenza mediana (min)'], cloudCoverage(MEM, memory).map(row => `<tr><td>${esc(row.city)}</td><td>${row.trips}</td><td>${row.days}</td><td>${esc(row.frequenza)}</td><td>${row.misure}</td><td>${esc(row.permanenzaMediana)}${row.daRaccogliere ? ' · da raccogliere' : ''}</td></tr>`))}<p class="note">Il cloud fornisce solo frequenze. Le permanenze vengono dalla memoria locale reale (minimo 3 misure); senza misure restano «non valutabile».</p>` : ''}
   </section>`;
 }
 function clearCloudImport() {
