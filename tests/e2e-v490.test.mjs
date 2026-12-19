@@ -36,15 +36,27 @@ const world = () => ({ tariffs: [{ id: U(1), client: 'ACME', city: 'NAPOLI', cen
 const CORS = o => ({ 'access-control-allow-origin': o || '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'POST, GET, OPTIONS' });
 async function boot(dev) {
   const T = await open(dev), w = world(), p = T.page;
+  let rotation = 0;
   await p.route('https://' + AUTH_HOST + '/functions/**', async r => {
     const q = r.request(), h = CORS(q.headers().origin); if (q.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: h });
     const b = q.postDataJSON(), u = q.url(), a = b.action, J = (j, s = 200) => r.fulfill({ status: s, headers: h, contentType: 'application/json', body: JSON.stringify(j) });
     w.log.push(a + (b.driverId ? ':' + b.driverId.slice(-2) : ''));
     if (a === 'login') return J({ access_token: 't', role: 'admin', user_id: 'u', mfa_verified: false });
-    if (a === 'mfa-verify' || a === 'session' || a === 'refresh') {
-      return J({ active: true, access_token: 't2', refresh_token: 'fixture-refresh', expires_in: 600, role: 'admin', user_id: 'u', mfa_enrolled: true, mfa_verified: true });
+    const admin = { active: true, role: 'admin', user_id: 'u', mfa_enrolled: true, mfa_verified: true };
+    if (a === 'refresh') {
+      if (b.refresh_token !== 'fixture-refresh-' + rotation) return J({}, 401);
+      rotation++;
     }
-    if (a === 'logout') return J({ revoked: true });
+    if (a === 'mfa-verify' || a === 'refresh') {
+      return J({ ...admin, access_token: 'fixture-access-' + rotation, refresh_token: 'fixture-refresh-' + rotation, expires_in: 600 });
+    }
+    if (q.headers().authorization !== 'Bearer fixture-access-' + rotation) return J({}, 401);
+    if (a === 'session') return J(admin);
+    if (a === 'logout') {
+      if (w.expireLogout) { w.expireLogout = false; return J({}, 401); }
+      return J({ revoked: true });
+    }
+    if (a === 'list' && w.expireRead) { w.expireRead = false; return J({}, 401); }
     if (w.f429.has(a === 'read' ? 'read' : u.split('/').pop())) return J({}, 429);
     if (a === 'list' && u.endsWith('tariffs')) return J({ tariffs: w.tariffs, extraRates: EXTRAS });
     if (a === 'list') return J({ drivers: w.drivers });
@@ -109,7 +121,7 @@ test('E2E: cambio rete, archivio in memoria e ripresa dopo una scadenza', { skip
     assert.match(await p.locator('#s-stato').textContent(), /rete assente/);
     await p.context().setOffline(false);
     await until(p, /Nessuna variazione/);
-    assert.deepEqual(w.log.slice(0, 4), ['refresh', 'list', 'list', 'overview']);
+    assert.deepEqual(w.log.slice(0, 5), ['refresh', 'session', 'list', 'list', 'overview']);
     assert.equal(w.log.filter(a => a === 'refresh').length, 1);
     const persisted = await p.evaluate(async () => ({
       local: Object.values(localStorage), session: Object.values(sessionStorage),
@@ -118,5 +130,26 @@ test('E2E: cambio rete, archivio in memoria e ripresa dopo una scadenza', { skip
     assert.doesNotMatch(JSON.stringify(persisted), /fixture-refresh|123456|access_token/);
     await p.reload(); await p.waitForSelector('#view h1'); await T.go('lts');
     assert.equal(await p.locator('#l-per').inputValue(), '0'); assert.equal(await p.locator('#l-sync').isDisabled(), true);
+  } finally { await T.close(); }
+});
+
+test('E2E: retry sul 401 e revoca dopo logout con access token scaduto', { skip }, async () => {
+  const { T, w, p } = await boot('desktop');
+  try {
+    await first(p, T);
+    await p.clock.fastForward(31000);
+    w.expireRead = true; w.log.length = 0;
+    await T.click('#l-sync');
+    await until(p, /Nessuna variazione/);
+    assert.deepEqual(w.log.slice(0, 5), ['list', 'refresh', 'session', 'list', 'list']);
+    assert.equal(await cell(p, 'Autisti attivi'), '2');
+    w.expireLogout = true; w.log.length = 0;
+    await T.click('#l-out');
+    await p.waitForSelector('#l-login');
+    await until(p, /Sessione chiusa anche su LTS/);
+    assert.deepEqual(w.log, ['logout', 'refresh', 'logout']);
+    assert.equal(await p.locator('#l-sync').isDisabled(), true);
+    assert.equal(await p.locator('text=Dati recuperati').count(), 0);
+    assert.deepEqual(T.errs, []);
   } finally { await T.close(); }
 });

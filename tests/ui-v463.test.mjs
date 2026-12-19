@@ -27,6 +27,7 @@ async function rig(opts = {}) {
     if (u.endsWith('lts-phone-auth')) {
       if (bd.action === 'login') { if (opts.loginDelay) await new Promise(x => setTimeout(x, opts.loginDelay)); const a = ACC[bd.phone]; if (!a) return send({}, 401); owner['t' + bd.phone + '1'] = a; return send({ access_token: 't' + bd.phone + '1', role: 'admin', user_id: a.uid, mfa_verified: false }); }
       if (bd.action === 'mfa-verify') { const a = owner[auth]; if (!a || bd.code !== '123456') return send({}, 401); const t = auth.slice(0, 2) + '2'; owner[t] = a; return send({ access_token: t, role: 'admin', user_id: a.uid, mfa_enrolled: true, mfa_verified: true, refresh_token: 'fixture-refresh-' + t, expires_in: 3600 }); }
+      if (bd.action === 'refresh' && opts.expire) return send({}, 401);
       if (bd.action === 'session') { const a = owner[auth]; return a ? send({ active: true, role: 'admin', user_id: a.uid, mfa_enrolled: true, mfa_verified: true }) : send({}, 401); }
       if (bd.action === 'logout') { if (opts.logoutDelay) await new Promise(x => setTimeout(x, opts.logoutDelay)); return send({ revoked: !opts.logoutFail }, opts.logoutFail ? 500 : 200); }
       return send({});

@@ -29,6 +29,19 @@ const error = (message, props) => Object.assign(new Error(message), props);
 const ended = () => error('Sessione terminata.', { ended: true });
 const hasAccess = d => typeof d?.access_token === 'string' && /^[^\s]{1,4096}$/.test(d.access_token);
 const verified = d => d?.role === 'admin' && d.mfa_enrolled === true && d.mfa_verified === true;
+const sameAdmin = (data, id) => verified(data) && data.user_id === id;
+
+function checkedTokens(data, id, started, now) {
+  const ttl = data?.expires_in * 1000;
+  if (!sameAdmin(data, id) || !hasAccess(data) ||
+      typeof data.refresh_token !== 'string' || !/^[A-Za-z0-9._-]{8,4096}$/.test(data.refresh_token) ||
+      typeof data.expires_in !== 'number' || !Number.isSafeInteger(ttl) || ttl <= now - started) return null;
+  return {
+    access: data.access_token, refreshToken: data.refresh_token,
+    expiresAt: started + ttl, renewAt: started + ttl - Math.min(30000, Math.floor(ttl / 10)),
+  };
+}
+
 export function retryAfterMs(value, now = Date.now()) {
   if (!value) return 0;
   const ms = /^\d+$/.test(value) ? Number(value) * 1000 : Date.parse(value) - now;
@@ -43,8 +56,9 @@ export function createClient(config = LTS_ENDPOINTS, fetchImpl = globalThis.fetc
   let pinned;
   const verify = () => (pinned ??= sha256(host).then(h => pins.includes(h)));
   let token = null, user = null, refreshToken = null, renewAt = 0, refresh = null, retryAt = 0, failures = 0;
-  let epoch = ++SEQ, ctl = new AbortController();
-  const drop = () => {
+  let epoch = ++SEQ, revision = 0, ctl = new AbortController();
+  const drop = (preserveRefresh = false) => {
+    if (!preserveRefresh) refresh?.controller.abort();
     token = user = refreshToken = refresh = null;
     renewAt = failures = 0;
     epoch = ++SEQ;
@@ -73,14 +87,16 @@ export function createClient(config = LTS_ENDPOINTS, fetchImpl = globalThis.fetc
         headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...(bearer ? { Authorization: 'Bearer ' + bearer } : {}) },
         body: JSON.stringify(body),
       });
-      const d = await r.json().catch(() => null);
       if (req.signal.aborted) throw ended();
       if (!r.ok) {
+        r.body?.cancel().catch(() => {});
         const retryAfter = retryAfterMs(r.headers?.get('Retry-After'), now());
         if (r.status === 429) retryAt = Math.max(retryAt, now() + Math.max(60000, retryAfter));
         throw error(DENIED.includes(r.status) ? 'Accesso non autorizzato o sessione terminata.'
           : 'Servizio LTS non disponibile (' + r.status + ').', { status: r.status, retryAfter });
       }
+      const d = await r.json().catch(() => null);
+      if (req.signal.aborted) throw ended();
       if (!d || typeof d !== 'object') throw error('Risposta LTS non valida.', { status: 502 });
       return d;
     } catch (e) {
@@ -93,59 +109,93 @@ export function createClient(config = LTS_ENDPOINTS, fetchImpl = globalThis.fetc
     }
   };
 
-  function rotate(d, started) {
-    const ttl = d?.expires_in * 1000;
-    if (!verified(d) || !hasAccess(d) || d.user_id !== user.id ||
-        typeof d.refresh_token !== 'string' || !/^[A-Za-z0-9._-]{8,4096}$/.test(d.refresh_token) ||
-        typeof d.expires_in !== 'number' || !Number.isSafeInteger(ttl) || ttl <= now() - started) return false;
-    token = d.access_token;
-    refreshToken = d.refresh_token;
-    renewAt = started + ttl - Math.min(30000, Math.floor(ttl / 10));
+  function install(next) {
+    token = next.access;
+    refreshToken = next.refreshToken;
+    renewAt = next.renewAt;
+    revision++;
     user.mfa = true;
-    return true;
   }
 
-  function ensureSession() {
+  function requireActiveAdmin(status, id) {
+    if (status.active !== true || !sameAdmin(status, id)) {
+      throw error('Sessione amministratore o Authenticator non confermati.', { status: 403 });
+    }
+  }
+
+  async function renew(credential, id, signal) {
+    const run = async () => {
+      const started = now();
+      const data = await call('loginEndpoint', { action: 'refresh', refresh_token: credential }, null, signal);
+      const next = checkedTokens(data, id, started, now());
+      if (!next) throw error('Sessione amministratore o Authenticator non confermati.', { status: 403 });
+      return next;
+    };
+    return locks ? locks.request('lts-smart-planning-refresh:' + host, { signal }, run) : run();
+  }
+
+  function ensureSession(rejectedRevision) {
     if (!user?.mfa || !refreshToken) throw new Error('Accesso amministratore con Authenticator richiesto.');
-    if (refresh) return refresh;
-    if (now() < renewAt) return;
+    if (refresh) return refresh.ready;
+    // Un 401 tardivo può riguardare un token già sostituito da un'altra richiesta.
+    const rejectedCurrent = rejectedRevision === revision;
+    if (!rejectedCurrent && now() < renewAt) return;
+    if (rejectedCurrent) renewAt = 0;
     if (retryAt > now()) throw error('Rinnovo LTS in attesa. Riprova tra poco.', {
       status: 429, retryAfter: retryAt - now(),
     });
 
-    const expected = epoch, signal = ctl.signal;
-    const run = async () => {
+    const expected = epoch, id = user.id, signal = ctl.signal, controller = new AbortController();
+    const result = renew(refreshToken, id, controller.signal);
+    const ready = result.then(async next => {
       assertEpoch(expected);
-      const started = now();
-      const d = await call('loginEndpoint', { action: 'refresh', refresh_token: refreshToken }, null, signal);
+      // Conserva l'ultima rotazione anche se la verifica successiva perde la rete.
+      refreshToken = next.refreshToken;
+      renewAt = 0;
+      const status = await call('loginEndpoint', { action: 'session' }, next.access, signal);
       assertEpoch(expected);
-      if (!rotate(d, started)) throw error('Sessione amministratore o Authenticator non confermati.', { status: 403 });
+      requireActiveAdmin(status, id);
+      if (now() >= next.expiresAt) throw error('Sessione terminata.', { status: 401 });
+      install(next);
       failures = 0;
-    };
-    refresh = (async () => {
-      try {
-        if (locks) await locks.request('lts-smart-planning-refresh:' + host, { signal }, run);
-        else await run();
-      } catch (e) {
-        if (epoch !== expected) throw ended();
-        if (DENIED.includes(e.status)) expire(e.status);
-        else retryAt = Math.max(retryAt, now() + Math.min(60000 * 2 ** failures++, 900000), now() + (e.retryAfter || 0));
-        throw e;
-      } finally {
-        if (epoch === expected) refresh = null;
-      }
-    })();
-    return refresh;
+      return status;
+    }).catch(e => {
+      if (epoch !== expected) throw ended();
+      if (DENIED.includes(e.status)) expire(e.status);
+      else retryAt = Math.max(retryAt, now() + Math.min(60000 * 2 ** failures++, 900000), now() + (e.retryAfter || 0));
+      throw e;
+    }).finally(() => { if (epoch === expected) refresh = null; });
+    refresh = { controller, result, ready };
+    return ready;
   }
 
   async function authorized(which, body) {
     const expected = epoch;
-    await ensureSession();
+    const renewed = await ensureSession();
     assertEpoch(expected);
-    try {
-      const d = await call(which, body, token);
+    if (renewed && body.action === 'session') return renewed;
+    const sentRevision = revision;
+    const request = async () => {
       assertEpoch(expected);
-      return d;
+      const data = await call(which, body, token);
+      assertEpoch(expected);
+      return data;
+    };
+    try {
+      return await request();
+    } catch (e) {
+      assertEpoch(expected);
+      if (e.status !== 401 || renewed) {
+        if (DENIED.includes(e.status)) expire(e.status);
+        throw e;
+      }
+    }
+
+    const status = await ensureSession(sentRevision);
+    assertEpoch(expected);
+    if (status && body.action === 'session') return status;
+    try {
+      return await request();
     } catch (e) {
       if (epoch === expected && DENIED.includes(e.status)) expire(e.status);
       throw e;
@@ -165,7 +215,11 @@ export function createClient(config = LTS_ENDPOINTS, fetchImpl = globalThis.fetc
       if (!hasAccess(d) || d.role !== 'admin' || typeof d.user_id !== 'string' || !d.user_id) throw new Error('Serve un account amministratore.');
       token = d.access_token;
       user = { id: d.user_id, mfa: false };
-      if (verified(d) && !rotate(d, started)) { drop(); throw new Error('Sessione amministratore non valida.'); }
+      if (verified(d)) {
+        const next = checkedTokens(d, user.id, started, now());
+        if (!next) { drop(); throw new Error('Sessione amministratore non valida.'); }
+        install(next);
+      }
       return { mfa: user.mfa };
     },
     async verifyTotp(code) {
@@ -174,26 +228,40 @@ export function createClient(config = LTS_ENDPOINTS, fetchImpl = globalThis.fetc
       const expected = epoch, started = now();
       const d = await call('loginEndpoint', { action: 'mfa-verify', code }, token);
       assertEpoch(expected);
-      if (!rotate(d, started)) throw new Error('Verifica a due fattori non confermata.');
+      const next = checkedTokens(d, user.id, started, now());
+      if (!next) throw new Error('Verifica a due fattori non confermata.');
+      install(next);
       return true;
     },
     async checkSession() {
       const expected = epoch;
       const d = await authorized('loginEndpoint', { action: 'session' });
       assertEpoch(expected);
-      if (d.active !== true || !verified(d) || d.user_id !== user?.id) {
-        expire(403);
-        throw error('Sessione amministratore o Authenticator non confermati.', { status: 403 });
-      }
+      try { requireActiveAdmin(d, user.id); }
+      catch (e) { expire(e.status); throw e; }
     },
     async logout() {
-      const bearer = token;
-      drop();
+      const bearer = token, credential = refreshToken, id = user?.id, pending = refresh;
+      // Il rinnovo eventualmente già partito può servire alla sola revoca remota.
+      drop(true);
       if (!bearer) return { server: false };
-      try {
-        const d = await call('loginEndpoint', { action: 'logout' }, bearer, new AbortController().signal);
+      const { signal } = new AbortController();
+      const revoke = async access => {
+        const d = await call('loginEndpoint', { action: 'logout' }, access, signal);
         return { server: d.revoked === true };
-      } catch { return { server: false }; }
+      };
+      try {
+        try { return await revoke(bearer); }
+        catch (e) { if (e.status !== 401 || !credential) throw e; }
+
+        const next = await (pending?.result ?? renew(credential, id, signal));
+        if (now() >= next.expiresAt) return { server: false };
+        return await revoke(next.access);
+      } catch {
+        return { server: false };
+      } finally {
+        pending?.controller.abort();
+      }
     },
     need() { if (!this.authenticated) throw new Error('Accesso amministratore con Authenticator richiesto.'); },
     tariffs() { return authorized('tariffsEndpoint', { action: 'list' }); },

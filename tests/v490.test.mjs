@@ -96,7 +96,7 @@ test('V4.9: intervallo minimo fra sincronizzazioni e guardia anti-concorrenza', 
   x.clock.adv(60000); const p = x.sy.run(x.c, x.S); await assert.rejects(() => x.sy.run(x.c, x.S), e => e.code === 'IN_CORSO'); await p;
 });
 test('V4.9: sessione scaduta (401) → client azzerato, notifica, nessun dato applicato', async () => {
-  let exp = null; const x = await setup(world(), s => { exp = s; }); x.w.fail = { list: 401 };
+  let exp = null; const x = await setup(world(), s => { exp = s; }); x.w.fail = { list: 401, refresh: 401 };
   await assert.rejects(() => x.sy.run(x.c, x.S), e => e.status === 401); assert.equal(exp, 401); assert.equal(x.c.authenticated, false); assert.equal(x.S.drivers.length, 0);
   await assert.rejects(() => x.sy.run(x.c, x.S), /Accesso amministratore/);
 });
