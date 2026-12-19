@@ -1,3 +1,4 @@
+import { validateIso6346 } from './containers.js';
 export const STATES = [
   { k: 'da_ritirare', t: 'Da ritirare', i: '📥', c: 'info', d: 'Scarico: container da ritirare al porto o terminal' },
   { k: 'pronto', t: 'Pronto', i: '✅', c: 'ok', d: 'Dati completi, in attesa di programmazione' },
@@ -21,6 +22,7 @@ export function tripState(t, ctx = {}) {
   if (ctx.issues?.length) return 'da_verificare';
   if (ctx.cont && ctx.contWaiting) return 'attesa_disp';
   if (ctx.assigned) return 'programmato';
+  if (ctx.pending) return 'da_ritirare';
   return t.operazione === 'scarico' ? 'da_ritirare' : 'pronto';
 }
 export const pad = n => String(n).padStart(2, '0');
@@ -45,4 +47,31 @@ export function filterTrips(list, { q = '', from = null, to = null, state = null
   return list.filter(t => (from == null || inRange(t.data, from, to)) && (!state || stateFn(t) === state)
     && (!n || [t.id, t.cliente, t.compagnia, t.booking, t.container, t.data, t.ora, t.note].filter(Boolean).join(' ').toLowerCase().includes(n))
     && (!qf || (qf === 'senza_autista' ? !drvFn(t) : qf === 'combinazioni' ? hintFn(t).some(h => ['dh', 'catena', 'na_sa'].includes(h.k)) : qf === 'urgenti' ? hintFn(t).some(h => h.k === 'urg' || h.k === 'rischio') : qf === 'dh' ? isDhTrip(t) : qf === 'export' ? t.operazione === 'carico' : qf === 'import' ? t.operazione !== 'carico' : true)));
+}
+
+/** Container senza numero reale: viaggio programmabile, stato automatico DA RITIRARE. Mai un numero inventato. */
+export const pendingContainer = t => !t.container && !t.recupero;
+/** Fase del container: DA RITIRARE (senza numero) → PROGRAMMATO → RITIRATO → RICONSEGNATO. */
+export function containerPhase(t) {
+  if (t.esec === 'completato') return { k: 'riconsegnato', t: 'Riconsegnato' };
+  if (t.esec) return { k: 'ritirato', t: 'Ritirato' };
+  if (pendingContainer(t)) return { k: 'da_ritirare', t: 'DA RITIRARE' };
+  return { k: 'programmato', t: 'Programmato' };
+}
+/** Controllo operativo: il numero reale è obbligatorio prima delle fasi che lo richiedono. IMPORT: dal ritiro del pieno; EXPORT: dopo il ritiro del vuoto (carico, consegna al terminal). */
+export function numberGate(t, next) {
+  if (!pendingContainer(t) || !next) return null;
+  const imp = t.operazione !== 'carico';
+  if (imp || next !== 'in_viaggio') return 'Numero container obbligatorio prima di «' + stateOf(next).t + '»: associalo al viaggio.';
+  return null;
+}
+/** Associazione successiva del numero reale allo stesso viaggio (nessun duplicato). Restituisce { error } oppure { numero }. */
+export function associateContainer(trips, id, raw, { byNum = {} } = {}) {
+  const t = trips.find(x => x.id === id); if (!t) return { error: 'Viaggio non trovato.' };
+  const v = validateIso6346(raw); if (!v.ok) return { error: 'Container ' + v.numero + ': ' + v.motivo + '.' };
+  const dup = trips.find(x => x.id !== id && x.container === v.numero && x.esec !== 'completato' && !x.recupero);
+  if (dup) return { error: 'Il container ' + v.numero + ' è già nel viaggio ' + dup.id + '.' };
+  const k = byNum[v.numero]; if (k && t.formato && k.formato !== t.formato) return { error: 'Il container ' + v.numero + ' è di formato ' + k.formato + ', non ' + t.formato + '.' };
+  t.container = v.numero; if (k?.compagnia && !t.compagnia) t.compagnia = k.compagnia;
+  return { numero: v.numero };
 }
