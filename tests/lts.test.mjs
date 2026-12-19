@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { createClient, checkConfig } from '../lts-client.mjs';
+import { createClient as realCreate, checkConfig } from '../lts-client.mjs';
+import { createHash } from 'node:crypto';
+const createClient = (c, f, e) => realCreate(c, f, e, ['abcdefghijklmnop.supabase.co'].map(h => createHash('sha256').update(h).digest('hex')));
 import { tariffIndex, tripValue, navettaCandidate, customerSites, driversFrom, history, portsInfo, normKey } from '../lts-adapter.mjs';
 import { planTrips, DEFAULTS } from '../engine.js';
 import { demoEnv, demoDrivers } from './sim/demo.js';

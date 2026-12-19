@@ -4,7 +4,8 @@ import { weekKey, DEFAULTS, FORMATI, TIPI, OPERAZIONI, PRIORITA, planTrips, make
 import { RULES } from './legal.js';
 import { Memory, idbStore, memStore, dwellMinutes, ORIGINI } from './memory.js';
 import { createClient } from './lts-client.mjs';
-import { tariffIndex, tripValue, navettaCandidate, customerSites, driversFrom, history, portsInfo } from './lts-adapter.mjs';
+import { tripValue, navettaCandidate, portsInfo } from './lts-adapter.mjs';
+import { UUID, canApply, scrubForm, collect, plan as impPlan, apply as impApply, wipe as impWipe } from './lts-import.mjs';
 import { isOpen, carrierProblems, parseIntervals, fmtIntervals, hhmm, pt, normLoc } from './terminals.js';
 import { seedCarriers, search, suggest, carrierMap, norm as nz, sigla } from './carriers.js';
 import { evaluate, compat } from './engine.js';
@@ -172,7 +173,7 @@ function bindViaggi() {
     if (fin_da || fin_a) { if (!fin_da || !fin_a || fin_a < fin_da) { $('#terr').textContent = 'Finestra non valida: indica inizio e fine.'; return; } t.finestra = { da: fin_da, a: fin_a }; }
     const e = validateTrip(normalizeTrip({ ...t, valore: t.valore }), env());
     if (e.length) { $('#terr').textContent = e.map(x => x[1]).join('; '); return; }
-    S.seq++; S.trips.push({ ...t, valore: num(t.valore) ?? autoValue(t) }); invalidatePlan(); vw.date = t.data;
+    S.seq++; S.trips.push((v => ({ ...t, valore: v ?? autoValue(t), ...(v === null && autoValue(t) !== null ? { vlts: true } : {}) }))(num(t.valore))); invalidatePlan(); vw.date = t.data;
     if (more) { const { container, booking, valore, note, fin_da: _a, fin_a: _b, ...keep } = form; form = { ...keep, dh: dh, prov: {}, da: null }; flash = 'Viaggio ' + t.id + ' salvato: inserisci il successivo.'; } else { form = {}; tab = 'viaggi'; scrollTo(0, 0); flash = 'Viaggio ' + t.id + ' salvato.'; }
     render();
   };
@@ -351,7 +352,7 @@ function bindAutisti() {
     if (f === 'formati') { if (!list.length || list.some(x => !FORMATI.includes(x))) { $('#derr').textContent = 'Formati ammessi: ' + FORMATI.join(', '); el.value = d.formati.join(','); return; } d.formati = list; }
     else if (f === 'compagnie') d.compagnie = list; else d[f] = el.value;
     $('#derr').textContent = ''; invalidatePlan();
-    MEM.setCatalog('profilo', 'did', { id: rkey(d.nome), k: rkey(d.nome), formati: d.formati, compagnie: d.compagnie || [], base: rkey(S.locations.find(l => l.id === d.base)?.nome) }, 'reale');
+    if (d.ref) (S.priv ||= { loc: {}, tt: {}, prof: {} }).prof[d.id] = { formati: d.formati, compagnie: d.compagnie || [], base: d.base }; else MEM.setCatalog('profilo', 'did', { id: rkey(d.nome), k: rkey(d.nome), formati: d.formati, compagnie: d.compagnie || [], base: rkey(S.locations.find(l => l.id === d.base)?.nome) }, 'reale');
   };
 }
 
@@ -381,14 +382,24 @@ function bindConfig() {
   $('#tt-add').onclick = async () => {
     const a = byName($('#tt-a').value), b = byName($('#tt-b').value), m = num($('#tt-m').value);
     if (!a || !b || a.id === b.id || m == null || m < 0) return $('#tt-err').textContent = 'Scegli due luoghi diversi dall’elenco e inserisci i minuti.';
-    (S.tt[a.id] ||= {})[b.id] = m; (S.tt[b.id] ||= {})[a.id] = m; await MEM.setCatalog('tratta', 'tid', trattaOf(S, a.id, b.id, m), 'reale'); invalidatePlan(); render();
+    (S.tt[a.id] ||= {})[b.id] = m; (S.tt[b.id] ||= {})[a.id] = m; await ttSave(a.id, b.id, m); invalidatePlan(); render();
   };
-  document.querySelectorAll('[data-ttd]').forEach(x => x.onclick = async () => { const [a, b] = x.dataset.ttd.split('|'); delete S.tt[a]?.[b]; delete S.tt[b]?.[a]; await MEM.setCatalog('tratta', 'tid', { ...trattaOf(S, a, b, -1) }, 'reale'); invalidatePlan(); render(); });
+  document.querySelectorAll('[data-ttd]').forEach(x => x.onclick = async () => { const [a, b] = x.dataset.ttd.split('|'); delete S.tt[a]?.[b]; delete S.tt[b]?.[a]; await ttSave(a, b, -1); invalidatePlan(); render(); });
 }
+async function ttSave(a, b, m) { const lts = [a, b].some(i => S.locations.find(l => l.id === i)?.fonte === 'lts'); if (lts) { const P = (S.priv ||= { loc: {}, tt: {}, prof: {} }).tt, k = [a, b].sort().join('|'); if (m < 0) delete P[k]; else P[k] = m; } else await MEM.setCatalog('tratta', 'tid', trattaOf(S, a, b, m), 'reale'); }
 
 const PORT_URLS = { conateco: 'conateco.json', sct: 'sct.json', tfg: 'tfg_schedule.json' };
 const PORTI_BASE = 'https://pasqualemilano0-rgb.github.io/LTS-Registro-Viaggi/porti/data/';
-let ltsMsg = '', ltsBusy = false;
+let ltsMsg = '', ltsBusy = false, ltsPrev = null;
+const ltsWipe = (why) => {
+  if ($('#tf')) form = { ...form, ...Object.fromEntries(new FormData($('#tf'))) };
+  client?.abort(); client = null; ltsPrev = null; const info = impWipe(S); ltsState = why; invalidatePlan();
+  form = scrubForm(form, info); flash = ''; ltsMsg = ''; selTrip = null; vw.q = ''; vw.edit = null; vw.panel = false;
+  vw.sel = new Set([...vw.sel].filter(id => S.trips.some(t => t.id === id))); vw.open = new Set([...vw.open].filter(id => S.trips.some(t => t.id === id)));
+  info.drivers.forEach(d => dcOpen.delete(d));
+  for (const id of ['q', 'q2', 'ph', 'pw', 'otp']) { const e = $('#' + id); if (e) e.value = ''; }
+  for (const id of ['sr', 'sr2']) { const e = $('#' + id); if (e) { e.hidden = true; e.innerHTML = ''; } }
+};
 function lts() {
   const L = S.live, c = client?.authenticated;
   const rows = L ? [
@@ -403,8 +414,9 @@ function lts() {
   <section class="card"><h2>Accesso amministratore</h2>
   <label>Endpoint LTS (JSON: loginEndpoint, reportEndpoint, tariffsEndpoint, adminRecordsEndpoint) — non salvati<textarea id="cfg" rows="5" style="width:100%" spellcheck="false" placeholder='{"loginEndpoint":"https://…supabase.co/functions/v1/lts-phone-auth", …}'></textarea></label>
   <div class="grid"><div><label>Telefono amministratore<input id="ph" autocomplete="off" inputmode="tel"></label></div><div><label>Password<input id="pw" type="password" autocomplete="off"></label></div><div><label>Codice Authenticator (6 cifre)<input id="otp" inputmode="numeric" maxlength="6" autocomplete="off"></label></div></div>
-  <div class="row"><button class="btn" id="l-login"${ltsBusy ? ' disabled' : ''}>Accedi</button><button class="btn" id="l-otp"${ltsBusy ? ' disabled' : ''}>Verifica codice</button><button class="btn ok" id="l-imp"${c && !ltsBusy ? '' : ' disabled'}>Importa dati (sola lettura)</button><button class="btn alt" id="l-out"${client ? '' : ' disabled'}>Esci</button></div>
+  <div class="row"><button class="btn" id="l-login"${ltsBusy ? ' disabled' : ''}>Accedi</button><button class="btn" id="l-otp"${ltsBusy ? ' disabled' : ''}>Verifica codice</button><button class="btn ok" id="l-prev"${c && !ltsBusy ? '' : ' disabled'}>Anteprima importazione</button><button class="btn alt" id="l-out"${client ? '' : ' disabled'}>Esci</button></div>
   <div class="err" id="lmsg">${esc(ltsMsg)}</div><p class="note">Solo azioni di lettura consentite (list, read, overview). Scritture, modifiche e chiavi privilegiate non sono possibili da questa app.</p></section>
+  ${ltsPrev ? ltsPreview() : ''}
   ${L ? `<section class="card"><h2>Dati recuperati</h2><div class="tw"><table><thead><tr><th>Dato</th><th>Esito</th><th>Fonte</th></tr></thead><tbody>${rows}</tbody></table></div>
   <p class="note"><b>Non presenti in LTS</b> (da inserire a mano, mai stimati): percorrenze tra luoghi, formato container e compagnia per viaggio, orari dei viaggi, formati/compagnie dei mezzi, orari dei terminal, disponibilità autisti, tempi di attesa, navetta (valore candidato: SABATO TRASFERTA = ${navettaCandidate(L.idx) ?? 'n/d'} €, da confermare).</p>
   <div class="row"><button class="btn alt" id="l-nav"${navettaCandidate(L.idx) == null ? ' disabled' : ''}>Usa SABATO TRASFERTA come valore navetta</button></div></section>` : ''}`;
@@ -412,30 +424,38 @@ function lts() {
 function bindLts() {
   const msg = t => { ltsMsg = t; const e = $('#lmsg'); if (e) e.textContent = t; };
   const unreachable = e => (e instanceof TypeError || /fetch|network/i.test(e?.message || ''));
-  const busy = async f => { ltsBusy = true; msg(''); try { await f(); } catch (e) { if (unreachable(e)) { ltsState = 'non raggiungibile'; msg('LTS non raggiungibile (rete o endpoint). Nessun dato caricato, nessun dato dimostrativo sostituito.'); } else { if (e.status === 401 || e.status === 403) ltsState = 'non autorizzato'; msg(e.message || 'Errore'); } } ltsBusy = false; render(); };
+  const busy = async f => { ltsBusy = true; msg(''); try { await f(); } catch (e) { if (unreachable(e)) { ltsState = 'non raggiungibile'; msg('LTS non raggiungibile (rete o endpoint). Nessun dato caricato, nessun dato dimostrativo sostituito.'); } else if (e.ended || e.name === 'AbortError') { msg('Sessione terminata: operazione annullata, nessun dato applicato.'); } else { if (e.status === 401 || e.status === 403) ltsState = 'non autorizzato'; msg(e.message || 'Errore'); } } ltsBusy = false; render(); };
   $('#l-login').onclick = () => busy(async () => {
-    let cfg; try { cfg = JSON.parse($('#cfg').value); } catch { throw new Error('JSON endpoint non valido.'); }
-    client = createClient(cfg); const r = await client.login($('#ph').value.trim(), $('#pw').value); $('#pw').value = ''; ltsState = r.mfa ? 'autenticato' : 'attesa codice Authenticator';
-    msg(r.mfa ? 'Accesso eseguito.' : 'Inserisci il codice Authenticator.');
+    const raw = $('#cfg').value, ph = $('#ph').value.trim(), pw = $('#pw').value; let cfg; try { cfg = JSON.parse(raw); } catch { throw new Error('JSON endpoint non valido.'); }
+    const old = client; old?.logout(); ltsWipe('non connesso'); render(); if ($('#cfg')) { $('#cfg').value = raw; }
+    try { client = createClient(cfg, undefined, st => { ltsWipe('non autorizzato'); render(); }); const r = await client.login(ph, pw); if ($('#pw')) $('#pw').value = ''; ltsState = r.mfa ? 'autenticato' : 'attesa codice Authenticator';
+    msg(r.mfa ? 'Accesso eseguito.' : 'Inserisci il codice Authenticator.'); } catch (e) { if ($('#pw')) $('#pw').value = ''; ltsWipe('non connesso'); throw e; }
   });
   $('#l-otp').onclick = () => busy(async () => { if (!client) throw new Error('Accedi prima.'); await client.verifyTotp($('#otp').value.trim()); $('#otp').value = ''; ltsState = 'autenticato'; msg('Verifica completata: ora puoi importare i dati.'); });
-  $('#l-out').onclick = async () => { await client?.logout(); client = null; ltsState = 'non connesso'; msg('Sessione chiusa.'); render(); };
-  $('#l-imp').onclick = () => busy(async () => { const d = await importLts(); const ids = new Set(d.locations.map(l => l.id)), keep = S.trips.filter(t => [t.ritiro, t.destinazione, t.riconsegna || t.ritiro].every(x => ids.has(x))); d.trips = keep; d.seq = S.seq; d.cfg = S.cfg; d.locks = {}; S = applyMemory(d, MEM); ltsState = 'connesso'; flash = 'Dati LTS importati in sola lettura' + (keep.length < S.trips.length ? '' : '') + '.'; });
-  const nv = $('#l-nav'); if (nv) nv.onclick = () => { S.cfg.navettaValue = navettaCandidate(S.live.idx); S.cfg.svcOk = S.cfg.svcOk; invalidatePlan(); render(); };
+  $('#l-out').onclick = async () => { const c = client, p = c?.logout(); ltsWipe('non connesso'); msg('Dati LTS rimossi dalla sessione. Chiusura sessione sul server in corso…'); render(); const r = await p; msg(r?.server ? 'Sessione chiusa: dati LTS rimossi e sessione terminata sul server.' : 'Dati LTS rimossi. Chiusura sul server NON confermata: la sessione scade da sola.'); render(); };
+  $('#l-prev').onclick = () => busy(async () => { const c = client, epoch = c.epoch; ltsPrev = null; const data = await importLts(); if (client !== c || !c.authenticated || c.epoch !== epoch) throw Object.assign(new Error('Sessione terminata.'), { ended: true }); ltsPrev = { data, epoch, p: impPlan(S, data) }; msg(ltsPrev.p.partial ? 'Anteprima pronta: importazione PARZIALE, controlla le segnalazioni.' : 'Anteprima pronta: nessun dato è stato ancora applicato.'); });
+  const ap = $('#l-apply'); if (ap) ap.onclick = () => busy(async () => { if (!canApply(client, ltsPrev)) { ltsPrev = null; throw new Error('Sessione non valida o conflitti bloccanti: importazione non applicata. Rifai l’anteprima.'); } const r = impApply(S, ltsPrev.data); ltsPrev = null; applyMemory(S, MEM); invalidatePlan(); ltsState = 'connesso'; flash = 'Dati LTS importati in sola lettura (' + r.drv.add.length + ' autisti nuovi, ' + r.loc.add.length + ' sedi nuove, nessun viaggio rimosso)' + (r.partial ? ' — importazione parziale' : '') + '.'; });
+  const dc = $('#l-disc'); if (dc) dc.onclick = () => { ltsPrev = null; msg('Anteprima scartata.'); render(); };
+  const nv = $('#l-nav'); if (nv) nv.onclick = () => { S.cfg.navettaValue = navettaCandidate(S.live.idx); S.cfg.navettaLts = true; S.cfg.svcOk = S.cfg.svcOk; invalidatePlan(); render(); };
 }
 async function importLts() {
   client.need();
-  const [tar, dl] = [await client.tariffs(), await client.drivers()];
-  const states = [];
-  for (const d of (dl.drivers ?? []).filter(x => x.status === 'active')) { const r = await client.archive(d.id); if (r.archive?.state) states.push(r.archive.state); }
-  const rep = await client.report(new Date().toISOString().slice(0, 7), null, 0, 1).catch(() => null);
+  const [tariffs, drivers] = [await client.tariffs(), await client.drivers()];
+  const states = []; let archiveErrors = 0;
+  for (const d of (drivers.drivers ?? []).filter(x => x.status === 'active' && x.counts !== null && UUID.test(x.id || ''))) { try { const r = await client.archive(d.id); if (r.archive?.state) states.push(r.archive.state); else archiveErrors++; } catch (e) { if (e.ended || [401, 403, 428].includes(e.status)) throw e; archiveErrors++; } }
+  const report = await client.report(new Date().toISOString().slice(0, 7), null, 0, 1).catch(e => { if (e.ended || [401, 403, 428].includes(e.status)) throw e; return null; });
   const pj = {}; for (const [k, f] of Object.entries(PORT_URLS)) pj[k] = await fetch(PORTI_BASE + f, { credentials: 'omit' }).then(r => r.ok ? r.json() : null).catch(() => null);
   const ports = pj.conateco || pj.sct || pj.tfg ? portsInfo(pj) : null;
-  const st = realState(); const locations = st.locations;
-  (ports?.depositi ?? []).forEach((n, i) => locations.push({ id: 'D' + (i + 1), nome: 'Deposito ' + n, tipo: 'deposito', porto: null }));
-  customerSites(states).forEach((c, i) => locations.push({ id: 'K' + (i + 1), nome: c.cliente + (c.citta ? ' — ' + c.citta : ''), tipo: 'cliente', porto: null, cliente: c.cliente, citta: c.citta }));
-  const drivers = driversFrom(dl).map(d => ({ ...d, base: 'NA' }));
-  return { ...st, locations, drivers, live: { idx: tariffIndex(tar), history: rep ? history(rep) : null, ports, importedAt: new Date().toISOString() } };
+  return collect({ tariffs, drivers, states, archiveErrors, report, ports });
+}
+function ltsPreview() {
+  if (!canApply(client, { ...ltsPrev, data: { blocked: false } })) { ltsPrev = null; return ''; }
+  const { p } = ltsPrev, n = (a, t) => `<tr><td>${esc(t)}</td><td>${a}</td></tr>`;
+  return `<section class="card"><h2>Anteprima importazione${p.partial ? ' <span class="tag bad">parziale</span>' : ''}</h2><div class="tw"><table><thead><tr><th>Elemento</th><th>Esito</th></tr></thead><tbody>
+  ${n(p.drv.add.length + ' nuovi · ' + p.drv.link.length + ' associati a autisti manuali · ' + p.drv.update.length + ' aggiornati · ' + p.drv.same.length + ' invariati · ' + p.drv.off.length + ' disattivati (esclusi dalla programmazione)', 'Autisti attivi')}${n(p.loc.add.length + ' nuove · ' + p.loc.amb.length + ' omonime di sedi manuali (importate separate, nessuna associazione automatica) · ' + p.loc.same.length + ' invariate', 'Clienti e destinazioni')}${n(p.tariffs + ' tariffe, ' + p.extras + ' extra con importo', 'Tariffe')}${n(p.restored + ' viaggi sospesi ripristinabili', 'Viaggi')}${n(p.trips + ' viaggi esistenti: nessuno rimosso o modificato', 'Viaggi presenti')}</tbody></table></div>
+  ${p.issues.length ? `<h3>Segnalazioni (${p.issues.length})</h3><ul>${p.issues.slice(0, 40).map(i => `<li>${esc(i.code)} — ${esc(i.msg)}</li>`).join('')}${p.issues.length > 40 ? `<li>… altre ${p.issues.length - 40}</li>` : ''}</ul>` : '<p class="note">Nessuna segnalazione.</p>'}
+  <p class="note">Gli autisti importati restano senza base operativa finché non la indichi tu (Autisti e mezzi): nessuna base, percorrenza o disponibilità viene stimata.</p>
+  <div class="row">${p.blocked ? '<p class="err">Importazione bloccata: risolvi in LTS i conflitti segnalati (TARIFFA_CONFLITTO_BLOCCANTE).</p>' : '<button class="btn ok" id="l-apply">Applica importazione</button>'}<button class="btn alt" id="l-disc">Scarta</button></div></section>`;
 }
 
 function bindImp() { bindAutisti(); const a = $('#view').onchange; bindConfig(); const c = $('#view').onchange; $('#view').onchange = e => (e.target.dataset.d != null ? a : c)(e); }
@@ -527,7 +547,7 @@ function term() {
   <form id="tr" class="grid"><div><label>Data<input type="date" name="data" value="${today()}" required></label></div><div><label>Arrivo<input type="time" name="arrivo" required></label></div><div><label>Uscita<input type="time" name="uscita" required></label></div><div><label>Flusso<select name="dir"><option value="export">EXPORT</option><option value="import">IMPORT</option></select></label></div><div><label>Nota/criticità<input name="nota"></label></div></form><div id="trerr" class="err"></div><div class="row"><button class="btn alt" id="tr-save">Registra tempo in struttura (${live() ? 'reale' : 'simulazione'})</button></div>
   <p class="note">Dopo almeno 3 registrazioni nella stessa fascia il motore aggiunge al servizio la stima P80 (in sostituzione della congestione portuale generica, senza doppio conteggio).</p></section>` : ''}`;
 }
-async function saveLoc(l) { if (S.locations.some(x => x.id === l.id)) S.locations = S.locations.map(x => (x.id === l.id ? l : x)); else S.locations.push(l); await MEM.setCatalog('anagrafica', 'lid', l, origin()); invalidatePlan(); }
+async function saveLoc(l) { if (S.locations.some(x => x.id === l.id)) S.locations = S.locations.map(x => (x.id === l.id ? l : x)); else S.locations.push(l); if (l.fonte === 'lts') { const { nome, cliente, citta, ...rest } = l; (S.priv ||= { loc: {}, tt: {}, prof: {} }).loc[l.id] = rest; } else await MEM.setCatalog('anagrafica', 'lid', l, origin()); invalidatePlan(); }
 function bindTerm() {
   bindCards('term');
   document.querySelectorAll('[data-tp]').forEach(b => b.onclick = () => { form.tp = b.dataset.tp; render(); });
@@ -812,7 +832,7 @@ function csvImport(text) {
     if (t.container && !validateIso6346(t.container).ok) e.push('numero container non valido');
     if (!e.length) e.push(...validateTrip(normalizeTrip(t), env()).map(x => x[1]));
     if (t.tipo === 'diretto' && !t.dh && isDH(t.cliente)) t.dh = true;
-    t.valore ??= autoValue(t);
+    if (t.valore == null) { t.valore = autoValue(t); if (t.valore !== null) t.vlts = true; }
     (e.length ? res.err.push({ riga: i + 2, e }) : res.ok.push(t));
   });
   return res;

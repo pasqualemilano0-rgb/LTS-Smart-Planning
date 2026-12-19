@@ -71,3 +71,21 @@ Compensi giornalieri riconciliati col motore; spostamenti e modifiche manuali at
 
 ## V4.5 — Congelamento funzionale
 Calendario con tutte le date di esecuzione, compensi riconciliati, modifica manuale protetta anche per gli abbinati. Nessuna nuova funzione. Vedi docs/V4.5-CORREZIONI.md.
+
+## V4.6 — Real Data Integration
+Collegamento LTS solo lettura rafforzato: anteprima dell'importazione, identificativi stabili, segnalazione di dati mancanti/duplicati/parziali, pulizia dei dati aziendali al logout. Grafica V4.5 e motore V3.6 invariati. Vedi docs/V4.6-RESOCONTO.md.
+
+## V4.6.1 — Security & Data Integrity
+Correzioni PR #2: endpoint e token vincolati al progetto LTS verificato, tariffe non perse nella deduplicazione, autisti omonimi per id, disattivati esclusi, pulizia al logout con lavoro manuale preservato. Vedi docs/V4.6-RESOCONTO.md.
+
+## V4.6.2 — Final Security & Integrity
+Logout durante l'importazione, deduplicazione tariffe per revisione, identificazione sedi per cliente/città/indirizzo. Vedi docs/V4.6-RESOCONTO.md.
+
+## V4.6.3 — Session & Extra Integrity
+Chiusura sessione lato server, nessun dato precedente durante nuovo accesso o autenticazione fallita, extra discordanti bloccati, test sui flussi reali dell'interfaccia. Vedi docs/V4.6-RESOCONTO.md.
+
+## V4.6.4 — Privacy Closure
+Ricerca globale, bozze e moduli ripuliti dai dati LTS a logout, cambio account e scadenza; lavoro manuale preservato; suite grafica che si salta senza Chromium. Vedi docs/V4.6-RESOCONTO.md.
+
+## V4.6.5 — Final Closure
+Test del processo figlio con reporter TAP esplicito; verificata la compatibilità con Node.js 22 e 24. Vedi docs/V4.6-RESOCONTO.md.
