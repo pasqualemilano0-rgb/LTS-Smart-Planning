@@ -108,7 +108,7 @@ test('UI V4.7: menu semplificato: 4 voci principali e «Altro» ripiegato, nessu
 // ---- V4.7.1 ----
 const S0 = 'CSQU3054383';
 const mkSite = async (T, cli, citta) => { await T.go('clienti'); await T.page.fill('#sf [name=cliente]', cli); await T.page.fill('#sf [name=citta]', citta); await T.page.fill('#sf [name=indirizzo]', 'Via Prova 1'); await T.page.click('#s-save'); await T.page.waitForTimeout(200); };
-const mkTerminal = async (T, nome) => { T.page.once('dialog', d => d.accept(nome)); await T.go('term'); await T.page.click('#t-new'); await T.page.waitForTimeout(250); };
+const mkTerminal = async (T, nome, sec = 'v') => { await T.go('term'); await T.page.fill(`#${sec}f [name=nome]`, nome); await T.page.click(`#${sec}-save`); await T.page.waitForTimeout(250); };
 const mkCont = async (T, { numero, dir, presso, dest }) => {
   const p = T.page; await T.go('cont');
   await p.fill('#cf [name=numero]', numero); await p.fill('#cf [name=compagnia]', 'MSC'); await p.selectOption('#cf [name=direzione]', dir); await p.selectOption('#cf [name=pienoVuoto]', dir === 'import' ? 'vuoto' : 'pieno');
@@ -165,9 +165,9 @@ test('UI V4.7.1: cliente e stabilimento incongruenti bloccati; il cambio cliente
 });
 test('UI V4.7.1: il cambio import/export e modalità azzera i campi residui non coerenti e lo segnala', { skip }, async () => {
   const T = await open('desktop'); try {
-    const p = T.page; await mkTerminal(T, 'Terminal Prova'); await T.nuovo(); await p.click('.dir.ex'); await T.next(); await T.next(); await T.next();
+    const p = T.page; await mkTerminal(T, 'Terminal Prova', 'p'); await T.nuovo(); await p.click('.dir.ex'); await T.next(); await T.next(); await T.next();
     await p.fill('#tf [name=booking]', 'BK777'); await T.next(); const v = await p.$$eval('#tf [name=ritiro] option', os => os.find(o => /Terminal Prova/.test(o.textContent)).value);
-    await p.selectOption('#tf [name=ritiro]', v); await p.selectOption('#tf [name=portoSel]', 'SA'); await p.selectOption('#tf [name=riconsegna]', 'SA');
+    await p.selectOption('#tf [name=ritiro]', v); await p.selectOption('#tf [name=riconsegna]', 'SA');
     await p.click('[data-go=modo]'); await p.click('.dir.im'); await p.waitForTimeout(150); assert.match(await T.text(), /Campi azzerati.*Booking/);
     await p.click('[data-go=container]'); assert.equal(await p.inputValue('#tf [name=booking]'), '', 'booking azzerato'); assert.equal(await p.locator('#tf [name=booking]').isVisible(), false); await p.click('[data-go=terminal]'); assert.equal(await p.inputValue('#tf [name=ritiro]'), v); assert.equal(await p.inputValue('#tf [name=riconsegna]'), 'SA');
     await p.click('[data-go=modo]'); await p.click('[data-mode=sgancio]'); await p.waitForTimeout(150); assert.match(await T.text(), /Campi azzerati.*Riconsegna/); await p.click('[data-go=terminal]'); assert.equal(await p.locator('#tf [name=riconsegna]').count(), 0); assert.equal(await p.inputValue('#tf [name=ritiro]'), v);

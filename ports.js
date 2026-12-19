@@ -5,9 +5,10 @@ export const REFERENCE_PORT = 'NA';
 export const NAPLES_TERMINALS = Object.freeze([{ id: 'T-CONATECO', nome: 'CONATECO' }, { id: 'T-TFG', nome: 'TFG' }]);
 const TERM = ['terminal', 'terminal_esterno'];
 /** Aggiunge (se mancano) CONATECO e TFG associati a NA. Non duplica né modifica strutture già presenti, anche se importate o manuali. */
-export function seedPorts(locations) {
+export function seedPorts(locations, gone = new Set()) {
   const has = n => locations.find(l => TERM.includes(l.tipo) && key(l.nome) === key(n));
   for (const t of NAPLES_TERMINALS) {
+    if (gone.has(key(t.nome))) continue;
     const e = has(t.nome);
     if (!e && !locations.some(l => l.id === t.id)) locations.push({ id: t.id, nome: t.nome, tipo: 'terminal', porto: REFERENCE_PORT, compagnie: [], fonte: 'configurazione' });
     else if (e && !e.porto) e.porto = REFERENCE_PORT;
@@ -34,4 +35,28 @@ export function setHours(loc, apertura, chiusura) {
   const x = pm(a), y = pm(c); if (x == null || y == null) throw new Error('Orario non valido: usa HH:MM.');
   if (y <= x) throw new Error('La chiusura deve essere successiva all’apertura.');
   loc.orari = { ...(loc.orari || {}), '*': [[x, y]] }; return loc;
+}
+/** Lato vuoti del percorso (IMPORT riconsegna, EXPORT ritiro): solo i terminal vuoti salvati; finché non ne esiste nessuno, elenco invariato (nessuna perdita di funzioni). Il lato pieni resta invariato. */
+export const sideKinds = (kinds, locations) => (kinds.includes('deposito') && locations.some(l => ['deposito', 'terminal_esterno'].includes(l.tipo)) ? ['deposito', 'terminal_esterno'] : kinds);
+/** Il filtro per porto serve solo se i terminal appartengono ad almeno due porti. */
+export const portFilterActive = locations => new Set(locations.filter(l => TERM.includes(l.tipo) && l.porto).map(l => l.porto)).size > 1;
+/** Sezioni della schermata: PORTI = container pieni (terminal), TERMINAL = container vuoti (depositi). */
+export const SECTIONS = Object.freeze({ pieni: { tipi: ['terminal'], nuovo: 'terminal' }, vuoti: { tipi: ['deposito', 'terminal_esterno'], nuovo: 'deposito' } });
+export const sectionOf = (locations, kind) => locations.filter(l => SECTIONS[kind].tipi.includes(l.tipo)).sort((a, b) => a.nome.localeCompare(b.nome, 'it'));
+/** Salva (nuova o modifica) una struttura con soli nome e orari. Orari vuoti = non disponibili. Un solo orario = errore. */
+export function buildStructure(locations, kind, { id, nome, apertura, chiusura }) {
+  const n = String(nome ?? '').trim(); if (!n) throw new Error('Nome obbligatorio.');
+  const old = id ? locations.find(l => l.id === id) : null;
+  if (locations.some(l => l !== old && SECTIONS[kind].tipi.includes(l.tipo) && key(l.nome) === key(n))) throw new Error('Struttura già presente.');
+  const base = old ? { ...old, orari: old.orari ? { ...old.orari } : undefined } : { id: NAPLES_TERMINALS.find(t => key(t.nome) === key(n))?.id || 'S-' + key(n).replace(/[^A-Z0-9]+/g, '-'), tipo: SECTIONS[kind].nuovo, porto: kind === 'pieni' ? REFERENCE_PORT : null, compagnie: [] };
+  const l = { ...base, nome: n }; delete l.eliminata;
+  if (!String(apertura ?? '').trim() && !String(chiusura ?? '').trim()) { if (l.orari) { delete l.orari['*']; if (!Object.keys(l.orari).length) delete l.orari; } } else setHours(l, apertura, chiusura);
+  if (!l.orari) delete l.orari; return l;
+}
+/** Una struttura usata in viaggi non si elimina: i dati restano. */
+export const usageOf = (trips, id) => trips.filter(t => [t.ritiro, t.destinazione, t.riconsegna].includes(id)).length;
+/** Rimuove dall'elenco le strutture eliminate (marcate `eliminata` nella memoria) e restituisce le chiavi da non rigenerare. */
+export function purgeDeleted(locations) {
+  const gone = new Set(); for (let i = locations.length - 1; i >= 0; i--) if (locations[i].eliminata) { gone.add(key(locations[i].nome)); locations.splice(i, 1); }
+  return gone;
 }

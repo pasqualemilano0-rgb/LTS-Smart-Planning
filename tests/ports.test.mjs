@@ -34,3 +34,25 @@ test('Booking TFG esistente preservato', () => {
   const a = readFileSync(new URL('../app.js', import.meta.url), 'utf8'), l = readFileSync(new URL('../lts-adapter.mjs', import.meta.url), 'utf8');
   assert.match(a, /tfg: 'tfg_schedule\.json'/); assert.match(l, /tfg: \{ close: 'custom_close_time' \}/); assert.match(l, /Napoli \(TFG\)/);
 });
+import { sideKinds, portFilterActive, sectionOf, buildStructure, usageOf, purgeDeleted } from '../ports.js';
+import { roles } from '../flow.js';
+test('direzione: IMPORT porto pieno → cliente → terminal vuoto; EXPORT terminal vuoto → cliente → porto pieno', () => {
+  const im = roles({ operazione: 'scarico', tipo: 'diretto' }), ex = roles({ operazione: 'carico', tipo: 'diretto' });
+  const L = [{ tipo: 'deposito' }];
+  assert.ok(!sideKinds(im.ritiro.k, L).includes('deposito') && sideKinds(im.ritiro.k, L).includes('terminal'));
+  assert.deepEqual(sideKinds(im.riconsegna.k, L), ['deposito', 'terminal_esterno']); assert.deepEqual(sideKinds(ex.ritiro.k, L), ['deposito', 'terminal_esterno']);
+  assert.deepEqual(sideKinds(im.riconsegna.k, []), im.riconsegna.k, 'senza terminal vuoti salvati: invariato');
+  assert.ok(sideKinds(ex.riconsegna.k, L).includes('terminal') && !sideKinds(ex.riconsegna.k, L).includes('deposito'));
+});
+test('sezioni Porti/Terminal: salvataggio con solo nome e orari, nessun orario inventato, modifica, eliminazione protetta', () => {
+  const L = seedPorts(base()); assert.deepEqual(sectionOf(L, 'pieni').map(l => l.nome), ['CONATECO', 'TFG']); assert.deepEqual(sectionOf(L, 'vuoti'), []);
+  const d = buildStructure(L, 'vuoti', { nome: 'Deposito A' }); assert.equal(d.tipo, 'deposito'); assert.ok(!d.orari); L.push(d);
+  assert.throws(() => buildStructure(L, 'vuoti', { nome: 'deposito a' }), /già presente/); assert.throws(() => buildStructure(L, 'vuoti', { nome: 'X', apertura: '06:00' }), /sia l’apertura/);
+  const e = buildStructure(L, 'vuoti', { id: d.id, nome: 'Deposito A', apertura: '07:00', chiusura: '17:00' }); assert.deepEqual(hoursOf(e), { apertura: '07:00', chiusura: '17:00' });
+  assert.ok(!buildStructure([e], 'vuoti', { id: d.id, nome: 'Deposito A' }).orari, 'orari azzerabili');
+  const c = buildStructure(L, 'pieni', { id: 'T-CONATECO', nome: 'CONATECO', apertura: '06:00', chiusura: '22:00' }); assert.equal(c.porto, 'NA');
+  assert.equal(usageOf([{ ritiro: 'T-TFG' }, { riconsegna: 'T-TFG' }], 'T-TFG'), 2);
+  const M = [...L, { id: 'T-TFG', nome: 'TFG', tipo: 'terminal', eliminata: true }]; const gone = purgeDeleted(M); assert.ok(gone.has('TFG') && !M.some(l => l.eliminata));
+  const R = seedPorts(M.filter(l => l.nome !== 'TFG'), gone); assert.ok(!R.some(l => l.nome === 'TFG'), 'non rigenerato');
+  assert.equal(portFilterActive(L), false);
+});
