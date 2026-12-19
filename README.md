@@ -86,3 +86,6 @@ Chiusura sessione lato server, nessun dato precedente durante nuovo accesso o au
 
 ## V4.6.4 — Privacy Closure
 Ricerca globale, bozze e moduli ripuliti dai dati LTS a logout, cambio account e scadenza; lavoro manuale preservato; suite grafica che si salta senza Chromium. Vedi docs/V4.6-RESOCONTO.md.
+
+## V4.6.5 — Final Closure
+Test del processo figlio con reporter TAP esplicito; verificata la compatibilità con Node.js 22 e 24. Vedi docs/V4.6-RESOCONTO.md.

@@ -258,6 +258,6 @@ test('V4.6.4-1: scrubForm toglie solo cliente/sedi/compenso LTS e conserva il la
 });
 test('V4.6.4-2: senza Chromium la suite grafica si salta subito, senza restare bloccata', async () => {
   const { spawnSync } = await import('node:child_process');
-  const t0 = Date.now(), r = spawnSync(process.execPath, ['--test', new URL('./ui-v463.test.mjs', import.meta.url).pathname], { env: { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => k !== 'NODE_TEST_CONTEXT')), PLAYWRIGHT_BROWSERS_PATH: '/nonexistent' }, encoding: 'utf8', timeout: 60000 });
+  const t0 = Date.now(), r = spawnSync(process.execPath, ['--test', '--test-reporter=tap', new URL('./ui-v463.test.mjs', import.meta.url).pathname], { env: { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => k !== 'NODE_TEST_CONTEXT')), PLAYWRIGHT_BROWSERS_PATH: '/nonexistent' }, encoding: 'utf8', timeout: 60000 });
   assert.equal(r.status, 0, r.stdout.slice(-300)); assert.match(r.stdout, /# fail 0/); assert.match(r.stdout, /# skipped 8/); assert.ok(Date.now() - t0 < 30000);
 });
