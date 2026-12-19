@@ -3,8 +3,8 @@ import { dirOf, faseOf, roles, phases, KINDS, OPS, DIRL, findCombos, reuseEval }
 import { weekKey, DEFAULTS, FORMATI, TIPI, OPERAZIONI, PRIORITA, planTrips, makeEnv, hm, hashInputs, dayToDate, normalizeTrip, validateTrip, travel, dayIndex, workingDays, needDaily, alternatives } from './engine.js';
 import { RULES } from './legal.js';
 import { Memory, idbStore, memStore, dwellMinutes, ORIGINI } from './memory.js';
-import { createClient } from './lts-client.mjs';
-import { createSync, createPeriodic, SYNC, stateSig, previewFresh, suspendReason } from './sync49.mjs';
+import { createClient, LTS_ENDPOINTS, retryAfterMs } from './lts-client.mjs';
+import { createSync, createPeriodic, stateSig, previewFresh, suspendReason } from './sync49.mjs';
 import { tripValue, navettaCandidate, portsInfo } from './lts-adapter.mjs';
 import { UUID, canApply, scrubForm, collect, plan as impPlan, apply as impApply, wipe as impWipe } from './lts-import.mjs';
 import { isOpen, carrierProblems, parseIntervals, fmtIntervals, hhmm, pt, normLoc } from './terminals.js';
@@ -468,16 +468,17 @@ async function ttSave(a, b, m) { const lts = [a, b].some(i => S.locations.find(l
 
 const PORT_URLS = { conateco: 'conateco.json', sct: 'sct.json', tfg: 'tfg_schedule.json' };
 const PORTI_BASE = 'https://pasqualemilano0-rgb.github.io/LTS-Registro-Viaggi/porti/data/';
-let ltsMsg = '', ltsBusy = false, ltsPrev = null, ltsRes = null;
-const sync = createSync(), per = createPeriodic();
-let lastAct = Date.now(); for (const ev of ['pointerdown', 'keydown', 'touchstart', 'wheel']) document.addEventListener(ev, () => { lastAct = Date.now(); }, { passive: true, capture: true });
-const editing = () => !!($('#tf') || vw.edit || vw.panel || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '') && document.activeElement.id !== 'l-per');
-const pause = (busy = ltsBusy) => suspendReason({ hidden: document.hidden, idleMs: Date.now() - lastAct, editing: editing(), busy });
+let ltsMsg = '', ltsBusy = false, ltsPrev = null, ltsRes = null, loginRetryAt = 0;
+const sync = createSync();
+const editing = () => !!($('#tf') || vw.edit || vw.panel || document.activeElement?.matches('input, textarea, select:not(#l-per)'));
+const pause = (busy = ltsBusy) => suspendReason({ offline: navigator.onLine === false, hidden: document.hidden, editing: editing(), busy });
+const per = createPeriodic({ available: () => !pause(), wait: () => sync.info().wait });
+const activateLts = () => { ltsState = 'connesso'; per.start(() => doSync(true)); };
 const stamp = () => ({ sig: stateSig(S), t: Date.now(), n: sync.info().syncs });
 const ltsStamp = () => { const i = sync.info(); return i.lastOk ? new Date(i.lastOk).toLocaleTimeString('it-IT') : 'mai'; };
 const ltsWipe = (why) => {
   if ($('#tf')) form = { ...form, ...Object.fromEntries(new FormData($('#tf'))) };
-  per.stop(); sync.wipe(); ltsRes = null; client?.abort(); client = null; ltsPrev = null; const info = impWipe(S); ltsState = why; invalidatePlan();
+  per.stop(); sync.wipe(); ltsRes = null; ltsBusy = false; client?.abort(); client = null; ltsPrev = null; const info = impWipe(S); ltsState = why; invalidatePlan();
   form = scrubForm(form, info); flash = ''; ltsMsg = ''; selTrip = null; vw.q = ''; vw.edit = null; vw.panel = false;
   vw.sel = new Set([...vw.sel].filter(id => S.trips.some(t => t.id === id))); vw.open = new Set([...vw.open].filter(id => S.trips.some(t => t.id === id)));
   info.drivers.forEach(d => dcOpen.delete(d));
@@ -493,13 +494,27 @@ function lts() {
     ['Storico e compensi', L.history ? `${L.history.drivers.length} autisti, media ${L.history.mediaGiornoAutista?.toFixed(2) ?? 'n/d'} €/giorno (${L.history.mese})` : 'non disponibile', 'lts-company-report · overview'],
     ['Porti, terminal, compagnie, depositi', L.ports ? `${L.ports.compagnie.length} compagnie, ${L.ports.depositi.length} depositi` : 'non raggiungibile', 'JSON pubblici porti (Conateco, SCT, TFG)'],
   ].map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join('') : '';
-  return `<section class="card"><h2>Collegamento LTS Registro Viaggi</h2><p>Stato: <span class="tag ${ltsState === 'connesso' ? 'ok' : ltsState === 'non connesso' ? 'warn' : 'bad'}">${esc(ltsState)}</span></p>
-  <p class="note">Sola lettura, solo amministratore con Authenticator. I dati LTS restano in memoria finché la pagina è aperta; non viene caricato alcun dato dimostrativo. Se LTS non è raggiungibile l’app resta vuota e utilizzabile solo con inserimento manuale.</p></section>
-  <section class="card"><h2>Accesso amministratore</h2>
-  <label>Endpoint LTS (JSON: loginEndpoint, reportEndpoint, tariffsEndpoint, adminRecordsEndpoint) — non salvati<textarea id="cfg" rows="5" style="width:100%" spellcheck="false" placeholder='{"loginEndpoint":"https://…supabase.co/functions/v1/lts-phone-auth", …}'></textarea></label>
-  <div class="grid"><div><label>Telefono amministratore<input id="ph" autocomplete="off" inputmode="tel"></label></div><div><label>Password<input id="pw" type="password" autocomplete="off"></label></div><div><label>Codice Authenticator (6 cifre)<input id="otp" inputmode="numeric" maxlength="6" autocomplete="off"></label></div></div>
-  <div class="row"><button class="btn" id="l-login"${ltsBusy ? ' disabled' : ''}>Accedi</button><button class="btn" id="l-otp"${ltsBusy ? ' disabled' : ''}>Verifica codice</button><button class="btn ok" id="l-prev"${c && !ltsBusy ? '' : ' disabled'}>Anteprima importazione</button><button class="btn alt" id="l-out"${client ? '' : ' disabled'}>Esci</button></div>
-  <div class="err" id="lmsg">${esc(ltsMsg)}</div><p class="note">Solo azioni di lettura consentite (list, read, overview). Scritture, modifiche e chiavi privilegiate non sono possibili da questa app.</p></section>
+  const badge = ltsState === 'connesso' ? 'ok' : 'warn';
+  const disabled = ltsBusy ? ' disabled' : '';
+  return `<section class="card lts-connect">
+  <div class="lts-connect-head">
+    <span class="lts-connect-icon" aria-hidden="true">${ico('lock', 24)}</span>
+    <div><h2>Collegamento LTS Registro Viaggi</h2><p>Accesso amministratore · Sola lettura</p></div>
+    <span class="tag ${badge}">${esc(ltsState)}</span>
+  </div>
+  ${c ? `<div class="row"><button class="btn alt" id="l-prev"${disabled}>Anteprima importazione</button>
+    <button class="btn alt" id="l-out">Esci</button></div>`
+    : client ? `<form class="lts-access" id="l-mfa" autocomplete="off">
+    <label>Codice Authenticator<input id="otp" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label>
+    <div class="row"><button class="btn" type="submit" id="l-otp"${disabled}>Verifica codice</button><button type="button" class="btn alt" id="l-out">Annulla accesso</button></div></form>`
+    : `<form class="lts-access" id="l-signin" autocomplete="off">
+    <div class="lts-access-fields"><label>Telefono amministratore<input id="ph" type="tel" autocomplete="off" required></label>
+    <label>Password<input id="pw" type="password" autocomplete="off" required></label></div>
+    <div class="row"><button class="btn" type="submit" id="l-login"${disabled}>Accedi</button></div></form>`}
+  <p id="lmsg" role="status">${esc(ltsMsg)}</p>
+  <details class="lts-endpoints"><summary>4 endpoint ufficiali preconfigurati</summary>
+    <ul>${Object.values(LTS_ENDPOINTS).map(url => `<li><code>${esc(new URL(url).pathname.split('/').pop())}</code></li>`).join('')}</ul>
+  </details></section>
   ${syncCard(c)}
   ${ltsPrev ? ltsPreview() : ''}
   ${L ? `<section class="card"><h2>Dati recuperati</h2><div class="tw"><table><thead><tr><th>Dato</th><th>Esito</th><th>Fonte</th></tr></thead><tbody>${rows}</tbody></table></div>
@@ -508,74 +523,195 @@ function lts() {
 }
 function syncCard(c) {
   const i = sync.info(), r = ltsRes, d = r?.delta, n = k => d ? d[k].added.length + ' nuove · ' + d[k].changed.length + ' variate · ' + d[k].removed.length + ' rimosse in LTS' : '';
-  return `<section class="card" id="sync"><h2>Sincronizzazione LTS (unidirezionale, sola lettura)</h2>
-  <p>Connessione: <span class="tag ${ltsState === 'connesso' ? 'ok' : ltsState === 'non connesso' ? 'warn' : 'bad'}" id="s-stato">${esc(ltsState)}</span> · Ultimo aggiornamento: <b id="s-ult">${esc(ltsStamp())}</b>${i.lastErr ? ' · ultimo errore: ' + esc(i.lastErr) : ''}</p>
-  <div class="row"><button class="btn ok" id="l-sync"${c && !ltsBusy ? '' : ' disabled'}>Sincronizza ora</button>
-  <label>Aggiornamento periodico <select id="l-per"${c ? '' : ' disabled'}><option value="0"${per.active ? '' : ' selected'}>disattivato</option>${SYNC.periods.map(m => `<option value="${m}"${per.minutes === m ? ' selected' : ''}>ogni ${m} min</option>`).join('')}</select></label></div>
+  const pending = pause();
+  return `<section class="card" id="sync"><h2>Sincronizzazione LTS</h2>
+  <div class="lts-sync-status"><span>Connessione <b id="s-stato">${esc(ltsState)}</b></span><span>Ultimo aggiornamento <b id="s-ult">${esc(ltsStamp())}</b></span></div>
+  ${i.lastErr ? `<p class="err">${esc(i.lastErr)}</p>` : ''}
+  <div class="row"><button class="btn ok" id="l-sync"${c && !ltsBusy && navigator.onLine !== false ? '' : ' disabled'}>Sincronizza ora</button>
+  <label>Aggiornamento automatico <select id="l-per"${c ? '' : ' disabled'}><option value="0"${per.active ? '' : ' selected'}>Disattivato</option><option value="15"${per.active ? ' selected' : ''}>Ogni 15 minuti</option></select></label></div>
+  <p class="note">${per.active && pending ? `In attesa · ${esc(pending)}. ` : ''}La sincronizzazione riprende quando l’app e la rete sono disponibili. Riaprendo l’app, accedi di nuovo con Authenticator.</p>
   ${r ? `<div class="tw"><table><thead><tr><th>Elemento</th><th>Variazioni</th></tr></thead><tbody><tr><td>Tariffe</td><td>${esc(n('tariffs'))}</td></tr><tr><td>Extra</td><td>${esc(n('extras'))}</td></tr><tr><td>Autisti</td><td>${esc(n('drivers'))}</td></tr><tr><td>Clienti e indirizzi</td><td>${esc(n('sites'))}</td></tr><tr><td>Archivi autisti</td><td>${d.archivi.read} riletti · ${d.archivi.reused} invariati (riusati) · ${d.archivi.failed} non letti${d.completa ? ' · lettura completa' : ''}</td></tr></tbody></table></div>
   ${r.anomalies.length ? `<h3>Anomalie (${r.anomalies.length})</h3><ul>${r.anomalies.slice(0, 40).map(a => `<li>[${esc(a.sev)}] ${esc(a.code)} — ${esc(a.msg)}</li>`).join('')}${r.anomalies.length > 40 ? `<li>… altre ${r.anomalies.length - 40}</li>` : ''}</ul>` : '<p class="note">Nessuna anomalia.</p>'}` : ''}
   <p class="note">Gli endpoint LTS esistenti non offrono parametri incrementali (since/etag/cursore): l’aggiornamento differenziale è calcolato qui confrontando tariffe, extra, autisti, sedi e firma degli archivi con l’ultima sincronizzazione (solo in memoria). Dati manuali mai sovrascritti o rimossi. Compagnia, container, km e tempi di attesa non vengono mai dedotti.</p></section>`;
 }
 const ltsErr = e => {
-  if (e instanceof TypeError || /fetch|network/i.test(e?.message || '')) { ltsState = 'non raggiungibile'; return 'LTS non raggiungibile (rete o endpoint). Dati precedenti conservati, nulla applicato.'; }
-  if (e.ended || e.name === 'AbortError') return 'Sessione terminata: sincronizzazione annullata, nulla applicato.';
-  if (e.code === 'IN_CORSO' || e.code === 'LIMITE') return e.message;
-  if (e.status === 429) return 'Limite richieste API (429): sincronizzazione sospesa, riprova più tardi.';
-  if (e.status === 401 || e.status === 403) ltsState = 'non autorizzato';
-  return e.message || 'Errore';
+  if (e instanceof TypeError || e.status === 504) { ltsState = 'non raggiungibile'; return 'LTS non raggiungibile. I dati precedenti sono disponibili.'; }
+  if (e.ended || e.name === 'AbortError') return 'Sessione terminata.';
+  if (e.status === 429) return 'Limite richieste API (429). Attendi prima di riprovare.';
+  return e.message || 'Errore LTS.';
 };
-/** true = esito regolare (anche nessuna variazione o attesa per limite); false = errore. */
-async function doSync(auto) {
-  const c = client; if (!c?.authenticated) { ltsMsg = 'Accedi con Authenticator prima di sincronizzare.'; render(); return false; }
-  if (ltsBusy) return true;
-  if (auto && pause(false)) return true;
+async function doSync(auto = false) {
+  const c = client;
+  if (!c?.authenticated || ltsBusy || (auto && pause()) || navigator.onLine === false) return;
   if ($('#tf')) form = { ...form, ...Object.fromEntries(new FormData($('#tf'))) };
-  ltsBusy = true; ltsMsg = ''; render(); let ok = true;
+  ltsBusy = true; ltsMsg = '';
+  if (!auto || tab === 'lts') render();
   try {
-    const res = await sync.run(c, S, () => ltsExtra(true));
-    if (client !== c || !c.authenticated || c.epoch !== res.epoch) throw Object.assign(new Error('Sessione terminata.'), { ended: true });
+    const res = await sync.run(c, S, () => ltsExtra(c), { auto });
+    if (client !== c || c.epoch !== res.epoch) return;
+    if (auto && pause(false)) { ltsMsg = 'Sincronizzazione rinviata durante la modifica o la disconnessione.'; return; }
+    ltsState = 'connesso';
     ltsRes = { delta: res.delta, anomalies: res.anomalies };
-    if (auto && pause(false)) { ltsMsg = 'Sincronizzazione periodica sospesa (' + pause(false) + '): nulla applicato.'; ltsBusy = false; render(); return true; }
-    if (res.blocked) { ltsMsg = 'Sincronizzazione bloccata da conflitti o riduzione anomala: nulla applicato, dati precedenti conservati.'; ok = false; }
-    else if (res.partial && (S.live || sync.info().syncs)) { sync.commit(res, c); ltsMsg = 'Sincronizzazione PARZIALE: ultimo snapshot completo valido conservato, nulla applicato (vedi anomalie).'; ok = !!res.limited; }
-    else if (res.first && !S.live) { ltsPrev = { data: res.data, epoch: res.epoch, p: res.plan, sync: res, ...stamp() }; ltsMsg = 'Prima sincronizzazione: controlla l’anteprima e applica.'; }
-    else if (res.unchanged) { sync.commit(res, c); ltsMsg = 'Nessuna variazione rispetto all’ultimo aggiornamento.'; }
-    else { impApply(S, res.data); sync.commit(res, c); applyMemory(S, MEM); invalidatePlan(); ltsState = 'connesso'; ltsMsg = 'Sincronizzazione completata: ' + res.total + ' variazioni' + (res.partial ? ' (PARZIALE)' : '') + ', dati manuali intatti.'; }
-  } catch (e) { ltsMsg = ltsErr(e); ok = e.code === 'IN_CORSO' || e.code === 'LIMITE'; }
-  ltsBusy = false; if ($('#tf')) form = { ...form, ...Object.fromEntries(new FormData($('#tf'))) }; render(); return ok;
+    if (res.blocked) ltsMsg = 'Sincronizzazione bloccata da conflitti o riduzione anomala. I dati precedenti sono disponibili.';
+    else if (res.partial && (S.live || sync.info().syncs || res.limited)) {
+      sync.commit(res, c);
+      ltsMsg = 'Sincronizzazione PARZIALE. Ultimo snapshot completo conservato.';
+    } else if (res.first && !S.live) {
+      ltsPrev = { data: res.data, epoch: res.epoch, p: res.plan, sync: res, ...stamp() };
+      ltsMsg = 'Prima sincronizzazione: controlla l’anteprima e applica.';
+    } else if (res.unchanged) {
+      sync.commit(res, c);
+      ltsMsg = 'Nessuna variazione rispetto all’ultimo aggiornamento.';
+    } else {
+      impApply(S, res.data); sync.commit(res, c); applyMemory(S, MEM); invalidatePlan();
+      ltsMsg = 'Sincronizzazione completata: ' + res.total + ' variazioni.';
+    }
+  } catch (e) { if (client === c) ltsMsg = ltsErr(e); }
+  finally {
+    if (client === c) {
+      ltsBusy = false;
+      if ($('#tf')) form = { ...form, ...Object.fromEntries(new FormData($('#tf'))) };
+      if (!auto || !editing()) render();
+    }
+  }
 }
 function bindLts() {
   const msg = t => { ltsMsg = t; const e = $('#lmsg'); if (e) e.textContent = t; };
-  const unreachable = e => (e instanceof TypeError || /fetch|network/i.test(e?.message || ''));
-  const busy = async f => { ltsBusy = true; msg(''); try { await f(); } catch (e) { if (unreachable(e)) { ltsState = 'non raggiungibile'; msg('LTS non raggiungibile (rete o endpoint). Nessun dato caricato, nessun dato dimostrativo sostituito.'); } else if (e.ended || e.name === 'AbortError') { msg('Sessione terminata: operazione annullata, nessun dato applicato.'); } else { if (e.status === 401 || e.status === 403) ltsState = 'non autorizzato'; msg(e.message || 'Errore'); } } ltsBusy = false; render(); };
-  $('#l-login').onclick = () => busy(async () => {
-    const raw = $('#cfg').value, ph = $('#ph').value.trim(), pw = $('#pw').value; let cfg; try { cfg = JSON.parse(raw); } catch { throw new Error('JSON endpoint non valido.'); }
-    const old = client; old?.logout(); ltsWipe('non connesso'); render(); if ($('#cfg')) { $('#cfg').value = raw; }
-    try { client = createClient(cfg, undefined, st => { ltsWipe('non autorizzato'); render(); }); const r = await client.login(ph, pw); if ($('#pw')) $('#pw').value = ''; ltsState = r.mfa ? 'autenticato' : 'attesa codice Authenticator';
-    msg(r.mfa ? 'Accesso eseguito.' : 'Inserisci il codice Authenticator.'); } catch (e) { if ($('#pw')) $('#pw').value = ''; ltsWipe('non connesso'); throw e; }
-  });
-  $('#l-otp').onclick = () => busy(async () => { if (!client) throw new Error('Accedi prima.'); await client.verifyTotp($('#otp').value.trim()); $('#otp').value = ''; ltsState = 'autenticato'; msg('Verifica completata: ora puoi importare i dati.'); });
-  $('#l-out').onclick = async () => { const c = client, p = c?.logout(); ltsWipe('non connesso'); msg('Dati LTS rimossi dalla sessione. Chiusura sessione sul server in corso…'); render(); const r = await p; msg(r?.server ? 'Sessione chiusa: dati LTS rimossi e sessione terminata sul server.' : 'Dati LTS rimossi. Chiusura sul server NON confermata: la sessione scade da sola.'); render(); };
-  $('#l-prev').onclick = () => busy(async () => { const c = client, epoch = c.epoch; ltsPrev = null; const data = await importLts(); if (client !== c || !c.authenticated || c.epoch !== epoch) throw Object.assign(new Error('Sessione terminata.'), { ended: true }); ltsPrev = { data, epoch, p: impPlan(S, data), ...stamp() }; msg(ltsPrev.p.partial ? 'Anteprima pronta: importazione PARZIALE, controlla le segnalazioni.' : 'Anteprima pronta: nessun dato è stato ancora applicato.'); });
-  const ap = $('#l-apply'); if (ap) ap.onclick = () => busy(async () => { if (!canApply(client, ltsPrev) || !previewFresh(ltsPrev, S, sync.info().syncs)) { ltsPrev = null; throw new Error('Anteprima obsoleta, sessione non valida o conflitti bloccanti: importazione non applicata. Rifai l’anteprima.'); } const r = impApply(S, ltsPrev.data); if (ltsPrev.sync) sync.commit(ltsPrev.sync, client); ltsPrev = null; applyMemory(S, MEM); invalidatePlan(); ltsState = 'connesso'; flash = 'Dati LTS importati in sola lettura (' + r.drv.add.length + ' autisti nuovi, ' + r.loc.add.length + ' sedi nuove, nessun viaggio rimosso)' + (r.partial ? ' — importazione parziale' : '') + '.'; });
+  const busy = async (c, fn) => {
+    if (ltsBusy) return;
+    ltsBusy = true;
+    $('#view').querySelectorAll('button:not(#l-out)').forEach(button => { button.disabled = true; });
+    msg('');
+    try { await fn(); } catch (e) { if (client === c) msg(ltsErr(e)); }
+    finally { if (client === c) { ltsBusy = false; render(); } }
+  };
+  const signin = $('#l-signin');
+  if (signin) signin.onsubmit = e => {
+    e.preventDefault();
+    if (ltsBusy) return;
+    const phone = $('#ph').value.trim(), password = $('#pw').value;
+    $('#pw').value = '';
+    if (Date.now() < loginRetryAt) return msg('Limite richieste API (429). Attendi prima di riprovare.');
+    const c = createClient(undefined, undefined, () => {
+      if (client !== c) return;
+      ltsWipe('sessione terminata');
+      ltsMsg = 'Accedi di nuovo con password e Authenticator.';
+      render();
+    });
+    client = c;
+    return busy(c, async () => {
+      try {
+        const { mfa } = await c.login(phone, password);
+        if (client !== c) return;
+        if (mfa) activateLts();
+        else ltsState = 'attesa Authenticator';
+        msg(mfa ? 'Connessione verificata. Sincronizzazione attiva.' : 'Inserisci il codice Authenticator.');
+      } catch (e) {
+        if (client !== c) return;
+        if (e.status === 429) loginRetryAt = Date.now() + Math.max(60000, e.retryAfter || 0);
+        client = null; ltsBusy = false; msg(ltsErr(e)); render();
+      }
+    });
+  };
+  const mfa = $('#l-mfa');
+  if (mfa) mfa.onsubmit = e => {
+    e.preventDefault();
+    const c = client, code = $('#otp').value.trim();
+    $('#otp').value = '';
+    return busy(c, async () => {
+      await c.verifyTotp(code);
+      if (client !== c) return;
+      activateLts();
+      msg('Connessione verificata. Sincronizzazione automatica ogni 15 minuti.');
+    });
+  };
+  const out = $('#l-out');
+  if (out) out.onclick = async () => {
+    const logout = client?.logout();
+    ltsWipe('non connesso');
+    msg('Sessione locale chiusa. Verifica della disconnessione su LTS…');
+    render();
+    const r = await logout;
+    if (!client && ltsState === 'non connesso') msg(r?.server
+      ? 'Sessione chiusa anche su LTS.' : 'Sessione locale chiusa. Revoca su LTS da confermare.');
+  };
+  const preview = $('#l-prev');
+  if (preview) preview.onclick = () => {
+    const c = client, epoch = c.epoch;
+    return busy(c, async () => {
+      ltsPrev = null;
+      const data = await importLts(c);
+      if (client !== c || c.epoch !== epoch) return;
+      ltsPrev = { data, epoch, p: impPlan(S, data), ...stamp() };
+      msg(ltsPrev.p.partial ? 'Anteprima pronta: importazione PARZIALE, controlla le segnalazioni.' : 'Anteprima pronta per la conferma.');
+    });
+  };
+  const ap = $('#l-apply');
+  if (ap) ap.onclick = () => {
+    const c = client, pending = ltsPrev;
+    return busy(c, async () => {
+      if (canApply(c, pending) && previewFresh(pending, S, sync.info().syncs)) await c.checkSession();
+      if (client !== c) return;
+      if (!canApply(c, pending) || !previewFresh(pending, S, sync.info().syncs)) {
+        ltsPrev = null;
+        throw new Error('Anteprima obsoleta. Rifai l’anteprima.');
+      }
+      const r = impApply(S, pending.data);
+      if (pending.sync) sync.commit(pending.sync, c);
+      ltsPrev = null; applyMemory(S, MEM); invalidatePlan(); ltsState = 'connesso';
+      flash = 'Dati LTS importati in sola lettura (' + r.drv.add.length + ' autisti nuovi, ' + r.loc.add.length + ' sedi nuove)' + (r.partial ? ' — importazione parziale' : '') + '.';
+    });
+  };
   const dc = $('#l-disc'); if (dc) dc.onclick = () => { ltsPrev = null; msg('Anteprima scartata.'); render(); };
   const sy = $('#l-sync'); if (sy) sy.onclick = () => doSync();
-  const pe = $('#l-per'); if (pe) pe.onchange = () => { const m = +pe.value; if (!m) { per.stop(); ltsMsg = 'Aggiornamento periodico disattivato.'; } else { per.start(m, async () => { if (!(await doSync(true))) throw new Error('sync'); }); ltsMsg = 'Aggiornamento periodico ogni ' + m + ' min (si ferma dopo ' + SYNC.maxFails + ' errori consecutivi).'; } render(); };
-  const nv = $('#l-nav'); if (nv) nv.onclick = () => { S.cfg.navettaValue = navettaCandidate(S.live.idx); S.cfg.navettaLts = true; S.cfg.svcOk = S.cfg.svcOk; invalidatePlan(); render(); };
+  const pe = $('#l-per'); if (pe) pe.onchange = () => {
+    if (+pe.value === 15) per.start(() => doSync(true));
+    else per.stop();
+    msg(per.active ? 'Sincronizzazione automatica ogni 15 minuti.' : 'Sincronizzazione automatica disattivata.');
+    render();
+  };
+  const nv = $('#l-nav'); if (nv) nv.onclick = () => { S.cfg.navettaValue = navettaCandidate(S.live.idx); S.cfg.navettaLts = true; invalidatePlan(); render(); };
 }
-async function ltsExtra(strict) {
-  const report = await client.report(new Date().toISOString().slice(0, 7), null, 0, 1).catch(e => { if (e.ended || [401, 403, 428].includes(e.status) || strict && e.status === 429) throw e; return null; });
-  const pj = {}; let limited = false; for (const [k, f] of Object.entries(PORT_URLS)) { if (limited) break; pj[k] = await fetch(PORTI_BASE + f, { credentials: 'omit' }).then(r => { if (r.status === 429) limited = true; return r.ok ? r.json() : null; }).catch(() => null); }
-  return { report, limited, ports: pj.conateco || pj.sct || pj.tfg ? portsInfo(pj) : null };
+async function ltsExtra(c) {
+  const signal = c.signal;
+  const report = await c.report(new Date().toISOString().slice(0, 7), null, 0, 1).catch(e => {
+    if (e.ended || [401, 403, 428, 429].includes(e.status)) throw e;
+    return null;
+  });
+  const pj = {};
+  for (const [k, f] of Object.entries(PORT_URLS)) {
+    if (signal.aborted) throw Object.assign(new Error('Sessione terminata.'), { ended: true });
+    const bounded = AbortSignal.any?.([signal, AbortSignal.timeout(20000)]) ?? signal;
+    const r = await fetch(PORTI_BASE + f, { credentials: 'omit', signal: bounded }).catch(() => null);
+    if (r?.status === 429) return { limited: true, retryAfter: retryAfterMs(r.headers.get('Retry-After')) };
+    pj[k] = r?.ok ? await r.json().catch(() => null) : null;
+  }
+  return { report, ports: pj.conateco || pj.sct || pj.tfg ? portsInfo(pj) : null };
 }
-const lim = () => { sync.hit(); return Object.assign(new Error('Limite richieste (429): importazione sospesa, riprova più tardi.'), { status: 429 }); };
-async function importLts() {
-  client.need(); if (sync.info().wait > 0) throw Object.assign(new Error('Limite richieste attivo: attendi ' + Math.ceil(sync.info().wait / 1000) + ' s.'), { code: 'LIMITE' });
-  const tariffs = await client.tariffs().catch(e => { throw e.status === 429 ? lim() : e; }), drivers = await client.drivers().catch(e => { throw e.status === 429 ? lim() : e; });
-  const states = []; let archiveErrors = 0;
-  for (const d of (drivers.drivers ?? []).filter(x => x.status === 'active' && x.counts !== null && UUID.test(x.id || ''))) { try { const r = await client.archive(d.id); if (r.archive?.state) states.push(r.archive.state); else archiveErrors++; } catch (e) { if (e.status === 429) throw lim(); if (e.ended || [401, 403, 428].includes(e.status)) throw e; archiveErrors++; } }
-  const { report, ports, limited } = await ltsExtra(true).catch(e => { throw e.status === 429 ? lim() : e; }); if (limited) throw lim();
-  return collect({ tariffs, drivers, states, archiveErrors, report, ports });
+async function importLts(c) {
+  c.need();
+  if (sync.info().wait > 0) throw new Error('Attendi prima di riprovare l’importazione: limite richieste attivo.');
+  try {
+    const tariffs = await c.tariffs(), drivers = await c.drivers();
+    const states = [];
+    let archiveErrors = 0;
+    for (const d of (drivers.drivers ?? []).filter(x => x.status === 'active' && x.counts !== null && UUID.test(x.id || ''))) {
+      try {
+        const r = await c.archive(d.id);
+        if (r.archive?.state) states.push(r.archive.state);
+        else archiveErrors++;
+      } catch (e) {
+        if (e.ended || e instanceof TypeError || [401, 403, 428, 429, 504].includes(e.status)) throw e;
+        archiveErrors++;
+      }
+    }
+    const { report, ports, limited, retryAfter } = await ltsExtra(c);
+    if (limited) throw Object.assign(new Error('Limite richieste LTS.'), { status: 429, retryAfter });
+    return collect({ tariffs, drivers, states, archiveErrors, report, ports });
+  } catch (e) {
+    if (e.status === 429) sync.hit(e.retryAfter);
+    throw e;
+  }
 }
 function ltsPreview() {
   if (!canApply(client, { ...ltsPrev, data: { blocked: false } }) || !previewFresh(ltsPrev, S, sync.info().syncs)) { ltsPrev = null; ltsMsg = 'Anteprima obsoleta scartata: i dati locali o LTS sono cambiati. Rifai l’anteprima.'; return ''; }
@@ -1232,6 +1368,7 @@ function bindReplan() {
 const VIEWS = { arch, ind, nuovo, truck, viaggi: viaggi34, inv, risorse, torre, cont, recup, cal, mappa, opt,  dash, comp, term, genera, abbin, turni, econ, norm, reg, clienti, intel, memv, appr, stat, imp: () => autisti() + config(), bk, lts };
 const BIND = { arch: bindArch, ind: bindDash, nuovo() { bindViaggi(); bindViaggi30(); }, truck: bindTruck, inv: bindDash, viaggi: bindViaggi34, risorse: bindRisorse, torre: bindTorre, cont: bindCont, recup: bindRecup, cal: bindCal, mappa() {}, opt: bindOpt,  dash: bindDash, comp: bindComp, term: bindTerm, genera: bindGenera, abbin: bindAbbin, turni: bindTurni, econ: bindEcon, norm: bindNorm, reg: bindReg, clienti: bindClienti, intel: bindIntel, memv() { $('#pf-go').onclick = async () => { const v = $('#pf').value.replace(/[^a-z0-9_-]/gi, '').slice(0, 40); await idbStore('lts-sp-meta').set('profile', v); PROFILE = v; await openMem(); applyMemory(S, MEM); invalidatePlan(); flash = 'Profilo memoria: ' + (v || 'predefinito'); render(); }; const b = $('#leg-del'); if (b) b.onclick = async () => { if (confirm('Eliminare definitivamente la memoria dimostrativa simulata? La memoria reale non viene toccata.')) { await idbStore('lts-sp-memory-demo').del('obs'); legacy = 0; render(); } }; }, stat() {}, appr: bindAppr, imp: bindImp, bk: bindBk, lts: bindLts };
 function render() {
+  queueMicrotask(per.wake);
   tabs(); document.body.dataset.tab = tab;
   const v = $('#view'); v.onchange = null;
   v.innerHTML = VIEWS[tab]();
@@ -1251,7 +1388,19 @@ $('#theme').onclick = async () => { const n = (document.documentElement.dataset.
 { const th = await idbStore('lts-sp-meta').get('theme'); if (th) setTheme(th); }
 $('#q').oninput = e => globalSearch(e.target.value);
 const net = () => { $('#net').textContent = navigator.onLine ? 'online' : 'offline'; };
-addEventListener('online', net); addEventListener('offline', net); net();
+const netChange = () => {
+  net();
+  if (client?.authenticated && navigator.onLine === false) ltsState = 'rete assente';
+  if (client?.authenticated && navigator.onLine && ltsState === 'rete assente') ltsState = 'in attesa di sincronizzazione';
+  if (tab === 'lts' && client?.authenticated && !ltsBusy && !editing()) render();
+  per.wake();
+};
+addEventListener('online', netChange);
+addEventListener('offline', netChange);
+addEventListener('pageshow', per.wake);
+document.addEventListener('visibilitychange', per.wake);
+document.addEventListener('focusout', () => setTimeout(per.wake, 0));
+net();
 await openMem();
 applyMemory(S, MEM);
 render();

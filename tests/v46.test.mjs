@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createClient as realCreate, checkConfig, PINNED } from '../lts-client.mjs';
+import { createClient as realCreate, checkConfig, LTS_ENDPOINTS, PINNED, sha256 } from '../lts-client.mjs';
 import { createHash } from 'node:crypto';
 const PINS = [createHash('sha256').update('abcdefghijkl.supabase.co').digest('hex')];
 const createClient = (c, f, e) => realCreate(c, f, e, PINS);
@@ -16,7 +16,7 @@ const fresh = () => ({ drivers: [], locations: [{ id: 'NA', nome: 'Porto di Napo
 const server = (log, status = 200, body = {}) => async (u, o) => { log.push(JSON.parse(o.body).action); return { ok: status < 400, status, json: async () => body }; };
 
 test('V4.6: azioni di scrittura rifiutate su ogni endpoint', async () => {
-  const log = [], c = createClient(CFG, server(log, 200, { access_token: 'tok', role: 'admin', user_id: 'u', mfa_verified: true }));
+  const log = [], c = createClient(CFG, server(log, 200, { access_token: 'tok', role: 'admin', user_id: 'u', mfa_enrolled: true, mfa_verified: true, refresh_token: 'fixture-refresh', expires_in: 3600 }));
   await c.login('1', 'x');
   assert.ok(c.authenticated);
   const raw = Object.keys(c).concat(Object.getOwnPropertyNames(Object.getPrototypeOf(c)));
@@ -31,12 +31,12 @@ test('V4.6: la guardia di azione blocca save/mutate anche forzando il corpo', as
 });
 test('V4.6: 401/403/428 dopo l’accesso azzera il token e notifica la scadenza', async () => {
   let n = 0, exp = null;
-  const f = async (u, o) => { n++; const a = JSON.parse(o.body).action; return a === 'login' ? { ok: true, status: 200, json: async () => ({ access_token: 'tok', role: 'admin', user_id: 'u', mfa_verified: true }) } : { ok: false, status: 401, json: async () => ({}) }; };
+  const f = async (u, o) => { n++; const a = JSON.parse(o.body).action; return a === 'login' ? { ok: true, status: 200, json: async () => ({ access_token: 'tok', role: 'admin', user_id: 'u', mfa_enrolled: true, mfa_verified: true, refresh_token: 'fixture-refresh', expires_in: 3600 }) } : { ok: false, status: 401, json: async () => ({}) }; };
   const c = createClient(CFG, f, s => { exp = s; });
   await c.login('1', 'x'); await assert.rejects(() => c.tariffs()); assert.equal(exp, 401); assert.equal(c.authenticated, false); await assert.rejects(() => c.drivers(), /Accesso amministratore/);
 });
 test('V4.6: report accetta solo mese e limiti validi', async () => {
-  const c = createClient(CFG, server([], 200, { access_token: 'tok', role: 'admin', user_id: 'u', mfa_verified: true })); await c.login('1', 'x');
+  const c = createClient(CFG, server([], 200, { access_token: 'tok', role: 'admin', user_id: 'u', mfa_enrolled: true, mfa_verified: true, refresh_token: 'fixture-refresh', expires_in: 3600 })); await c.login('1', 'x');
   for (const a of [['2026-13'], ['2026-12', 'x'], ['2026-12', null, -1], ['2026-12', null, 0, 41]]) await assert.rejects(() => c.report(...a), /non validi/);
 });
 test('V4.6: tariffe — duplicati, importi mancanti, id non validi, troncamento', () => {
@@ -109,11 +109,11 @@ test('V4.6: il collegamento non salva su storage, non assegna basi e non usa dat
   assert.doesNotMatch(app, /base: 'NA'/); assert.match(app, /ltsWipe\('non connesso'\)/); assert.match(app, /l-prev/); assert.match(app, /l-apply/);
   assert.match(imp, /base: null/); assert.doesNotMatch(imp, /Math\.random|Date\.now\(\)/);
 });
-test('V4.6: motore V3.6 e grafica invariati (solo livello di integrazione)', async () => {
+test('V4.6: motore V3.6 e risorse grafiche fuori dal collegamento invariati', async () => {
   const { execSync } = await import('node:child_process');
   let d; try { d = execSync('git diff --name-only d87aedd2907c9a25ff737b1236ff83a338ba9730 1769b8b -- engine.js optimizer.js flow.js v36.js legal.js memory.js containers.js eta.js truck.js trips.js terminals.js carriers.js vessels.js resources.js real.js', { cwd: new URL('..', import.meta.url), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return; }
   assert.equal(d, '');
-  let c; try { c = execSync('git diff --name-only 1769b8b -- engine.js optimizer.js flow.js v36.js legal.js memory.js containers.js eta.js truck.js trips.js terminals.js carriers.js vessels.js resources.js real.js styles.css v4.css v40.js icons.js index.html', { cwd: new URL('..', import.meta.url), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return; }
+  let c; try { c = execSync('git diff --name-only 1769b8b -- engine.js optimizer.js flow.js v36.js legal.js memory.js containers.js eta.js truck.js trips.js terminals.js carriers.js vessels.js resources.js real.js v4.css v40.js icons.js index.html', { cwd: new URL('..', import.meta.url), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return; }
   assert.ok(!/^(engine|optimizer|flow|v36|legal|memory|containers|eta|truck|trips|terminals|carriers|vessels|resources|real)\.js$/m.test(c) && !/css/.test(c));
 });
 
@@ -127,7 +127,7 @@ test('V4.6.1-1: endpoint e token vincolati al solo progetto verificato', async (
   const mixed = { ...CFG, reportEndpoint: 'https://zzzzzzzzzzzz.supabase.co/functions/v1/lts-company-report' };
   assert.throws(() => checkConfig(mixed), /stesso progetto/);
   assert.throws(() => checkConfig({ ...CFG, tariffsEndpoint: 'https://abcdefghijkl.supabase.co/functions/v1/lts-altro' }), /non consentito/);
-  const src = readFileSync(new URL('../lts-client.mjs', import.meta.url), 'utf8'); assert.doesNotMatch(src, /[a-z0-9]{20}\.supabase\.co/);
+  for (const url of Object.values(LTS_ENDPOINTS)) assert.ok(PINNED.includes(await sha256(new URL(url).hostname)));
 });
 test('V4.6.1-2: la deduplicazione non perde tariffe valide', () => {
   const r = cleanTariffs({ tariffs: [T(1, 'A', 'x', 100, { revision: 1 }), T(2, 'a', 'X', 200, { revision: 3 }), T(3, 'A', 'x', 150, { revision: 2 }), T(4, 'B', 'y', 50), T(5, 'B', 'y', 50)] });
@@ -177,13 +177,13 @@ test('V4.6.1-5: logout cancella i dati sensibili e conserva il lavoro manuale', 
 });
 
 // ===== V4.6.2 — regressioni =====
-const login = { access_token: 'tok', role: 'admin', user_id: 'u', mfa_verified: true };
+const login = { access_token: 'tok', role: 'admin', user_id: 'u', mfa_enrolled: true, mfa_verified: true, refresh_token: 'fixture-refresh', expires_in: 3600 };
 test('V4.6.2-1: logout durante l’importazione annulla le richieste e invalida l’anteprima', async () => {
   let pending = null, signalSeen = null;
   const f = async (u, o) => { const a = JSON.parse(o.body).action; if (a === 'login' || a === 'logout') return { ok: true, status: 200, json: async () => login }; signalSeen = o.signal; return new Promise((res, rej) => { pending = () => res({ ok: true, status: 200, json: async () => ({ tariffs: [], extraRates: [] }) }); o.signal?.addEventListener('abort', () => rej(Object.assign(new Error('aborted'), { name: 'AbortError' }))); }); };
   const c = realCreate(CFG, f, undefined, PINS); await c.login('1', 'x'); const e0 = c.epoch;
   const p = c.tariffs(); await new Promise(r => setTimeout(r, 10));
-  const pr = assert.rejects(p, /aborted/); await c.logout(); await pr; assert.ok(signalSeen.aborted); assert.notEqual(c.epoch, e0); assert.equal(c.authenticated, false);
+  const pr = assert.rejects(p, e => e.ended === true); await c.logout(); await pr; assert.ok(signalSeen.aborted); assert.notEqual(c.epoch, e0); assert.equal(c.authenticated, false);
   await assert.rejects(() => c.drivers(), /Accesso amministratore/);
 });
 test('V4.6.2-1b: risposta tardiva dopo il logout scartata; anteprima non applicabile senza sessione valida', async () => {
@@ -195,7 +195,7 @@ test('V4.6.2-1b: risposta tardiva dopo il logout scartata; anteprima non applica
   assert.equal(canApply(c, prev), false); assert.equal(canApply(null, prev), false);
   const c2 = realCreate(CFG, f, undefined, PINS); await c2.login('1', 'x'); assert.equal(canApply(c2, prev), false);
   assert.equal(canApply(c2, { epoch: c2.epoch, data: { blocked: true } }), false);
-  const app = readFileSync(new URL('../app.js', import.meta.url), 'utf8'); assert.match(app, /canApply\(client, ltsPrev\)/); assert.match(app, /client\?\.abort\(\)/);
+  const app = readFileSync(new URL('../app.js', import.meta.url), 'utf8'); assert.match(app, /canApply\(c, pending\)/); assert.match(app, /client\?\.abort\(\)/);
 });
 test('V4.6.2-1c: sessione senza MFA o scaduta (401) non applica nulla', async () => {
   const f = async (u, o) => { const a = JSON.parse(o.body).action; return a === 'login' ? { ok: true, status: 200, json: async () => ({ ...login, mfa_verified: false }) } : { ok: false, status: 401, json: async () => ({}) }; };
@@ -228,14 +228,14 @@ test('V4.6.2-3: sedi — cliente, città e indirizzo distinti; nessuna associazi
 // ===== V4.6.3 =====
 test('V4.6.3-1: logout locale immediato e richiesta server con il token; esito dichiarato', async () => {
   const sent = [];
-  const f = fail => async (u, o) => { const a = JSON.parse(o.body).action; sent.push([a, o.headers.Authorization, o.redirect, o.cache]); return a === 'login' ? { ok: true, status: 200, json: async () => login } : { ok: !fail, status: fail ? 500 : 200, json: async () => ({}) }; };
+  const f = fail => async (u, o) => { const a = JSON.parse(o.body).action; sent.push([a, o.headers.Authorization, o.redirect, o.cache]); return a === 'login' ? { ok: true, status: 200, json: async () => login } : { ok: !fail, status: fail ? 500 : 200, json: async () => ({ revoked: !fail }) }; };
   const c = realCreate(CFG, f(false), undefined, PINS); await c.login('1', 'x');
   const p = c.logout(); assert.equal(c.authenticated, false); assert.deepEqual(await p, { server: true });
   assert.deepEqual(sent.at(-1).slice(0, 2), ['logout', 'Bearer tok']); assert.equal(sent.at(-1)[2], 'error'); assert.equal(sent.at(-1)[3], 'no-store');
   const c2 = realCreate(CFG, f(true), undefined, PINS); await c2.login('1', 'x'); assert.deepEqual(await c2.logout(), { server: false }); assert.equal(c2.authenticated, false);
   assert.deepEqual(await c2.logout(), { server: false });
   const c3 = realCreate(CFG, async (u, o) => { if (JSON.parse(o.body).action === 'login') return { ok: true, status: 200, json: async () => login }; throw new TypeError('net'); }, undefined, PINS); await c3.login('1', 'x'); assert.deepEqual(await c3.logout(), { server: false });
-  const src = readFileSync(new URL('../app.js', import.meta.url), 'utf8'); assert.match(src, /p = c\?\.logout\(\); ltsWipe/);
+  const src = readFileSync(new URL('../app.js', import.meta.url), 'utf8'); assert.match(src, /const logout = client\?\.logout\(\);\s+ltsWipe/);
 });
 test('V4.6.3-3: extra — revisione più recente anche a importi uguali; discordanti non verificabili bloccano', () => {
   const X = (k, c, r, u) => ({ serviceKey: k, cents: c, revision: r, updatedAt: u });

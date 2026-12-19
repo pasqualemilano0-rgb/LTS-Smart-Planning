@@ -28,22 +28,35 @@ async function open(dev, scheme = 'light') {
     site: async (cli, citta, ind) => { await page.click('#ns-open'); await page.fill('#ns-c', cli); await page.fill('#ns-t', citta); await page.fill('#ns-a', ind); await page.click('#ns-save'); await page.waitForTimeout(250); } };
   return T;
 }
-import { createHash } from 'node:crypto';
-const HOST = 'abcdefghijkl.supabase.co', HASH = createHash('sha256').update(HOST).digest('hex');
+import { LTS_ENDPOINTS } from '../lts-client.mjs';
+const AUTH_HOST = new URL(LTS_ENDPOINTS.loginEndpoint).hostname;
 const U = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
 const EXTRAS = ['facchinaggioBilico', 'facchinaggioReefer', 'reefer', 'adr', 'pernotto', 'sabatoPorto', 'sabatoTrasferta', 'preOrario'].map((k, i) => ({ serviceKey: k, cents: 1000 + i }));
 const world = () => ({ tariffs: [{ id: U(1), client: 'ACME', city: 'NAPOLI', cents: 5000, revision: 1, updatedAt: '2026-01-01' }], drivers: [{ id: U(11), name: 'Rossi Mario', status: 'active', counts: { trips: 1 } }, { id: U(12), name: 'Bianchi Luca', status: 'active', counts: { trips: 1 } }], arch: { [U(11)]: [{ name: 'Acme', city: 'Napoli', address: 'Via 1' }], [U(12)]: [{ name: 'Acme', city: 'Napoli', address: 'Via 1' }] }, log: [], f429: new Set(), ports: 404 });
 const CORS = o => ({ 'access-control-allow-origin': o || '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'POST, GET, OPTIONS' });
 async function boot(dev) {
   const T = await open(dev), w = world(), p = T.page;
-  await p.route('**/lts-client.mjs', async r => { const b = readFileSync(join(ROOT, 'lts-client.mjs'), 'utf8').replace(/e89d4f486e50d3b49d9681f6e86d36523841f8e7c39ba3df3d44848f3281146e/, HASH); r.fulfill({ status: 200, contentType: 'text/javascript', body: b }); });
-  await p.route(/supabase\.co\/functions/, async r => {
+  let rotation = 0;
+  await p.route('https://' + AUTH_HOST + '/functions/**', async r => {
     const q = r.request(), h = CORS(q.headers().origin); if (q.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: h });
     const b = q.postDataJSON(), u = q.url(), a = b.action, J = (j, s = 200) => r.fulfill({ status: s, headers: h, contentType: 'application/json', body: JSON.stringify(j) });
     w.log.push(a + (b.driverId ? ':' + b.driverId.slice(-2) : ''));
     if (a === 'login') return J({ access_token: 't', role: 'admin', user_id: 'u', mfa_verified: false });
-    if (a === 'mfa-verify') return J({ access_token: 't2', role: 'admin', user_id: 'u', mfa_verified: true });
-    if (a === 'logout') return J({});
+    const admin = { active: true, role: 'admin', user_id: 'u', mfa_enrolled: true, mfa_verified: true };
+    if (a === 'refresh') {
+      if (b.refresh_token !== 'fixture-refresh-' + rotation) return J({}, 401);
+      rotation++;
+    }
+    if (a === 'mfa-verify' || a === 'refresh') {
+      return J({ ...admin, access_token: 'fixture-access-' + rotation, refresh_token: 'fixture-refresh-' + rotation, expires_in: 600 });
+    }
+    if (q.headers().authorization !== 'Bearer fixture-access-' + rotation) return J({}, 401);
+    if (a === 'session') return J(admin);
+    if (a === 'logout') {
+      if (w.expireLogout) { w.expireLogout = false; return J({}, 401); }
+      return J({ revoked: true });
+    }
+    if (a === 'list' && w.expireRead) { w.expireRead = false; return J({}, 401); }
     if (w.f429.has(a === 'read' ? 'read' : u.split('/').pop())) return J({}, 429);
     if (a === 'list' && u.endsWith('tariffs')) return J({ tariffs: w.tariffs, extraRates: EXTRAS });
     if (a === 'list') return J({ drivers: w.drivers });
@@ -52,7 +65,6 @@ async function boot(dev) {
   });
   await p.route(/porti\/data\//, r => { w.log.push('porti'); r.fulfill({ status: w.ports, headers: CORS(), contentType: 'application/json', body: '{}' }); });
   await p.clock.install(); await p.reload(); await p.waitForSelector('#view h1'); await T.go('lts');
-  await p.fill('#cfg', JSON.stringify({ loginEndpoint: 'https://' + HOST + '/functions/v1/lts-phone-auth', reportEndpoint: 'https://' + HOST + '/functions/v1/lts-company-report', tariffsEndpoint: 'https://' + HOST + '/functions/v1/lts-company-tariffs', adminRecordsEndpoint: 'https://' + HOST + '/functions/v1/lts-admin-records' }));
   await p.fill('#ph', '3331234567'); await p.fill('#pw', 'x'); await T.click('#l-login'); await p.waitForSelector('#l-otp:not([disabled])');
   await p.fill('#otp', '123456'); await T.click('#l-otp'); await p.waitForSelector('#l-sync:not([disabled])');
   return { T, w, p };
@@ -66,25 +78,26 @@ for (const dev of ['desktop', 'android', 'iphone']) test('E2E ' + dev + ': sincr
   const { T, w, p } = await boot(dev); await first(p, T);
   assert.equal(await cell(p, 'Autisti attivi'), '2'); assert.notEqual(await p.locator('#s-ult').innerText(), 'mai');
   w.drivers.push({ id: U(13), name: 'Neri Gino', status: 'active', counts: { trips: 2 } }); w.arch[U(13)] = [{ name: 'Gamma', city: 'Caserta', address: 'Via 3' }]; w.tariffs.push({ id: U(2), client: 'GAMMA', city: 'CASERTA', cents: 6000, revision: 1, updatedAt: '2026-01-01' }); w.log.length = 0;
-  await p.selectOption('#l-per', '5'); await p.waitForTimeout(100);
-  await p.clock.fastForward(5 * 60000 + 1000); await until(p, /Sincronizzazione completata/);
+  assert.equal(await p.locator('#l-per').inputValue(), '15');
+  await p.clock.fastForward(15 * 60000 + 1000); await until(p, /Sincronizzazione completata/);
   assert.equal(await cell(p, 'Autisti attivi'), '3', 'autista nuovo applicato dal periodico'); assert.match(await cell(p, 'Tariffe e extra'), /^2 tariffe/);
+  assert.equal(w.log.filter(a => a === 'refresh').length, 1);
   assert.deepEqual(w.log.filter(a => a.startsWith('read')), ['read:13'], 'solo l’archivio cambiato è riletto');
   assert.deepEqual(T.errs, []); await T.close();
 });
 test('E2E: periodico sospeso durante modifica manuale, poi applicato', { skip }, async () => {
   const { T, w, p } = await boot('desktop'); await first(p, T);
   w.drivers.push({ id: U(13), name: 'Neri Gino', status: 'active', counts: { trips: 2 } }); w.arch[U(13)] = [];
-  await p.selectOption('#l-per', '5'); await p.focus('#cfg'); w.log.length = 0;
-  await p.clock.fastForward(5 * 60000 + 1000); await settle(p);
+  await p.focus('#q'); w.log.length = 0;
+  await p.clock.fastForward(15 * 60000 + 1000); await settle(p);
   assert.equal(w.log.length, 0, 'nessuna richiesta mentre un campo è in modifica'); assert.equal(await cell(p, 'Autisti attivi'), '2');
-  await p.evaluate(() => { document.activeElement.blur(); document.dispatchEvent(new Event('pointerdown')); }); await p.clock.fastForward(5 * 60000 + 1000); await until(p, /Sincronizzazione completata/);
+  await p.evaluate(() => document.activeElement.blur()); await until(p, /Sincronizzazione completata/);
   assert.equal(await cell(p, 'Autisti attivi'), '3'); await T.close();
 });
 test('E2E: 429 su un archivio interrompe tutte le richieste (niente report né porti), nulla applicato, backoff rispettato', { skip }, async () => {
   const { T, w, p } = await boot('desktop'); await first(p, T);
   for (const i of [13, 14]) { w.drivers.push({ id: U(i), name: 'Aut ' + i, status: 'active', counts: { trips: 2 } }); w.arch[U(i)] = []; } w.f429.add('read'); w.ports = 200; w.log.length = 0;
-  await p.selectOption('#l-per', '5'); await p.clock.fastForward(5 * 60000 + 1000); await until(p, /PARZIALE/);
+  await p.clock.fastForward(15 * 60000 + 1000); await until(p, /PARZIALE/);
   assert.equal(w.log.filter(a => a.startsWith('read')).length, 1, 'una sola lettura dopo il 429'); assert.ok(!w.log.includes('overview') && !w.log.includes('porti'), 'extra() non eseguito');
   assert.equal(await cell(p, 'Autisti attivi'), '2'); w.log.length = 0;
   await T.click('#l-sync'); await settle(p); assert.equal(w.log.length, 0, 'backoff: nessuna richiesta'); assert.match(await p.locator('#lmsg').innerText(), /Attendi/);
@@ -97,9 +110,46 @@ test('E2E: importazione manuale — 429 su archivio o porti interrompe e attiva 
   const b = await boot('desktop'); b.w.ports = 429; b.w.log.length = 0; await b.T.click('#l-prev'); await until(b.p, /429/);
   assert.equal(b.w.log.filter(x => x === 'porti').length, 1, 'dopo il 429 dei porti nessun altro file porti'); assert.ok(!(await b.p.locator('#l-apply').count())); await b.T.close();
 });
-test('E2E: periodico sospeso se l’app è inattiva da oltre 10 minuti', { skip }, async () => {
+test('E2E: cambio rete, archivio in memoria e ripresa dopo una scadenza', { skip }, async () => {
   const { T, w, p } = await boot('desktop'); await first(p, T);
-  w.drivers.push({ id: U(13), name: 'Neri Gino', status: 'active', counts: { trips: 2 } }); w.arch[U(13)] = [];
-  await p.selectOption('#l-per', '5'); w.log.length = 0; await p.clock.fastForward(11 * 60000); await settle(p);
-  assert.equal(w.log.length, 0, 'nessuna richiesta con app inattiva'); assert.equal(await cell(p, 'Autisti attivi'), '2'); await T.close();
+  try {
+    w.log.length = 0;
+    await p.context().setOffline(true);
+    await p.clock.fastForward(31 * 60000);
+    await settle(p);
+    assert.deepEqual(w.log, []);
+    assert.match(await p.locator('#s-stato').textContent(), /rete assente/);
+    await p.context().setOffline(false);
+    await until(p, /Nessuna variazione/);
+    assert.deepEqual(w.log.slice(0, 5), ['refresh', 'session', 'list', 'list', 'overview']);
+    assert.equal(w.log.filter(a => a === 'refresh').length, 1);
+    const persisted = await p.evaluate(async () => ({
+      local: Object.values(localStorage), session: Object.values(sessionStorage),
+      keys: (await indexedDB.databases()).map(x => x.name),
+    }));
+    assert.doesNotMatch(JSON.stringify(persisted), /fixture-refresh|123456|access_token/);
+    await p.reload(); await p.waitForSelector('#view h1'); await T.go('lts');
+    assert.equal(await p.locator('#l-per').inputValue(), '0'); assert.equal(await p.locator('#l-sync').isDisabled(), true);
+  } finally { await T.close(); }
+});
+
+test('E2E: retry sul 401 e revoca dopo logout con access token scaduto', { skip }, async () => {
+  const { T, w, p } = await boot('desktop');
+  try {
+    await first(p, T);
+    await p.clock.fastForward(31000);
+    w.expireRead = true; w.log.length = 0;
+    await T.click('#l-sync');
+    await until(p, /Nessuna variazione/);
+    assert.deepEqual(w.log.slice(0, 5), ['list', 'refresh', 'session', 'list', 'list']);
+    assert.equal(await cell(p, 'Autisti attivi'), '2');
+    w.expireLogout = true; w.log.length = 0;
+    await T.click('#l-out');
+    await p.waitForSelector('#l-login');
+    await until(p, /Sessione chiusa anche su LTS/);
+    assert.deepEqual(w.log, ['logout', 'refresh', 'logout']);
+    assert.equal(await p.locator('#l-sync').isDisabled(), true);
+    assert.equal(await p.locator('text=Dati recuperati').count(), 0);
+    assert.deepEqual(T.errs, []);
+  } finally { await T.close(); }
 });

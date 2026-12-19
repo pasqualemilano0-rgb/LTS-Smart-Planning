@@ -4,13 +4,12 @@ import http from 'node:http';
 import { readFileSync, existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { extname, join, normalize } from 'node:path';
-import { PINNED } from '../lts-client.mjs';
+import { LTS_ENDPOINTS } from '../lts-client.mjs';
 /** Flussi reali dell'interfaccia in Chromium con endpoint LTS simulati (host di prova; l'hash verificato è sostituito solo nel browser di prova). */
 let pw = null; try { pw = createRequire(import.meta.url)('playwright'); } catch {}
-const ROOT = new URL('..', import.meta.url).pathname, HOST = 'abcdefghijkl.supabase.co', B = 'https://' + HOST + '/functions/v1/';
+const ROOT = new URL('..', import.meta.url).pathname, HOST = new URL(LTS_ENDPOINTS.loginEndpoint).hostname;
 const U = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png' };
-const CFG = JSON.stringify({ loginEndpoint: B + 'lts-phone-auth', reportEndpoint: B + 'lts-company-report', tariffsEndpoint: B + 'lts-company-tariffs', adminRecordsEndpoint: B + 'lts-admin-records' });
 const ACC = { 1: { uid: 'uA', drv: 'Autista Alfa', cli: 'Cliente Alfa', did: U(11) }, 2: { uid: 'uB', drv: 'Autista Beta', cli: 'Cliente Beta', did: U(12) } };
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'POST, OPTIONS' };
 
@@ -20,17 +19,17 @@ async function rig(opts = {}) {
   let browser; try { browser = await pw.chromium.launch({ timeout: 15000 }); } catch (e) { srv.close(); throw e; }
   const ctx = await browser.newContext({ serviceWorkers: 'block' }), page = await ctx.newPage(); page.setDefaultTimeout(8000);
   const log = [], errs = []; page.on('pageerror', e => errs.push(e.message));
-  const hex = PINNED[0];
-  await page.addInitScript(({ host, hex }) => { const d = crypto.subtle.digest.bind(crypto.subtle); crypto.subtle.digest = async (a, data) => (new TextDecoder().decode(data) === host ? new Uint8Array(hex.match(/../g).map(h => parseInt(h, 16))).buffer : d(a, data)); }, { host: HOST, hex });
   const owner = {};
-  await ctx.route('https://abcdefghijkl.supabase.co/**', async r => {
+  await ctx.route('https://' + HOST + '/**', async r => {
     const q = r.request(); if (q.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
     const bd = JSON.parse(q.postData() || '{}'), u = q.url(), auth = (q.headers().authorization || '').replace('Bearer ', ''), send = (j, status = 200) => r.fulfill({ status, contentType: 'application/json', headers: cors, body: JSON.stringify(j) });
     log.push({ action: bd.action, auth, ep: u.split('/').pop() });
     if (u.endsWith('lts-phone-auth')) {
       if (bd.action === 'login') { if (opts.loginDelay) await new Promise(x => setTimeout(x, opts.loginDelay)); const a = ACC[bd.phone]; if (!a) return send({}, 401); owner['t' + bd.phone + '1'] = a; return send({ access_token: 't' + bd.phone + '1', role: 'admin', user_id: a.uid, mfa_verified: false }); }
-      if (bd.action === 'mfa-verify') { const a = owner[auth]; if (!a || bd.code !== '123456') return send({}, 401); const t = auth.slice(0, 2) + '2'; owner[t] = a; return send({ access_token: t, role: 'admin', user_id: a.uid, mfa_verified: true }); }
-      if (bd.action === 'logout') { if (opts.logoutDelay) await new Promise(x => setTimeout(x, opts.logoutDelay)); return send({}, opts.logoutFail ? 500 : 200); }
+      if (bd.action === 'mfa-verify') { const a = owner[auth]; if (!a || bd.code !== '123456') return send({}, 401); const t = auth.slice(0, 2) + '2'; owner[t] = a; return send({ access_token: t, role: 'admin', user_id: a.uid, mfa_enrolled: true, mfa_verified: true, refresh_token: 'fixture-refresh-' + t, expires_in: 3600 }); }
+      if (bd.action === 'refresh' && opts.expire) return send({}, 401);
+      if (bd.action === 'session') { const a = owner[auth]; return a ? send({ active: true, role: 'admin', user_id: a.uid, mfa_enrolled: true, mfa_verified: true }) : send({}, 401); }
+      if (bd.action === 'logout') { if (opts.logoutDelay) await new Promise(x => setTimeout(x, opts.logoutDelay)); return send({ revoked: !opts.logoutFail }, opts.logoutFail ? 500 : 200); }
       return send({});
     }
     if (opts.expire) return send({}, 401);
@@ -43,7 +42,7 @@ async function rig(opts = {}) {
   try { await page.goto('http://localhost:' + srv.address().port + '/'); await page.waitForTimeout(800); } catch (e) { await browser.close(); srv.close(); throw e; }
   const go = async t => { await page.evaluate(t => [...document.querySelectorAll('#subtabs [data-t],#tabs [data-t],#more [data-t]')].find(x => x.dataset.t === t).click(), t); await page.waitForTimeout(200); };
   const text = () => page.evaluate(() => document.body.textContent + ' ' + [...document.querySelectorAll('input,textarea')].map(e => e.value).join(' '));
-  const login = async (ph, pw2 = 'x') => { await go('lts'); await page.fill('#cfg', CFG); await page.fill('#ph', ph); await page.fill('#pw', pw2); await page.click('#l-login'); };
+  const login = async (ph, pw2 = 'x') => { await go('lts'); if (await page.locator('#l-out').count()) await page.click('#l-out'); await page.fill('#ph', ph); await page.fill('#pw', pw2); await page.click('#l-login'); };
   const needOtp = () => page.waitForFunction(() => /Inserisci il codice/.test(document.querySelector('#lmsg')?.textContent || ''), null, { timeout: 5000 }).catch(async e => { throw new Error('login non completato: ' + (await page.locator('#lmsg').textContent()) + ' ' + JSON.stringify(log)); });
   const otp = async c => { await needOtp(); await page.fill('#otp', c); await page.click('#l-otp'); await page.waitForTimeout(400); };
   const full = async ph => { await login(ph); await otp('123456'); };
@@ -63,15 +62,15 @@ test('UI V4.6.3: logout invia la chiusura al server con il token e pulisce subit
     let s = await t.text(); assert.doesNotMatch(s, /Autista Alfa|Cliente Alfa/); assert.match(s, /non connesso/);
     await t.go('imp'); assert.doesNotMatch(await t.text(), /Autista Alfa/); await t.go('lts');
     const out = t.log.find(x => x.action === 'logout'); assert.ok(out, 'richiesta di logout inviata'); assert.equal(out.auth, 't12');
-    await t.page.waitForTimeout(1400); assert.match(await t.text(), /terminata sul server/);
-    assert.equal(await t.page.locator('#l-prev').isDisabled(), true); assert.deepEqual(t.errs, []);
+    await t.page.waitForTimeout(1400); assert.match(await t.text(), /chiusa anche su LTS/);
+    assert.equal(await t.page.locator('#l-sync').isDisabled(), true); assert.deepEqual(t.errs, []);
   } finally { await t.close(); }
 });
 test('UI V4.6.3: logout non confermato dal server: dati comunque rimossi e avviso esplicito', skip, async () => {
   const t = await rig({ logoutFail: true });
   try {
     await t.full('1'); await t.preview(); await t.page.click('#l-apply'); await t.page.waitForTimeout(300); await t.go('lts'); await t.page.click('#l-out'); await t.page.waitForTimeout(500);
-    const s = await t.text(); assert.match(s, /NON confermata/); assert.doesNotMatch(s, /Autista Alfa|Cliente Alfa/); assert.ok(t.log.some(x => x.action === 'logout'));
+    const s = await t.text(); assert.match(s, /Revoca su LTS da confermare/); assert.doesNotMatch(s, /Autista Alfa|Cliente Alfa/); assert.ok(t.log.some(x => x.action === 'logout'));
   } finally { await t.close(); }
 });
 test('UI V4.6.3: nuovo accesso con altro account non mostra i dati precedenti e chiude la vecchia sessione', skip, async () => {
@@ -92,7 +91,7 @@ test('UI V4.6.3: autenticazione fallita (password o codice errati) non lascia da
     await t.login('9'); await t.page.waitForTimeout(500);
     await t.go('imp'); assert.doesNotMatch(await t.text(), /Autista Alfa/); await t.go('lts'); let s = await t.text(); assert.doesNotMatch(s, /Cliente Alfa|Dati recuperati/); assert.match(s, /non autorizzato|non connesso/);
     await t.login('1'); await t.otp('000000');
-    assert.match(await t.text(), /non autorizzato/); assert.equal(await t.page.locator('#l-prev').isDisabled(), true); await t.go('imp'); assert.doesNotMatch(await t.text(), /Autista Alfa/);
+    assert.match(await t.text(), /non autorizzato/); assert.equal(await t.page.locator('#l-sync').isDisabled(), true); await t.go('imp'); assert.doesNotMatch(await t.text(), /Autista Alfa/);
   } finally { await t.close(); }
 });
 test('UI V4.6.3: extra discordanti non verificabili bloccano l’importazione; con revisione più recente no', skip, async () => {

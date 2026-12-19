@@ -14,7 +14,7 @@ const mock = (log, mfa = true) => async (url, o) => {
   const b = JSON.parse(o.body); log.push({ url, b, auth: o.headers.Authorization });
   const j = x => ({ ok: true, status: 200, json: async () => x });
   if (b.action === 'login') return j({ access_token: 't1', role: 'admin', user_id: 'u', mfa_verified: false });
-  if (b.action === 'mfa-verify') return j({ access_token: 't2', role: 'admin', user_id: 'u', mfa_verified: mfa });
+  if (b.action === 'mfa-verify') return j({ access_token: 't2', role: 'admin', user_id: 'u', mfa_enrolled: true, mfa_verified: mfa, refresh_token: 'fixture-refresh', expires_in: 3600 });
   return j({ ok: 1 });
 };
 
