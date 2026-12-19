@@ -2,7 +2,7 @@
 import { collect, plan, shash, UUID, LIMITS } from './lts-import.mjs';
 import { normKey } from './lts-adapter.mjs';
 
-export const SYNC = { minMs: 30000, backoffBase: 60000, backoffMax: 900000, fullEvery: 5, shrink: 0.5, periods: [5, 15, 30], maxFails: 3 };
+export const SYNC = { minMs: 30000, backoffBase: 60000, backoffMax: 900000, fullEvery: 5, shrink: 0.5, intervalMs: 900000, fullAutoMs: 86400000 };
 const AUTH = [401, 403, 428];
 const err = (m, o) => Object.assign(new Error(m), o);
 const lc = e => !!e && (e.ended || AUTH.includes(e.status));
@@ -15,39 +15,44 @@ export const stateSig = S => shash(JSON.stringify([S.drivers.map(d => [d.id, d.n
 /** Un'anteprima è applicabile solo se lo stato locale e le sincronizzazioni non sono cambiati e non è troppo vecchia. */
 export const previewFresh = (prev, S, syncs, t = Date.now(), maxAge = 600000) => !!prev && prev.sig === stateSig(S) && prev.n === syncs && t - prev.t >= 0 && t - prev.t <= maxAge;
 /** Motivo di sospensione dell'aggiornamento periodico ('' = può girare). */
-export const suspendReason = ({ hidden = false, idleMs = 0, editing = false, busy = false } = {}, maxIdle = 600000) => busy ? 'operazione in corso' : editing ? 'modifica manuale in corso' : hidden ? 'app in background' : idleMs > maxIdle ? 'app inattiva' : '';
+export const suspendReason = ({ offline = false, hidden = false, editing = false, busy = false } = {}) =>
+  offline ? 'rete assente' : hidden ? 'app in background' : busy ? 'operazione in corso' : editing ? 'modifica manuale in corso' : '';
 
 export function createSync({ now = () => Date.now(), cfg = {} } = {}) {
   const C = { ...SYNC, ...cfg };
-  const st = { partial: null, snap: null, arch: new Map(), n: 0, lastOk: null, lastTry: null, lastErr: null, nextAt: 0, fails: 0, busy: false, hist: [] };
+  const st = { partial: null, snap: null, arch: new Map(), n: 0, lastOk: null, lastTry: null, lastFull: null, lastErr: null, nextAt: 0, fails: 0, busy: false, hist: [] };
+  let generation = 0;
   const wait = () => Math.max(0, st.nextAt - now());
-  const backoff = () => { st.fails++; st.nextAt = now() + Math.min(C.backoffBase * 2 ** (st.fails - 1), C.backoffMax); };
+  const backoff = (retryAfter = 0) => {
+    st.fails++;
+    st.nextAt = Math.max(st.nextAt, now() + Math.max(retryAfter, Math.min(C.backoffBase * 2 ** (st.fails - 1), C.backoffMax)));
+  };
   return {
     get busy() { return st.busy; },
     info: () => ({ lastOk: st.lastOk, lastTry: st.lastTry, lastPartial: st.partial, lastErr: st.lastErr, syncs: st.n, wait: wait(), fails: st.fails, first: !st.snap, hist: st.hist.slice() }),
     /** Registra un 429 ottenuto fuori da run (importazione manuale): stesso backoff. */
-    hit: () => backoff(),
-    wipe() { st.snap = null; st.partial = null; st.arch = new Map(); st.n = 0; st.lastOk = st.lastTry = st.lastErr = null; st.nextAt = 0; st.fails = 0; st.busy = false; st.hist = []; },
+    hit: backoff,
+    wipe() { generation++; st.snap = null; st.partial = null; st.arch = new Map(); st.n = 0; st.lastOk = st.lastTry = st.lastFull = st.lastErr = null; st.nextAt = 0; st.fails = 0; st.busy = false; st.hist = []; },
     /** Legge (senza applicare): elenchi, archivi modificati, report; confronta con lo snapshot. */
     async run(client, S, extra = async () => ({}), opt = {}) {
       if (st.busy) throw err('Sincronizzazione già in corso.', { code: 'IN_CORSO' });
       client.need();
       if (wait() > 0) throw err('Attendi ' + Math.ceil(wait() / 1000) + ' s prima di una nuova sincronizzazione (limite richieste).', { code: 'LIMITE', wait: wait() });
-      if (!opt.force && st.lastTry && now() - st.lastTry < C.minMs) throw err('Intervallo minimo ' + C.minMs / 1000 + ' s tra sincronizzazioni.', { code: 'LIMITE', wait: C.minMs - (now() - st.lastTry) });
-      st.busy = true; st.lastTry = now(); const ep = client.epoch, live = () => { if (client.epoch !== ep || !client.authenticated) throw err('Sessione terminata.', { ended: true }); };
+      if (!opt.force && st.lastTry !== null && now() - st.lastTry < C.minMs) throw err('Intervallo minimo ' + C.minMs / 1000 + ' s tra sincronizzazioni.', { code: 'LIMITE', wait: C.minMs - (now() - st.lastTry) });
+      st.busy = true; st.lastTry = now(); const ep = client.epoch, run = generation, live = () => { if (client.epoch !== ep || !client.authenticated) throw err('Sessione terminata.', { ended: true }); };
       try {
         const tariffs = await client.tariffs(); live(); const drivers = await client.drivers(); live();
-        const full = !!opt.full || !st.snap || st.n % C.fullEvery === 0, extraIssues = [], reads = { read: 0, reused: 0, failed: 0 }, arch = new Map(), states = []; let limited = false, hit429 = false;
+        const full = !!opt.full || !st.snap || (opt.auto ? st.lastFull === null || now() - st.lastFull >= C.fullAutoMs : st.n % C.fullEvery === 0), extraIssues = [], reads = { read: 0, reused: 0, failed: 0 }, arch = new Map(), states = []; let limited = false, hit429 = false, retryAfter = 0;
         const act = (drivers.drivers ?? []).filter(x => x.status === 'active' && x.counts !== null && UUID.test(x.id || ''));
         for (const d of act) {
           const s = sig(d), prev = st.arch.get(d.id);
           if (prev && prev.sig === s && !full) { arch.set(d.id, prev); states.push(prev.state); reads.reused++; continue; }
           if (limited) { if (prev) { arch.set(d.id, prev); states.push(prev.state); reads.reused++; } else reads.failed++; continue; }
           try { const r = await client.archive(d.id); live(); if (r.archive?.state) { arch.set(d.id, { sig: s, state: r.archive.state }); states.push(r.archive.state); reads.read++; } else reads.failed++; }
-          catch (e) { if (lc(e)) throw e; if (e.status === 429) { limited = hit429 = true; extraIssues.push({ code: 'LIMITE_API', msg: 'Limite richieste raggiunto (429): letture archivi interrotte, dati precedenti mantenuti dove disponibili.', partial: true }); if (prev) { arch.set(d.id, prev); states.push(prev.state); reads.reused++; } else reads.failed++; } else { reads.failed++; if (prev) { arch.set(d.id, prev); states.push(prev.state); } } }
+          catch (e) { if (lc(e) || e instanceof TypeError || e.status === 504) throw e; if (e.status === 429) { retryAfter = e.retryAfter || 0; limited = hit429 = true; extraIssues.push({ code: 'LIMITE_API', msg: 'Limite richieste raggiunto (429): letture archivi interrotte, dati precedenti mantenuti dove disponibili.', partial: true }); if (prev) { arch.set(d.id, prev); states.push(prev.state); reads.reused++; } else reads.failed++; } else { reads.failed++; if (prev) { arch.set(d.id, prev); states.push(prev.state); } } }
         }
-        const ex = hit429 ? {} : await extra().catch(e => { if (lc(e)) throw e; if (e.status === 429) { hit429 = true; extraIssues.push({ code: 'LIMITE_API', msg: 'Limite richieste (429) su report storico: storico non aggiornato.', partial: true }); } return {}; }); live();
-        if (ex.limited) { hit429 = true; extraIssues.push({ code: 'LIMITE_API', msg: 'Limite richieste (429) sui dati porti: porti e depositi non aggiornati.', partial: true }); }
+        const ex = hit429 ? {} : await extra().catch(e => { if (lc(e)) throw e; if (e.status === 429) { retryAfter = e.retryAfter || 0; hit429 = true; extraIssues.push({ code: 'LIMITE_API', msg: 'Limite richieste (429) su report storico: storico non aggiornato.', partial: true }); } return {}; }); live();
+        if (ex.limited) { retryAfter = ex.retryAfter || 0; hit429 = true; extraIssues.push({ code: 'LIMITE_API', msg: 'Limite richieste (429) sui dati porti: porti e depositi non aggiornati.', partial: true }); }
         const data = collect({ tariffs, drivers, states, archiveErrors: reads.failed, report: ex.report ?? null, ports: ex.ports ?? null });
         if (extraIssues.length) { data.issues.push(...extraIssues); data.partial = true; }
         const prev = st.snap;
@@ -80,17 +85,22 @@ export function createSync({ now = () => Date.now(), cfg = {} } = {}) {
         for (const { n } of p.loc.amb) an.push({ sev: 'warn', code: 'CONFLITTO_SEDE_MANUALE', msg: n.nome + ': omonima di una sede manuale, importata separata, nessun dato manuale toccato.' });
         for (const { n } of p.drv.link) an.push({ sev: 'info', code: 'AUTISTA_ASSOCIATO', msg: n.nome + ': associato all’autista manuale omonimo (unico).' });
         const total = ['tariffs', 'extras', 'drivers', 'sites', 'history', 'ports'].reduce((s, k) => s + delta[k].added.length + delta[k].changed.length + delta[k].removed.length, 0);
-        if (hit429) backoff();
+        if (hit429) backoff(retryAfter);
         return { data, plan: p, delta, anomalies: an, total, unchanged: !!prev && total === 0 && !data.blocked, first: !prev, limited: hit429, blocked: data.blocked, partial: data.partial, epoch: ep, snap: { ...cur, arch }, media: data.history?.mediaGiornoAutista ?? null, mese: data.history?.mese ?? null };
-      } catch (e) { st.lastErr = e.message || 'Errore'; if (!lc(e)) { if (e.status === 429 || e.code === 'LIMITE') backoff(); else if (e.status >= 500 || e instanceof TypeError) backoff(); } throw e; }
-      finally { st.busy = false; }
+      } catch (e) {
+        if (client.epoch === ep) {
+          st.lastErr = e.message || 'Errore';
+          if (e.status === 429 || e.status >= 500 || e instanceof TypeError) backoff(e.retryAfter);
+        }
+        throw e;
+      } finally { if (run === generation) st.busy = false; }
     },
     /** Conferma lo snapshot solo dopo l'applicazione riuscita. */
     commit(res, client) {
       if (!client?.authenticated || client.epoch !== res.epoch || res.blocked) return false;
       st.arch = res.snap.arch;
       if (res.partial) { st.partial = now(); return false; }
-      st.snap = res.snap; st.n++; st.lastOk = now(); st.lastErr = null; if (!res.limited) { st.fails = 0; st.nextAt = 0; }
+      st.snap = res.snap; st.n++; st.lastOk = now(); if (res.delta.completa) st.lastFull = st.lastOk; st.lastErr = null; if (!res.limited) { st.fails = 0; st.nextAt = 0; }
       if (res.media != null) st.hist.push({ mese: res.mese, media: res.media, t: st.lastOk }); if (st.hist.length > 24) st.hist.shift();
       return true;
     },
@@ -98,13 +108,26 @@ export function createSync({ now = () => Date.now(), cfg = {} } = {}) {
 }
 export { LIMITS };
 
-/** Aggiornamento periodico: DISATTIVATO per impostazione predefinita; si ferma da solo dopo errori ripetuti. */
-export function createPeriodic({ setT = setTimeout, clearT = clearTimeout, cfg = {} } = {}) {
-  const C = { ...SYNC, ...cfg }; let h = null, min = 0, fails = 0, tick = null;
-  const arm = () => { if (h) clearT(h); h = min ? setT(async () => { h = null; if (!min) return; try { await tick(); fails = 0; } catch { if (++fails >= C.maxFails) { min = 0; return; } } if (min) arm(); }, min * 60000) : null; };
+export function createPeriodic({ now = () => Date.now(), setT = setTimeout, clearT = clearTimeout,
+  available = () => true, wait = () => 0 } = {}) {
+  let timer = null, task = null, due = 0, running = false;
+  function wake() {
+    if (timer !== null) clearT(timer);
+    timer = null;
+    if (!task || running || !available()) return;
+    timer = setT(tick, Math.min(2147483647, Math.max(0, due - now(), wait())));
+  }
+  async function tick() {
+    timer = null;
+    if (!task || running || !available() || now() < due || wait() > 0) { wake(); return; }
+    running = true;
+    due = now() + SYNC.intervalMs;
+    try { await task(); } finally { running = false; wake(); }
+  }
   return {
-    get active() { return min > 0; }, get minutes() { return min; },
-    start(m, fn) { if (!C.periods.includes(m)) throw err('Intervallo non consentito.'); min = m; fails = 0; tick = fn; arm(); },
-    stop() { min = 0; fails = 0; if (h) clearT(h); h = null; },
+    get active() { return task !== null; },
+    start(fn) { task = fn; due = now() + SYNC.intervalMs; wake(); },
+    stop() { task = null; wake(); },
+    wake,
   };
 }
