@@ -89,3 +89,9 @@ Ricerca globale, bozze e moduli ripuliti dai dati LTS a logout, cambio account e
 
 ## V4.6.5 — Final Closure
 Test del processo figlio con reporter TAP esplicito; verificata la compatibilità con Node.js 22 e 24. Vedi docs/V4.6-RESOCONTO.md.
+
+## V4.7 — Operational Redesign
+- **Grafica**: nuova veste (palette, pulsanti uniformi ≥ 44 px, focus visibile), layout per PC, tablet e smartphone, tema chiaro/scuro invariato. Menu: 4 voci principali e «Altro» ripiegato (PC); su smartphone gruppi ripiegabili. Rimossi i duplicati (pulsante «Nuovo viaggio» in Home, scheda «Flusso», riquadro laterale ripetitivo).
+- **Inserimento guidato** (`v47.js`, `app.js`): Tipo (IMPORT/EXPORT; Diretto, Diretto con sgancio e aggancio, Sgancio, Aggancio) → Cliente e stabilimento → Data e orario → Container (formato, compagnia, booking, sigillo) → Terminal di ritiro e riconsegna → Riepilogo con tariffa, anomalie e salvataggio. Aggancio usa solo i container già sganciati.
+- **Correzioni**: nessun porto/terminal/deposito come cliente o stabilimento; nessun terminal, formato, orario o import/export preimpostato; Annulla con conferma e bozza ripristinabile o scartabile; stabilimenti clienti manuali inseribili e modificabili (Altro → Anagrafiche → Clienti); date `gg/mm/aaaa` e orario 24 ore; stato di ogni dato: confermato, suggerito, mancante, facoltativo.
+- Motore logistico V3.6 e collegamento LTS in sola lettura invariati. Importazione commesse: rinviata alla fase finale. Dettagli e verifiche: `docs/V4.7-RESOCONTO.md`.

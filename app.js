@@ -17,6 +17,7 @@ import { cutoffPlan, trafficProfile } from './eta.js';
 import { checkRestrictions, routeCost } from './truck.js';
 import { validateIso6346, STATI_UI as STATI, inventory, presumed, notYetAvailable, tsOf, STATI as STATI_ALL, STATO_LABEL, canMove, normContainer, addEvent, setStato, risk, recoveries, recoveryTrip, tripFromContainer } from './containers.js';
 import { ico } from './icons.js';
+import { isoToIt, itToIso, parseHm, MODES, modeOf, stepsOf, isDirty, check as v47check, newSite, structNames } from './v47.js';
 import { dayEarn, planDays, editTrip, atomically, tryMove, shiftTime, snapMin, dayWindow, prefill, urgentAcceptances, driversFree, archiveGroups } from './v40.js';
 import { realState, applyMemory, blockers, trattaOf, key as rkey, STRUCT } from './real.js';
 
@@ -60,8 +61,9 @@ const invalidatePlan = () => { S.plan = null; S.assign = undefined; S.derived = 
 function tabs() {
   const name = k => TABS.find(t => t[0] === k)[1], cur = k => (k === tab || (k === 'viaggi' && tab === 'nuovo') ? ' aria-current="page"' : ''), ag = ALTRO.find(x => x[2].includes(tab));
   const pb = ([i, n, ks]) => `<button data-t="${ks[0]}"${ks.includes(tab) ? ' aria-current="page"' : ''}>${ico(i, 20)}<span>${n}</span></button>`;
-  $('#tabs').innerHTML = GROUPS.map(pb).join('') + '<h6>Altro</h6>' + ALTRO.map(([i, n, ks]) => `<button class="sec" data-t="${ks[0]}"${ks.includes(tab) ? ' aria-current="page"' : ''}>${ico(i, 18)}<span>${n}</span></button>`).join('');
-  $('#more').innerHTML = `<div class="mq"><label class="sr-only" for="q2" style="position:absolute;left:-999px">Ricerca</label><input id="q2" type="search" placeholder="Cerca cliente, compagnia, terminal…" autocomplete="off"><div id="sr2" hidden></div></div>` + ALTRO.map(([, n, ks]) => `${ks.length > 1 ? `<h3>${n}</h3>` : ''}${ks.map(k => `<button data-t="${k}"${k === tab ? ' aria-current="page"' : ''}>${name(k)}</button>`).join('')}`).join('');
+  const nb = ([i, n, ks], sec) => `<button${sec ? ' class="sec"' : ''} data-t="${ks[0]}"${ks.includes(tab) ? ' aria-current="page"' : ''}>${ico(i, sec ? 18 : 20)}<span>${n}</span></button>`;
+  $('#tabs').innerHTML = GROUPS.map(pb).join('') + `<details class="alt"${ag ? ' open' : ''}><summary>${ico('layers', 18)}<span>Altro</span></summary>${ALTRO.map(x => nb(x, 1)).join('')}</details>`;
+  $('#more').innerHTML = `<div class="mq"><label class="sr-only" for="q2" style="position:absolute;left:-999px">Ricerca</label><input id="q2" type="search" placeholder="Cerca cliente, compagnia, terminal…" autocomplete="off"><div id="sr2" hidden></div></div>` + ALTRO.map(([, n, ks]) => ks.length > 1 ? `<details${ks.includes(tab) ? ' open' : ''}><summary>${n}</summary>${ks.map(k => `<button data-t="${k}"${k === tab ? ' aria-current="page"' : ''}>${name(k)}</button>`).join('')}</details>` : `<button data-t="${ks[0]}"${ks[0] === tab ? ' aria-current="page"' : ''}>${n}</button>`).join('');
   $('#more').hidden = true; $('#morebtn').setAttribute('aria-expanded', 'false');
   $('#subtabs')?.remove();
   const sub = ag && ag[2].length > 1 ? `<nav id="subtabs" class="subt" aria-label="${esc(ag[1])}">${ag[2].map(k => `<button data-t="${k}"${k === tab ? ' aria-current="page"' : ''}>${name(k)}</button>`).join('')}</nav>` : '';
@@ -91,7 +93,7 @@ function home3() {
   return `${flashMsg()}<div class="pg"><h1>Home</h1></div><p class="psub">${esc(fdate(vw.date))} · ${S.trips.length} viaggi inseriti${p ? ' · programmazione ' + status() : ''}</p>
   ${S.drivers.length || S.live ? '' : `<p class="al warn">${ico('info', 18)}<span><b>Nessun dato caricato.</b><small>Collega LTS (Altro → Sistema) o inserisci autisti, tariffe e percorrenze a mano.</small></span></p>`}
   <div class="hstat">${stat(toPlan, 'Viaggi da programmare', 'viaggi')}${stat(free, 'Autisti disponibili', 'imp', 0, '/ ' + S.drivers.length)}${stat(cd, 'Container disponibili', 'inv')}${stat(urg, 'Accettazioni urgenti', 'viaggi', urg)}${stat(A.length, 'Criticità', 'torre', A.length)}</div>
-  <div class="hact"><button class="btn ex" data-t2="nuovo">${ico('plus', 16)} Nuovo viaggio</button><button class="btn ok" id="gen2"${S.trips.length ? '' : ' disabled'}>${ico('zap', 16)} Genera programmazione</button>${p && st !== 'approvata' ? `<button class="btn alt" id="apr2">${ico('circle-check', 16)} Approva</button>` : ''}</div>
+  <div class="hact"><button class="btn ok" id="gen2"${S.trips.length ? '' : ' disabled'}>${ico('zap', 16)} Genera programmazione</button>${p && st !== 'approvata' ? `<button class="btn alt" id="apr2">${ico('circle-check', 16)} Approva</button>` : ''}</div>
   <h3 class="l">Richiede attenzione</h3>${items.slice(0, 6).map(al).join('') || '<p class="empty">Nessuna criticità rilevata.</p>'}${items.length > 6 ? `<p><button class="btn alt sm" data-t2="torre">Vedi tutte (${items.length})</button></p>` : ''}`;
 }
 function dash() { return home3(); }
@@ -100,85 +102,114 @@ function dash0() {
   const p = S.plan, k = p?.kpi, ms = MEM.summary(), st = status();
   return `<div class="kpis">${kpi(ltsState, 'collegamento LTS (sola lettura)')}${kpi(S.trips.length, 'viaggi inseriti')}${kpi(p ? k.assigned + '/' + k.trips : '—', 'viaggi assegnati')}${kpi(p ? k.unassigned : '—', 'non assegnabili')}${kpi(st, 'stato programmazione')}${kpi(p ? k.atRisk : '—', 'viaggi con margine ridotto (rischio ritardo)')}${kpi(ms.totale, 'osservazioni reali in memoria')}${kpi(p ? k.learnedDwell : '—', 'permanenze da apprendimento')}</div>
   <section class="card" style="margin-top:14px"><div class="big"><button class="btn bigbtn" data-t2="viaggi">${ico('plus', 16)} Nuovo viaggio</button><button class="btn bigbtn" data-t2="turni">${ico('calendar-days', 16)} Timeline autisti</button><button class="btn bigbtn" data-t2="comp">${ico('ship', 16)} Compagnie</button><button class="btn bigbtn" data-t2="term">⚓ Terminal e porti</button></div></section>
-  <section class="card" style="margin-top:14px"><h2>Conformità normativa</h2>${p ? `<p><span class="tag ok">nessuna violazione nelle parti verificabili</span> motore normativo ${esc(p.legal.versione)}</p><p class="note">${p.legal.nonVerificabili.length} controlli non verificabili: vedi Monitoraggio normativo.</p>` : '<p class="note">Genera una programmazione per vedere lo stato.</p>'}<p class="note">Stato fonti: ${esc(RULES.stato)}.</p></section>
-  <section class="card"><h2>Flusso</h2><ol><li>Inserisci i viaggi (senza assegnare gli autisti).</li><li>Genera programmazione → controlla abbinamenti, motivazioni e alternative.</li><li>Blocca le assegnazioni volute, ricalcola, approva manualmente.</li><li>Registra arrivo/partenza reali: la memoria affina le programmazioni successive.</li></ol></section>`;
+  <section class="card" style="margin-top:14px"><h2>Conformità normativa</h2>${p ? `<p><span class="tag ok">nessuna violazione nelle parti verificabili</span> motore normativo ${esc(p.legal.versione)}</p><p class="note">${p.legal.nonVerificabili.length} controlli non verificabili: vedi Monitoraggio normativo.</p>` : '<p class="note">Genera una programmazione per vedere lo stato.</p>'}<p class="note">Stato fonti: ${esc(RULES.stato)}.</p></section>`;
 }
 function bindDash() { const g2 = $('#gen2'); if (g2) g2.onclick = () => $('#genbtn').click(); const a2 = $('#apr2'); if (a2) a2.onclick = approva; document.querySelectorAll('[data-t2]').forEach(b => b.onclick = () => { tab = b.dataset.t2; render(); }); }
 const MK = { compatibile: '✓ ', incompatibile: '✕ ', 'non verificato': '? ' };
 function compMarks(nome) { const car = CARR().find(c => nz(c.nome) === nz(nome)); return car ? Object.fromEntries(suggest(car, S.locations).map(x => [x.id, x.stato])) : {}; }
+const ensureDraft = () => { if (!form.dataIt) { form.dataIt = isoToIt(today()); (form.prov ||= {}).data = 'suggerito'; } };
+const chk = f => v47check({ ...f, prov: f.prov || {} }, { locations: S.locations, containers: CONT(), today: today() });
+const PLBL = { confermato: 'confermato', suggerito: 'suggerito', mancante: 'mancante', 'non indicato': 'facoltativo' }, PCLS = { confermato: 'ok', suggerito: 'warn', mancante: 'bad', 'non indicato': '' };
 function viaggi() {
-  const f0 = { compagnia: '', ...form }, car = CARR().find(c => nz(c.nome) === nz(f0.compagnia)), stMap = compMarks(f0.compagnia);
-  const mk = { compatibile: '✓ ', incompatibile: '✕ ', 'non verificato': '? ' };
-  const R0 = roles({ operazione: f0.operazione || 'scarico', tipo: f0.tipo || 'diretto', dh: f0.dh === 'on' }), okK = (slot, l) => { const r = R0[slot]; return !r || !KINDS[l.tipo] || r.k.includes(l.tipo); };
-  const locOptsC = (sel, blank, slot) => (blank ? '<option value="">—</option>' : '') + S.locations.filter(l => !slot || l.id === sel || okK(slot, l)).map(l => `<option value="${esc(l.id)}"${l.id === sel ? ' selected' : ''}>${stMap[l.id] ? mk[stMap[l.id]] : ''}${esc(l.nome)}${['terminal', 'terminal_esterno', 'deposito'].includes(l.tipo) ? ' · ' + KINDS[l.tipo] : ''}</option>`).join('');
+  ensureDraft();
+  const f = { compagnia: '', formato: '', ora: '', cliente: '', ritiro: '', destinazione: '', riconsegna: '', priorita: 'normale', valore: '', ...form }, mode = modeOf(f), st = stepsOf(f), cur = st.some(s => s[0] === f.step) ? f.step : 'modo', idx = st.findIndex(s => s[0] === cur), C = chk(f);
+  const car = CARR().find(c => nz(c.nome) === nz(f.compagnia)), stMap = compMarks(f.compagnia), mk = { compatibile: '✓ ', incompatibile: '✕ ', 'non verificato': '? ' };
+  const R0 = roles({ operazione: f.operazione || 'scarico', tipo: mode === 'sgancio' ? 'sgancio' : 'diretto', dh: mode === 'dh' });
+  const opts = (sel, kinds, pred = () => true) => '<option value="">— seleziona —</option>' + S.locations.filter(l => l.id === sel || (kinds.includes(l.tipo) && pred(l))).sort((a, b) => nz(a.nome).localeCompare(nz(b.nome), 'it')).map(l => `<option value="${esc(l.id)}"${l.id === sel ? ' selected' : ''}>${stMap[l.id] ? mk[stMap[l.id]] : ''}${esc(l.nome)}${['terminal', 'terminal_esterno', 'deposito'].includes(l.tipo) ? ' · ' + KINDS[l.tipo] : ''}</option>`).join('');
   const chips = search(CARR(), '', carrierUse()).slice(0, 8).map(c => `<button type="button" class="chip${car?.id === c.id ? ' on' : ''}" data-cc="${esc(c.nome)}">${mono(c)}${esc(c.nome.split(' ')[0])}</button>`).join('');
-  const f = { cliente: '', compagnia: '', formato: '40', data: today(), ora: '08:00', tipo: 'diretto', operazione: 'scarico', priorita: 'normale', ritiro: S.locations[0].id, destinazione: S.locations[Math.min(3, S.locations.length - 1)].id, riconsegna: S.locations[0].id, valore: '', ...form };
-  const dhOn = f.dh ? f.dh === 'on' : f.tipo === 'diretto' && isDH(f.cliente);
-  const P = k => (form.prov?.[k] ? ` data-p="${form.prov[k]}"` : ''), sel = (n, arr, v) => `<select name="${n}">${arr.map(x => `<option${x === v ? ' selected' : ''}>${x}</option>`).join('')}</select>`;
-  return `<section class="card"><form id="tf" class="grid"><div class="dirsel" style="grid-column:1/-1"><div class="seg" role="group" aria-label="Tipo di viaggio"><button type="button" class="dir ex${f.operazione === 'carico' ? ' on' : ''}" data-dir="carico">EXPORT — Carico</button><button type="button" class="dir im${f.operazione !== 'carico' ? ' on' : ''}" data-dir="scarico">IMPORT — Scarico</button></div><select name="operazione" hidden>${OPERAZIONI.map(x => `<option${x === f.operazione ? ' selected' : ''}>${x}</option>`).join('')}</select>
-  </div><div class="auto" id="pfx" style="grid-column:1/-1"${f.da ? '' : ' hidden'}>${ico('sparkles', 16)}<span>${f.da ? 'Valori <b>suggeriti</b> dall’ultimo viaggio ' + esc(f.da) + ': confermali o modificali. Quelli presenti in anagrafica sono già <b>confermati</b>.' : ''}</span></div>
-  <div><label>Cliente<input name="cliente" list="cli-dl" value="${esc(f.cliente)}" required autocomplete="off"></label><datalist id="cli-dl">${[...new Set([...S.trips.map(t => t.cliente), ...S.locations.filter(l => l.cliente).map(l => l.cliente)])].map(c => `<option value="${esc(c)}">`).join('')}</datalist></div>
-  <div><label${P('compagnia')}>Compagnia marittima<input name="compagnia" list="comp" value="${esc(f.compagnia)}" autocomplete="off"></label><datalist id="comp">${companies().map(c => `<option value="${esc(c)}">`).join('')}</datalist></div>
-  <div><label${P('formato')}>Formato container${sel('formato', FORMATI, f.formato)}</label></div>
-  <div><label>Data<input type="date" name="data" value="${f.data}" required></label></div>
-  <div><label${P('ora')}>Orario programmato<input type="time" name="ora" value="${f.ora}" required></label></div>
-  
-  <div><label${P('tipo')}>Operazione<select name="tipo"><option value="diretto"${f.tipo === 'diretto' ? ' selected' : ''}>Diretta</option><option value="sgancio"${f.tipo === 'sgancio' ? ' selected' : ''}>${f.operazione === 'carico' ? 'Sgancio vuoto' : 'Sgancio pieno'}</option></select></label></div>
-  <div class="bk-f"${f.operazione === 'carico' ? '' : ' hidden'}><label>Booking (avvia la ricerca di nave e accettazione)<input name="booking" value="${esc(f.booking || '')}" autocomplete="off"></label></div>
-  <div class="dh-f"${f.tipo === 'diretto' ? '' : ' hidden'}><label class="ck"><input type="checkbox" name="dh"${dhOn ? ' checked' : ''}> Sgancio + aggancio presso il cliente${isDH(f.cliente) ? ' (proposto)' : ''}</label></div>
-  <div><label${P('ritiro')}>${R0.ritiro.lab[0].toUpperCase() + R0.ritiro.lab.slice(1)}<select name="ritiro">${locOptsC(f.ritiro, false, 'ritiro')}</select></label></div>
-  <div><label${P('destinazione')}>Stabilimento cliente<select name="destinazione">${locOptsC(f.destinazione, false, 'destinazione')}</select></label></div>
-  <div><label${P('riconsegna')}>${f.operazione === 'carico' ? 'Consegna pieno al terminal' : 'Riconsegna vuoto'}${f.tipo === 'sgancio' ? ' (facoltativa)' : ''}<select name="riconsegna">${locOptsC(f.riconsegna, true, 'riconsegna')}</select></label></div>
-  <details class="adv" id="advf" style="grid-column:1/-1"${advOpen ? ' open' : ''}><summary>Dettagli avanzati (priorità, container, finestre, valore)</summary><div class="grid">
-  <div><label>Priorità operativa${sel('priorita', PRIORITA, f.priorita)}</label></div>
-  <div><label>Container (facoltativo)<select name="container"><option value="">—</option>${CONT().filter(c => c.stato !== 'riconsegnato').map(c => `<option value="${esc(c.numero)}"${c.numero === f.container ? ' selected' : ''}>${esc(c.numero)} · ${esc(c.compagnia)}</option>`).join('')}</select></label></div>
-  <div><label>Finestra disponibile dal (facoltativa)<input type="datetime-local" name="fin_da" value="${esc(f.fin_da || '')}"></label></div>
-  <div><label>Finestra disponibile fino al<input type="datetime-local" name="fin_a" value="${esc(f.fin_a || '')}"></label></div>
-  <div style="grid-column:1/-1"><label>Note<input name="note" value="${esc(f.note || '')}"></label></div>
-  <div><label>Valore € (vuoto = tariffa LTS; se manca resta mancante)<input type="number" step="0.01" min="0" name="valore" value="${esc(f.valore)}"></label></div>
-  </div></details></form><div class="chips" aria-label="Compagnie rapide">${chips}</div><p class="note">✓ struttura compatibile con la compagnia · ✕ incompatibile · ? non verificato.</p><div id="terr" class="err" role="alert"></div><div class="sbar"><button class="btn ok" id="add">${ico('check', 16)} Salva</button><button class="btn alt" id="add2">${ico('plus', 16)} Salva e aggiungi altro</button><button class="btn alt" id="vcancel" type="button">Annulla</button></div>
-  </section>`;
+  const P = k => (form.prov?.[k] ? ` data-p="${form.prov[k]}"` : ''), names = [...new Set([...S.trips.map(t => t.cliente), ...S.locations.filter(l => l.cliente).map(l => l.cliente)])].filter(c => c && !structNames(S.locations).has(nz(c)));
+  const sec = (k, h, body) => `<section class="vs" data-s="${k}"${cur === k ? '' : ' hidden'}><h2>${h}</h2>${body}</section>`, ex = f.operazione === 'carico';
+  const rec = mode === 'aggancio' ? recoveries(CONT(), nowMin(), locName) : [];
+  const S1 = sec('modo', 'Tipo di viaggio', `<div class="seg dirsel" role="group" aria-label="Import o export"${mode === 'aggancio' ? ' hidden' : ''}><button type="button" class="dir ex${f.operazione === 'carico' ? ' on' : ''}" data-dir="carico" aria-pressed="${f.operazione === 'carico'}">EXPORT<small>carico</small></button><button type="button" class="dir im${f.operazione === 'scarico' ? ' on' : ''}" data-dir="scarico" aria-pressed="${f.operazione === 'scarico'}">IMPORT<small>scarico</small></button></div><input type="hidden" name="operazione" value="${esc(f.operazione || '')}"><input type="hidden" name="mode" value="${mode}">
+    <div class="modes" role="group" aria-label="Modalità">${MODES.map(([k, t, d]) => `<button type="button" class="mode${k === mode ? ' on' : ''}" data-mode="${k}" aria-pressed="${k === mode}"><b>${t}</b><small>${d}</small></button>`).join('')}</div>`);
+  const S2 = sec('cliente', 'Cliente e stabilimento', `<div class="auto" id="pfx"${f.da ? '' : ' hidden'}>${ico('sparkles', 16)}<span>${f.da ? 'Valori <b>suggeriti</b> dall’ultimo viaggio ' + esc(f.da) + ': confermali o modificali. Quelli presenti in anagrafica sono già <b>confermati</b>.' : ''}</span></div>
+    <div class="grid"><div><label>Cliente<input name="cliente" list="cli-dl" value="${esc(f.cliente)}" autocomplete="off"></label><datalist id="cli-dl">${names.map(c => `<option value="${esc(c)}">`).join('')}</datalist></div>
+    <div><label${P('destinazione')}>Stabilimento cliente<select name="destinazione">${opts(f.destinazione, ['cliente'])}</select></label></div></div>
+    <p class="note">Porti, terminal e depositi non sono clienti. <button type="button" class="lnk" id="ns-open">+ Nuovo stabilimento</button></p>`);
+  const S3 = sec('quando', 'Data e appuntamento', `<div class="grid"><div><label${P('data')}>Data (gg/mm/aaaa)<input name="dataIt" value="${esc(f.dataIt || '')}" inputmode="numeric" placeholder="gg/mm/aaaa" autocomplete="off"></label></div>
+    <div><label${P('ora')}>Orario programmato (24 ore)<input name="ora" value="${esc(f.ora)}" inputmode="numeric" placeholder="HH:MM" autocomplete="off"></label></div></div>
+    <div class="row"><button type="button" class="btn alt sm" data-d="0">Oggi</button><button type="button" class="btn alt sm" data-d="1">Domani</button></div><div id="qerr" class="err" role="alert"></div>`);
+  const S4 = mode === 'aggancio' ? sec('container', 'Container da agganciare', `<div class="grid"><div><label${P('cs')}>Container sganciato<select name="cs"><option value="">— seleziona —</option>${rec.map(x => `<option value="${esc(x.c.numero)}"${x.c.numero === f.cs ? ' selected' : ''}>${esc(x.c.numero)} · ${esc(x.c.compagnia)} · ${esc(x.c.formato)} · presso ${esc(x.presso)}</option>`).join('')}</select></label></div>
+    <div><label${P('riconsegna')}>Riconsegna a<select name="riconsegna">${opts(f.riconsegna, roles({ operazione: 'scarico', tipo: 'diretto' }).riconsegna.k)}</select></label></div></div>${rec.length ? '' : '<p class="note">Nessun container sganciato da recuperare.</p>'}`)
+    : sec('container', 'Container', `<div class="grid"><div><label${P('compagnia')}>Compagnia marittima<input name="compagnia" list="comp" value="${esc(f.compagnia)}" autocomplete="off"></label><datalist id="comp">${companies().map(c => `<option value="${esc(c)}">`).join('')}</datalist></div>
+    <div><label${P('formato')}>Formato<select name="formato"><option value="">— seleziona —</option>${FORMATI.map(x => `<option${x === f.formato ? ' selected' : ''}>${x}</option>`).join('')}</select></label></div>
+    <div><label>Numero container (facoltativo)<input name="container" list="ct-dl" value="${esc(f.container || '')}" autocomplete="off" autocapitalize="characters"></label><datalist id="ct-dl">${CONT().filter(c => c.stato !== 'riconsegnato').map(c => `<option value="${esc(c.numero)}">${esc(c.compagnia)}</option>`).join('')}</datalist></div>
+    <div${ex ? '' : ' hidden'}><label>Booking<input name="booking" value="${esc(f.booking || '')}" autocomplete="off"></label></div>
+    <div><label>Sigillo (facoltativo)<input name="sigillo" value="${esc(f.sigillo || '')}" autocomplete="off"></label></div></div><div class="chips" aria-label="Compagnie rapide">${chips}</div><div id="bkc">${viaggi30()}</div>`);
+  const S5 = mode === 'aggancio' ? '' : sec('terminal', 'Terminal di ritiro e riconsegna', `<div class="grid"><div><label${P('ritiro')}>${R0.ritiro.lab[0].toUpperCase() + R0.ritiro.lab.slice(1)}<select name="ritiro">${opts(f.ritiro, R0.ritiro.k)}</select></label></div>
+    ${R0.riconsegna ? `<div><label${P('riconsegna')}>${ex ? 'Consegna pieno al terminal' : 'Riconsegna vuoto'}${mode === 'sgancio' ? ' (facoltativa)' : ''}<select name="riconsegna">${opts(f.riconsegna, R0.riconsegna.k)}</select></label></div>` : ''}</div><p class="note">Nessun terminal è preimpostato. ✓ compatibile con la compagnia · ✕ incompatibile · ? non verificato.</p>`);
+  const v = num(f.valore), tar = v ?? (C.complete && mode !== 'aggancio' ? autoValue({ ritiro: f.ritiro, destinazione: f.destinazione }) : null);
+  const S6 = sec('riepilogo', 'Riepilogo', `<table class="rt"><tbody>${C.rows.map(r => `<tr><th scope="row">${esc(r.label)}</th><td>${esc(r.val)}</td><td><span class="tag ${PCLS[r.st]}">${PLBL[r.st]}</span></td><td><button type="button" class="lnk" data-go="${r.sec}">Modifica</button></td></tr>`).join('')}</tbody></table>
+    <p><b>Tariffa:</b> ${tar != null ? '€ ' + tar.toFixed(2).replace('.', ',') + (v != null ? ' (inserita)' : ' (tariffa LTS)') : 'non disponibile: il compenso resta mancante e non viene inventato'}</p>
+    ${C.errors.length ? `<div class="al bad" role="alert"><span><b>Da correggere</b><small>${C.errors.map(esc).join('<br>')}</small></span></div>` : ''}${C.warnings.length ? `<div class="al warn"><span><b>Anomalie</b><small>${C.warnings.map(esc).join('<br>')}</small></span></div>` : ''}${C.missing.length ? `<p class="note">Dati mancanti: ${C.missing.map(m => st.find(s => s[0] === m)?.[1] || m).join(', ')}.</p>` : ''}
+    <details class="adv" id="advf"${advOpen ? ' open' : ''}><summary>Dettagli avanzati (priorità, finestra, note, compenso)</summary><div class="grid"><div><label>Priorità operativa<select name="priorita">${PRIORITA.map(x => `<option${x === f.priorita ? ' selected' : ''}>${x}</option>`).join('')}</select></label></div>
+    <div><label>Finestra disponibile dal<input type="datetime-local" name="fin_da" value="${esc(f.fin_da || '')}"></label></div><div><label>Finestra disponibile fino al<input type="datetime-local" name="fin_a" value="${esc(f.fin_a || '')}"></label></div>
+    <div style="grid-column:1/-1"><label>Note<input name="note" value="${esc(f.note || '')}"></label></div><div><label>Compenso € (vuoto = tariffa LTS)<input type="number" step="0.01" min="0" name="valore" value="${esc(f.valore)}"></label></div></div></details>`);
+  const nav = `<nav class="stp" aria-label="Passi">${st.map(([k, t], i) => `<button type="button" data-go="${k}" class="${i === idx ? 'cur' : i < idx ? (C.missing.includes(k) ? 'warn' : 'done') : ''}"${i === idx ? ' aria-current="step"' : ''}><i>${i + 1}</i><span>${t}</span></button>`).join('')}</nav>`;
+  return `<section class="card wz">${nav}<form id="tf" class="wf" novalidate>${S1}${mode === 'aggancio' ? '' : S2}${S3}${S4}${S5}${S6}</form>
+  <div id="ns" class="sub" hidden><h3>Nuovo stabilimento cliente</h3><div class="grid"><div><label>Cliente<input id="ns-c" autocomplete="off"></label></div><div><label>Città<input id="ns-t" autocomplete="off"></label></div><div><label>Indirizzo<input id="ns-a" autocomplete="off"></label></div></div><div id="ns-e" class="err" role="alert"></div><div class="row"><button type="button" class="btn ok" id="ns-save">Salva stabilimento</button><button type="button" class="btn alt" id="ns-x">Chiudi</button></div></div>
+  <div id="terr" class="err" role="alert"></div><div id="vcfm" class="cfm" role="alertdialog" aria-label="Scartare la bozza" hidden><p><b>Scartare la bozza?</b> I dati inseriti andranno persi.</p><div class="row"><button type="button" class="btn bad" id="vc-yes">Scarta bozza</button><button type="button" class="btn alt" id="vc-no">Continua a compilare</button></div></div>
+  <div class="sbar">${idx > 0 ? `<button type="button" class="btn alt" id="vprev">${ico('chevron-left', 16)} Indietro</button>` : ''}${cur === 'riepilogo' ? `<button class="btn ok" id="add" type="button">${ico('check', 16)} Salva</button><button class="btn alt" id="add2" type="button">${ico('plus', 16)} Salva e aggiungi altro</button>` : `<button type="button" class="btn" id="vnext">Avanti ${ico('chevron-right', 16)}</button>`}<button class="btn alt" id="vcancel" type="button">Annulla</button></div></section>`;
 }
-function nuovo() {
-  const ex = form.operazione === 'carico', stp = ex ? ['Ritiro vuoto (terminal / deposito)', 'Trasporto al cliente', 'Carico merce', 'Trasporto pieno', 'Consegna al terminal portuale'] : ['Ritiro pieno al terminal', 'Trasporto al cliente', 'Scarico', 'Trasporto vuoto', 'Riconsegna (terminal / deposito)'];
-  return `${flashMsg()}<div class="pg"><button class="btn alt sm" id="vback" type="button">${ico('chevron-left', 16)} Viaggi</button><h1>Nuovo viaggio</h1></div><div class="fw"><div>${viaggi()}${viaggi30()}</div><aside class="pv ${ex ? 'ex' : 'im'}"><h2>${ex ? 'EXPORT — Carico' : 'IMPORT — Scarico'}</h2><ol>${stp.map(x => `<li>${x}</li>`).join('')}</ol><p class="note">Il viaggio si inserisce senza autista: gli abbinamenti sono automatici. Le verifiche di sicurezza, disponibilità e conformità restano obbligatorie alla generazione.</p></aside></div>`;
-}
+function nuovo() { return `${flashMsg()}<div class="pg"><button class="btn alt sm" id="vback" type="button">${ico('chevron-left', 16)} Viaggi</button><h1>Nuovo viaggio</h1></div>${viaggi()}`; }
+const NEWKEEP = ['operazione', 'mode', 'tipo', 'cliente', 'destinazione', 'dataIt', 'ora', 'compagnia', 'formato', 'ritiro', 'riconsegna'];
 function bindViaggi() {
   const ad = $('#advf'); if (ad) ad.ontoggle = () => { advOpen = ad.open; };
   const f = $('#tf'); if (!f) return;
-  document.querySelectorAll('#tf .dir').forEach(b => b.onclick = () => { form = { ...Object.fromEntries(new FormData(f)), dh: f.querySelector('[name=dh]')?.checked ? 'on' : 'off', operazione: b.dataset.dir }; render(); });
-  const read = () => ({ ...Object.fromEntries(new FormData(f)), dh: f.querySelector('[name=dh]')?.checked ? 'on' : 'off', prov: form.prov, da: form.da });
-  const showBits = () => { const r = read(); f.querySelector('.bk-f').hidden = r.operazione !== 'carico'; f.querySelector('.dh-f').hidden = r.tipo !== 'diretto'; };
+  const read = () => ({ ...form, ...Object.fromEntries(new FormData(f)), prov: form.prov || {}, da: form.da });
+  const to = s => { form = { ...read(), step: s }; render(); scrollTo(0, 0); };
+  const steps = () => stepsOf(read()).map(s => s[0]), at = () => Math.max(0, steps().indexOf(form.step || 'modo'));
+  document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => to(b.dataset.go));
+  const nx = $('#vnext'); if (nx) nx.onclick = () => to(steps()[Math.min(at() + 1, steps().length - 1)]);
+  const pv = $('#vprev'); if (pv) pv.onclick = () => to(steps()[Math.max(at() - 1, 0)]);
+  document.querySelectorAll('#tf .dir').forEach(b => b.onclick = () => { form = { ...read(), operazione: b.dataset.dir }; form.prov.operazione = 'confermato'; render(); });
+  document.querySelectorAll('#tf .mode').forEach(b => b.onclick = () => { const m = b.dataset.mode; form = { ...read(), mode: m, tipo: m === 'sgancio' ? 'sgancio' : 'diretto' }; form.prov.mode = 'confermato'; render(); });
+  document.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { const d = new Date(today() + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + +b.dataset.d); f.dataIt.value = isoToIt(d.toISOString().slice(0, 10)); f.dataIt.dispatchEvent(new Event('change', { bubbles: true })); });
+  const free = k => !form[k] || form.prov?.[k] === 'suggerito';
   f.onchange = e => {
-    form = { ...read(), prov: form.prov, da: form.da }; const n = e.target.name;
-    if (n === 'compagnia') { const m = compMarks(form.compagnia); document.querySelectorAll('#tf select[name=ritiro] option, #tf select[name=destinazione] option, #tf select[name=riconsegna] option').forEach(o => { if (o.value) o.textContent = (MK[m[o.value]] || '') + locName(o.value); }); document.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', nz(c.dataset.cc) === nz(form.compagnia))); }
-    if (n !== 'cliente' && n) { const lb = e.target.closest('label'); if (lb && lb.dataset.p) lb.dataset.p = 'confermato'; if (form.prov) form.prov[n] = 'confermato'; }
+    const n = e.target.name; form = read(); const pr = form.prov;
+    if (n === 'dataIt') { const i = itToIso(form.dataIt); if (i) e.target.value = form.dataIt = isoToIt(i); $('#qerr').textContent = i || !form.dataIt ? '' : 'Data non valida: usa gg/mm/aaaa.'; }
+    if (n === 'ora') { const h = parseHm(form.ora); if (h) e.target.value = form.ora = h; $('#qerr').textContent = h || !form.ora ? '' : 'Orario non valido: usa HH:MM (24 ore).'; }
+    if (n === 'compagnia') { const m = compMarks(form.compagnia); document.querySelectorAll('#tf select[name=ritiro] option, #tf select[name=riconsegna] option').forEach(o => { if (o.value) o.textContent = (MK[m[o.value]] || '') + locName(o.value); }); document.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', nz(c.dataset.cc) === nz(form.compagnia))); }
+    if (n && n !== 'cliente') { pr[n === 'dataIt' ? 'data' : n] = 'confermato'; const lb = e.target.closest('label'); if (lb) lb.dataset.p = 'confermato'; }
     if (n === 'cliente') {
-      const pf = prefill(S.trips, S.locations, form.cliente, nz, form.operazione); form.prov = pf.prov; form.da = pf.da;
-      const set = (k, v) => { const el = f.querySelector(`[name=${k}]`); if (el && v != null && v !== '') { el.value = v; const lb = el.closest('label'); if (lb) lb.dataset.p = pf.prov[k]; } };
-      Object.entries(pf.values).forEach(([k, v]) => set(k, v));
-      f.querySelector('[name=dh]').checked = f.querySelector('[name=tipo]').value === 'diretto' && isDH(form.cliente); form = { ...read(), prov: pf.prov, da: pf.da }; showBits();
+      const pf = prefill(S.trips, S.locations, form.cliente, nz, form.operazione); form.da = pf.da; const applied = {};
+      for (const [k, val] of Object.entries(pf.values)) { if (k === 'tipo') continue; const el = f.querySelector(`[name=${k}]`); if (!el || !(free(k) || (k === 'destinazione' && pf.prov[k] === 'confermato' && pr[k] !== 'confermato'))) continue; el.value = val; if (el.value !== val) { el.value = ''; continue; } applied[k] = pf.prov[k]; const lb = el.closest('label'); if (lb) lb.dataset.p = pf.prov[k]; }
+      if (pr.mode !== 'confermato' && pf.da) { const m = pf.values.tipo === 'sgancio' ? 'sgancio' : isDH(form.cliente) ? 'dh' : 'diretto'; f.querySelector('[name=mode]').value = m; applied.mode = 'suggerito'; }
+      form = { ...read(), prov: { ...pr, ...applied } }; form.tipo = form.mode === 'sgancio' ? 'sgancio' : 'diretto';
       const px = $('#pfx'); if (px) { px.hidden = !pf.da; px.querySelector('span').innerHTML = pf.da ? 'Valori <b>suggeriti</b> dall’ultimo viaggio ' + esc(pf.da) + ': confermali o modificali. Quelli presenti in anagrafica sono già <b>confermati</b>.' : ''; }
     }
-    if (n === 'container' && form.container) { const c = byNum()[form.container]; if (c) { f.querySelector('[name=compagnia]').value = c.compagnia; f.querySelector('[name=formato]').value = c.formato; if (c.riconsegnaA) f.querySelector('[name=riconsegna]').value = c.riconsegnaA; form = read(); } }
-    if (n === 'tipo') { const l = f.querySelector('select[name=riconsegna]').closest('label'); l.firstChild.textContent = 'Riconsegna' + (form.tipo === 'sgancio' ? ' (facoltativa)' : ''); if (form.tipo !== 'diretto') f.querySelector('[name=dh]').checked = false; else f.querySelector('[name=dh]').checked = isDH(form.cliente); form = read(); }
-    if (['tipo', 'operazione'].includes(n)) showBits();
-    if (['booking', 'compagnia', 'operazione', 'riconsegna'].includes(n) && form.operazione === 'carico' && form.booking && form.compagnia) { form.bkFind = 1; render(); }
+    if (n === 'container' && form.container) { const c = byNum()[form.container.trim().toUpperCase()]; if (c) { f.querySelector('[name=compagnia]').value = c.compagnia; f.querySelector('[name=formato]').value = c.formato; if (c.riconsegnaA && f.querySelector('[name=riconsegna]')) f.querySelector('[name=riconsegna]').value = c.riconsegnaA; form = read(); Object.assign(form.prov, { compagnia: 'confermato', formato: 'confermato' }); } }
+    if (n === 'cs' && form.cs) { const c = byNum()[form.cs]; if (c?.riconsegnaA) { f.querySelector('[name=riconsegna]').value = c.riconsegnaA; form = read(); } }
+    if (['booking', 'compagnia', 'riconsegna'].includes(n) && $('#bkc')) { $('#bkc').innerHTML = viaggi30(); bindViaggi30(); }
   };
+  const no = $('#ns-open'); if (no) no.onclick = () => { $('#ns').hidden = false; $('#ns-c').value = f.cliente.value; $('#ns-t').focus(); };
+  const nsx = $('#ns-x'); if (nsx) nsx.onclick = () => { $('#ns').hidden = true; };
+  $('#ns-save').onclick = async () => {
+    const r = newSite({ cliente: $('#ns-c').value, citta: $('#ns-t').value, indirizzo: $('#ns-a').value }, S.locations); if (r.error) { $('#ns-e').textContent = r.error; return; }
+    form = read(); await saveLoc(r.site); form = { ...form, cliente: r.site.cliente, destinazione: r.site.id, prov: { ...form.prov, cliente: 'confermato', destinazione: 'confermato' } }; flash = ''; render();
+  };
+  const cfm = $('#vcfm'); $('#vcancel').onclick = () => { form = read(); if (isDirty(form)) { cfm.hidden = false; $('#vc-no').focus(); } else { form = {}; tab = 'viaggi'; render(); } };
+  $('#vc-no').onclick = () => { cfm.hidden = true; };
+  $('#vc-yes').onclick = () => { form = {}; tab = 'viaggi'; flash = 'Bozza scartata.'; scrollTo(0, 0); render(); };
+  const vb = $('#vback'); if (vb) vb.onclick = () => { form = read(); tab = 'viaggi'; render(); };
   const save = more => {
-    const { fin_da, fin_a, dh, prov: _p, da: _d, ...r0 } = read(), t = { ...r0, id: 'V' + String(S.seq).padStart(4, '0') };
-    for (const k of ['container', 'booking', 'note']) if (!t[k]) delete t[k];
-    if (t.container) t.container = t.container.toUpperCase();
-    t.dh = t.tipo === 'diretto' && dh === 'on'; if (!t.dh) delete t.dh;
-    if (fin_da || fin_a) { if (!fin_da || !fin_a || fin_a < fin_da) { $('#terr').textContent = 'Finestra non valida: indica inizio e fine.'; return; } t.finestra = { da: fin_da, a: fin_a }; }
-    const e = validateTrip(normalizeTrip({ ...t, valore: t.valore }), env());
-    if (e.length) { $('#terr').textContent = e.map(x => x[1]).join('; '); return; }
-    S.seq++; S.trips.push((v => ({ ...t, valore: v ?? autoValue(t), ...(v === null && autoValue(t) !== null ? { vlts: true } : {}) }))(num(t.valore))); invalidatePlan(); vw.date = t.data;
-    if (more) { const { container, booking, valore, note, fin_da: _a, fin_a: _b, ...keep } = form; form = { ...keep, dh: dh, prov: {}, da: null }; flash = 'Viaggio ' + t.id + ' salvato: inserisci il successivo.'; } else { form = {}; tab = 'viaggi'; scrollTo(0, 0); flash = 'Viaggio ' + t.id + ' salvato.'; }
+    form = read(); const C = chk(form), fail = m => { $('#terr').textContent = m; };
+    if (C.errors.length) return fail(C.errors.join(' '));
+    if (C.missing.length) return fail('Dati mancanti: ' + C.missing.map(m => stepsOf(form).find(s => s[0] === m)?.[1] || m).join(', ') + '.');
+    const fin = form.fin_da || form.fin_a ? (!form.fin_da || !form.fin_a || form.fin_a < form.fin_da ? null : { da: form.fin_da, a: form.fin_a }) : undefined; if (fin === null) return fail('Finestra non valida: indica inizio e fine.');
+    const opt = o => Object.fromEntries(Object.entries(o).filter(([, x]) => x != null && String(x).trim() !== ''));
+    let t;
+    if (C.mode === 'aggancio') { const c = byNum()[form.cs]; t = { ...recoveryTrip(c, S.seq, { data: C.iso, ora: C.hm }), ...opt({ note: form.note, priorita: form.priorita }) }; if (!t.riconsegna) t.riconsegna = form.riconsegna; }
+    else t = { id: 'V' + String(S.seq).padStart(4, '0'), cliente: form.cliente.trim(), compagnia: form.compagnia.trim(), formato: form.formato, data: C.iso, ora: C.hm, tipo: C.mode === 'sgancio' ? 'sgancio' : 'diretto', operazione: form.operazione, priorita: form.priorita || 'normale', ritiro: form.ritiro, destinazione: form.destinazione, ...opt({ riconsegna: form.riconsegna, booking: form.booking?.trim(), sigillo: form.sigillo?.trim(), note: form.note, container: form.container ? validateIso6346(form.container).numero : '' }), ...(C.mode === 'dh' ? { dh: true } : {}) };
+    if (fin) t.finestra = fin;
+    const e = validateTrip(normalizeTrip({ ...t, valore: form.valore }), env()); if (e.length) return fail(e.map(x => x[1]).join('; '));
+    const val = num(form.valore), au = val == null ? autoValue(t) : null; S.seq++; S.trips.push({ ...t, valore: val ?? au, ...(val === null && au !== null ? { vlts: true } : {}) }); invalidatePlan(); vw.date = t.data;
+    if (more && C.mode !== 'aggancio') { const keep = Object.fromEntries(NEWKEEP.filter(k => form[k]).map(k => [k, form[k]])); form = { ...keep, step: 'container', prov: Object.fromEntries(Object.keys(keep).map(k => [k === 'dataIt' ? 'data' : k, 'suggerito'])) }; flash = 'Viaggio ' + t.id + ' salvato: inserisci il successivo.'; }
+    else { form = {}; tab = 'viaggi'; scrollTo(0, 0); flash = 'Viaggio ' + t.id + ' salvato.'; }
     render();
   };
-  $('#add').onclick = () => save(false); $('#add2').onclick = () => save(true);
-  $('#vcancel').onclick = () => { tab = 'viaggi'; render(); }; const vb = $('#vback'); if (vb) vb.onclick = () => { tab = 'viaggi'; render(); };
+  const a1 = $('#add'); if (a1) { a1.onclick = () => save(false); $('#add2').onclick = () => save(true); }
 }
 
 function genera() {
@@ -282,10 +313,11 @@ function bindReg() {
 function clienti() {
   const names = [...new Set([...S.trips.map(t => t.cliente), ...S.locations.filter(l => l.cliente).map(l => l.cliente)])].sort((a, b) => a.localeCompare(b, 'it'));
   const pro = (S.cfg.clientiProlungati || ['ACTION', 'MONDO CONVENIENZA']);
-  return `<section class="card"><h2>Anagrafica clienti e tempi di permanenza</h2>${tbl(['Cliente', 'Op.', 'n', 'Media', 'Min', 'Max', 'Mediana', 'P80', 'P90', '% prolungate', 'Attendibilità'], names.slice(0, 200).flatMap(n => MEM.statsFor(n).filter(s => s.n).map(s => `<tr><td>${esc(n)}</td><td>${s.op}</td><td>${s.n}</td><td>${s.media}</td><td>${s.min}</td><td>${s.max}</td><td>${s.mediana}</td><td>${s.p80}</td><td>${s.p90}</td><td>${(s.freqProlungate * 100).toFixed(0)}%</td><td><span class="tag ${s.attendibilita === 'alta' ? 'ok' : 'warn'}">${s.attendibilita}</span></td></tr>`)), 'Nessuna permanenza registrata (' + (live() ? 'reale' : 'simulata') + ').')}
+  return `${flashMsg()}<section class="card"><h2>Anagrafica clienti e tempi di permanenza</h2>${tbl(['Cliente', 'Op.', 'n', 'Media', 'Min', 'Max', 'Mediana', 'P80', 'P90', '% prolungate', 'Attendibilità'], names.slice(0, 200).flatMap(n => MEM.statsFor(n).filter(s => s.n).map(s => `<tr><td>${esc(n)}</td><td>${s.op}</td><td>${s.n}</td><td>${s.media}</td><td>${s.min}</td><td>${s.max}</td><td>${s.mediana}</td><td>${s.p80}</td><td>${s.p90}</td><td>${(s.freqProlungate * 100).toFixed(0)}%</td><td><span class="tag ${s.attendibilita === 'alta' ? 'ok' : 'warn'}">${s.attendibilita}</span></td></tr>`)), 'Nessuna permanenza registrata (' + (live() ? 'reale' : 'simulata') + ').')}
   <p class="note">Statistiche pesate sulla recenza (emivita 90 giorni). Origine usata: solo reale.</p></section>
   <section class="card"><h2>Clienti a permanenza prolungata (validazione progressiva)</h2>${tbl(['Cliente', 'Registrazioni', 'Stato'], pro.map(c => { const s = MEM.statsFor(c), n = s.reduce((a, x) => a + (x.n || 0), 0); return `<tr><td>${esc(c)}</td><td>${n}</td><td>${n >= 15 ? '<span class="tag ok">validato</span>' : n >= 5 ? '<span class="tag warn">in validazione</span>' : '<span class="tag bad">non validato: si usa il valore predefinito</span>'}</td></tr>`; }))}</section>
-  <section class="card"><h2>Sedi (da LTS o inserite)</h2>${tbl(['Luogo', 'Tipo', 'Cliente LTS'], S.locations.slice(0, 300).map(l => `<tr><td>${esc(l.nome)}</td><td>${esc(l.tipo)}</td><td>${esc(l.cliente || '')}</td></tr>`))}</section>`;
+  <section class="card"><h2>Stabilimenti clienti</h2><p class="note">Quelli da LTS sono in sola lettura; quelli inseriti a mano si modificano qui. Porti, terminal e depositi si gestiscono in Terminal e porti.</p>${tbl(['Cliente', 'Stabilimento', 'Origine', ''], S.locations.filter(l => l.tipo === 'cliente').slice(0, 300).map(l => `<tr><td>${esc(l.cliente || '')}</td><td>${esc(l.nome)}</td><td>${l.fonte === 'lts' ? 'LTS (sola lettura)' : 'manuale'}</td><td>${l.fonte === 'lts' ? '' : `<button class="btn alt sm" data-site="${esc(l.id)}">Modifica</button>`}</td></tr>`), 'Nessuno stabilimento cliente.')}
+  <form id="sf" class="grid" novalidate><input type="hidden" name="id" value="${esc(form.site || '')}"><div><label>Cliente<input name="cliente" value="${esc(S.locations.find(l => l.id === form.site)?.cliente || '')}" autocomplete="off"></label></div><div><label>Città<input name="citta" value="${esc(S.locations.find(l => l.id === form.site)?.citta || '')}" autocomplete="off"></label></div><div><label>Indirizzo<input name="indirizzo" value="${esc(S.locations.find(l => l.id === form.site)?.indirizzo || '')}" autocomplete="off"></label></div></form><div id="se" class="err" role="alert"></div><div class="row"><button class="btn ok" id="s-save" type="button">${form.site ? 'Salva modifiche' : 'Aggiungi stabilimento'}</button>${form.site ? '<button class="btn alt" id="s-x" type="button">Annulla modifica</button>' : ''}</div></section>`;
 }
 const CI_FIELDS = [['indirizzo', 'Indirizzo'], ['lat', 'Latitudine'], ['lon', 'Longitudine'], ['ingresso', 'Ingresso mezzi pesanti'], ['orari', 'Orari operativi'], ['procedure', 'Procedure carico/scarico'], ['restrizioni', 'Restrizioni di accesso'], ['percorso', 'Percorso compatibile mezzi pesanti'], ['distNA', 'Distanza da Napoli (km)'], ['distSA', 'Distanza da Salerno (km)'], ['criticita', 'Criticità logistiche'], ['fonte', 'Fonte (nome)'], ['url', 'URL fonte']];
 function latestCI() { const m = new Map(); for (const o of MEM.obs.filter(x => x.tipo === 'cliente' && !x.annullata)) m.set(o.sito, o); return m; }
@@ -548,6 +580,16 @@ function term() {
   <p class="note">Dopo almeno 3 registrazioni nella stessa fascia il motore aggiunge al servizio la stima P80 (in sostituzione della congestione portuale generica, senza doppio conteggio).</p></section>` : ''}`;
 }
 async function saveLoc(l) { if (S.locations.some(x => x.id === l.id)) S.locations = S.locations.map(x => (x.id === l.id ? l : x)); else S.locations.push(l); if (l.fonte === 'lts') { const { nome, cliente, citta, ...rest } = l; (S.priv ||= { loc: {}, tt: {}, prof: {} }).loc[l.id] = rest; } else await MEM.setCatalog('anagrafica', 'lid', l, origin()); invalidatePlan(); }
+function bindClienti() {
+  document.querySelectorAll('[data-site]').forEach(b => b.onclick = () => { form.site = b.dataset.site; render(); });
+  const x = $('#s-x'); if (x) x.onclick = () => { form.site = null; render(); };
+  $('#s-save').onclick = async () => {
+    const d = Object.fromEntries(new FormData($('#sf'))), old = S.locations.find(l => l.id === d.id && l.fonte !== 'lts'), others = S.locations.filter(l => l !== old);
+    const r = newSite(d, others); if (r.error) { $('#se').textContent = r.error; return; }
+    if (old) { r.site.id = old.id; r.site.nome = r.site.nome; }
+    await saveLoc(r.site); form.site = null; flash = old ? 'Stabilimento aggiornato.' : 'Stabilimento aggiunto.'; render();
+  };
+}
 function bindTerm() {
   bindCards('term');
   document.querySelectorAll('[data-tp]').forEach(b => b.onclick = () => { form.tp = b.dataset.tp; render(); });
@@ -921,17 +963,18 @@ function viaggi34() {
   const days = [...new Set(list.map(t => t.data))];
   const grp = d => { const L = list.filter(t => t.data === d), R = t => ({ c: C.get(t.id), H: HF(t), S0: SO(t) }); return `${vw.mode !== 'giorno' ? `<h3 class="dh">${esc(fdate(d))} <small>${L.length} viaggi</small></h3>` : ''}${`<div class="vcards">${L.map(t => { const r = R(t); return tCard(t, r.c, r.H, r.S0); }).join('')}</div>`}`; };
   const sn = vw.sel.size, others = all.length - base.length;
-  return `${flashMsg()}<div class="pg"><h1>Viaggi</h1></div><section class="card vh"><div class="vh-top"><h2>Viaggi</h2><div class="dsel"><button data-vd="-1" aria-label="Precedente">‹</button><input type="date" id="vdate" value="${esc(vw.date)}" aria-label="Data"><button data-vd="1" aria-label="Successivo">›</button><button data-vd="0">Oggi</button></div><div class="seg" role="group" aria-label="Vista">${['giorno', 'settimana', 'tutti'].map(m => `<button data-vm="${m}" aria-pressed="${vw.mode === m}">${m[0].toUpperCase() + m.slice(1)}</button>`).join('')}</div></div>
+  return `${flashMsg()}<div class="pg"><h1>Viaggi</h1></div>${isDirty(form) ? `<section class="card draft" role="status"><b>Bozza di viaggio in corso</b><span class="note">${esc(form.cliente || 'cliente non indicato')}</span><span class="row"><button class="btn sm" id="dr-go">Riprendi</button><button class="btn alt sm" id="dr-del">Scarta</button></span></section>` : ''}<section class="card vh"><div class="vh-top"><h2>Viaggi</h2><div class="dsel"><button data-vd="-1" aria-label="Precedente">‹</button><input type="date" id="vdate" value="${esc(vw.date)}" aria-label="Data"><button data-vd="1" aria-label="Successivo">›</button><button data-vd="0">Oggi</button></div><div class="seg" role="group" aria-label="Vista">${['giorno', 'settimana', 'tutti'].map(m => `<button data-vm="${m}" aria-pressed="${vw.mode === m}">${m[0].toUpperCase() + m.slice(1)}</button>`).join('')}</div></div>
   <div class="vh-act"><input type="search" id="vq" placeholder="Cerca cliente, booking, container…" value="${esc(vw.q)}" aria-label="Ricerca istantanea"><button class="btn ex" id="vnew">${ico('plus', 16)} Nuovo viaggio</button><button class="btn alt" id="vimp">${ico('upload', 16)} Importa</button><button class="btn ok" id="vgen"${all.length ? '' : ' disabled'}>${ico('zap', 16)} Genera programmazione</button></div>
   <div class="fchips" aria-label="Filtri rapidi">${chip('', 'Tutti', base.length)}${STATES.filter(s => cnt[s.k] || vw.f === 's:' + s.k).map(s => chip('s:' + s.k, esc(s.t), cnt[s.k])).join('')}<span class="sepv"></span>${chip('q:export', 'EXPORT')}${chip('q:import', 'IMPORT')}${chip('q:senza_autista', 'Senza autista')}${chip('q:combinazioni', 'Combinazioni')}${chip('q:urgenti', 'Urgenti / a rischio')}${chip('q:dh', 'Sgancio + aggancio')}</div></section>
   ${vw.imp ? importPanel() : ''}
   ${sn ? `<section class="card bulk" role="region" aria-label="Selezione multipla"><b>${sn} selezionati</b><button class="btn alt sm" data-b="-1">−1 giorno</button><button class="btn alt sm" data-b="1">+1 giorno</button><input type="date" id="bdate" aria-label="Nuova data"><button class="btn sm" data-b="date">Sposta alla data</button><button class="btn alt sm" data-b="dup">Duplica</button><button class="btn alt sm" data-b="del">Elimina</button><button class="btn alt sm" data-b="none">Deseleziona</button></section>` : ''}
   ${combosPanel(list)}
   <p class="note" id="vcount" role="status">${list.length} viaggi${a ? ' · ' + (vw.mode === 'giorno' ? fdate(a) : fdate(a) + ' – ' + fdate(z)) : ''}${vw.f || vw.q ? ' (filtrati)' : ''}</p>
-  ${list.length ? days.map(grp).join('') : `<section class="card"><p>${all.length ? 'Nessun viaggio per questa selezione.' + (others ? ` ${others} viaggi sono in altre date.` : '') : 'Nessun viaggio inserito.'}</p><div class="row">${others || vw.f || vw.q ? '<button class="btn alt" id="vall">Mostra tutti</button>' : ''}<button class="btn" id="vnew2">＋ Nuovo viaggio</button></div></section>`}
+  ${list.length ? days.map(grp).join('') : `<section class="card"><p>${all.length ? 'Nessun viaggio per questa selezione.' + (others ? ` ${others} viaggi sono in altre date.` : '') : 'Nessun viaggio inserito.'}</p>${others || vw.f || vw.q ? '<div class="row"><button class="btn alt" id="vall">Mostra tutti</button></div>' : ''}</section>`}
   <details class="adv"><summary>Altre azioni</summary><div class="row"><button class="btn alt" id="vclr">Svuota elenco viaggi</button></div></details><p class="note">Stati: ${STATES.map(s => s.t).join(' · ')}. Disponibilità prevista e confermata sono sempre distinte; la prevista non conferma mai un ritiro. Una sola trasferta per sgancio e aggancio combinato; la navetta non è cumulabile.</p>`;
 }
 function bindViaggi34() {
+  const dg = $('#dr-go'); if (dg) dg.onclick = () => { tab = 'nuovo'; render(); }; const dd = $('#dr-del'); if (dd) dd.onclick = () => { form = {}; flash = 'Bozza scartata.'; render(); };
   const R = () => { vw.sel = new Set([...vw.sel].filter(id => S.trips.some(t => t.id === id))); render(); };
   $('#vnew').onclick = () => { tab = 'nuovo'; scrollTo(0, 0); render(); }; const n2 = $('#vnew2'); if (n2) n2.onclick = () => { tab = 'nuovo'; render(); };
   $('#vimp').onclick = () => { vw.imp = !vw.imp; R(); }; $('#vgen').onclick = () => $('#genbtn').click();
@@ -1086,7 +1129,7 @@ function bindReplan() {
 }
 
 const VIEWS = { arch, ind, nuovo, truck, viaggi: viaggi34, inv, risorse, torre, cont, recup, cal, mappa, opt,  dash, comp, term, genera, abbin, turni, econ, norm, reg, clienti, intel, memv, stat, imp: () => autisti() + config(), bk, lts };
-const BIND = { arch: bindArch, ind: bindDash, nuovo() { bindViaggi(); bindViaggi30(); }, truck: bindTruck, inv: bindDash, viaggi: bindViaggi34, risorse: bindRisorse, torre: bindTorre, cont: bindCont, recup: bindRecup, cal: bindCal, mappa() {}, opt: bindOpt,  dash: bindDash, comp: bindComp, term: bindTerm, genera: bindGenera, abbin: bindAbbin, turni: bindTurni, econ: bindEcon, norm: bindNorm, reg: bindReg, clienti() {}, intel: bindIntel, memv() { $('#pf-go').onclick = async () => { const v = $('#pf').value.replace(/[^a-z0-9_-]/gi, '').slice(0, 40); await idbStore('lts-sp-meta').set('profile', v); PROFILE = v; await openMem(); applyMemory(S, MEM); invalidatePlan(); flash = 'Profilo memoria: ' + (v || 'predefinito'); render(); }; const b = $('#leg-del'); if (b) b.onclick = async () => { if (confirm('Eliminare definitivamente la memoria dimostrativa simulata? La memoria reale non viene toccata.')) { await idbStore('lts-sp-memory-demo').del('obs'); legacy = 0; render(); } }; }, stat() {}, imp: bindImp, bk: bindBk, lts: bindLts };
+const BIND = { arch: bindArch, ind: bindDash, nuovo() { bindViaggi(); bindViaggi30(); }, truck: bindTruck, inv: bindDash, viaggi: bindViaggi34, risorse: bindRisorse, torre: bindTorre, cont: bindCont, recup: bindRecup, cal: bindCal, mappa() {}, opt: bindOpt,  dash: bindDash, comp: bindComp, term: bindTerm, genera: bindGenera, abbin: bindAbbin, turni: bindTurni, econ: bindEcon, norm: bindNorm, reg: bindReg, clienti: bindClienti, intel: bindIntel, memv() { $('#pf-go').onclick = async () => { const v = $('#pf').value.replace(/[^a-z0-9_-]/gi, '').slice(0, 40); await idbStore('lts-sp-meta').set('profile', v); PROFILE = v; await openMem(); applyMemory(S, MEM); invalidatePlan(); flash = 'Profilo memoria: ' + (v || 'predefinito'); render(); }; const b = $('#leg-del'); if (b) b.onclick = async () => { if (confirm('Eliminare definitivamente la memoria dimostrativa simulata? La memoria reale non viene toccata.')) { await idbStore('lts-sp-memory-demo').del('obs'); legacy = 0; render(); } }; }, stat() {}, imp: bindImp, bk: bindBk, lts: bindLts };
 function render() {
   tabs(); document.body.dataset.tab = tab;
   const v = $('#view'); v.onchange = null;
