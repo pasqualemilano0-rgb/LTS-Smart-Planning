@@ -107,3 +107,6 @@ Percorrenze verificate su tutti i tratti; nave «Non valutabile» senza accettaz
 
 ## V4.7.4 — Final Search Fix
 La ricerca viaggi ora ricalcola l'elenco a ogni modifica (prima nascondeva soltanto le schede già visualizzate): cancellandola o modificandola dopo un cambio di data, filtro o vista tornano tutti i risultati pertinenti. Test con più viaggi e sigilli differenti.
+
+## V4.8.0 — Continuous Logistic Learning
+Modulo separato `learn48.js` (sola lettura sulla memoria logistica IndexedDB esistente; motore V3.6 invariato). Apprende da dati **reali verificati** (simulati, stimati e annullati esclusi): tempi di carico/scarico per cliente e formato, attese terminal/depositi, km a pieno e a vuoto, sgancio/aggancio, esiti di strategie riuscite/inefficienti. Scheda «Apprendimento e strategie» (Altro → Memoria e statistiche): per ogni strategia motivazione, risparmio stimato di km a vuoto, attendibilità, vincoli e autorizzazioni. Dato mancante = «non valutabile». Nessun riutilizzo container senza autorizzazione della compagnia, nessuna approvazione o applicazione automatica; i dati LTS restano in sola lettura e non vengono salvati in memoria.
