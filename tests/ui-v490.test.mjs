@@ -28,11 +28,14 @@ async function open(dev, scheme = 'light') {
     site: async (cli, citta, ind) => { await page.click('#ns-open'); await page.fill('#ns-c', cli); await page.fill('#ns-t', citta); await page.fill('#ns-a', ind); await page.click('#ns-save'); await page.waitForTimeout(250); } };
   return T;
 }
-for (const dev of ['desktop', 'android', 'iphone']) test('V4.9 UI ' + dev + ': Sincronizza ora, indicatori e periodico spento di default', { skip }, async () => {
-  const T = await open(dev); await T.go('lts'); const p = T.page;
+for (const dev of ['desktop', 'android', 'iphone']) test('V5.0 UI ' + dev + ': Sincronizza ora, indicatori e endpoint preconfigurati e attesa di Authenticator', { skip }, async () => {
+  const T = await open(dev, dev === 'iphone' ? 'dark' : 'light'); await T.go('lts'); const p = T.page;
   assert.equal(await p.locator('#l-sync').innerText(), 'Sincronizza ora'); assert.ok(await p.locator('#l-sync').isDisabled(), 'disattivo senza accesso');
   assert.equal(await p.locator('#l-per').inputValue(), '0'); assert.ok(await p.locator('#l-per').isDisabled());
   assert.equal(await p.locator('#s-ult').innerText(), 'mai'); assert.match(await p.locator('#s-stato').innerText(), /non connesso/);
+  assert.equal(await p.locator('#l-signin input').count(), 2);
+  assert.equal(await p.locator('.lts-endpoints li').count(), 4);
+  assert.equal(await p.locator('#cfg').count(), 0);
   assert.match(await p.locator('#sync').innerText(), /since\/etag\/cursore/); assert.deepEqual(T.errs, []);
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'nessun overflow orizzontale');
   await T.close();

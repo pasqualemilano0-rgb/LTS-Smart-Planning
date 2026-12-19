@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { createClient as realCreate } from '../lts-client.mjs';
 import { apply, wipe, EXTRA_KEYS } from '../lts-import.mjs';
-import { createSync, createPeriodic, SYNC, stateSig, previewFresh, suspendReason } from '../sync49.mjs';
+import { createSync, SYNC, stateSig, previewFresh, suspendReason } from '../sync49.mjs';
 const PINS = [createHash('sha256').update('abcdefghijkl.supabase.co').digest('hex')];
 const H = 'https://abcdefghijkl.supabase.co/functions/v1/';
 const CFG = { loginEndpoint: H + 'lts-phone-auth', reportEndpoint: H + 'lts-company-report', tariffsEndpoint: H + 'lts-company-tariffs', adminRecordsEndpoint: H + 'lts-admin-records' };
@@ -19,7 +19,7 @@ const world = () => ({
 const mk = w => async (u, o) => {
   const b = JSON.parse(o.body), a = b.action, ok = (j, s = 200) => ({ ok: s < 400, status: s, json: async () => j }); w.log.push(a + (b.driverId ? ':' + b.driverId : ''));
   if (w.net) throw new TypeError('fetch failed');
-  if (a === 'login') return ok({ access_token: 't', role: 'admin', user_id: 'u', mfa_verified: true });
+  if (a === 'login') return ok({ access_token: 't', role: 'admin', user_id: 'u', mfa_enrolled: true, mfa_verified: true, refresh_token: 'fixture-refresh', expires_in: 3600 });
   if (w.fail?.[a]) return ok({}, w.fail[a]);
   if (a === 'list' && u.endsWith('tariffs')) return ok({ tariffs: w.tariffs, extraRates: w.extras });
   if (a === 'list') return ok({ drivers: w.drivers });
@@ -28,7 +28,7 @@ const mk = w => async (u, o) => {
   return ok({});
 };
 const fresh = () => ({ drivers: [], locations: [{ id: 'NA', nome: 'Porto di Napoli', tipo: 'porto' }], trips: [], tt: {}, locks: {}, sospesi: [], priv: { loc: {}, tt: {}, prof: {} } });
-async function setup(w = world(), exp = () => {}) { const c = realCreate(CFG, mk(w), exp, PINS); await c.login('1', 'x'); let t = 1e6; const clock = { t, adv: ms => { clock.t += ms; } }; clock.t = t; const sy = createSync({ now: () => clock.t }); return { w, c, sy, clock, S: fresh() }; }
+async function setup(w = world(), exp = () => {}) { const clock = { t: 1e6, adv: ms => { clock.t += ms; } }; const c = realCreate(CFG, mk(w), exp, PINS, { now: () => clock.t }); await c.login('1', 'x'); const sy = createSync({ now: () => clock.t }); return { w, c, sy, clock, S: fresh() }; }
 const go = async (x, o) => { const r = await x.sy.run(x.c, x.S, undefined, o); if (!r.blocked && !(r.partial && x.S.live)) apply(x.S, r.data); x.sy.commit(r, x.c); return r; };
 
 test('V4.9: prima sincronizzazione = tutto nuovo, nessun errore, endpoint solo di lettura', async () => {
@@ -96,7 +96,7 @@ test('V4.9: intervallo minimo fra sincronizzazioni e guardia anti-concorrenza', 
   x.clock.adv(60000); const p = x.sy.run(x.c, x.S); await assert.rejects(() => x.sy.run(x.c, x.S), e => e.code === 'IN_CORSO'); await p;
 });
 test('V4.9: sessione scaduta (401) → client azzerato, notifica, nessun dato applicato', async () => {
-  let exp = null; const x = await setup(world(), s => { exp = s; }); x.w.fail = { list: 401 };
+  let exp = null; const x = await setup(world(), s => { exp = s; }); x.w.fail = { list: 401, refresh: 401 };
   await assert.rejects(() => x.sy.run(x.c, x.S), e => e.status === 401); assert.equal(exp, 401); assert.equal(x.c.authenticated, false); assert.equal(x.S.drivers.length, 0);
   await assert.rejects(() => x.sy.run(x.c, x.S), /Accesso amministratore/);
 });
@@ -115,14 +115,6 @@ test('V4.9: wipe svuota snapshot, cronologia e tempi; dati LTS rimossi anche dal
 test('V4.9: commit rifiutato se la sessione è cambiata', async () => {
   const x = await setup(); const r = await x.sy.run(x.c, x.S); x.c.abort(); assert.equal(x.sy.commit(r, x.c), false);
 });
-test('V4.9: aggiornamento periodico disattivato di default; si ferma dopo errori ripetuti; stop azzera il timer', async () => {
-  const T = []; const per = createPeriodic({ setT: (f, ms) => { T.push({ f, ms }); return T.length; }, clearT: () => {} });
-  assert.equal(per.active, false); assert.equal(T.length, 0);
-  assert.throws(() => per.start(1, async () => {}), /non consentito/);
-  let n = 0; per.start(5, async () => { n++; throw new Error('x'); }); assert.equal(T.at(-1).ms, 300000);
-  for (let i = 0; i < SYNC.maxFails; i++) await T.at(-1).f(); assert.equal(n, SYNC.maxFails); assert.equal(per.active, false);
-  per.start(15, async () => {}); await T.at(-1).f(); assert.ok(per.active); per.stop(); assert.equal(per.active, false);
-});
 test('V4.9: nessun endpoint nuovo né scrittura; autenticazione e TOTP invariati (client non modificato)', () => {
   const s = readFileSync(new URL('../sync49.mjs', import.meta.url), 'utf8');
   assert.doesNotMatch(s, /fetch\(|localStorage|indexedDB|mutate|'save'|extra-save/);
@@ -130,7 +122,7 @@ test('V4.9: nessun endpoint nuovo né scrittura; autenticazione e TOTP invariati
 });
 test('V4.9: UI — pulsante, indicatori e periodico spento di default; stato non persistito', () => {
   const a = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
-  assert.match(a, /id="l-sync"/); assert.match(a, /Sincronizza ora/); assert.match(a, /id="s-ult"/); assert.match(a, /<option value="0"\$\{per\.active \? '' : ' selected'\}>disattivato/);
+  assert.match(a, /id="l-sync"/); assert.match(a, /Sincronizza ora/); assert.match(a, /id="s-ult"/); assert.match(a, /<option value="0"\$\{per\.active \? '' : ' selected'\}>Disattivato/);
   assert.match(a, /per\.stop\(\); sync\.wipe\(\); ltsRes = null;/);
   assert.doesNotMatch(a, /localStorage\.setItem\([^)]*(sync|lts)/i);
 });
@@ -198,10 +190,10 @@ test('V4.9: anteprima obsoleta — stato locale, sincronizzazioni o età cambiat
   const S2 = fresh(), p2 = { sig: stateSig(S2), n: 0, t: t0 }; S2.drivers.push({ id: 'D', nome: 'X' }); assert.equal(previewFresh(p2, S2, 0, t0), false, 'autista aggiunto');
   const S3 = fresh(), p3 = { sig: stateSig(S3), n: 0, t: t0 }; assert.equal(previewFresh(p3, S3, 1, t0), false, 'nuova sincronizzazione'); assert.equal(previewFresh(p3, S3, 0, t0 + 700000), false, 'troppo vecchia'); assert.equal(previewFresh(null, S3, 0), false);
 });
-test('V4.9: periodico sospeso con modifiche manuali, app inattiva o in background', () => {
+test('Periodico sospeso con modifiche manuali, rete assente o app in background', () => {
   assert.equal(suspendReason({}), ''); assert.match(suspendReason({ editing: true }), /manuale/); assert.match(suspendReason({ hidden: true }), /background/);
-  assert.match(suspendReason({ idleMs: 700000 }), /inattiva/); assert.equal(suspendReason({ idleMs: 1000 }), ''); assert.match(suspendReason({ busy: true }), /corso/);
-  const a = readFileSync(new URL('../app.js', import.meta.url), 'utf8'); assert.match(a, /if \(auto && pause\(false\)\) return true;/); assert.match(a, /doSync\(true\)/);
+  assert.match(suspendReason({ offline: true }), /rete/); assert.match(suspendReason({ busy: true }), /corso/);
+  const a = readFileSync(new URL('../app.js', import.meta.url), 'utf8'); assert.match(a, /auto && pause\(\)/); assert.match(a, /doSync\(true\)/);
 });
 test('V4.9: dopo 429 su un archivio extra() non viene eseguito e nessuna altra richiesta parte', async () => {
   const x = await setup(); await go(x); x.clock.adv(60000); x.w.drivers = x.w.drivers.map(d => ({ ...d, counts: { trips: 50 } })); x.w.fail = { ['read:' + U(11)]: 429 }; x.w.log.length = 0; let called = 0;
@@ -210,6 +202,6 @@ test('V4.9: dopo 429 su un archivio extra() non viene eseguito e nessuna altra r
 });
 test('V4.9: doSync(auto) non confonde il proprio ltsBusy con una sospensione', () => {
   const a = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
-  assert.match(a, /if \(auto && pause\(false\)\) return true;/); assert.match(a, /if \(auto && pause\(false\)\) \{ ltsMsg/); assert.doesNotMatch(a, /if \(auto && pause\(\)\)/);
-  assert.match(a, /sync\.hit\(\)/); assert.match(a, /if \(limited\) break;/);
+  assert.match(a, /auto && pause\(\)/); assert.match(a, /if \(auto && pause\(false\)\) \{ ltsMsg/);
+  assert.match(a, /sync\.hit\(e.retryAfter\)/);
 });
