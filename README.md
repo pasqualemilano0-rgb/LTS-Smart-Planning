@@ -89,3 +89,21 @@ Ricerca globale, bozze e moduli ripuliti dai dati LTS a logout, cambio account e
 
 ## V4.6.5 — Final Closure
 Test del processo figlio con reporter TAP esplicito; verificata la compatibilità con Node.js 22 e 24. Vedi docs/V4.6-RESOCONTO.md.
+
+## V4.7 — Operational Redesign
+- **Grafica**: nuova veste (palette, pulsanti uniformi ≥ 44 px, focus visibile), layout per PC, tablet e smartphone, tema chiaro/scuro invariato. Menu: 4 voci principali e «Altro» ripiegato (PC); su smartphone gruppi ripiegabili. Rimossi i duplicati (pulsante «Nuovo viaggio» in Home, scheda «Flusso», riquadro laterale ripetitivo).
+- **Inserimento guidato** (`v47.js`, `app.js`): Tipo (IMPORT/EXPORT; Diretto, Diretto con sgancio e aggancio, Sgancio, Aggancio) → Cliente e stabilimento → Data e orario → Container (formato, compagnia, booking, sigillo) → Terminal di ritiro e riconsegna → Riepilogo con tariffa, anomalie e salvataggio. Aggancio usa solo i container già sganciati.
+- **Correzioni**: nessun porto/terminal/deposito come cliente o stabilimento; nessun terminal, formato, orario o import/export preimpostato; Annulla con conferma e bozza ripristinabile o scartabile; stabilimenti clienti manuali inseribili e modificabili (Altro → Anagrafiche → Clienti); date `gg/mm/aaaa` e orario 24 ore; stato di ogni dato: confermato, suggerito, mancante, facoltativo.
+- Motore logistico V3.6 e collegamento LTS in sola lettura invariati. Importazione commesse: rinviata alla fase finale. Dettagli e verifiche: `docs/V4.7-RESOCONTO.md`.
+
+## V4.7.1 — Operational Fixes
+Aggancio con ruoli del motore (ritiro presso il cliente; riconsegna vuoto per IMPORT, consegna pieno al terminal/porto per EXPORT), inserimento manuale degli autisti, blocco cliente/stabilimento incongruenti, azzeramento dei campi residui al cambio operazione, sigillo visibile e modificabile, riepilogo mobile compatto, pulsanti non duplicati, stato «Non valutabile» in assenza di dati. Dettagli: `docs/V4.7.1-RESOCONTO.md`.
+
+## V4.7.2 — Operational Final Fix
+Cinque correzioni: nome cliente (non id) nei viaggi di aggancio; secondo aggancio dello stesso container bloccato; compenso negativo/non numerico rifiutato; modifica rapida con data `gg/mm/aaaa` e ora 24 ore validate; messaggi di azzeramento non più obsoleti nel percorso. Vedi `docs/V4.7.2-RESOCONTO.md`.
+
+## V4.7.3
+Percorrenze verificate su tutti i tratti; nave «Non valutabile» senza accettazione/cut-off; ricerca per sigillo valida con qualsiasi data, filtro e vista; modifica rapida senza booking residuo (EXPORT→IMPORT) né riconsegna residua (sgancio). Vedi `docs/V4.7.3-RESOCONTO.md`.
+
+## V4.7.4 — Final Search Fix
+La ricerca viaggi ora ricalcola l'elenco a ogni modifica (prima nascondeva soltanto le schede già visualizzate): cancellandola o modificandola dopo un cambio di data, filtro o vista tornano tutti i risultati pertinenti. Test con più viaggi e sigilli differenti.
