@@ -204,3 +204,39 @@ test('UI V4.7.1: nessun pulsante duplicato visibile', { skip }, async () => {
     await T.nuovo(); assert.equal(await vis('Nuovo viaggio'), 0, 'nuovo'); assert.equal(await vis('Genera programmazione'), 0, 'nuovo');
   } finally { await T.close(); }
 });
+
+// ---- V4.7.2 ----
+for (const dev of ['desktop', 'android', 'iphone']) {
+  test(`UI V4.7.2 [${dev}]: aggancio salva il nome del cliente (non l'id), un secondo aggancio dello stesso container è bloccato`, { skip }, async () => {
+    const T = await open(dev); try {
+      const p = T.page; await mkSite(T, 'Cliente Agg', 'Nola'); await mkTerminal(T, 'Terminal Prova');
+      await mkCont(T, { numero: S0, dir: 'import', presso: 'Cliente Agg — Nola — Via Prova 1', dest: 'Terminal Prova' });
+      await aggancio(T, S0); await p.click('#add'); await p.waitForTimeout(300);
+      const l = await T.text(); assert.match(l, /Cliente Agg/); assert.doesNotMatch(l, /M:[0-9a-z]+/);
+      await aggancio(T, S0); assert.match(await T.text(), /già nel viaggio R0001/); await p.click('#add'); assert.match(await p.locator('#terr').innerText(), /già nel viaggio R0001/);
+      assert.deepEqual(T.errs, []);
+    } finally { await T.close(); }
+  });
+  test(`UI V4.7.2 [${dev}]: compenso negativo rifiutato e messaggi non obsoleti nel percorso`, { skip }, async () => {
+    const T = await open(dev); try {
+      const p = T.page; await flow(T, { dir: 'scarico', mode: 'sgancio' });
+      await p.evaluate(() => { document.querySelector('#advf').open = true; }); await p.fill('#tf [name=valore]', '-5'); await p.click('#add'); assert.match(await p.locator('#terr').innerText(), /Compenso non valido/);
+      await p.fill('#tf [name=valore]', '80'); await p.click('#add'); await p.waitForTimeout(300); assert.match(await T.text(), /Viaggio V0001 salvato/);
+      await T.nuovo(); await p.click('.dir.ex'); await p.click('[data-mode=sgancio]'); await T.next(); await T.next(); await T.next();
+      await p.click('[data-go=modo]'); await p.click('[data-mode=diretto]'); await p.click('.dir.im'); await p.click('.dir.ex'); assert.equal(await p.locator('.flash').count(), 0, 'nessuna nota senza campi azzerati');
+    } finally { await T.close(); }
+  });
+}
+test('UI V4.7.2: modifica rapida del viaggio con date italiane e ora a 24 ore, controlli di validità', { skip }, async () => {
+  const T = await open('desktop'); try {
+    const p = T.page; await flow(T, { dir: 'scarico', mode: 'sgancio' }); await p.click('#add'); await p.waitForTimeout(300);
+    await p.evaluate(() => document.querySelector('.vhb').click()); await p.click('[data-act=edit]');
+    assert.equal(await p.inputValue('[data-qe] [name=dataIt]'), '05/01/2027'); assert.equal(await p.locator('[data-qe] input[type=date], [data-qe] input[type=time]').count(), 0);
+    const sub = async () => { await p.evaluate(() => document.querySelector('[data-qe]').requestSubmit()); await p.waitForTimeout(150); };
+    await p.fill('[data-qe] [name=dataIt]', '31/02/2027'); await sub(); assert.match(await p.locator('[data-qerr]').innerText(), /Data non valida/);
+    await p.fill('[data-qe] [name=dataIt]', '10/02/2027'); await p.fill('[data-qe] [name=ora]', '8:00 PM'); await sub(); assert.match(await p.locator('[data-qerr]').innerText(), /Orario non valido/);
+    await p.fill('[data-qe] [name=ora]', '7:05'); await p.fill('[data-qe] [name=valore]', '-1'); await sub(); assert.match(await p.locator('[data-qerr]').innerText(), /Compenso non valido/);
+    await p.fill('[data-qe] [name=valore]', '50'); await sub(); assert.match(await T.text(), /Viaggio V0001 modificato/);
+    await p.click('#vall').catch(() => {}); await p.evaluate(() => { const i = document.querySelector('#vdate'); i.value = '2027-02-10'; i.dispatchEvent(new Event('change', { bubbles: true })); }); await p.waitForTimeout(200); assert.match(await T.text(), /07:05/);
+  } finally { await T.close(); }
+});

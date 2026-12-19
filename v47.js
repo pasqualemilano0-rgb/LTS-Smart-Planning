@@ -62,6 +62,9 @@ export function check(f, { locations, containers = [], today = '', trips = [] })
     if (f.ritiro && (!r1 || !R.ritiro.k.includes(r1.tipo))) errors.push((r1?.nome || 'Ritiro') + ': struttura non ammessa per «' + R.ritiro.lab + '».');
     if (R.riconsegna) { row('riconsegna', 'terminal', op === 'carico' ? 'Consegna pieno al terminal' : 'Riconsegna vuoto', f.riconsegna, { req: mode !== 'sgancio', shown: r2?.nome }); if (f.riconsegna && (!r2 || !R.riconsegna.k.includes(r2.tipo))) errors.push((r2?.nome || 'Riconsegna') + ': struttura non ammessa per «' + R.riconsegna.lab + '».'); }
   }
+  const val = String(f.valore ?? '').trim(); if (val && !(Number.isFinite(+val) && +val >= 0)) errors.push('Compenso non valido: indica un importo uguale o maggiore di zero.');
+  const open = trips.filter(t => t.esec !== 'completato'), numC = mode === 'aggancio' ? f.cs : String(f.container || '').trim() && validateIso6346(f.container).numero, dup = numC ? open.find(t => t.container === numC && (mode !== 'aggancio' || t.recupero)) : null;
+  if (dup) (mode === 'aggancio' ? errors : warnings).push('Il container ' + numC + ' è già nel viaggio ' + dup.id + (mode === 'aggancio' ? ': non si crea un secondo aggancio.' : '.'));
   const dOk = row('data', 'quando', 'Data', iso, { shown: isoToIt(iso) }); const hOk = row('ora', 'quando', 'Orario (24 ore)', hm);
   if (f.dataIt && !itToIso(f.dataIt)) errors.push('Data non valida: usa GG/MM/AAAA.'); if (f.ora && !hm) errors.push('Orario non valido: usa HH:MM (24 ore).');
   if (dOk && today && iso < today) warnings.push('La data è nel passato.');

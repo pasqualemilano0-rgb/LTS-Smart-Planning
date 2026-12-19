@@ -98,3 +98,6 @@ Test del processo figlio con reporter TAP esplicito; verificata la compatibilit�
 
 ## V4.7.1 — Operational Fixes
 Aggancio con ruoli del motore (ritiro presso il cliente; riconsegna vuoto per IMPORT, consegna pieno al terminal/porto per EXPORT), inserimento manuale degli autisti, blocco cliente/stabilimento incongruenti, azzeramento dei campi residui al cambio operazione, sigillo visibile e modificabile, riepilogo mobile compatto, pulsanti non duplicati, stato «Non valutabile» in assenza di dati. Dettagli: `docs/V4.7.1-RESOCONTO.md`.
+
+## V4.7.2 — Operational Final Fix
+Cinque correzioni: nome cliente (non id) nei viaggi di aggancio; secondo aggancio dello stesso container bloccato; compenso negativo/non numerico rifiutato; modifica rapida con data `gg/mm/aaaa` e ora 24 ore validate; messaggi di azzeramento non più obsoleti nel percorso. Vedi `docs/V4.7.2-RESOCONTO.md`.

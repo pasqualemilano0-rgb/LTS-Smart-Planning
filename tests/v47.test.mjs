@@ -105,3 +105,15 @@ test('V4.7-11: nuova sede cliente manuale: nome, id stabile, niente duplicati n�
   assert.match(newSite({ cliente: 'Porto di Napoli' }, L).error, /non può essere un cliente/); assert.match(newSite({ cliente: ' ' }, L).error, /nome del cliente/);
   assert.equal(newSite({ cliente: 'Beta Srl', citta: 'Caserta', indirizzo: 'Via X 1' }, L).site.id, r.site.id);
 });
+test('V4.7.2-1: compenso negativo o non numerico è bloccato', () => {
+  for (const v of ['-5', 'abc', '1e']) assert.match(run(base({ valore: v })).errors.join(), /Compenso non valido/, v);
+  for (const v of ['', '0', '120.5']) assert.equal(run(base({ valore: v })).errors.length, 0, v);
+});
+test('V4.7.2-2: secondo aggancio dello stesso container bloccato; container già in viaggio aperto segnalato', () => {
+  const c = { numero: 'CSQU3054383', compagnia: 'MSC', formato: '40', direzione: 'import', stato: 'sganciato_cliente', sganciatoPresso: 'C1', riconsegnaA: 'T1' };
+  const ag = trips => run({ mode: 'aggancio', cs: c.numero, dataIt: '05/01/2027', ora: '09:00', prov: {} }, { containers: [c], trips });
+  assert.equal(ag([]).complete, true); assert.match(ag([{ id: 'R0001', container: c.numero, recupero: true }]).errors.join(), /già nel viaggio R0001/);
+  assert.equal(ag([{ id: 'V0001', container: c.numero }]).errors.length, 0, 'il viaggio di consegna precedente non blocca');
+  assert.equal(ag([{ id: 'R0001', container: c.numero, recupero: true, esec: 'completato' }]).errors.length, 0);
+  assert.match(run(base({ container: c.numero }), { trips: [{ id: 'V0003', container: c.numero }] }).warnings.join(), /già nel viaggio V0003/);
+});
