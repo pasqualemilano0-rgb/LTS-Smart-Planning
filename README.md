@@ -104,3 +104,6 @@ Cinque correzioni: nome cliente (non id) nei viaggi di aggancio; secondo agganci
 
 ## V4.7.3
 Percorrenze verificate su tutti i tratti; nave «Non valutabile» senza accettazione/cut-off; ricerca per sigillo valida con qualsiasi data, filtro e vista; modifica rapida senza booking residuo (EXPORT→IMPORT) né riconsegna residua (sgancio). Vedi `docs/V4.7.3-RESOCONTO.md`.
+
+## V4.7.4 — Final Search Fix
+La ricerca viaggi ora ricalcola l'elenco a ogni modifica (prima nascondeva soltanto le schede già visualizzate): cancellandola o modificandola dopo un cambio di data, filtro o vista tornano tutti i risultati pertinenti. Test con più viaggi e sigilli differenti.

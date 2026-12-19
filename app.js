@@ -1003,8 +1003,7 @@ function bindViaggi34() {
   document.querySelectorAll('[data-vm]').forEach(b => b.onclick = () => { vw.mode = b.dataset.vm; R(); });
   document.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { vw.f = b.dataset.f; R(); });
   const all = $('#vall'); if (all) all.onclick = () => { vw.mode = 'tutti'; vw.f = ''; vw.q = ''; R(); };
-  $('#vq').oninput = e => { vw.q = e.target.value; const q = vw.q.trim().toLowerCase(); let n = 0; document.querySelectorAll('#view [data-vq]').forEach(el => { const h = q && !el.dataset.vq.includes(q); el.hidden = h; if (!h && !el.classList.contains('vdr')) n++; }); $('#vcount').textContent = n + ' viaggi' + (q ? ' (filtrati)' : ''); };
-  if (vw.q) $('#vq').oninput({ target: $('#vq') });
+  $('#vq').oninput = e => { vw.q = e.target.value; const pos = e.target.selectionStart; render(); const q = $('#vq'); q.focus(); q.setSelectionRange(pos, pos); };
   document.querySelectorAll('[data-sel]').forEach(b => b.onchange = () => { b.checked ? vw.sel.add(b.dataset.sel) : vw.sel.delete(b.dataset.sel); R(); });
     document.querySelectorAll('[data-tg]').forEach(b => b.onclick = () => { const id = b.dataset.tg, o = !vw.open.has(id); o ? vw.open.add(id) : vw.open.delete(id); b.closest('.vc').classList.toggle('open', o); b.setAttribute('aria-expanded', o); });
   const dup = t => { const c = { ...t, id: 'V' + String(S.seq++).padStart(4, '0') }; delete c.container; delete c.esec; S.trips.push(c); return c; };

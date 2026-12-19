@@ -28,11 +28,11 @@ async function open(dev, scheme = 'light') {
     site: async (cli, citta, ind) => { await page.click('#ns-open'); await page.fill('#ns-c', cli); await page.fill('#ns-t', citta); await page.fill('#ns-a', ind); await page.click('#ns-save'); await page.waitForTimeout(250); } };
   return T;
 }
-const flow = async (T, { dir = 'carico', mode = 'diretto', cliente = 'Cliente Prova', fill = true } = {}) => {
+const flow = async (T, { dir = 'carico', mode = 'diretto', cliente = 'Cliente Prova', fill = true, data = '5/1/2027', sigillo = 'SL123456' } = {}) => {
   const p = T.page; await T.nuovo(); await p.click(`.dir.${dir === 'carico' ? 'ex' : 'im'}`); await p.click(`[data-mode=${mode}]`); await T.next();
   await T.site(cliente, 'Nola', 'Via Roma 1'); assert.equal(await p.inputValue('#tf [name=cliente]'), cliente); await T.next();
-  await p.fill('#tf [name=dataIt]', '5/1/2027'); await p.fill('#tf [name=ora]', '14:30'); await p.dispatchEvent('#tf [name=ora]', 'change'); await T.next();
-  await p.fill('#tf [name=compagnia]', 'MSC'); await p.selectOption('#tf [name=formato]', '40'); if (dir === 'carico') await p.fill('#tf [name=booking]', 'BK123'); await p.fill('#tf [name=sigillo]', 'SL123456'); await T.next();
+  await p.fill('#tf [name=dataIt]', data); await p.fill('#tf [name=ora]', '14:30'); await p.dispatchEvent('#tf [name=ora]', 'change'); await T.next();
+  await p.fill('#tf [name=compagnia]', 'MSC'); await p.selectOption('#tf [name=formato]', '40'); if (dir === 'carico') await p.fill('#tf [name=booking]', 'BK123'); await p.fill('#tf [name=sigillo]', sigillo); await T.next();
   if (fill) { await T.pick('ritiro'); if (mode !== 'sgancio') await T.pick('riconsegna'); }
   await T.next();
 };
@@ -282,5 +282,23 @@ test('UI V4.7.3-4: modifica rapida: niente booking dopo EXPORT→IMPORT, niente 
     assert.doesNotMatch(await p.locator('.vdet').innerText(), /RICONSEGNA\s*da definire/i);
     await p.selectOption('[data-qe] [name=tipo]', 'sgancio'); await sub(); assert.match(await T.text(), /azzerati.*Riconsegna/); await open1(); assert.match(await p.locator('.vdet').innerText(), /RICONSEGNA\s*da definire/i);
     assert.deepEqual(T.errs, []);
+  } finally { await T.close(); }
+});
+
+// ---- V4.7.4 ----
+for (const dev of ['desktop', 'android', 'iphone']) test(`UI V4.7.4 [${dev}]: cancellando o modificando la ricerca dopo cambio di data, filtro o vista tornano tutti i risultati pertinenti`, { skip }, async () => {
+  const T = await open(dev); try {
+    const p = T.page, sleep = () => p.waitForTimeout(200), n = () => p.locator('.vc:visible').count(), q = async v => { await p.fill('#vq', v); await sleep(); }, date = async d => { await p.evaluate(d => { const i = document.querySelector('#vdate'); i.value = d; i.dispatchEvent(new Event('change', { bubbles: true })); }, d); await sleep(); };
+    for (const [c, d, s, dir] of [['Cli A', '5/1/2027', 'SIGA1111', 'scarico'], ['Cli B', '5/1/2027', 'SIGB2222', 'carico'], ['Cli C', '6/1/2027', 'SIGC3333', 'scarico']]) { await flow(T, { dir, mode: 'sgancio', cliente: c, data: d, sigillo: s }); await p.click('#add'); await p.waitForTimeout(300); }
+    const tutti = async () => { await p.getByRole('button', { name: 'Tutti', exact: true }).first().click(); await sleep(); };
+    await tutti(); assert.equal(await n(), 3);
+    await q('SIGA'); assert.equal(await n(), 1); await q(''); assert.equal(await n(), 3, 'ricerca cancellata');
+    await q('SIG'); assert.equal(await n(), 3); await q('SIGB'); assert.equal(await n(), 1); await q('SIGC3'); assert.equal(await n(), 1); await q('SIGC'); await q('SIG'); assert.equal(await n(), 3, 'ricerca modificata');
+    await p.getByRole('button', { name: 'Giorno', exact: true }).click(); await sleep(); await date('2027-01-05'); assert.equal(await n(), 2);
+    await q('SIGC'); assert.equal(await n(), 0); await date('2027-01-06'); assert.equal(await n(), 1); await q(''); assert.equal(await n(), 1, 'giorno 06: solo C'); await date('2027-01-05'); assert.equal(await n(), 2, 'giorno 05: A e B');
+    await q('SIGB'); await date('2027-01-06'); assert.equal(await n(), 0); await q(''); assert.equal(await n(), 1); await q('SIGA'); assert.equal(await n(), 0); await q('SIG'); assert.equal(await n(), 1); await q('');
+    await date('2027-01-05'); await q('SIGA'); await p.click('[data-f="q:export"]'); await sleep(); assert.equal(await n(), 0); await q(''); assert.equal(await n(), 1, 'filtro EXPORT: solo B'); await q('SIGB'); assert.equal(await n(), 1); await q('SIGA'); assert.equal(await n(), 0);
+    await p.click('[data-f=""]'); await sleep(); assert.equal(await n(), 1); await q(''); assert.equal(await n(), 2, 'filtro tolto: A e B');
+    await q('SIGA'); await p.getByRole('button', { name: 'Settimana', exact: true }).click(); await sleep(); assert.equal(await n(), 1); await q(''); assert.equal(await n(), 3, 'vista settimana'); assert.equal(await p.inputValue('#vq'), ''); assert.deepEqual(T.errs, []);
   } finally { await T.close(); }
 });
