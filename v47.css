@@ -70,3 +70,8 @@ button.mode small{color:var(--mid);font-size:12.5px}button.mode.on{border-color:
 .note.opt{margin:8px 0}
 /* pulsanti non duplicati: resta quello della pagina corrente */
 body[data-tab=viaggi] #newbtn,body[data-tab=viaggi] #genbtn,body[data-tab=nuovo] #newbtn,body[data-tab=nuovo] #genbtn,body[data-tab=turni] #genbtn,body[data-tab=dash] #genbtn{display:none}
+
+/* Marchio Smart Planning */
+.top .brand-logo{display:block;width:160px;height:58px;object-fit:contain;padding:4px 8px;box-sizing:border-box}
+@media(max-width:600px){.top .brand-logo{width:144px;height:54px}}
+@media(max-width:360px){.top .brand-logo{width:118px;height:48px}}
