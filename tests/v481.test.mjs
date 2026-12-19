@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { compare, totaleRisparmio, kmBetween, storico, calibrazione, completate, learn, isBase } from '../learn48.js';
 import { registraEsito } from '../learn48w.js';
-import { L, mk, rt, trips, cont, AUT, seedReuse, ctxc, dw, open } from './fx48.mjs';
+import { L, mk, rt, trips, cont, AUT, seedReuse, ctxc, dw, open, DRV, waits } from './fx48.mjs';
 
 const ctxO = (t, c = 'MSC', f = '40', s = 'C2') => ({ tipoStrategia: t, compagnia: c, formato: f, stabilimento: s, terminal: 'T1', deposito: null });
-const out = (m, ctx, esito, extra = {}) => m.add({ tipo: 'combinazione', origine: 'reale', firma: 'f', esito, kmVuoto: null, ctx, ...extra });
+const out = (m, ctx, esito, extra = {}) => m.add({ tipo: 'combinazione', origine: 'reale', eseguita: true, firma: 'f', esito, kmVuoto: null, ctx, ...extra });
 const D = { ...trips()[1], id: 'D', ora: '16:00', booking: 'BK2', accettazione: { cutoff: '2027-02-02T12:00' } };
-const done = (extra = {}) => trips(extra).map(t => ({ ...t, esec: 'completato' }));
-const reg = (m, t, o = {}, c = {}) => registraEsito(m, { id: 'A>B', esito: 'riuscita', ...o }, { trips: t, locations: L, byNum: AUT, ...c });
+const done = (extra = { container: 'MSCU1234565' }) => trips(extra).map(t => ({ ...t, esec: 'completato' }));
+const reg = (m, t, o = {}, c = {}) => registraEsito(m, { id: 'A>B', esito: 'riuscita', autista: 'X', ...o }, { trips: t, locations: L, byNum: AUT, drivers: DRV, ...c });
 
 test('V4.8.1-1: nessun doppio conteggio: un viaggio entra in una sola strategia selezionata', async () => {
   const m = await mk(); await seedReuse(m); await rt(m, 'C1', 'C2', 8, 'vuoto'); await dw(m, 'Beta', 'carico');
@@ -27,14 +27,14 @@ test('V4.8.1-2: percorrenze direzionali e per stato: inversa o a pieno non valgo
   assert.deepEqual(learn(m).km.direzionali.map(d => d.a + '>' + d.b + '|' + d.pienoVuoto).sort(), ['C2>T1|vuoto', 'T1>C1|pieno']);
 });
 const chain = async (m, { base = true, wait = 3 } = {}) => {
-  await dw(m, 'Alfa', 'scarico'); for (let i = 0; i < 3; i++) { await rt(m, 'T1', 'BS', 18, 'vuoto'); await rt(m, 'BS', 'T1', 22, 'vuoto'); }
+  await dw(m, 'Alfa', 'scarico'); for (let i = 0; i < 3; i++) { await rt(m, 'T1', 'BS', 18, 'vuoto'); await rt(m, 'BS', 'T1', 22, 'vuoto'); await rt(m, 'T1', 'C1', 30, 'pieno'); await rt(m, 'C1', 'T1', 30, 'vuoto'); }
   for (let i = 0; i < wait; i++) await m.registerWait({ sito: 'T1', kind: 'terminal', dir: 'import', data: '2027-01-0' + (i + 1), arrivo: '09:00', uscita: '09:30', origine: 'reale' });
   return [{ ...trips()[0], id: 'A' }, { ...trips()[0], id: 'B', ora: '14:00', cliente: 'Alfa', container: 'X' }];
 };
 test('V4.8.1-3: concatenazione: risparmio solo con base operativa verificata', async () => {
   const m = await mk(), tr = await chain(m), s = compare(m, tr, ctxc())[0];
-  assert.equal(s.tipo, 'concatenazione'); assert.equal(s.risparmioKm, 40); assert.match(s.risparmioCalc, /rientro evitato via Sede: 18 \+ 22 − 0/); assert.equal(s.proponibile, true, JSON.stringify([s.mancanti, s.blocchi]));
-  const nb = compare(m, tr, ctxc({ locations: L.map(l => ({ ...l, verificatoIl: undefined })) }))[0]; assert.equal(nb.risparmioKm, null); assert.equal(nb.proponibile, false); assert.ok(nb.mancanti.some(x => /base operativa verificata/.test(x)));
+  assert.equal(s.tipo, 'concatenazione'); assert.equal(s.risparmioKm, 40); assert.match(s.risparmioCalc, /rientro evitato alla base di Xavier \(Sede\): 18 \+ 22 − 0/); assert.equal(s.proponibile, true, JSON.stringify([s.mancanti, s.blocchi]));
+  const nb = compare(m, tr, ctxc({ locations: L.map(l => ({ ...l, verificatoIl: undefined })) }))[0]; assert.equal(nb.risparmioKm, null); assert.equal(nb.proponibile, false); assert.ok(nb.mancanti.some(x => /base operativa di Xavier non verificata/.test(x)));
   assert.equal(isBase({ id: 'x', baseOperativa: true }), false); assert.equal(isBase(L[3]), true);
 });
 test('V4.8.1-4: evidenze insufficienti (< 3 osservazioni) = non proponibile', async () => {
@@ -45,7 +45,7 @@ test('V4.8.1-5: permanenze, attese, orari, cut-off ed equità sono verificati', 
   let m = await mk(); await seedReuse(m); const base = compare(m, trips(), ctxc())[0]; assert.equal(base.proponibile, true); assert.match(base.cutoff, /rispettato/);
   const m1 = await mk(); await seedReuse(m1); m1.obs = m1.obs.filter(o => o.tipo !== 'permanenza'); assert.ok(compare(m1, trips(), ctxc())[0].mancanti.some(x => /permanenza cliente/.test(x)));
   const nc = compare(m, trips({ accettazione: undefined }), ctxc())[0]; assert.equal(nc.proponibile, false); assert.ok(nc.mancanti.some(x => /cut-off/.test(x)));
-  const late = compare(m, trips({ accettazione: { cutoff: '2027-02-01T15:00' } }), ctxc())[0]; assert.equal(late.proponibile, false); assert.match(late.cutoff, /non rispettato/);
+  const late = compare(m, trips({ accettazione: { cutoff: '2027-02-01T12:00' } }), ctxc())[0]; assert.equal(late.proponibile, false); assert.match(late.cutoff, /non rispettato/);
   assert.ok(compare(m, trips(), ctxc({ isOpen: null }))[0].mancanti.some(x => /orari strutture/.test(x)));
   const closed = compare(m, trips(), ctxc({ isOpen: () => ({ ok: false, why: 'chiusura' }) }))[0]; assert.equal(closed.proponibile, false); assert.ok(closed.blocchi.some(x => /chiuso/.test(x)));
   const nd = compare(m, trips(), ctxc({ isOpen: l => ({ ok: true, noData: l.tipo === 'cliente' }) }))[0]; assert.equal(nd.proponibile, true, 'clienti senza orari ammessi'); assert.equal(compare(m, trips(), ctxc({ isOpen: () => ({ ok: true, noData: true }) }))[0].proponibile, false, 'terminal senza orari: non valutabile');

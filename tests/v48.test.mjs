@@ -30,11 +30,11 @@ test('V4.8-3: percorrenze senza km non diventano 0; km pieno/vuoto solo se dichi
 });
 test('V4.8-4: strategie riuscite e inefficienti dalle combinazioni reali', async () => {
   const m = await mk(), f = signature('IMPORT + EXPORT', 'T1', 'T1');
-  for (let i = 0; i < 3; i++) await m.registerCombo({ firma: f, esito: 'riuscita', kmVuoto: 5 });
-  for (let i = 0; i < 3; i++) await m.registerCombo({ firma: 'x|A>B', esito: 'inefficiente', kmVuoto: 40 });
-  await m.registerCombo({ firma: 'y|A>B', esito: 'riuscita', origine: 'simulazione' });
+  for (let i = 0; i < 3; i++) await m.add({ tipo: 'combinazione', origine: 'reale', eseguita: true, firma: f, esito: 'riuscita', kmVuoto: 5 });
+  for (let i = 0; i < 3; i++) await m.add({ tipo: 'combinazione', origine: 'reale', eseguita: true, firma: 'x|A>B', esito: 'inefficiente', kmVuoto: 40 });
+  await m.add({ tipo: 'combinazione', origine: 'simulazione', eseguita: true, firma: 'y|A>B', esito: 'riuscita' }); await m.add({ tipo: 'combinazione', origine: 'reale', firma: 'z|A>B', esito: 'riuscita', kmVuoto: 1 });
   const s = learn(m).strategie, g = n => s.find(x => x.firma === n);
-  assert.equal(g(f).esito, 'riuscita'); assert.equal(g('x|A>B').esito, 'inefficiente'); assert.equal(g('x|A>B').kmVuoto, 120); assert.equal(g('y|A>B'), undefined);
+  assert.equal(g(f).esito, 'riuscita'); assert.equal(g('x|A>B').esito, 'inefficiente'); assert.equal(g('x|A>B').kmVuoto, 120); assert.equal(g('y|A>B'), undefined); assert.equal(g('z|A>B'), undefined, 'non eseguita: ignorata');
 });
 test('V4.8-5: riutilizzo container mai proponibile senza autorizzazione della compagnia', async () => {
   const m = await mk(); await seedReuse(m);
@@ -51,7 +51,7 @@ test('V4.8-6: senza km appresi il risparmio è non valutabile (null), mai 0', as
 test('V4.8-7: orari incompatibili o storico inefficiente: non proponibile', async () => {
   const m = await mk(); await seedReuse(m, { eff: 600 }); const p = compare(m, trips(), ctxc())[0];
   assert.equal(p.proponibile, false); assert.match(p.puntualita, /non compatibile/);
-  const m2 = await mk(); await seedReuse(m2); for (let i = 0; i < 3; i++) await m2.add({ tipo: 'combinazione', origine: 'reale', firma: 'f', esito: 'inefficiente', kmVuoto: 30, ctx: { tipoStrategia: 'riuso', compagnia: 'MSC', formato: '40', stabilimento: 'C2', terminal: 'T1', deposito: null } });
+  const m2 = await mk(); await seedReuse(m2); for (let i = 0; i < 3; i++) await m2.add({ tipo: 'combinazione', origine: 'reale', eseguita: true, firma: 'f', esito: 'inefficiente', kmVuoto: 30, ctx: { tipoStrategia: 'riuso', compagnia: 'MSC', formato: '40', stabilimento: 'C2', terminal: 'T1', deposito: null } });
   const q = compare(m2, trips(), ctxc())[0]; assert.equal(q.storico, 'inefficiente'); assert.equal(q.proponibile, false);
 });
 test('V4.8-8: ordinamento per risparmio: selezionate prima, poi alternative, poi non proponibili', async () => {
