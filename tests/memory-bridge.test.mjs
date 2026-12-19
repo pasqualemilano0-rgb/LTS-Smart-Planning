@@ -13,3 +13,12 @@ test('ponte memoria cloud/apprendimento: frequenze dal cloud, tempi solo se misu
 test('senza memoria locale: nessun tempo inventato', () => {
   assert.equal(cloudCoverage(null, [{ city: 'Nola', trips: 5, days: 4 }])[0].permanenzaMediana, 'non valutabile');
 });
+
+test('regressione: sede per identificativo → comune; niente corrispondenze per sottostringa; solo osservazioni reali valide', async () => {
+  const mem = await new Memory(memStore()).load(), locs = [{ id: 'K:aaa', citta: 'Nola' }, { id: 'K:bbb', citta: 'Casanola' }, { id: 'K:ccc', citta: 'Caserta' }];
+  for (const [site, a, p] of [['K:aaa', '08:00', '09:00'], ['K:aaa', '09:00', '10:30'], ['K:aaa', '10:00', '10:45'], ['K:bbb', '08:00', '12:00'], ['K:bbb', '08:00', '12:00'], ['K:bbb', '08:00', '12:00']]) await mem.registerDwell({ cliente: 'X', sito: site, op: 'scarico', data: '2026-12-01', arrivo: a, partenza: p, origine: 'reale' });
+  const r = Object.fromEntries(cloudCoverage(mem, [{ city: 'Nola', trips: 14, days: 9 }, { city: 'Casanola', trips: 9, days: 5 }, { city: 'Caserta', trips: 6, days: 4 }], locs).map(x => [x.city, x]));
+  assert.deepEqual([r.Nola.misure, r.Nola.permanenzaMediana], [3, 60]); assert.deepEqual([r.Casanola.misure, r.Casanola.permanenzaMediana], [3, 240]);
+  assert.deepEqual([r.Caserta.misure, r.Caserta.permanenzaMediana, r.Caserta.daRaccogliere], [0, 'non valutabile', true]);
+  assert.equal(cloudCoverage(mem, [{ city: 'Nola', trips: 1, days: 1 }], [])[0].misure, 0, 'senza anagrafica nessuna associazione per id');
+});
