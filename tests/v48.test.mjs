@@ -1,17 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Memory, memStore } from '../memory.js';
 import { learn, compare, kmReport, kmBetween, reliability, totaleRisparmio, signature } from '../learn48.js';
 import { readFileSync } from 'node:fs';
 
-const L = [{ id: 'T1', nome: 'Terminal SA', tipo: 'terminal', porto: 'SA' }, { id: 'C1', nome: 'Alfa', tipo: 'cliente' }, { id: 'C2', nome: 'Beta', tipo: 'cliente' }, { id: 'B', nome: 'Sede', tipo: 'base' }];
-const mk = async (o = {}) => new Memory(memStore(), { origini: ['reale', 'simulazione', 'stima'], ...o }).load();
-const rt = (m, a, b, km, pv, eff = 40, origine = 'reale') => m.registerRoute({ a, b, previsti: 40, effettivi: eff, km, pienoVuoto: pv, origine });
-const trips = (extra = {}) => [
-  { id: 'A', operazione: 'scarico', data: '2027-02-01', ora: '08:00', ritiro: 'T1', destinazione: 'C1', riconsegna: 'T1', compagnia: 'MSC', formato: '40', container: 'MSCU1234565', cliente: 'Alfa' },
-  { id: 'B', operazione: 'carico', data: '2027-02-01', ora: '14:00', ritiro: 'T1', destinazione: 'C2', riconsegna: 'T1', compagnia: 'MSC', formato: '40', booking: 'BK1', cliente: 'Beta', ...extra },
-];
-const cont = (st) => ({ MSCU1234565: { compagnia: 'MSC', formato: '40', condizioni: 'idoneo', streetTurn: st } });
+import { L, mk, rt, trips, cont, AUT, seedReuse, ctxc } from './fx48.mjs';
 
 test('V4.8-1: l’apprendimento usa solo dati reali verificati: simulati/stimati e annullati esclusi', async () => {
   const m = await mk();
@@ -44,11 +36,11 @@ test('V4.8-4: strategie riuscite e inefficienti dalle combinazioni reali', async
   const s = learn(m).strategie, g = n => s.find(x => x.firma === n);
   assert.equal(g(f).esito, 'riuscita'); assert.equal(g('x|A>B').esito, 'inefficiente'); assert.equal(g('x|A>B').kmVuoto, 120); assert.equal(g('y|A>B'), undefined);
 });
-test('V4.8-5: riutilizzo container mai applicabile senza autorizzazione della compagnia', async () => {
-  const m = await mk(); for (const [a, b, k] of [['C1', 'T1', 25], ['T1', 'C2', 25], ['C1', 'C2', 8]]) for (let i = 0; i < 3; i++) await rt(m, a, b, k, 'vuoto');
-  const no = compare(m, trips(), { locations: L, byNum: cont({ autorizzato: false }) })[0], si = compare(m, trips(), { locations: L, byNum: cont({ autorizzato: true, riferimento: 'RIF-1' }) })[0];
-  assert.equal(no.tipo, 'riuso_non_autorizzato'); assert.equal(no.applicabile, false); assert.ok(no.autorizzazioni.some(x => /non autorizzato/.test(x)));
-  assert.equal(si.tipo, 'riuso_autorizzato'); assert.equal(si.applicabile, true);
+test('V4.8-5: riutilizzo container mai proponibile senza autorizzazione della compagnia', async () => {
+  const m = await mk(); await seedReuse(m);
+  const no = compare(m, trips(), ctxc({ byNum: cont({ autorizzato: false }) }))[0], si = compare(m, trips(), ctxc())[0];
+  assert.equal(no.tipo, 'riuso_non_autorizzato'); assert.equal(no.proponibile, false); assert.ok(no.autorizzazioni.some(x => /non autorizzato/.test(x)));
+  assert.equal(si.tipo, 'riuso_autorizzato'); assert.equal(si.proponibile, true, JSON.stringify([si.mancanti, si.blocchi]));
   assert.equal(si.risparmioKm, 42); assert.equal(si.attendibilita, 'bassa'); assert.match(si.risparmioCalc, /25 \+ 25 − 8/);
   assert.match(si.approvazione, /manuale/); assert.ok(si.vincoli.length); assert.ok(si.motivazione);
 });
@@ -56,24 +48,19 @@ test('V4.8-6: senza km appresi il risparmio è non valutabile (null), mai 0', as
   const m = await mk(), s = compare(m, trips(), { locations: L, byNum: cont({ autorizzato: true, riferimento: 'R' }) })[0];
   assert.equal(s.risparmioKm, null); assert.equal(s.attendibilita, 'non valutabile'); assert.equal(s.risparmioCalc, 'non valutabile'); assert.equal(totaleRisparmio([s]).km, null);
 });
-test('V4.8-7: strategia con storico inefficiente o orari incompatibili non è proposta come applicabile', async () => {
-  const m = await mk(); for (const [a, b, k] of [['C1', 'T1', 25], ['T1', 'C2', 25], ['C1', 'C2', 8]]) for (let i = 0; i < 3; i++) await rt(m, a, b, k, 'vuoto', 600);
-  const by = cont({ autorizzato: true, riferimento: 'R' }), p = compare(m, trips(), { locations: L, byNum: by })[0];
-  assert.equal(p.applicabile, false); assert.match(p.puntualita, /non compatibile/);
-  const m2 = await mk(); for (let i = 0; i < 3; i++) await m2.registerCombo({ firma: signature('IMPORT + EXPORT', 'T1', 'T1'), esito: 'inefficiente', kmVuoto: 30 });
-  const q = compare(m2, trips(), { locations: L, byNum: by })[0]; assert.equal(q.storico, 'inefficiente'); assert.equal(q.applicabile, false);
+test('V4.8-7: orari incompatibili o storico inefficiente: non proponibile', async () => {
+  const m = await mk(); await seedReuse(m, { eff: 600 }); const p = compare(m, trips(), ctxc())[0];
+  assert.equal(p.proponibile, false); assert.match(p.puntualita, /non compatibile/);
+  const m2 = await mk(); await seedReuse(m2); for (let i = 0; i < 3; i++) await m2.add({ tipo: 'combinazione', origine: 'reale', firma: 'f', esito: 'inefficiente', kmVuoto: 30, ctx: { tipoStrategia: 'riuso', compagnia: 'MSC', formato: '40', stabilimento: 'C2', terminal: 'T1', deposito: null } });
+  const q = compare(m2, trips(), ctxc())[0]; assert.equal(q.storico, 'inefficiente'); assert.equal(q.proponibile, false);
 });
-test('V4.8-8: ordinamento per km a vuoto risparmiati senza peggiorare fattibilità', async () => {
-  const m = await mk(), tr = [...trips({ destinazione: 'C1', ritiro: 'T1' }), { id: 'D', operazione: 'carico', data: '2027-02-01', ora: '16:00', ritiro: 'T1', destinazione: 'C2', riconsegna: 'T1', compagnia: 'MSC', formato: '40', booking: 'BK2' }];
-  for (const [a, b, k] of [['C1', 'T1', 25], ['T1', 'C2', 25], ['C1', 'C2', 8]]) for (let i = 0; i < 3; i++) await rt(m, a, b, k, 'vuoto');
-  const r = compare(m, tr, { locations: L, byNum: cont({ autorizzato: true, riferimento: 'R' }) }); const app = r.filter(x => x.applicabile);
-  assert.ok(r.findIndex(x => !x.applicabile) === -1 || r.findIndex(x => !x.applicabile) >= app.length);
-  for (let i = 1; i < app.length; i++) assert.ok((app[i - 1].risparmioKm ?? -1) >= (app[i].risparmioKm ?? -1));
+test('V4.8-8: ordinamento per risparmio: selezionate prima, poi alternative, poi non proponibili', async () => {
+  const m = await mk(); await seedReuse(m); const r = compare(m, [...trips(), { ...trips()[1], id: 'D', ora: '16:00', booking: 'BK2' }], ctxc());
+  const g = s => (s.selezionata ? 0 : s.proponibile ? 1 : 2); for (let i = 1; i < r.length; i++) assert.ok(g(r[i - 1]) <= g(r[i]));
 });
 test('V4.8-9: equità e nessuna approvazione automatica', async () => {
-  const m = await mk(), s = compare(m, trips({ autista: 'X' }).map((t, i) => ({ ...t, autista: i ? 'Y' : 'X' })), { locations: L, byNum: cont({ autorizzato: true, riferimento: 'R' }) })[0];
-  assert.match(s.equita, /da verificare/); assert.match(s.approvazione, /nessuna applicazione automatica/);
-  assert.ok(!('applica' in s) && !('approvata' in s));
+  const m = await mk(); await seedReuse(m); const s = compare(m, trips({ autista: 'Y' }, { autista: 'X' }), ctxc())[0];
+  assert.match(s.equita, /da verificare/); assert.equal(s.proponibile, false); assert.match(s.approvazione, /nessuna applicazione automatica/); assert.ok(!('approvata' in s));
 });
 test('V4.8-10: il modulo non modifica la memoria (sola lettura) e l’isolamento dal motore V3.6', async () => {
   const m = await mk(); await rt(m, 'T1', 'C1', 30, 'pieno'); const before = JSON.stringify(m.obs); learn(m); compare(m, trips(), { locations: L }); kmBetween(m, 'T1', 'C1');

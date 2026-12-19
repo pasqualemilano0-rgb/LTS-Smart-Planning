@@ -32,7 +32,7 @@ const seed = async p => {
   await p.evaluate(async () => {
     const o = (i, x) => ({ id: 'M' + i + '-s', ts: Date.now(), origine: 'reale', ...x }), obs = [];
     for (let i = 0; i < 3; i++) obs.push(o(i, { tipo: 'permanenza', cliente: 'ALFA SRL', sito: 'S1', op: 'scarico', modo: '', data: '2027-01-05', arrivo: '08:00', partenza: '09:00', min: 60, formato: '40', dir: 'import', giorno: 2, fascia: 'mattina' }));
-    for (let i = 0; i < 3; i++) obs.push(o(10 + i, { tipo: 'percorrenza', a: 'X', b: 'Y', previsti: 40, effettivi: 40, km: 30, pienoVuoto: 'pieno' }), o(20 + i, { tipo: 'percorrenza', a: 'Y', b: 'X', previsti: 40, effettivi: 40, km: 10, pienoVuoto: 'vuoto' }), o(30 + i, { tipo: 'combinazione', firma: 'IMPORT + EXPORT|A>B', esito: 'inefficiente', kmVuoto: 12 }));
+    for (let i = 0; i < 3; i++) obs.push(o(10 + i, { tipo: 'percorrenza', a: 'X', b: 'Y', previsti: 40, effettivi: 40, km: 30, pienoVuoto: 'pieno' }), o(20 + i, { tipo: 'percorrenza', a: 'Y', b: 'X', previsti: 40, effettivi: 40, km: 10, pienoVuoto: 'vuoto' }), o(30 + i, { tipo: 'combinazione', firma: 'IMPORT + EXPORT|A>B', esito: 'inefficiente', kmVuoto: null, ctx: { tipoStrategia: 'riuso', compagnia: 'MSC', formato: '40', stabilimento: 'S1', terminal: null, deposito: null } }));
     obs.push({ ...o(98, { tipo: 'permanenza', cliente: 'SIMULATO' }), origine: 'simulazione' });
     await new Promise((res, rej) => { const r = indexedDB.open('lts-sp-memory-real', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => { const t = r.result.transaction('kv', 'readwrite'); t.objectStore('kv').put(obs, 'obs'); t.oncomplete = () => { r.result.close(); res(); }; t.onerror = () => rej(t.error); }; r.onerror = () => rej(r.error); });
   });
@@ -43,7 +43,7 @@ for (const dev of ['desktop', 'android', 'iphone']) {
     const T = await open(dev, dev === 'iphone' ? 'dark' : 'light'); try {
       const p = T.page; await T.go('memv'); await T.go('appr'); await p.waitForSelector('#ap-head');
       const s = await T.text(); assert.match(s, /Apprendimento logistico continuo/); assert.match(s, /non valutabile/); assert.match(s, /Nessuna strategia/); assert.doesNotMatch(s, /\b0 km\b/);
-      assert.equal(await p.locator('#ap-save').isDisabled(), true);
+      assert.equal(await p.locator('#ap-save').count(), 0); assert.match(s, /Nessuna coppia di viaggi completati/);
       assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'overflow orizzontale'); assert.deepEqual(T.errs, []);
     } finally { await T.close(); }
   });
