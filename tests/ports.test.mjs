@@ -56,3 +56,12 @@ test('sezioni Porti/Terminal: salvataggio con solo nome e orari, nessun orario i
   const R = seedPorts(M.filter(l => l.nome !== 'TFG'), gone); assert.ok(!R.some(l => l.nome === 'TFG'), 'non rigenerato');
   assert.equal(portFilterActive(L), false);
 });
+import { hoursText } from '../ports.js';
+test('regressione: salvare senza cambiare gli orari non perde pause né orari per giorno; modifica orari e testo elenco', () => {
+  const L = seedPorts(base()), c = L.find(l => l.id === 'T-CONATECO'); c.orari = { '*': [[360, 720], [780, 1320]], 5: [[360, 720]] };
+  const u = buildStructure(L, 'pieni', { id: c.id, nome: 'CONATECO', apertura: '06:00', chiusura: '22:00' });
+  assert.deepEqual(u.orari, c.orari, 'invariato'); assert.equal(hoursText(u), '06:00 – 12:00, 13:00 – 22:00');
+  const m = buildStructure(L, 'pieni', { id: c.id, nome: 'CONATECO', apertura: '05:30', chiusura: '22:00' }); assert.deepEqual(m.orari['*'], [[330, 1320]]); assert.deepEqual(m.orari[5], [[360, 720]], 'orario del venerdì conservato');
+  const n = buildStructure(L, 'pieni', { id: c.id, nome: 'CONATECO Srl', apertura: '', chiusura: '' }); assert.ok(!n.orari['*'] && n.orari[5]); assert.equal(hoursText(n), 'orari per giorno (avanzate)');
+  assert.equal(hoursText({}), 'orari non indicati'); assert.equal(c.orari['*'].length, 2, 'input non mutato');
+});

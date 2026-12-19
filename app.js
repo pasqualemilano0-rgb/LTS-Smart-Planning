@@ -8,7 +8,7 @@ import { createSync, createPeriodic, stateSig, previewFresh, suspendReason } fro
 import { tripValue, navettaCandidate, portsInfo } from './lts-adapter.mjs';
 import { searchCustomers, siteTariff } from './customer-search.mjs';
 import { applyCalibration } from './calibration.js';
-import { REFERENCE_PORT, seedPorts, portsOf, portPredicate, hoursOf, setHours, sideKinds, portFilterActive, sectionOf, buildStructure, usageOf, purgeDeleted } from './ports.js';
+import { REFERENCE_PORT, seedPorts, portsOf, portPredicate, hoursOf, setHours, sideKinds, portFilterActive, sectionOf, buildStructure, usageOf, purgeDeleted, hoursText } from './ports.js';
 import { UUID, canApply, scrubForm, collect, plan as impPlan, apply as impApply, wipe as impWipe } from './lts-import.mjs';
 import { isOpen, carrierProblems, parseIntervals, fmtIntervals, hhmm, pt, normLoc } from './terminals.js';
 import { seedCarriers, search, suggest, carrierMap, norm as nz, sigla } from './carriers.js';
@@ -830,7 +830,7 @@ function simpleSec(kind, title, sub) {
   return `<section class="card ssec" id="sec-${p}"><h2>${esc(title)}</h2><p class="note">${esc(sub)}</p>
   <form class="sform" id="${p}f" data-kind="${kind}" novalidate><input type="hidden" name="id" value="${esc(ed?.id ?? '')}"><label>Nome terminal<input name="nome" value="${esc(ed?.nome ?? '')}" autocomplete="off" required></label><div class="g2"><label>Orario apertura<input type="time" name="apertura" value="${esc(h.apertura ?? '')}"></label><label>Orario chiusura<input type="time" name="chiusura" value="${esc(h.chiusura ?? '')}"></label></div>
   <div class="row"><button type="button" class="btn" id="${p}-save">Salva</button>${ed ? `<button type="button" class="btn alt" id="${p}-x">Annulla</button>` : ''}</div><div class="err" id="${p}-err" role="alert"></div></form>
-  <ul class="slist" id="list-${p}">${list.map(l => { const x = hoursOf(l); return `<li><div class="sn"><b>${esc(l.nome)}</b><small class="note">${x.apertura ? esc(x.apertura) + ' – ' + esc(x.chiusura) : 'orari non indicati'}</small></div><div class="row"><button type="button" class="btn alt sm" data-ed="${esc(l.id)}">Modifica</button><button type="button" class="btn alt sm" data-del="${esc(l.id)}">Elimina</button></div></li>`; }).join('') || '<li class="note">Nessuna struttura salvata.</li>'}</ul></section>`;
+  <ul class="slist" id="list-${p}">${list.map(l => { return `<li><div class="sn"><b>${esc(l.nome)}</b><small class="note">${esc(hoursText(l))}</small></div><div class="row"><button type="button" class="btn alt sm" data-ed="${esc(l.id)}">Modifica</button><button type="button" class="btn alt sm" data-del="${esc(l.id)}">Elimina</button></div></li>`; }).join('') || '<li class="note">Nessuna struttura salvata.</li>'}</ul></section>`;
 }
 async function saveLoc(l) { if (S.locations.some(x => x.id === l.id)) S.locations = S.locations.map(x => (x.id === l.id ? l : x)); else S.locations.push(l); if (l.fonte === 'lts') { const { nome, cliente, citta, ...rest } = l; (S.priv ||= { loc: {}, tt: {}, prof: {} }).loc[l.id] = rest; } else await MEM.setCatalog('anagrafica', 'lid', l, origin()); invalidatePlan(); }
 function bindClienti() {

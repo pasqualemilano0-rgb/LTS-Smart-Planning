@@ -5,27 +5,32 @@
   "viaggiTotali": 32757,
   "senzaNumero": 16369,
   "trasferte": 7056,
-  "assegnatiMedi": 135.9,
-  "nonAssegnatiMedi": 27.89,
-  "portoChiusoTotale": 841,
-  "mediaFerialeAutistaGiorno": 33.41,
-  "mediaSabatoAutistaGiorno": 65.9,
+  "assegnatiMedi": 153.66,
+  "nonAssegnatiMedi": 10.13,
+  "portoChiusoTotale": 684,
+  "mediaFerialeAutistaGiorno": 35.96,
+  "mediaSabatoAutistaGiorno": 70.9,
   "obiettivi": {
    "feriale": 38.57,
    "sabato": 65.73,
    "mensile": 980
   },
-  "proiezioneMensileMedia": 770.57,
-  "guidaVuotoMedia": 2240.18,
-  "attesaMedia": 719.73,
-  "impegnoMedioMin": 1130.26,
-  "navette": 1428,
-  "pause": 3441,
-  "riposi": 15101,
+  "proiezioneMensileMedia": 873.81,
+  "guidaVuotoMedia": 2671.18,
+  "attesaMedia": 1096.41,
+  "impegnoMedioMin": 1504.83,
+  "navette": 1747,
+  "pause": 7025,
+  "riposi": 16117,
+  "nonAssegnatiPerCausa": {
+   "chiusuraDiProva": 1790,
+   "capacitaAutisti": 105,
+   "fuoriOrarioStruttura": 130
+  },
   "nonAssegnatiPerCodice": {
-   "IMPOSSIBILE_DA_SOLO": 4733,
-   "PORTO_CHIUSO": 841,
-   "CAPACITA": 4
+   "PORTO_CHIUSO": 684,
+   "IMPOSSIBILE_DA_SOLO": 1236,
+   "CAPACITA": 105
   },
   "ipotesi": {
    "sigmaTariffa": 0.45,
@@ -39,7 +44,8 @@
     30,
     180
    ],
-   "valoreNavetta": 10
+   "valoreNavetta": 10,
+   "margineMargine": 15
   },
   "errori": 0
  },
@@ -49,21 +55,24 @@
    "viaggi": 115,
    "senzaNumero": 57,
    "trasferte": 24,
-   "assegnati": 91,
-   "nonAssegnati": 24,
-   "portoChiuso": 5,
-   "mediaFerialeAutistaGiorno": 33.83642857142858,
+   "assegnati": 101,
+   "nonAssegnati": 14,
+   "portoChiuso": 4,
+   "mediaFerialeAutistaGiorno": 36.428873239436626,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 764.336,
-   "guidaVuotoMin": 1010,
-   "attesaMin": 766,
-   "impegnoMedioMin": 869.44,
-   "navette": 2,
-   "pause": 19,
+   "proiezioneMensile": 843.6639999999999,
+   "guidaVuotoMin": 1020,
+   "attesaMin": 1026,
+   "impegnoMedioMin": 1034.24,
+   "navette": 5,
+   "pause": 30,
    "riposi": 45,
+   "cause": {
+    "chiusuraDiProva": 14
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 19,
-    "PORTO_CHIUSO": 5
+    "PORTO_CHIUSO": 4,
+    "IMPOSSIBILE_DA_SOLO": 10
    }
   },
   {
@@ -71,21 +80,26 @@
    "viaggi": 153,
    "senzaNumero": 80,
    "trasferte": 36,
-   "assegnati": 127,
-   "nonAssegnati": 26,
+   "assegnati": 146,
+   "nonAssegnati": 7,
    "portoChiuso": 2,
-   "mediaFerialeAutistaGiorno": 37.62188235294117,
+   "mediaFerialeAutistaGiorno": 38.31831578947369,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 779.4864,
-   "guidaVuotoMin": 2765,
-   "attesaMin": 951,
-   "impegnoMedioMin": 997.2,
-   "navette": 5,
-   "pause": 16,
-   "riposi": 59,
+   "proiezioneMensile": 888.0576000000002,
+   "guidaVuotoMin": 4090,
+   "attesaMin": 977,
+   "impegnoMedioMin": 1447.56,
+   "navette": 6,
+   "pause": 29,
+   "riposi": 69,
+   "cause": {
+    "chiusuraDiProva": 6,
+    "capacitaAutisti": 1
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 24,
-    "PORTO_CHIUSO": 2
+    "IMPOSSIBILE_DA_SOLO": 4,
+    "PORTO_CHIUSO": 2,
+    "CAPACITA": 1
    }
   },
   {
@@ -93,21 +107,24 @@
    "viaggi": 192,
    "senzaNumero": 100,
    "trasferte": 39,
-   "assegnati": 154,
-   "nonAssegnati": 38,
-   "portoChiuso": 5,
-   "mediaFerialeAutistaGiorno": 32.32991150442477,
+   "assegnati": 187,
+   "nonAssegnati": 5,
+   "portoChiuso": 4,
+   "mediaFerialeAutistaGiorno": 36.83289256198344,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 711.0297600000001,
-   "guidaVuotoMin": 1912,
-   "attesaMin": 900,
-   "impegnoMedioMin": 1114.88,
-   "navette": 5,
-   "pause": 15,
-   "riposi": 88,
+   "proiezioneMensile": 878.7417599999999,
+   "guidaVuotoMin": 3134,
+   "attesaMin": 1983,
+   "impegnoMedioMin": 1797.28,
+   "navette": 12,
+   "pause": 53,
+   "riposi": 93,
+   "cause": {
+    "chiusuraDiProva": 5
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 33,
-    "PORTO_CHIUSO": 5
+    "PORTO_CHIUSO": 4,
+    "IMPOSSIBILE_DA_SOLO": 1
    }
   },
   {
@@ -115,21 +132,26 @@
    "viaggi": 194,
    "senzaNumero": 85,
    "trasferte": 41,
-   "assegnati": 162,
-   "nonAssegnati": 32,
+   "assegnati": 183,
+   "nonAssegnati": 11,
    "portoChiuso": 3,
-   "mediaFerialeAutistaGiorno": 34.805614035087714,
+   "mediaFerialeAutistaGiorno": 37.14141666666667,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 775.2652799999998,
-   "guidaVuotoMin": 3613,
-   "attesaMin": 1055,
-   "impegnoMedioMin": 1288.8,
-   "navette": 7,
-   "pause": 18,
-   "riposi": 89,
+   "proiezioneMensile": 865.33824,
+   "guidaVuotoMin": 4166,
+   "attesaMin": 1583,
+   "impegnoMedioMin": 1720.76,
+   "navette": 5,
+   "pause": 42,
+   "riposi": 95,
+   "cause": {
+    "chiusuraDiProva": 9,
+    "capacitaAutisti": 2
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 29,
-    "PORTO_CHIUSO": 3
+    "IMPOSSIBILE_DA_SOLO": 6,
+    "PORTO_CHIUSO": 3,
+    "CAPACITA": 2
    }
   },
   {
@@ -137,21 +159,26 @@
    "viaggi": 120,
    "senzaNumero": 62,
    "trasferte": 24,
-   "assegnati": 99,
-   "nonAssegnati": 21,
+   "assegnati": 112,
+   "nonAssegnati": 8,
    "portoChiuso": 1,
-   "mediaFerialeAutistaGiorno": 35.12166666666668,
+   "mediaFerialeAutistaGiorno": 39.832054794520545,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 825.2031999999997,
-   "guidaVuotoMin": 950,
-   "attesaMin": 1052,
-   "impegnoMedioMin": 814.48,
-   "navette": 5,
-   "pause": 16,
+   "proiezioneMensile": 933.6768000000002,
+   "guidaVuotoMin": 1246,
+   "attesaMin": 1109,
+   "impegnoMedioMin": 1100.72,
+   "navette": 1,
+   "pause": 25,
    "riposi": 47,
+   "cause": {
+    "chiusuraDiProva": 7,
+    "capacitaAutisti": 1
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 20,
-    "PORTO_CHIUSO": 1
+    "PORTO_CHIUSO": 1,
+    "IMPOSSIBILE_DA_SOLO": 6,
+    "CAPACITA": 1
    }
   },
   {
@@ -159,21 +186,24 @@
    "viaggi": 103,
    "senzaNumero": 60,
    "trasferte": 18,
-   "assegnati": 83,
-   "nonAssegnati": 20,
-   "portoChiuso": 2,
-   "mediaFerialeAutistaGiorno": 30.88062499999999,
+   "assegnati": 94,
+   "nonAssegnati": 9,
+   "portoChiuso": 1,
+   "mediaFerialeAutistaGiorno": 32.258285714285705,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 635.6351999999997,
-   "guidaVuotoMin": 885,
-   "attesaMin": 377,
-   "impegnoMedioMin": 557.48,
-   "navette": 1,
-   "pause": 5,
-   "riposi": 39,
+   "proiezioneMensile": 735.3855999999998,
+   "guidaVuotoMin": 1445,
+   "attesaMin": 401,
+   "impegnoMedioMin": 821.04,
+   "navette": 4,
+   "pause": 16,
+   "riposi": 45,
+   "cause": {
+    "chiusuraDiProva": 9
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 18,
-    "PORTO_CHIUSO": 2
+    "IMPOSSIBILE_DA_SOLO": 8,
+    "PORTO_CHIUSO": 1
    }
   },
   {
@@ -181,21 +211,26 @@
    "viaggi": 142,
    "senzaNumero": 73,
    "trasferte": 36,
-   "assegnati": 115,
-   "nonAssegnati": 27,
-   "portoChiuso": 3,
-   "mediaFerialeAutistaGiorno": 33.75011627906975,
+   "assegnati": 129,
+   "nonAssegnati": 13,
+   "portoChiuso": 1,
+   "mediaFerialeAutistaGiorno": 34.76462365591398,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 708.6024,
-   "guidaVuotoMin": 1625,
-   "attesaMin": 613,
-   "impegnoMedioMin": 1027.6,
+   "proiezioneMensile": 787.9464,
+   "guidaVuotoMin": 1882,
+   "attesaMin": 1146,
+   "impegnoMedioMin": 1389.84,
    "navette": 5,
-   "pause": 16,
-   "riposi": 61,
+   "pause": 38,
+   "riposi": 67,
+   "cause": {
+    "chiusuraDiProva": 11,
+    "capacitaAutisti": 2
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 24,
-    "PORTO_CHIUSO": 3
+    "IMPOSSIBILE_DA_SOLO": 10,
+    "PORTO_CHIUSO": 1,
+    "CAPACITA": 2
    }
   },
   {
@@ -203,21 +238,26 @@
    "viaggi": 195,
    "senzaNumero": 96,
    "trasferte": 38,
-   "assegnati": 161,
-   "nonAssegnati": 34,
+   "assegnati": 181,
+   "nonAssegnati": 14,
    "portoChiuso": 5,
-   "mediaFerialeAutistaGiorno": 35.26565217391303,
+   "mediaFerialeAutistaGiorno": 38.89830508474577,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 786.3455999999999,
-   "guidaVuotoMin": 1649,
-   "attesaMin": 495,
-   "impegnoMedioMin": 1259.68,
-   "navette": 4,
-   "pause": 16,
-   "riposi": 90,
+   "proiezioneMensile": 898.56,
+   "guidaVuotoMin": 2202,
+   "attesaMin": 1140,
+   "impegnoMedioMin": 1642.36,
+   "navette": 9,
+   "pause": 35,
+   "riposi": 93,
+   "cause": {
+    "chiusuraDiProva": 13,
+    "capacitaAutisti": 1
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 29,
-    "PORTO_CHIUSO": 5
+    "IMPOSSIBILE_DA_SOLO": 8,
+    "PORTO_CHIUSO": 5,
+    "CAPACITA": 1
    }
   },
   {
@@ -225,21 +265,24 @@
    "viaggi": 104,
    "senzaNumero": 63,
    "trasferte": 19,
-   "assegnati": 89,
-   "nonAssegnati": 15,
-   "portoChiuso": 4,
-   "mediaFerialeAutistaGiorno": 30.507313432835833,
+   "assegnati": 97,
+   "nonAssegnati": 7,
+   "portoChiuso": 3,
+   "mediaFerialeAutistaGiorno": 32.438142857142864,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 663.6768,
-   "guidaVuotoMin": 776,
-   "attesaMin": 336,
-   "impegnoMedioMin": 678.72,
-   "navette": 3,
-   "pause": 10,
-   "riposi": 42,
+   "proiezioneMensile": 742.6144,
+   "guidaVuotoMin": 894,
+   "attesaMin": 615,
+   "impegnoMedioMin": 842.8,
+   "navette": 5,
+   "pause": 19,
+   "riposi": 45,
+   "cause": {
+    "chiusuraDiProva": 7
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 11,
-    "PORTO_CHIUSO": 4
+    "PORTO_CHIUSO": 3,
+    "IMPOSSIBILE_DA_SOLO": 4
    }
   },
   {
@@ -247,21 +290,25 @@
    "viaggi": 230,
    "senzaNumero": 121,
    "trasferte": 50,
-   "assegnati": 192,
-   "nonAssegnati": 38,
+   "assegnati": 214,
+   "nonAssegnati": 16,
    "portoChiuso": 6,
-   "mediaFerialeAutistaGiorno": 35.95254545454546,
-   "mediaSabatoAutistaGiorno": 78.45636363636362,
-   "proiezioneMensile": 929.7312000000002,
-   "guidaVuotoMin": 3513,
-   "attesaMin": 1584,
-   "impegnoMedioMin": 1668.32,
-   "navette": 13,
-   "pause": 33,
-   "riposi": 106,
+   "mediaFerialeAutistaGiorno": 37.251525423728815,
+   "mediaSabatoAutistaGiorno": 77.0452,
+   "proiezioneMensile": 1024.2895999999996,
+   "guidaVuotoMin": 4036,
+   "attesaMin": 1624,
+   "impegnoMedioMin": 2115.36,
+   "navette": 8,
+   "pause": 51,
+   "riposi": 118,
+   "cause": {
+    "chiusuraDiProva": 12,
+    "fuoriOrarioStruttura": 4
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 32,
-    "PORTO_CHIUSO": 6
+    "PORTO_CHIUSO": 6,
+    "IMPOSSIBILE_DA_SOLO": 10
    }
   },
   {
@@ -269,21 +316,24 @@
    "viaggi": 221,
    "senzaNumero": 108,
    "trasferte": 44,
-   "assegnati": 188,
-   "nonAssegnati": 33,
+   "assegnati": 210,
+   "nonAssegnati": 11,
    "portoChiuso": 3,
-   "mediaFerialeAutistaGiorno": 36.459541284403684,
-   "mediaSabatoAutistaGiorno": 83.49619047619046,
-   "proiezioneMensile": 930.8016,
-   "guidaVuotoMin": 3343,
-   "attesaMin": 1787,
-   "impegnoMedioMin": 1691.2,
-   "navette": 10,
-   "pause": 36,
-   "riposi": 103,
+   "mediaFerialeAutistaGiorno": 37.50307692307693,
+   "mediaSabatoAutistaGiorno": 77.08999999999999,
+   "proiezioneMensile": 1030.0832,
+   "guidaVuotoMin": 4294,
+   "attesaMin": 1347,
+   "impegnoMedioMin": 2080.04,
+   "navette": 20,
+   "pause": 50,
+   "riposi": 116,
+   "cause": {
+    "chiusuraDiProva": 11
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 30,
-    "PORTO_CHIUSO": 3
+    "PORTO_CHIUSO": 3,
+    "IMPOSSIBILE_DA_SOLO": 8
    }
   },
   {
@@ -291,21 +341,24 @@
    "viaggi": 108,
    "senzaNumero": 57,
    "trasferte": 20,
-   "assegnati": 85,
-   "nonAssegnati": 23,
-   "portoChiuso": 3,
-   "mediaFerialeAutistaGiorno": 34.71171875,
+   "assegnati": 96,
+   "nonAssegnati": 12,
+   "portoChiuso": 2,
+   "mediaFerialeAutistaGiorno": 36.99176470588236,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 726.896,
-   "guidaVuotoMin": 1172,
-   "attesaMin": 418,
-   "impegnoMedioMin": 661.48,
-   "navette": 5,
-   "pause": 9,
-   "riposi": 39,
+   "proiezioneMensile": 814.5408,
+   "guidaVuotoMin": 2032,
+   "attesaMin": 804,
+   "impegnoMedioMin": 910.8,
+   "navette": 3,
+   "pause": 21,
+   "riposi": 43,
+   "cause": {
+    "chiusuraDiProva": 12
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 20,
-    "PORTO_CHIUSO": 3
+    "IMPOSSIBILE_DA_SOLO": 10,
+    "PORTO_CHIUSO": 2
    }
   },
   {
@@ -313,20 +366,23 @@
    "viaggi": 153,
    "senzaNumero": 75,
    "trasferte": 30,
-   "assegnati": 129,
-   "nonAssegnati": 24,
+   "assegnati": 143,
+   "nonAssegnati": 10,
    "portoChiuso": 4,
-   "mediaFerialeAutistaGiorno": 31.98916666666666,
+   "mediaFerialeAutistaGiorno": 36.892978723404234,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 753.8304000000002,
-   "guidaVuotoMin": 1993,
-   "attesaMin": 638,
-   "impegnoMedioMin": 1073.28,
-   "navette": 7,
-   "pause": 12,
-   "riposi": 71,
+   "proiezioneMensile": 856.3056,
+   "guidaVuotoMin": 2102,
+   "attesaMin": 869,
+   "impegnoMedioMin": 1344.6,
+   "navette": 10,
+   "pause": 26,
+   "riposi": 69,
+   "cause": {
+    "chiusuraDiProva": 10
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 20,
+    "IMPOSSIBILE_DA_SOLO": 6,
     "PORTO_CHIUSO": 4
    }
   },
@@ -335,21 +391,24 @@
    "viaggi": 147,
    "senzaNumero": 74,
    "trasferte": 24,
-   "assegnati": 121,
-   "nonAssegnati": 26,
-   "portoChiuso": 4,
-   "mediaFerialeAutistaGiorno": 32.19537634408603,
+   "assegnati": 138,
+   "nonAssegnati": 9,
+   "portoChiuso": 3,
+   "mediaFerialeAutistaGiorno": 36.37270833333333,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 733.0007999999999,
-   "guidaVuotoMin": 1931,
-   "attesaMin": 370,
-   "impegnoMedioMin": 919.32,
-   "navette": 6,
-   "pause": 5,
-   "riposi": 68,
+   "proiezioneMensile": 845.2272,
+   "guidaVuotoMin": 2041,
+   "attesaMin": 1052,
+   "impegnoMedioMin": 1305.88,
+   "navette": 3,
+   "pause": 27,
+   "riposi": 71,
+   "cause": {
+    "chiusuraDiProva": 9
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 22,
-    "PORTO_CHIUSO": 4
+    "IMPOSSIBILE_DA_SOLO": 6,
+    "PORTO_CHIUSO": 3
    }
   },
   {
@@ -357,20 +416,23 @@
    "viaggi": 214,
    "senzaNumero": 106,
    "trasferte": 44,
-   "assegnati": 181,
-   "nonAssegnati": 33,
+   "assegnati": 206,
+   "nonAssegnati": 8,
    "portoChiuso": 4,
-   "mediaFerialeAutistaGiorno": 34.25283185840709,
-   "mediaSabatoAutistaGiorno": 69.1868181818182,
-   "proiezioneMensile": 875.6288,
-   "guidaVuotoMin": 3438,
-   "attesaMin": 994,
-   "impegnoMedioMin": 1534.84,
-   "navette": 8,
-   "pause": 23,
-   "riposi": 110,
+   "mediaFerialeAutistaGiorno": 38.19310924369748,
+   "mediaSabatoAutistaGiorno": 72.33043478260872,
+   "proiezioneMensile": 1009.3728000000001,
+   "guidaVuotoMin": 4430,
+   "attesaMin": 1099,
+   "impegnoMedioMin": 2114.8,
+   "navette": 10,
+   "pause": 43,
+   "riposi": 117,
+   "cause": {
+    "chiusuraDiProva": 8
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 29,
+    "IMPOSSIBILE_DA_SOLO": 4,
     "PORTO_CHIUSO": 4
    }
   },
@@ -379,21 +441,26 @@
    "viaggi": 228,
    "senzaNumero": 113,
    "trasferte": 46,
-   "assegnati": 198,
-   "nonAssegnati": 30,
+   "assegnati": 216,
+   "nonAssegnati": 12,
    "portoChiuso": 6,
-   "mediaFerialeAutistaGiorno": 33.950442477876095,
-   "mediaSabatoAutistaGiorno": 68.3564,
-   "proiezioneMensile": 895.2496000000001,
-   "guidaVuotoMin": 4506,
-   "attesaMin": 1392,
-   "impegnoMedioMin": 1603.04,
-   "navette": 5,
-   "pause": 28,
-   "riposi": 112,
+   "mediaFerialeAutistaGiorno": 35.96854700854702,
+   "mediaSabatoAutistaGiorno": 75.80320000000002,
+   "proiezioneMensile": 987.7439999999998,
+   "guidaVuotoMin": 4658,
+   "attesaMin": 1743,
+   "impegnoMedioMin": 2003.44,
+   "navette": 7,
+   "pause": 46,
+   "riposi": 115,
+   "cause": {
+    "chiusuraDiProva": 10,
+    "capacitaAutisti": 2
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 24,
-    "PORTO_CHIUSO": 6
+    "PORTO_CHIUSO": 6,
+    "IMPOSSIBILE_DA_SOLO": 4,
+    "CAPACITA": 2
    }
   },
   {
@@ -401,21 +468,26 @@
    "viaggi": 105,
    "senzaNumero": 50,
    "trasferte": 30,
-   "assegnati": 75,
-   "nonAssegnati": 30,
-   "portoChiuso": 8,
-   "mediaFerialeAutistaGiorno": 29.720163934426235,
+   "assegnati": 91,
+   "nonAssegnati": 14,
+   "portoChiuso": 7,
+   "mediaFerialeAutistaGiorno": 32.70323529411764,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 599.3376000000001,
-   "guidaVuotoMin": 1227,
-   "attesaMin": 148,
-   "impegnoMedioMin": 632.08,
-   "navette": 6,
-   "pause": 5,
-   "riposi": 36,
+   "proiezioneMensile": 727.6223999999999,
+   "guidaVuotoMin": 2391,
+   "attesaMin": 314,
+   "impegnoMedioMin": 1108.72,
+   "navette": 5,
+   "pause": 24,
+   "riposi": 43,
+   "cause": {
+    "chiusuraDiProva": 10,
+    "capacitaAutisti": 4
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 22,
-    "PORTO_CHIUSO": 8
+    "PORTO_CHIUSO": 7,
+    "IMPOSSIBILE_DA_SOLO": 3,
+    "CAPACITA": 4
    }
   },
   {
@@ -423,20 +495,23 @@
    "viaggi": 165,
    "senzaNumero": 84,
    "trasferte": 29,
-   "assegnati": 137,
-   "nonAssegnati": 28,
+   "assegnati": 155,
+   "nonAssegnati": 10,
    "portoChiuso": 3,
-   "mediaFerialeAutistaGiorno": 35.2387234042553,
+   "mediaFerialeAutistaGiorno": 37.74877551020408,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 806.9856000000002,
-   "guidaVuotoMin": 2441,
-   "attesaMin": 826,
-   "impegnoMedioMin": 1203.72,
+   "proiezioneMensile": 899.8512000000001,
+   "guidaVuotoMin": 3299,
+   "attesaMin": 1122,
+   "impegnoMedioMin": 1540.04,
    "navette": 5,
-   "pause": 20,
-   "riposi": 69,
+   "pause": 34,
+   "riposi": 72,
+   "cause": {
+    "chiusuraDiProva": 10
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 25,
+    "IMPOSSIBILE_DA_SOLO": 7,
     "PORTO_CHIUSO": 3
    }
   },
@@ -445,21 +520,24 @@
    "viaggi": 103,
    "senzaNumero": 57,
    "trasferte": 28,
-   "assegnati": 78,
-   "nonAssegnati": 25,
-   "portoChiuso": 3,
-   "mediaFerialeAutistaGiorno": 29.042388059701494,
+   "assegnati": 93,
+   "nonAssegnati": 10,
+   "portoChiuso": 1,
+   "mediaFerialeAutistaGiorno": 33.431594202898545,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 629.0688,
-   "guidaVuotoMin": 858,
-   "attesaMin": 246,
-   "impegnoMedioMin": 707.04,
-   "navette": 2,
-   "pause": 15,
-   "riposi": 42,
+   "proiezioneMensile": 754.1696000000001,
+   "guidaVuotoMin": 1014,
+   "attesaMin": 665,
+   "impegnoMedioMin": 1004.04,
+   "navette": 5,
+   "pause": 32,
+   "riposi": 44,
+   "cause": {
+    "chiusuraDiProva": 10
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 22,
-    "PORTO_CHIUSO": 3
+    "IMPOSSIBILE_DA_SOLO": 9,
+    "PORTO_CHIUSO": 1
    }
   },
   {
@@ -467,21 +545,24 @@
    "viaggi": 145,
    "senzaNumero": 72,
    "trasferte": 45,
-   "assegnati": 119,
-   "nonAssegnati": 26,
+   "assegnati": 136,
+   "nonAssegnati": 9,
    "portoChiuso": 5,
-   "mediaFerialeAutistaGiorno": 33.14677777777778,
+   "mediaFerialeAutistaGiorno": 35.5297894736842,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 730.3703999999999,
-   "guidaVuotoMin": 2607,
-   "attesaMin": 931,
-   "impegnoMedioMin": 1152.36,
-   "navette": 6,
-   "pause": 22,
-   "riposi": 65,
+   "proiezioneMensile": 831.6792,
+   "guidaVuotoMin": 2936,
+   "attesaMin": 675,
+   "impegnoMedioMin": 1509.56,
+   "navette": 9,
+   "pause": 38,
+   "riposi": 70,
+   "cause": {
+    "chiusuraDiProva": 9
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 21,
-    "PORTO_CHIUSO": 5
+    "PORTO_CHIUSO": 5,
+    "IMPOSSIBILE_DA_SOLO": 4
    }
   },
   {
@@ -489,21 +570,24 @@
    "viaggi": 136,
    "senzaNumero": 60,
    "trasferte": 32,
-   "assegnati": 104,
-   "nonAssegnati": 32,
-   "portoChiuso": 3,
-   "mediaFerialeAutistaGiorno": 30.379642857142844,
+   "assegnati": 124,
+   "nonAssegnati": 12,
+   "portoChiuso": 2,
+   "mediaFerialeAutistaGiorno": 33.41869565217392,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 636.4535999999999,
-   "guidaVuotoMin": 1362,
-   "attesaMin": 414,
-   "impegnoMedioMin": 775.2,
-   "navette": 10,
-   "pause": 7,
-   "riposi": 59,
+   "proiezioneMensile": 764.2847999999999,
+   "guidaVuotoMin": 2017,
+   "attesaMin": 907,
+   "impegnoMedioMin": 1243.64,
+   "navette": 11,
+   "pause": 30,
+   "riposi": 67,
+   "cause": {
+    "chiusuraDiProva": 12
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 29,
-    "PORTO_CHIUSO": 3
+    "IMPOSSIBILE_DA_SOLO": 10,
+    "PORTO_CHIUSO": 2
    }
   },
   {
@@ -511,21 +595,26 @@
    "viaggi": 229,
    "senzaNumero": 120,
    "trasferte": 50,
-   "assegnati": 186,
-   "nonAssegnati": 43,
-   "portoChiuso": 5,
-   "mediaFerialeAutistaGiorno": 35.022905982905975,
-   "mediaSabatoAutistaGiorno": 56.0564,
-   "proiezioneMensile": 897.4544000000001,
-   "guidaVuotoMin": 3430,
-   "attesaMin": 485,
-   "impegnoMedioMin": 1588.64,
-   "navette": 11,
-   "pause": 18,
-   "riposi": 117,
+   "assegnati": 219,
+   "nonAssegnati": 10,
+   "portoChiuso": 4,
+   "mediaFerialeAutistaGiorno": 37.568,
+   "mediaSabatoAutistaGiorno": 61.34839999999999,
+   "proiezioneMensile": 1022.3536,
+   "guidaVuotoMin": 3956,
+   "attesaMin": 1642,
+   "impegnoMedioMin": 2249.12,
+   "navette": 16,
+   "pause": 51,
+   "riposi": 125,
+   "cause": {
+    "chiusuraDiProva": 9,
+    "capacitaAutisti": 1
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 38,
-    "PORTO_CHIUSO": 5
+    "IMPOSSIBILE_DA_SOLO": 5,
+    "PORTO_CHIUSO": 4,
+    "CAPACITA": 1
    }
   },
   {
@@ -533,21 +622,24 @@
    "viaggi": 106,
    "senzaNumero": 55,
    "trasferte": 21,
-   "assegnati": 89,
-   "nonAssegnati": 17,
-   "portoChiuso": 6,
-   "mediaFerialeAutistaGiorno": 33.06212121212123,
+   "assegnati": 100,
+   "nonAssegnati": 6,
+   "portoChiuso": 5,
+   "mediaFerialeAutistaGiorno": 34.50944444444443,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 711.072,
-   "guidaVuotoMin": 1234,
-   "attesaMin": 561,
-   "impegnoMedioMin": 726.2,
-   "navette": 4,
-   "pause": 15,
-   "riposi": 40,
+   "proiezioneMensile": 804.6976000000002,
+   "guidaVuotoMin": 1536,
+   "attesaMin": 819,
+   "impegnoMedioMin": 978.4,
+   "navette": 3,
+   "pause": 25,
+   "riposi": 47,
+   "cause": {
+    "chiusuraDiProva": 6
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 11,
-    "PORTO_CHIUSO": 6
+    "IMPOSSIBILE_DA_SOLO": 1,
+    "PORTO_CHIUSO": 5
    }
   },
   {
@@ -555,21 +647,24 @@
    "viaggi": 215,
    "senzaNumero": 107,
    "trasferte": 37,
-   "assegnati": 191,
-   "nonAssegnati": 24,
+   "assegnati": 207,
+   "nonAssegnati": 8,
    "portoChiuso": 4,
-   "mediaFerialeAutistaGiorno": 33.19336065573771,
-   "mediaSabatoAutistaGiorno": 61.0912,
-   "proiezioneMensile": 919.4992000000003,
-   "guidaVuotoMin": 2562,
-   "attesaMin": 526,
-   "impegnoMedioMin": 1465.64,
-   "navette": 18,
-   "pause": 22,
-   "riposi": 122,
+   "mediaFerialeAutistaGiorno": 36.81663865546219,
+   "mediaSabatoAutistaGiorno": 70.4112,
+   "proiezioneMensile": 1008.2335999999999,
+   "guidaVuotoMin": 2723,
+   "attesaMin": 1440,
+   "impegnoMedioMin": 1808,
+   "navette": 16,
+   "pause": 41,
+   "riposi": 119,
+   "cause": {
+    "chiusuraDiProva": 8
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 20,
-    "PORTO_CHIUSO": 4
+    "PORTO_CHIUSO": 4,
+    "IMPOSSIBILE_DA_SOLO": 4
    }
   },
   {
@@ -577,20 +672,23 @@
    "viaggi": 179,
    "senzaNumero": 89,
    "trasferte": 44,
-   "assegnati": 152,
-   "nonAssegnati": 27,
+   "assegnati": 170,
+   "nonAssegnati": 9,
    "portoChiuso": 3,
-   "mediaFerialeAutistaGiorno": 33.64578947368421,
+   "mediaFerialeAutistaGiorno": 35.329666666666654,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 765.2390399999997,
-   "guidaVuotoMin": 2216,
-   "attesaMin": 418,
-   "impegnoMedioMin": 1168.16,
-   "navette": 15,
-   "pause": 17,
-   "riposi": 89,
+   "proiezioneMensile": 846.6355199999996,
+   "guidaVuotoMin": 2669,
+   "attesaMin": 1287,
+   "impegnoMedioMin": 1595.8,
+   "navette": 17,
+   "pause": 47,
+   "riposi": 94,
+   "cause": {
+    "chiusuraDiProva": 9
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 24,
+    "IMPOSSIBILE_DA_SOLO": 6,
     "PORTO_CHIUSO": 3
    }
   },
@@ -599,20 +697,23 @@
    "viaggi": 152,
    "senzaNumero": 69,
    "trasferte": 29,
-   "assegnati": 129,
-   "nonAssegnati": 23,
+   "assegnati": 140,
+   "nonAssegnati": 12,
    "portoChiuso": 2,
-   "mediaFerialeAutistaGiorno": 37.57965517241378,
+   "mediaFerialeAutistaGiorno": 38.189782608695644,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 823.0631999999998,
-   "guidaVuotoMin": 2385,
-   "attesaMin": 1054,
-   "impegnoMedioMin": 1217.6,
-   "navette": 16,
-   "pause": 24,
-   "riposi": 62,
+   "proiezioneMensile": 872.0304000000001,
+   "guidaVuotoMin": 2651,
+   "attesaMin": 1000,
+   "impegnoMedioMin": 1401.2,
+   "navette": 12,
+   "pause": 31,
+   "riposi": 67,
+   "cause": {
+    "chiusuraDiProva": 12
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 21,
+    "IMPOSSIBILE_DA_SOLO": 10,
     "PORTO_CHIUSO": 2
    }
   },
@@ -621,21 +722,24 @@
    "viaggi": 112,
    "senzaNumero": 51,
    "trasferte": 21,
-   "assegnati": 89,
-   "nonAssegnati": 23,
-   "portoChiuso": 6,
-   "mediaFerialeAutistaGiorno": 32.87942028985505,
+   "assegnati": 100,
+   "nonAssegnati": 12,
+   "portoChiuso": 5,
+   "mediaFerialeAutistaGiorno": 36.09414285714286,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 757.9776,
-   "guidaVuotoMin": 1507,
-   "attesaMin": 371,
-   "impegnoMedioMin": 742.12,
-   "navette": 10,
-   "pause": 10,
-   "riposi": 44,
+   "proiezioneMensile": 846.9087999999999,
+   "guidaVuotoMin": 1752,
+   "attesaMin": 724,
+   "impegnoMedioMin": 931.24,
+   "navette": 12,
+   "pause": 21,
+   "riposi": 45,
+   "cause": {
+    "chiusuraDiProva": 12
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 17,
-    "PORTO_CHIUSO": 6
+    "IMPOSSIBILE_DA_SOLO": 7,
+    "PORTO_CHIUSO": 5
    }
   },
   {
@@ -643,21 +747,24 @@
    "viaggi": 146,
    "senzaNumero": 65,
    "trasferte": 27,
-   "assegnati": 126,
-   "nonAssegnati": 20,
-   "portoChiuso": 3,
-   "mediaFerialeAutistaGiorno": 35.09163043478261,
+   "assegnati": 139,
+   "nonAssegnati": 7,
+   "portoChiuso": 2,
+   "mediaFerialeAutistaGiorno": 37.586276595744685,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 784.4232,
-   "guidaVuotoMin": 1574,
-   "attesaMin": 500,
-   "impegnoMedioMin": 967.4,
-   "navette": 4,
-   "pause": 16,
-   "riposi": 67,
+   "proiezioneMensile": 859.9464000000002,
+   "guidaVuotoMin": 1818,
+   "attesaMin": 1111,
+   "impegnoMedioMin": 1224.16,
+   "navette": 5,
+   "pause": 30,
+   "riposi": 69,
+   "cause": {
+    "chiusuraDiProva": 7
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 17,
-    "PORTO_CHIUSO": 3
+    "IMPOSSIBILE_DA_SOLO": 5,
+    "PORTO_CHIUSO": 2
    }
   },
   {
@@ -665,21 +772,26 @@
    "viaggi": 226,
    "senzaNumero": 115,
    "trasferte": 49,
-   "assegnati": 190,
-   "nonAssegnati": 36,
-   "portoChiuso": 6,
-   "mediaFerialeAutistaGiorno": 38.09698275862068,
-   "mediaSabatoAutistaGiorno": 49.72304347826086,
-   "proiezioneMensile": 920.4608000000001,
-   "guidaVuotoMin": 3479,
-   "attesaMin": 1580,
-   "impegnoMedioMin": 1686.16,
-   "navette": 19,
-   "pause": 30,
-   "riposi": 113,
+   "assegnati": 218,
+   "nonAssegnati": 8,
+   "portoChiuso": 4,
+   "mediaFerialeAutistaGiorno": 40.93033333333334,
+   "mediaSabatoAutistaGiorno": 55.148,
+   "proiezioneMensile": 1035.2544,
+   "guidaVuotoMin": 3691,
+   "attesaMin": 1552,
+   "impegnoMedioMin": 2266.72,
+   "navette": 18,
+   "pause": 51,
+   "riposi": 120,
+   "cause": {
+    "chiusuraDiProva": 6,
+    "capacitaAutisti": 2
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 30,
-    "PORTO_CHIUSO": 6
+    "IMPOSSIBILE_DA_SOLO": 2,
+    "PORTO_CHIUSO": 4,
+    "CAPACITA": 2
    }
   },
   {
@@ -687,21 +799,24 @@
    "viaggi": 108,
    "senzaNumero": 50,
    "trasferte": 17,
-   "assegnati": 92,
-   "nonAssegnati": 16,
+   "assegnati": 98,
+   "nonAssegnati": 10,
    "portoChiuso": 3,
-   "mediaFerialeAutistaGiorno": 33.50926470588235,
+   "mediaFerialeAutistaGiorno": 36.694852941176464,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 751.5616,
-   "guidaVuotoMin": 1452,
-   "attesaMin": 751,
-   "impegnoMedioMin": 751.88,
-   "navette": 7,
-   "pause": 11,
+   "proiezioneMensile": 824.0799999999999,
+   "guidaVuotoMin": 1484,
+   "attesaMin": 902,
+   "impegnoMedioMin": 879.2,
+   "navette": 8,
+   "pause": 20,
    "riposi": 43,
+   "cause": {
+    "chiusuraDiProva": 10
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 13,
-    "PORTO_CHIUSO": 3
+    "PORTO_CHIUSO": 3,
+    "IMPOSSIBILE_DA_SOLO": 7
    }
   },
   {
@@ -709,20 +824,23 @@
    "viaggi": 149,
    "senzaNumero": 73,
    "trasferte": 32,
-   "assegnati": 125,
-   "nonAssegnati": 24,
+   "assegnati": 137,
+   "nonAssegnati": 12,
    "portoChiuso": 5,
-   "mediaFerialeAutistaGiorno": 38.15153846153846,
+   "mediaFerialeAutistaGiorno": 39.9724731182796,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 859.6296,
-   "guidaVuotoMin": 2450,
-   "attesaMin": 867,
-   "impegnoMedioMin": 1127.76,
-   "navette": 11,
-   "pause": 15,
-   "riposi": 66,
+   "proiezioneMensile": 911.3856000000001,
+   "guidaVuotoMin": 2746,
+   "attesaMin": 1165,
+   "impegnoMedioMin": 1409.48,
+   "navette": 9,
+   "pause": 26,
+   "riposi": 67,
+   "cause": {
+    "chiusuraDiProva": 12
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 19,
+    "IMPOSSIBILE_DA_SOLO": 7,
     "PORTO_CHIUSO": 5
    }
   },
@@ -731,21 +849,24 @@
    "viaggi": 169,
    "senzaNumero": 95,
    "trasferte": 37,
-   "assegnati": 139,
-   "nonAssegnati": 30,
+   "assegnati": 157,
+   "nonAssegnati": 12,
    "portoChiuso": 4,
-   "mediaFerialeAutistaGiorno": 30.216851851851857,
+   "mediaFerialeAutistaGiorno": 32.18344827586208,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 638.0966400000001,
-   "guidaVuotoMin": 2903,
-   "attesaMin": 527,
-   "impegnoMedioMin": 1163.32,
+   "proiezioneMensile": 728.30976,
+   "guidaVuotoMin": 3458,
+   "attesaMin": 960,
+   "impegnoMedioMin": 1542.76,
    "navette": 6,
-   "pause": 13,
-   "riposi": 83,
+   "pause": 31,
+   "riposi": 89,
+   "cause": {
+    "chiusuraDiProva": 12
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 26,
-    "PORTO_CHIUSO": 4
+    "PORTO_CHIUSO": 4,
+    "IMPOSSIBILE_DA_SOLO": 8
    }
   },
   {
@@ -753,20 +874,23 @@
    "viaggi": 139,
    "senzaNumero": 70,
    "trasferte": 35,
-   "assegnati": 119,
-   "nonAssegnati": 20,
+   "assegnati": 136,
+   "nonAssegnati": 3,
    "portoChiuso": 0,
-   "mediaFerialeAutistaGiorno": 30.616063829787223,
+   "mediaFerialeAutistaGiorno": 35.281979166666666,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 709.8983999999999,
-   "guidaVuotoMin": 2387,
-   "attesaMin": 799,
-   "impegnoMedioMin": 950.08,
-   "navette": 8,
-   "pause": 18,
-   "riposi": 69,
+   "proiezioneMensile": 824.8968000000003,
+   "guidaVuotoMin": 2598,
+   "attesaMin": 1206,
+   "impegnoMedioMin": 1264.28,
+   "navette": 5,
+   "pause": 26,
+   "riposi": 71,
+   "cause": {
+    "chiusuraDiProva": 3
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 20
+    "IMPOSSIBILE_DA_SOLO": 3
    }
   },
   {
@@ -774,21 +898,25 @@
    "viaggi": 173,
    "senzaNumero": 77,
    "trasferte": 29,
-   "assegnati": 147,
-   "nonAssegnati": 26,
+   "assegnati": 161,
+   "nonAssegnati": 12,
    "portoChiuso": 3,
-   "mediaFerialeAutistaGiorno": 33.46982142857142,
+   "mediaFerialeAutistaGiorno": 35.33165217391305,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 727.4150400000001,
-   "guidaVuotoMin": 1642,
-   "attesaMin": 745,
-   "impegnoMedioMin": 1196.72,
+   "proiezioneMensile": 787.8028800000002,
+   "guidaVuotoMin": 1979,
+   "attesaMin": 696,
+   "impegnoMedioMin": 1510.24,
    "navette": 4,
-   "pause": 16,
-   "riposi": 86,
+   "pause": 27,
+   "riposi": 89,
+   "cause": {
+    "chiusuraDiProva": 11,
+    "fuoriOrarioStruttura": 1
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 23,
-    "PORTO_CHIUSO": 3
+    "PORTO_CHIUSO": 3,
+    "IMPOSSIBILE_DA_SOLO": 9
    }
   },
   {
@@ -796,20 +924,23 @@
    "viaggi": 112,
    "senzaNumero": 51,
    "trasferte": 27,
-   "assegnati": 87,
-   "nonAssegnati": 25,
+   "assegnati": 101,
+   "nonAssegnati": 11,
    "portoChiuso": 3,
-   "mediaFerialeAutistaGiorno": 29.636,
+   "mediaFerialeAutistaGiorno": 35.640144927536255,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 676.6464000000002,
-   "guidaVuotoMin": 1527,
-   "attesaMin": 609,
-   "impegnoMedioMin": 703.84,
-   "navette": 4,
-   "pause": 13,
-   "riposi": 45,
+   "proiezioneMensile": 796.5344000000001,
+   "guidaVuotoMin": 1838,
+   "attesaMin": 510,
+   "impegnoMedioMin": 965.48,
+   "navette": 3,
+   "pause": 24,
+   "riposi": 44,
+   "cause": {
+    "chiusuraDiProva": 11
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 22,
+    "IMPOSSIBILE_DA_SOLO": 8,
     "PORTO_CHIUSO": 3
    }
   },
@@ -818,21 +949,24 @@
    "viaggi": 175,
    "senzaNumero": 87,
    "trasferte": 37,
-   "assegnati": 151,
-   "nonAssegnati": 24,
-   "portoChiuso": 5,
-   "mediaFerialeAutistaGiorno": 32.72133928571428,
+   "assegnati": 169,
+   "nonAssegnati": 6,
+   "portoChiuso": 4,
+   "mediaFerialeAutistaGiorno": 34.87881355932204,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 732.43968,
-   "guidaVuotoMin": 2224,
-   "attesaMin": 633,
-   "impegnoMedioMin": 1170.16,
-   "navette": 15,
-   "pause": 14,
-   "riposi": 87,
+   "proiezioneMensile": 807.4944,
+   "guidaVuotoMin": 2306,
+   "attesaMin": 1256,
+   "impegnoMedioMin": 1528.2,
+   "navette": 9,
+   "pause": 31,
+   "riposi": 93,
+   "cause": {
+    "chiusuraDiProva": 6
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 19,
-    "PORTO_CHIUSO": 5
+    "PORTO_CHIUSO": 4,
+    "IMPOSSIBILE_DA_SOLO": 2
    }
   },
   {
@@ -840,20 +974,23 @@
    "viaggi": 193,
    "senzaNumero": 96,
    "trasferte": 47,
-   "assegnati": 159,
-   "nonAssegnati": 34,
+   "assegnati": 183,
+   "nonAssegnati": 10,
    "portoChiuso": 3,
-   "mediaFerialeAutistaGiorno": 34.166036036036054,
+   "mediaFerialeAutistaGiorno": 36.352666666666664,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 755.0265599999999,
-   "guidaVuotoMin": 2101,
-   "attesaMin": 906,
-   "impegnoMedioMin": 1229.48,
-   "navette": 14,
-   "pause": 23,
-   "riposi": 86,
+   "proiezioneMensile": 874.04544,
+   "guidaVuotoMin": 2918,
+   "attesaMin": 1685,
+   "impegnoMedioMin": 1746.4,
+   "navette": 19,
+   "pause": 52,
+   "riposi": 95,
+   "cause": {
+    "chiusuraDiProva": 10
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 31,
+    "IMPOSSIBILE_DA_SOLO": 7,
     "PORTO_CHIUSO": 3
    }
   },
@@ -862,21 +999,25 @@
    "viaggi": 100,
    "senzaNumero": 52,
    "trasferte": 20,
-   "assegnati": 73,
-   "nonAssegnati": 27,
-   "portoChiuso": 4,
-   "mediaFerialeAutistaGiorno": 27.890793650793654,
+   "assegnati": 84,
+   "nonAssegnati": 16,
+   "portoChiuso": 3,
+   "mediaFerialeAutistaGiorno": 30.572794117647057,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 565.4784,
-   "guidaVuotoMin": 621,
-   "attesaMin": 263,
-   "impegnoMedioMin": 576,
-   "navette": 1,
-   "pause": 7,
-   "riposi": 38,
+   "proiezioneMensile": 671.6640000000001,
+   "guidaVuotoMin": 827,
+   "attesaMin": 308,
+   "impegnoMedioMin": 812.84,
+   "navette": 2,
+   "pause": 14,
+   "riposi": 43,
+   "cause": {
+    "fuoriOrarioStruttura": 6,
+    "chiusuraDiProva": 10
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 23,
-    "PORTO_CHIUSO": 4
+    "IMPOSSIBILE_DA_SOLO": 13,
+    "PORTO_CHIUSO": 3
    }
   },
   {
@@ -884,20 +1025,23 @@
    "viaggi": 205,
    "senzaNumero": 91,
    "trasferte": 56,
-   "assegnati": 173,
-   "nonAssegnati": 32,
+   "assegnati": 194,
+   "nonAssegnati": 11,
    "portoChiuso": 5,
-   "mediaFerialeAutistaGiorno": 32.664234234234236,
-   "mediaSabatoAutistaGiorno": 63.78136363636365,
-   "proiezioneMensile": 819.0272,
-   "guidaVuotoMin": 3557,
-   "attesaMin": 540,
-   "impegnoMedioMin": 1658.76,
-   "navette": 9,
-   "pause": 29,
-   "riposi": 108,
+   "mediaFerialeAutistaGiorno": 35.25318584070797,
+   "mediaSabatoAutistaGiorno": 64.53,
+   "proiezioneMensile": 904.3728000000001,
+   "guidaVuotoMin": 3608,
+   "attesaMin": 1653,
+   "impegnoMedioMin": 2101.96,
+   "navette": 12,
+   "pause": 56,
+   "riposi": 112,
+   "cause": {
+    "chiusuraDiProva": 11
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 27,
+    "IMPOSSIBILE_DA_SOLO": 6,
     "PORTO_CHIUSO": 5
    }
   },
@@ -906,21 +1050,24 @@
    "viaggi": 106,
    "senzaNumero": 52,
    "trasferte": 20,
-   "assegnati": 88,
-   "nonAssegnati": 18,
-   "portoChiuso": 6,
-   "mediaFerialeAutistaGiorno": 32.916268656716426,
+   "assegnati": 95,
+   "nonAssegnati": 11,
+   "portoChiuso": 5,
+   "mediaFerialeAutistaGiorno": 35.238529411764695,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 715.3248000000001,
-   "guidaVuotoMin": 1612,
-   "attesaMin": 329,
-   "impegnoMedioMin": 725.36,
+   "proiezioneMensile": 776.3904,
+   "guidaVuotoMin": 1764,
+   "attesaMin": 666,
+   "impegnoMedioMin": 905.56,
    "navette": 3,
-   "pause": 9,
-   "riposi": 42,
+   "pause": 17,
+   "riposi": 43,
+   "cause": {
+    "chiusuraDiProva": 11
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 12,
-    "PORTO_CHIUSO": 6
+    "IMPOSSIBILE_DA_SOLO": 6,
+    "PORTO_CHIUSO": 5
    }
   },
   {
@@ -928,20 +1075,24 @@
    "viaggi": 181,
    "senzaNumero": 76,
    "trasferte": 36,
-   "assegnati": 153,
-   "nonAssegnati": 28,
+   "assegnati": 167,
+   "nonAssegnati": 14,
    "portoChiuso": 2,
-   "mediaFerialeAutistaGiorno": 30.37041322314048,
+   "mediaFerialeAutistaGiorno": 33.598595041322326,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 734.36544,
-   "guidaVuotoMin": 1855,
-   "attesaMin": 479,
-   "impegnoMedioMin": 1202.36,
-   "navette": 15,
-   "pause": 18,
-   "riposi": 96,
+   "proiezioneMensile": 822.80256,
+   "guidaVuotoMin": 2108,
+   "attesaMin": 915,
+   "impegnoMedioMin": 1532.36,
+   "navette": 22,
+   "pause": 37,
+   "riposi": 95,
+   "cause": {
+    "fuoriOrarioStruttura": 7,
+    "chiusuraDiProva": 7
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 26,
+    "IMPOSSIBILE_DA_SOLO": 12,
     "PORTO_CHIUSO": 2
    }
   },
@@ -950,21 +1101,26 @@
    "viaggi": 214,
    "senzaNumero": 110,
    "trasferte": 41,
-   "assegnati": 183,
-   "nonAssegnati": 31,
-   "portoChiuso": 6,
-   "mediaFerialeAutistaGiorno": 31.254649122807017,
-   "mediaSabatoAutistaGiorno": 81.83791666666666,
-   "proiezioneMensile": 892.3424000000002,
-   "guidaVuotoMin": 3345,
-   "attesaMin": 882,
-   "impegnoMedioMin": 1604.8,
-   "navette": 5,
-   "pause": 26,
-   "riposi": 113,
+   "assegnati": 205,
+   "nonAssegnati": 9,
+   "portoChiuso": 4,
+   "mediaFerialeAutistaGiorno": 32.44983739837397,
+   "mediaSabatoAutistaGiorno": 86.05000000000001,
+   "proiezioneMensile": 995.6127999999999,
+   "guidaVuotoMin": 4022,
+   "attesaMin": 1723,
+   "impegnoMedioMin": 1994.48,
+   "navette": 8,
+   "pause": 46,
+   "riposi": 123,
+   "cause": {
+    "chiusuraDiProva": 8,
+    "capacitaAutisti": 1
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 25,
-    "PORTO_CHIUSO": 6
+    "IMPOSSIBILE_DA_SOLO": 4,
+    "PORTO_CHIUSO": 4,
+    "CAPACITA": 1
    }
   },
   {
@@ -972,22 +1128,26 @@
    "viaggi": 177,
    "senzaNumero": 82,
    "trasferte": 37,
-   "assegnati": 152,
-   "nonAssegnati": 25,
+   "assegnati": 165,
+   "nonAssegnati": 12,
    "portoChiuso": 5,
-   "mediaFerialeAutistaGiorno": 33.3519090909091,
+   "mediaFerialeAutistaGiorno": 34.19930434782609,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 712.0723200000001,
-   "guidaVuotoMin": 2818,
-   "attesaMin": 831,
-   "impegnoMedioMin": 1417.24,
-   "navette": 4,
-   "pause": 24,
-   "riposi": 85,
+   "proiezioneMensile": 764.72064,
+   "guidaVuotoMin": 3431,
+   "attesaMin": 1255,
+   "impegnoMedioMin": 1698,
+   "navette": 5,
+   "pause": 40,
+   "riposi": 90,
+   "cause": {
+    "chiusuraDiProva": 10,
+    "capacitaAutisti": 2
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 19,
     "PORTO_CHIUSO": 5,
-    "CAPACITA": 1
+    "IMPOSSIBILE_DA_SOLO": 5,
+    "CAPACITA": 2
    }
   },
   {
@@ -995,21 +1155,24 @@
    "viaggi": 126,
    "senzaNumero": 60,
    "trasferte": 17,
-   "assegnati": 109,
-   "nonAssegnati": 17,
-   "portoChiuso": 7,
-   "mediaFerialeAutistaGiorno": 36.573066666666676,
+   "assegnati": 116,
+   "nonAssegnati": 10,
+   "portoChiuso": 6,
+   "mediaFerialeAutistaGiorno": 39.83108108108107,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 896.9536,
-   "guidaVuotoMin": 1937,
-   "attesaMin": 422,
-   "impegnoMedioMin": 824.56,
-   "navette": 6,
-   "pause": 10,
-   "riposi": 50,
+   "proiezioneMensile": 968.7999999999998,
+   "guidaVuotoMin": 1859,
+   "attesaMin": 797,
+   "impegnoMedioMin": 962.44,
+   "navette": 8,
+   "pause": 20,
+   "riposi": 49,
+   "cause": {
+    "chiusuraDiProva": 10
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 10,
-    "PORTO_CHIUSO": 7
+    "IMPOSSIBILE_DA_SOLO": 4,
+    "PORTO_CHIUSO": 6
    }
   },
   {
@@ -1017,21 +1180,24 @@
    "viaggi": 215,
    "senzaNumero": 109,
    "trasferte": 48,
-   "assegnati": 189,
-   "nonAssegnati": 26,
-   "portoChiuso": 4,
-   "mediaFerialeAutistaGiorno": 33.23894736842105,
-   "mediaSabatoAutistaGiorno": 58.21761904761903,
-   "proiezioneMensile": 829.0896,
-   "guidaVuotoMin": 3649,
-   "attesaMin": 985,
-   "impegnoMedioMin": 1552.28,
-   "navette": 17,
-   "pause": 26,
-   "riposi": 110,
+   "assegnati": 209,
+   "nonAssegnati": 6,
+   "portoChiuso": 2,
+   "mediaFerialeAutistaGiorno": 36.95338983050848,
+   "mediaSabatoAutistaGiorno": 50.940416666666664,
+   "proiezioneMensile": 914.0912000000001,
+   "guidaVuotoMin": 4118,
+   "attesaMin": 1630,
+   "impegnoMedioMin": 1951.64,
+   "navette": 13,
+   "pause": 47,
+   "riposi": 116,
+   "cause": {
+    "chiusuraDiProva": 6
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 22,
-    "PORTO_CHIUSO": 4
+    "IMPOSSIBILE_DA_SOLO": 4,
+    "PORTO_CHIUSO": 2
    }
   },
   {
@@ -1039,21 +1205,25 @@
    "viaggi": 107,
    "senzaNumero": 47,
    "trasferte": 20,
-   "assegnati": 89,
-   "nonAssegnati": 18,
-   "portoChiuso": 5,
-   "mediaFerialeAutistaGiorno": 33.487205882352946,
+   "assegnati": 96,
+   "nonAssegnati": 11,
+   "portoChiuso": 4,
+   "mediaFerialeAutistaGiorno": 33.5713698630137,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 744.6816,
-   "guidaVuotoMin": 1167,
-   "attesaMin": 423,
-   "impegnoMedioMin": 659.24,
-   "navette": 5,
-   "pause": 7,
-   "riposi": 43,
+   "proiezioneMensile": 797.0272,
+   "guidaVuotoMin": 1325,
+   "attesaMin": 800,
+   "impegnoMedioMin": 804.04,
+   "navette": 4,
+   "pause": 16,
+   "riposi": 48,
+   "cause": {
+    "fuoriOrarioStruttura": 1,
+    "chiusuraDiProva": 10
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 13,
-    "PORTO_CHIUSO": 5
+    "IMPOSSIBILE_DA_SOLO": 7,
+    "PORTO_CHIUSO": 4
    }
   },
   {
@@ -1061,20 +1231,23 @@
    "viaggi": 160,
    "senzaNumero": 83,
    "trasferte": 34,
-   "assegnati": 136,
-   "nonAssegnati": 24,
+   "assegnati": 150,
+   "nonAssegnati": 10,
    "portoChiuso": 4,
-   "mediaFerialeAutistaGiorno": 31.29285714285714,
+   "mediaFerialeAutistaGiorno": 33.131217391304354,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 678.6816000000001,
-   "guidaVuotoMin": 1994,
-   "attesaMin": 314,
-   "impegnoMedioMin": 1123.96,
-   "navette": 3,
-   "pause": 14,
-   "riposi": 87,
+   "proiezioneMensile": 746.89728,
+   "guidaVuotoMin": 2425,
+   "attesaMin": 734,
+   "impegnoMedioMin": 1428.52,
+   "navette": 8,
+   "pause": 28,
+   "riposi": 90,
+   "cause": {
+    "chiusuraDiProva": 10
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 20,
+    "IMPOSSIBILE_DA_SOLO": 6,
     "PORTO_CHIUSO": 4
    }
   },
@@ -1083,21 +1256,24 @@
    "viaggi": 116,
    "senzaNumero": 61,
    "trasferte": 25,
-   "assegnati": 93,
-   "nonAssegnati": 23,
-   "portoChiuso": 4,
-   "mediaFerialeAutistaGiorno": 33.215522388059696,
+   "assegnati": 105,
+   "nonAssegnati": 11,
+   "portoChiuso": 3,
+   "mediaFerialeAutistaGiorno": 34.19479452054794,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 744.1408,
-   "guidaVuotoMin": 1506,
-   "attesaMin": 986,
-   "impegnoMedioMin": 786.4,
-   "navette": 10,
-   "pause": 18,
-   "riposi": 41,
+   "proiezioneMensile": 843.5904000000002,
+   "guidaVuotoMin": 1805,
+   "attesaMin": 1592,
+   "impegnoMedioMin": 1027.88,
+   "navette": 15,
+   "pause": 29,
+   "riposi": 47,
+   "cause": {
+    "chiusuraDiProva": 11
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 19,
-    "PORTO_CHIUSO": 4
+    "IMPOSSIBILE_DA_SOLO": 8,
+    "PORTO_CHIUSO": 3
    }
   },
   {
@@ -1105,21 +1281,26 @@
    "viaggi": 229,
    "senzaNumero": 105,
    "trasferte": 39,
-   "assegnati": 193,
-   "nonAssegnati": 36,
-   "portoChiuso": 6,
-   "mediaFerialeAutistaGiorno": 37.09547826086956,
-   "mediaSabatoAutistaGiorno": 62.87500000000001,
-   "proiezioneMensile": 954.3967999999999,
-   "guidaVuotoMin": 4133,
-   "attesaMin": 1079,
-   "impegnoMedioMin": 1635.2,
-   "navette": 19,
-   "pause": 20,
-   "riposi": 114,
+   "assegnati": 217,
+   "nonAssegnati": 12,
+   "portoChiuso": 4,
+   "mediaFerialeAutistaGiorno": 40.44563025210084,
+   "mediaSabatoAutistaGiorno": 71.4828,
+   "proiezioneMensile": 1100.8159999999998,
+   "guidaVuotoMin": 4508,
+   "attesaMin": 1797,
+   "impegnoMedioMin": 2132.48,
+   "navette": 28,
+   "pause": 39,
+   "riposi": 119,
+   "cause": {
+    "chiusuraDiProva": 11,
+    "capacitaAutisti": 1
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 30,
-    "PORTO_CHIUSO": 6
+    "IMPOSSIBILE_DA_SOLO": 7,
+    "PORTO_CHIUSO": 4,
+    "CAPACITA": 1
    }
   },
   {
@@ -1127,21 +1308,24 @@
    "viaggi": 102,
    "senzaNumero": 51,
    "trasferte": 19,
-   "assegnati": 82,
-   "nonAssegnati": 20,
-   "portoChiuso": 6,
-   "mediaFerialeAutistaGiorno": 28.378840579710136,
+   "assegnati": 96,
+   "nonAssegnati": 6,
+   "portoChiuso": 5,
+   "mediaFerialeAutistaGiorno": 31.950833333333346,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 633.0047999999998,
-   "guidaVuotoMin": 827,
-   "attesaMin": 246,
-   "impegnoMedioMin": 623.92,
-   "navette": 2,
-   "pause": 7,
-   "riposi": 44,
+   "proiezioneMensile": 745.7471999999998,
+   "guidaVuotoMin": 1114,
+   "attesaMin": 421,
+   "impegnoMedioMin": 867.44,
+   "navette": 3,
+   "pause": 21,
+   "riposi": 47,
+   "cause": {
+    "chiusuraDiProva": 6
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 14,
-    "PORTO_CHIUSO": 6
+    "PORTO_CHIUSO": 5,
+    "IMPOSSIBILE_DA_SOLO": 1
    }
   },
   {
@@ -1149,21 +1333,25 @@
    "viaggi": 190,
    "senzaNumero": 106,
    "trasferte": 48,
-   "assegnati": 150,
-   "nonAssegnati": 40,
-   "portoChiuso": 5,
-   "mediaFerialeAutistaGiorno": 32.12226086956521,
+   "assegnati": 174,
+   "nonAssegnati": 16,
+   "portoChiuso": 4,
+   "mediaFerialeAutistaGiorno": 36.4642857142857,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 724.61952,
-   "guidaVuotoMin": 2057,
-   "attesaMin": 526,
-   "impegnoMedioMin": 1336.28,
+   "proiezioneMensile": 848.4959999999999,
+   "guidaVuotoMin": 2463,
+   "attesaMin": 1215,
+   "impegnoMedioMin": 1804.04,
    "navette": 8,
-   "pause": 22,
-   "riposi": 90,
+   "pause": 45,
+   "riposi": 94,
+   "cause": {
+    "fuoriOrarioStruttura": 10,
+    "chiusuraDiProva": 6
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 35,
-    "PORTO_CHIUSO": 5
+    "IMPOSSIBILE_DA_SOLO": 12,
+    "PORTO_CHIUSO": 4
    }
   },
   {
@@ -1171,20 +1359,23 @@
    "viaggi": 195,
    "senzaNumero": 112,
    "trasferte": 43,
-   "assegnati": 171,
-   "nonAssegnati": 24,
+   "assegnati": 190,
+   "nonAssegnati": 5,
    "portoChiuso": 2,
-   "mediaFerialeAutistaGiorno": 35.49606837606838,
+   "mediaFerialeAutistaGiorno": 38.037024793388426,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 808.9036800000001,
-   "guidaVuotoMin": 3208,
-   "attesaMin": 1049,
-   "impegnoMedioMin": 1457.44,
-   "navette": 6,
-   "pause": 24,
-   "riposi": 92,
+   "proiezioneMensile": 900.95616,
+   "guidaVuotoMin": 3448,
+   "attesaMin": 1441,
+   "impegnoMedioMin": 1863,
+   "navette": 9,
+   "pause": 44,
+   "riposi": 95,
+   "cause": {
+    "chiusuraDiProva": 5
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 22,
+    "IMPOSSIBILE_DA_SOLO": 3,
     "PORTO_CHIUSO": 2
    }
   },
@@ -1193,20 +1384,24 @@
    "viaggi": 173,
    "senzaNumero": 85,
    "trasferte": 36,
-   "assegnati": 143,
-   "nonAssegnati": 30,
+   "assegnati": 162,
+   "nonAssegnati": 11,
    "portoChiuso": 2,
-   "mediaFerialeAutistaGiorno": 37.47778846153846,
+   "mediaFerialeAutistaGiorno": 37.00282051282053,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 767.55648,
-   "guidaVuotoMin": 1639,
-   "attesaMin": 646,
-   "impegnoMedioMin": 1188.96,
-   "navette": 11,
-   "pause": 17,
-   "riposi": 79,
+   "proiezioneMensile": 854.2713599999997,
+   "guidaVuotoMin": 2315,
+   "attesaMin": 1384,
+   "impegnoMedioMin": 1625.4,
+   "navette": 12,
+   "pause": 34,
+   "riposi": 89,
+   "cause": {
+    "fuoriOrarioStruttura": 4,
+    "chiusuraDiProva": 7
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 28,
+    "IMPOSSIBILE_DA_SOLO": 9,
     "PORTO_CHIUSO": 2
    }
   },
@@ -1215,20 +1410,24 @@
    "viaggi": 90,
    "senzaNumero": 53,
    "trasferte": 19,
-   "assegnati": 65,
-   "nonAssegnati": 25,
+   "assegnati": 79,
+   "nonAssegnati": 11,
    "portoChiuso": 6,
-   "mediaFerialeAutistaGiorno": 26.378813559322026,
+   "mediaFerialeAutistaGiorno": 27.914647887323937,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 504.432,
-   "guidaVuotoMin": 790,
-   "attesaMin": 124,
-   "impegnoMedioMin": 504.04,
-   "navette": 2,
-   "pause": 4,
-   "riposi": 34,
+   "proiezioneMensile": 643.8208,
+   "guidaVuotoMin": 1105,
+   "attesaMin": 226,
+   "impegnoMedioMin": 806.6,
+   "navette": 3,
+   "pause": 16,
+   "riposi": 45,
+   "cause": {
+    "fuoriOrarioStruttura": 1,
+    "chiusuraDiProva": 10
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 19,
+    "IMPOSSIBILE_DA_SOLO": 5,
     "PORTO_CHIUSO": 6
    }
   },
@@ -1237,20 +1436,23 @@
    "viaggi": 115,
    "senzaNumero": 56,
    "trasferte": 33,
-   "assegnati": 94,
-   "nonAssegnati": 21,
+   "assegnati": 105,
+   "nonAssegnati": 10,
    "portoChiuso": 1,
-   "mediaFerialeAutistaGiorno": 33.67388059701493,
+   "mediaFerialeAutistaGiorno": 35.961428571428584,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 741.168,
-   "guidaVuotoMin": 1354,
-   "attesaMin": 707,
-   "impegnoMedioMin": 831.96,
-   "navette": 6,
-   "pause": 16,
-   "riposi": 42,
+   "proiezioneMensile": 831.1360000000002,
+   "guidaVuotoMin": 1545,
+   "attesaMin": 1065,
+   "impegnoMedioMin": 1076.92,
+   "navette": 8,
+   "pause": 29,
+   "riposi": 43,
+   "cause": {
+    "chiusuraDiProva": 10
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 20,
+    "IMPOSSIBILE_DA_SOLO": 9,
     "PORTO_CHIUSO": 1
    }
   },
@@ -1259,21 +1461,24 @@
    "viaggi": 223,
    "senzaNumero": 108,
    "trasferte": 46,
-   "assegnati": 181,
-   "nonAssegnati": 42,
-   "portoChiuso": 5,
-   "mediaFerialeAutistaGiorno": 32.32891891891892,
-   "mediaSabatoAutistaGiorno": 62.971304347826084,
-   "proiezioneMensile": 829.8960000000004,
-   "guidaVuotoMin": 2091,
-   "attesaMin": 803,
-   "impegnoMedioMin": 1402.36,
-   "navette": 15,
-   "pause": 24,
-   "riposi": 108,
+   "assegnati": 209,
+   "nonAssegnati": 14,
+   "portoChiuso": 4,
+   "mediaFerialeAutistaGiorno": 35.79836206896552,
+   "mediaSabatoAutistaGiorno": 62.895199999999996,
+   "proiezioneMensile": 952.7983999999999,
+   "guidaVuotoMin": 2714,
+   "attesaMin": 1265,
+   "impegnoMedioMin": 1964.2,
+   "navette": 24,
+   "pause": 51,
+   "riposi": 115,
+   "cause": {
+    "chiusuraDiProva": 14
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 37,
-    "PORTO_CHIUSO": 5
+    "IMPOSSIBILE_DA_SOLO": 10,
+    "PORTO_CHIUSO": 4
    }
   },
   {
@@ -1281,21 +1486,25 @@
    "viaggi": 208,
    "senzaNumero": 105,
    "trasferte": 39,
-   "assegnati": 174,
-   "nonAssegnati": 34,
-   "portoChiuso": 4,
-   "mediaFerialeAutistaGiorno": 32.85805309734514,
-   "mediaSabatoAutistaGiorno": 46.748400000000004,
-   "proiezioneMensile": 790.6672000000001,
-   "guidaVuotoMin": 3130,
-   "attesaMin": 688,
-   "impegnoMedioMin": 1375.88,
-   "navette": 6,
-   "pause": 16,
-   "riposi": 111,
+   "assegnati": 199,
+   "nonAssegnati": 9,
+   "portoChiuso": 3,
+   "mediaFerialeAutistaGiorno": 35.39204918032786,
+   "mediaSabatoAutistaGiorno": 50.94666666666669,
+   "proiezioneMensile": 902.4880000000003,
+   "guidaVuotoMin": 3444,
+   "attesaMin": 1265,
+   "impegnoMedioMin": 1870.8,
+   "navette": 11,
+   "pause": 36,
+   "riposi": 121,
+   "cause": {
+    "chiusuraDiProva": 6,
+    "fuoriOrarioStruttura": 3
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 30,
-    "PORTO_CHIUSO": 4
+    "IMPOSSIBILE_DA_SOLO": 6,
+    "PORTO_CHIUSO": 3
    }
   },
   {
@@ -1303,21 +1512,24 @@
    "viaggi": 128,
    "senzaNumero": 66,
    "trasferte": 23,
-   "assegnati": 109,
-   "nonAssegnati": 19,
+   "assegnati": 121,
+   "nonAssegnati": 7,
    "portoChiuso": 3,
-   "mediaFerialeAutistaGiorno": 29.43238636363636,
+   "mediaFerialeAutistaGiorno": 29.811875000000004,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 628.8119999999999,
-   "guidaVuotoMin": 1199,
-   "attesaMin": 586,
-   "impegnoMedioMin": 866.84,
-   "navette": 3,
-   "pause": 13,
-   "riposi": 63,
+   "proiezioneMensile": 703.6656,
+   "guidaVuotoMin": 1556,
+   "attesaMin": 613,
+   "impegnoMedioMin": 1138.12,
+   "navette": 7,
+   "pause": 23,
+   "riposi": 71,
+   "cause": {
+    "chiusuraDiProva": 7
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 16,
-    "PORTO_CHIUSO": 3
+    "PORTO_CHIUSO": 3,
+    "IMPOSSIBILE_DA_SOLO": 4
    }
   },
   {
@@ -1325,21 +1537,25 @@
    "viaggi": 136,
    "senzaNumero": 70,
    "trasferte": 24,
-   "assegnati": 113,
-   "nonAssegnati": 23,
-   "portoChiuso": 2,
-   "mediaFerialeAutistaGiorno": 33.70364705882352,
+   "assegnati": 127,
+   "nonAssegnati": 9,
+   "portoChiuso": 1,
+   "mediaFerialeAutistaGiorno": 34.058791208791206,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 694.7544,
-   "guidaVuotoMin": 1394,
-   "attesaMin": 467,
-   "impegnoMedioMin": 808.68,
-   "navette": 3,
-   "pause": 6,
-   "riposi": 60,
+   "proiezioneMensile": 760.644,
+   "guidaVuotoMin": 1943,
+   "attesaMin": 592,
+   "impegnoMedioMin": 1093.24,
+   "navette": 7,
+   "pause": 18,
+   "riposi": 66,
+   "cause": {
+    "chiusuraDiProva": 8,
+    "fuoriOrarioStruttura": 1
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 21,
-    "PORTO_CHIUSO": 2
+    "IMPOSSIBILE_DA_SOLO": 8,
+    "PORTO_CHIUSO": 1
    }
   },
   {
@@ -1347,21 +1563,24 @@
    "viaggi": 236,
    "senzaNumero": 112,
    "trasferte": 45,
-   "assegnati": 197,
-   "nonAssegnati": 39,
-   "portoChiuso": 2,
-   "mediaFerialeAutistaGiorno": 33.134621848739506,
-   "mediaSabatoAutistaGiorno": 70.6936,
-   "proiezioneMensile": 920.0576000000001,
-   "guidaVuotoMin": 2166,
-   "attesaMin": 971,
-   "impegnoMedioMin": 1591.44,
-   "navette": 4,
-   "pause": 22,
-   "riposi": 118,
+   "assegnati": 229,
+   "nonAssegnati": 7,
+   "portoChiuso": 1,
+   "mediaFerialeAutistaGiorno": 38.191885245901624,
+   "mediaSabatoAutistaGiorno": 79.3328,
+   "proiezioneMensile": 1072.4368000000002,
+   "guidaVuotoMin": 2628,
+   "attesaMin": 1311,
+   "impegnoMedioMin": 2285.76,
+   "navette": 6,
+   "pause": 55,
+   "riposi": 122,
+   "cause": {
+    "chiusuraDiProva": 7
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 37,
-    "PORTO_CHIUSO": 2
+    "IMPOSSIBILE_DA_SOLO": 6,
+    "PORTO_CHIUSO": 1
    }
   },
   {
@@ -1369,21 +1588,24 @@
    "viaggi": 227,
    "senzaNumero": 112,
    "trasferte": 50,
-   "assegnati": 191,
-   "nonAssegnati": 36,
-   "portoChiuso": 5,
-   "mediaFerialeAutistaGiorno": 32.5576724137931,
-   "mediaSabatoAutistaGiorno": 56.783199999999994,
-   "proiezioneMensile": 839.4032000000002,
-   "guidaVuotoMin": 2769,
-   "attesaMin": 910,
-   "impegnoMedioMin": 1507.36,
-   "navette": 5,
-   "pause": 29,
-   "riposi": 116,
+   "assegnati": 219,
+   "nonAssegnati": 8,
+   "portoChiuso": 3,
+   "mediaFerialeAutistaGiorno": 37.112131147540985,
+   "mediaSabatoAutistaGiorno": 68.51291666666667,
+   "proiezioneMensile": 1008.3184,
+   "guidaVuotoMin": 3654,
+   "attesaMin": 1184,
+   "impegnoMedioMin": 2155.12,
+   "navette": 13,
+   "pause": 57,
+   "riposi": 120,
+   "cause": {
+    "chiusuraDiProva": 8
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 31,
-    "PORTO_CHIUSO": 5
+    "PORTO_CHIUSO": 3,
+    "IMPOSSIBILE_DA_SOLO": 5
    }
   },
   {
@@ -1391,21 +1613,26 @@
    "viaggi": 147,
    "senzaNumero": 75,
    "trasferte": 36,
-   "assegnati": 120,
-   "nonAssegnati": 27,
-   "portoChiuso": 4,
-   "mediaFerialeAutistaGiorno": 33.1228735632184,
+   "assegnati": 140,
+   "nonAssegnati": 7,
+   "portoChiuso": 2,
+   "mediaFerialeAutistaGiorno": 34.53291666666667,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 696.4056,
-   "guidaVuotoMin": 1617,
-   "attesaMin": 875,
-   "impegnoMedioMin": 993.44,
-   "navette": 2,
-   "pause": 14,
-   "riposi": 62,
+   "proiezioneMensile": 807.6384,
+   "guidaVuotoMin": 2652,
+   "attesaMin": 1077,
+   "impegnoMedioMin": 1483.72,
+   "navette": 5,
+   "pause": 36,
+   "riposi": 70,
+   "cause": {
+    "chiusuraDiProva": 6,
+    "capacitaAutisti": 1
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 23,
-    "PORTO_CHIUSO": 4
+    "IMPOSSIBILE_DA_SOLO": 4,
+    "PORTO_CHIUSO": 2,
+    "CAPACITA": 1
    }
   },
   {
@@ -1413,21 +1640,24 @@
    "viaggi": 147,
    "senzaNumero": 83,
    "trasferte": 23,
-   "assegnati": 128,
-   "nonAssegnati": 19,
+   "assegnati": 140,
+   "nonAssegnati": 7,
    "portoChiuso": 4,
-   "mediaFerialeAutistaGiorno": 32.55255319148936,
+   "mediaFerialeAutistaGiorno": 34.78132653061225,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 748.7855999999999,
-   "guidaVuotoMin": 1788,
-   "attesaMin": 946,
-   "impegnoMedioMin": 1054.8,
-   "navette": 6,
-   "pause": 15,
-   "riposi": 69,
+   "proiezioneMensile": 834.8568,
+   "guidaVuotoMin": 2389,
+   "attesaMin": 1115,
+   "impegnoMedioMin": 1343.28,
+   "navette": 7,
+   "pause": 28,
+   "riposi": 72,
+   "cause": {
+    "chiusuraDiProva": 7
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 15,
-    "PORTO_CHIUSO": 4
+    "PORTO_CHIUSO": 4,
+    "IMPOSSIBILE_DA_SOLO": 3
    }
   },
   {
@@ -1435,21 +1665,24 @@
    "viaggi": 239,
    "senzaNumero": 128,
    "trasferte": 55,
-   "assegnati": 199,
-   "nonAssegnati": 40,
-   "portoChiuso": 7,
-   "mediaFerialeAutistaGiorno": 33.56184210526315,
-   "mediaSabatoAutistaGiorno": 80.3832,
-   "proiezioneMensile": 954.5008,
-   "guidaVuotoMin": 3654,
-   "attesaMin": 1346,
-   "impegnoMedioMin": 1858.2,
-   "navette": 13,
-   "pause": 38,
-   "riposi": 113,
+   "assegnati": 231,
+   "nonAssegnati": 8,
+   "portoChiuso": 4,
+   "mediaFerialeAutistaGiorno": 37.83902439024391,
+   "mediaSabatoAutistaGiorno": 83.95119999999999,
+   "proiezioneMensile": 1118.8768,
+   "guidaVuotoMin": 4204,
+   "attesaMin": 2093,
+   "impegnoMedioMin": 2468.96,
+   "navette": 24,
+   "pause": 64,
+   "riposi": 122,
+   "cause": {
+    "chiusuraDiProva": 8
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 33,
-    "PORTO_CHIUSO": 7
+    "IMPOSSIBILE_DA_SOLO": 4,
+    "PORTO_CHIUSO": 4
    }
   },
   {
@@ -1457,20 +1690,23 @@
    "viaggi": 147,
    "senzaNumero": 76,
    "trasferte": 37,
-   "assegnati": 122,
-   "nonAssegnati": 25,
+   "assegnati": 140,
+   "nonAssegnati": 7,
    "portoChiuso": 1,
-   "mediaFerialeAutistaGiorno": 35.108333333333334,
+   "mediaFerialeAutistaGiorno": 35.859081632653066,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 770.3399999999997,
-   "guidaVuotoMin": 1787,
-   "attesaMin": 565,
-   "impegnoMedioMin": 1005.36,
-   "navette": 5,
-   "pause": 14,
-   "riposi": 65,
+   "proiezioneMensile": 860.2055999999999,
+   "guidaVuotoMin": 2116,
+   "attesaMin": 1026,
+   "impegnoMedioMin": 1455.8,
+   "navette": 7,
+   "pause": 33,
+   "riposi": 73,
+   "cause": {
+    "chiusuraDiProva": 7
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 24,
+    "IMPOSSIBILE_DA_SOLO": 6,
     "PORTO_CHIUSO": 1
    }
   },
@@ -1479,20 +1715,23 @@
    "viaggi": 144,
    "senzaNumero": 61,
    "trasferte": 33,
-   "assegnati": 118,
-   "nonAssegnati": 26,
+   "assegnati": 132,
+   "nonAssegnati": 12,
    "portoChiuso": 3,
-   "mediaFerialeAutistaGiorno": 32.15322222222222,
+   "mediaFerialeAutistaGiorno": 34.99413043478261,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 711.3095999999999,
-   "guidaVuotoMin": 1999,
-   "attesaMin": 344,
-   "impegnoMedioMin": 922.56,
-   "navette": 7,
-   "pause": 15,
-   "riposi": 65,
+   "proiezioneMensile": 801.4704000000002,
+   "guidaVuotoMin": 2180,
+   "attesaMin": 540,
+   "impegnoMedioMin": 1154.68,
+   "navette": 12,
+   "pause": 25,
+   "riposi": 67,
+   "cause": {
+    "chiusuraDiProva": 12
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 23,
+    "IMPOSSIBILE_DA_SOLO": 9,
     "PORTO_CHIUSO": 3
    }
   },
@@ -1501,21 +1740,23 @@
    "viaggi": 219,
    "senzaNumero": 115,
    "trasferte": 44,
-   "assegnati": 193,
-   "nonAssegnati": 26,
-   "portoChiuso": 1,
-   "mediaFerialeAutistaGiorno": 34.12637931034482,
-   "mediaSabatoAutistaGiorno": 77.4676,
-   "proiezioneMensile": 962.456,
-   "guidaVuotoMin": 4306,
-   "attesaMin": 634,
-   "impegnoMedioMin": 1626.52,
+   "assegnati": 213,
+   "nonAssegnati": 6,
+   "portoChiuso": 0,
+   "mediaFerialeAutistaGiorno": 36.83776859504132,
+   "mediaSabatoAutistaGiorno": 80.8312,
+   "proiezioneMensile": 1055.7040000000002,
+   "guidaVuotoMin": 4609,
+   "attesaMin": 1732,
+   "impegnoMedioMin": 2037.72,
    "navette": 12,
-   "pause": 20,
-   "riposi": 116,
+   "pause": 46,
+   "riposi": 121,
+   "cause": {
+    "chiusuraDiProva": 6
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 25,
-    "PORTO_CHIUSO": 1
+    "IMPOSSIBILE_DA_SOLO": 6
    }
   },
   {
@@ -1523,20 +1764,23 @@
    "viaggi": 214,
    "senzaNumero": 100,
    "trasferte": 48,
-   "assegnati": 186,
-   "nonAssegnati": 28,
+   "assegnati": 204,
+   "nonAssegnati": 10,
    "portoChiuso": 4,
-   "mediaFerialeAutistaGiorno": 32.79113043478262,
-   "mediaSabatoAutistaGiorno": 71.83608695652173,
-   "proiezioneMensile": 883.7135999999999,
-   "guidaVuotoMin": 3354,
-   "attesaMin": 835,
-   "impegnoMedioMin": 1531.76,
-   "navette": 10,
-   "pause": 29,
-   "riposi": 113,
+   "mediaFerialeAutistaGiorno": 34.71042372881356,
+   "mediaSabatoAutistaGiorno": 77.80958333333332,
+   "proiezioneMensile": 973.3215999999998,
+   "guidaVuotoMin": 3564,
+   "attesaMin": 1337,
+   "impegnoMedioMin": 1874.56,
+   "navette": 12,
+   "pause": 48,
+   "riposi": 117,
+   "cause": {
+    "chiusuraDiProva": 10
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 24,
+    "IMPOSSIBILE_DA_SOLO": 6,
     "PORTO_CHIUSO": 4
    }
   },
@@ -1545,21 +1789,26 @@
    "viaggi": 120,
    "senzaNumero": 45,
    "trasferte": 29,
-   "assegnati": 99,
-   "nonAssegnati": 21,
-   "portoChiuso": 5,
-   "mediaFerialeAutistaGiorno": 34.61400000000001,
+   "assegnati": 108,
+   "nonAssegnati": 12,
+   "portoChiuso": 4,
+   "mediaFerialeAutistaGiorno": 35.54972602739726,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 788.1536000000002,
-   "guidaVuotoMin": 2102,
-   "attesaMin": 548,
-   "impegnoMedioMin": 822.32,
+   "proiezioneMensile": 843.2416000000001,
+   "guidaVuotoMin": 2389,
+   "attesaMin": 732,
+   "impegnoMedioMin": 1048.96,
    "navette": 4,
-   "pause": 15,
-   "riposi": 45,
+   "pause": 27,
+   "riposi": 48,
+   "cause": {
+    "chiusuraDiProva": 7,
+    "capacitaAutisti": 5
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 16,
-    "PORTO_CHIUSO": 5
+    "PORTO_CHIUSO": 4,
+    "IMPOSSIBILE_DA_SOLO": 3,
+    "CAPACITA": 5
    }
   },
   {
@@ -1567,21 +1816,24 @@
    "viaggi": 128,
    "senzaNumero": 52,
    "trasferte": 30,
-   "assegnati": 109,
-   "nonAssegnati": 19,
-   "portoChiuso": 5,
-   "mediaFerialeAutistaGiorno": 32.2103370786517,
+   "assegnati": 122,
+   "nonAssegnati": 6,
+   "portoChiuso": 3,
+   "mediaFerialeAutistaGiorno": 34.2631914893617,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 695.2128,
-   "guidaVuotoMin": 1244,
-   "attesaMin": 471,
-   "impegnoMedioMin": 945.64,
-   "navette": 3,
-   "pause": 13,
-   "riposi": 64,
+   "proiezioneMensile": 801.7775999999999,
+   "guidaVuotoMin": 1576,
+   "attesaMin": 497,
+   "impegnoMedioMin": 1208.68,
+   "navette": 13,
+   "pause": 29,
+   "riposi": 69,
+   "cause": {
+    "chiusuraDiProva": 6
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 14,
-    "PORTO_CHIUSO": 5
+    "PORTO_CHIUSO": 3,
+    "IMPOSSIBILE_DA_SOLO": 3
    }
   },
   {
@@ -1589,21 +1841,24 @@
    "viaggi": 180,
    "senzaNumero": 76,
    "trasferte": 48,
-   "assegnati": 147,
-   "nonAssegnati": 33,
-   "portoChiuso": 5,
-   "mediaFerialeAutistaGiorno": 34.681057692307675,
+   "assegnati": 172,
+   "nonAssegnati": 8,
+   "portoChiuso": 4,
+   "mediaFerialeAutistaGiorno": 36.11188034188034,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 696.3513599999999,
-   "guidaVuotoMin": 2705,
-   "attesaMin": 963,
-   "impegnoMedioMin": 1168,
-   "navette": 2,
-   "pause": 20,
-   "riposi": 79,
+   "proiezioneMensile": 824.65728,
+   "guidaVuotoMin": 3252,
+   "attesaMin": 1166,
+   "impegnoMedioMin": 1738.8,
+   "navette": 7,
+   "pause": 52,
+   "riposi": 91,
+   "cause": {
+    "chiusuraDiProva": 8
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 28,
-    "PORTO_CHIUSO": 5
+    "IMPOSSIBILE_DA_SOLO": 4,
+    "PORTO_CHIUSO": 4
    }
   },
   {
@@ -1611,21 +1866,26 @@
    "viaggi": 229,
    "senzaNumero": 119,
    "trasferte": 51,
-   "assegnati": 190,
-   "nonAssegnati": 39,
+   "assegnati": 212,
+   "nonAssegnati": 17,
    "portoChiuso": 4,
-   "mediaFerialeAutistaGiorno": 34.37728813559321,
-   "mediaSabatoAutistaGiorno": 73.25391304347825,
-   "proiezioneMensile": 931.4176000000002,
-   "guidaVuotoMin": 3371,
-   "attesaMin": 996,
-   "impegnoMedioMin": 1676.56,
-   "navette": 8,
-   "pause": 27,
-   "riposi": 116,
+   "mediaFerialeAutistaGiorno": 36.96223140495868,
+   "mediaSabatoAutistaGiorno": 83.04541666666667,
+   "proiezioneMensile": 1050.4832,
+   "guidaVuotoMin": 3561,
+   "attesaMin": 1840,
+   "impegnoMedioMin": 2135.6,
+   "navette": 10,
+   "pause": 59,
+   "riposi": 119,
+   "cause": {
+    "chiusuraDiProva": 11,
+    "capacitaAutisti": 6
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 35,
-    "PORTO_CHIUSO": 4
+    "IMPOSSIBILE_DA_SOLO": 7,
+    "PORTO_CHIUSO": 4,
+    "CAPACITA": 6
    }
   },
   {
@@ -1633,21 +1893,25 @@
    "viaggi": 197,
    "senzaNumero": 98,
    "trasferte": 38,
-   "assegnati": 169,
-   "nonAssegnati": 28,
-   "portoChiuso": 1,
-   "mediaFerialeAutistaGiorno": 36.77858333333333,
+   "assegnati": 189,
+   "nonAssegnati": 8,
+   "portoChiuso": 0,
+   "mediaFerialeAutistaGiorno": 40.13552000000003,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 866.5785600000002,
-   "guidaVuotoMin": 2861,
-   "attesaMin": 920,
-   "impegnoMedioMin": 1491.48,
-   "navette": 10,
-   "pause": 21,
-   "riposi": 95,
+   "proiezioneMensile": 970.9324800000002,
+   "guidaVuotoMin": 2919,
+   "attesaMin": 1694,
+   "impegnoMedioMin": 1893.84,
+   "navette": 4,
+   "pause": 39,
+   "riposi": 100,
+   "cause": {
+    "chiusuraDiProva": 4,
+    "capacitaAutisti": 4
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 27,
-    "PORTO_CHIUSO": 1
+    "IMPOSSIBILE_DA_SOLO": 4,
+    "CAPACITA": 4
    }
   },
   {
@@ -1655,20 +1919,24 @@
    "viaggi": 143,
    "senzaNumero": 78,
    "trasferte": 26,
-   "assegnati": 120,
-   "nonAssegnati": 23,
+   "assegnati": 132,
+   "nonAssegnati": 11,
    "portoChiuso": 4,
-   "mediaFerialeAutistaGiorno": 31.78935483870967,
+   "mediaFerialeAutistaGiorno": 35.43688888888889,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 733.5384,
-   "guidaVuotoMin": 1542,
-   "attesaMin": 596,
-   "impegnoMedioMin": 846.48,
-   "navette": 10,
-   "pause": 11,
-   "riposi": 68,
+   "proiezioneMensile": 791.8368,
+   "guidaVuotoMin": 1808,
+   "attesaMin": 1043,
+   "impegnoMedioMin": 1108.56,
+   "navette": 11,
+   "pause": 26,
+   "riposi": 65,
+   "cause": {
+    "fuoriOrarioStruttura": 4,
+    "chiusuraDiProva": 7
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 19,
+    "IMPOSSIBILE_DA_SOLO": 7,
     "PORTO_CHIUSO": 4
    }
   },
@@ -1677,21 +1945,24 @@
    "viaggi": 124,
    "senzaNumero": 53,
    "trasferte": 24,
-   "assegnati": 100,
-   "nonAssegnati": 24,
-   "portoChiuso": 6,
-   "mediaFerialeAutistaGiorno": 33.03328767123287,
+   "assegnati": 116,
+   "nonAssegnati": 8,
+   "portoChiuso": 4,
+   "mediaFerialeAutistaGiorno": 37.534400000000005,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 790.8575999999999,
-   "guidaVuotoMin": 1386,
-   "attesaMin": 450,
-   "impegnoMedioMin": 792.88,
-   "navette": 6,
-   "pause": 10,
-   "riposi": 48,
+   "proiezioneMensile": 936.0255999999999,
+   "guidaVuotoMin": 1531,
+   "attesaMin": 1019,
+   "impegnoMedioMin": 1087.76,
+   "navette": 11,
+   "pause": 26,
+   "riposi": 50,
+   "cause": {
+    "chiusuraDiProva": 8
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 18,
-    "PORTO_CHIUSO": 6
+    "IMPOSSIBILE_DA_SOLO": 4,
+    "PORTO_CHIUSO": 4
    }
   },
   {
@@ -1699,21 +1970,26 @@
    "viaggi": 193,
    "senzaNumero": 105,
    "trasferte": 42,
-   "assegnati": 160,
-   "nonAssegnati": 33,
+   "assegnati": 182,
+   "nonAssegnati": 11,
    "portoChiuso": 3,
-   "mediaFerialeAutistaGiorno": 31.967068965517242,
+   "mediaFerialeAutistaGiorno": 35.33892561983471,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 721.5705600000001,
-   "guidaVuotoMin": 2170,
-   "attesaMin": 1009,
-   "impegnoMedioMin": 1240.12,
-   "navette": 5,
-   "pause": 19,
-   "riposi": 91,
+   "proiezioneMensile": 832.51392,
+   "guidaVuotoMin": 2769,
+   "attesaMin": 1565,
+   "impegnoMedioMin": 1729.24,
+   "navette": 6,
+   "pause": 44,
+   "riposi": 96,
+   "cause": {
+    "chiusuraDiProva": 9,
+    "capacitaAutisti": 2
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 30,
-    "PORTO_CHIUSO": 3
+    "IMPOSSIBILE_DA_SOLO": 6,
+    "PORTO_CHIUSO": 3,
+    "CAPACITA": 2
    }
   },
   {
@@ -1721,21 +1997,24 @@
    "viaggi": 169,
    "senzaNumero": 78,
    "trasferte": 43,
-   "assegnati": 138,
-   "nonAssegnati": 31,
-   "portoChiuso": 7,
-   "mediaFerialeAutistaGiorno": 33.16160377358491,
+   "assegnati": 158,
+   "nonAssegnati": 11,
+   "portoChiuso": 5,
+   "mediaFerialeAutistaGiorno": 34.4725,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 696.02496,
-   "guidaVuotoMin": 2808,
-   "attesaMin": 439,
-   "impegnoMedioMin": 1199.04,
-   "navette": 11,
-   "pause": 11,
-   "riposi": 80,
+   "proiezioneMensile": 794.6515200000001,
+   "guidaVuotoMin": 3320,
+   "attesaMin": 788,
+   "impegnoMedioMin": 1681.84,
+   "navette": 14,
+   "pause": 37,
+   "riposi": 87,
+   "cause": {
+    "chiusuraDiProva": 11
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 24,
-    "PORTO_CHIUSO": 7
+    "IMPOSSIBILE_DA_SOLO": 6,
+    "PORTO_CHIUSO": 5
    }
   },
   {
@@ -1743,21 +2022,23 @@
    "viaggi": 111,
    "senzaNumero": 49,
    "trasferte": 17,
-   "assegnati": 97,
-   "nonAssegnati": 14,
-   "portoChiuso": 2,
-   "mediaFerialeAutistaGiorno": 35.57072463768116,
+   "assegnati": 108,
+   "nonAssegnati": 3,
+   "portoChiuso": 0,
+   "mediaFerialeAutistaGiorno": 36.78040540540542,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 791.8016,
-   "guidaVuotoMin": 1204,
-   "attesaMin": 465,
-   "impegnoMedioMin": 662.96,
+   "proiezioneMensile": 877.3599999999999,
+   "guidaVuotoMin": 1415,
+   "attesaMin": 796,
+   "impegnoMedioMin": 859.44,
    "navette": 2,
-   "pause": 8,
-   "riposi": 44,
+   "pause": 17,
+   "riposi": 49,
+   "cause": {
+    "chiusuraDiProva": 3
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 12,
-    "PORTO_CHIUSO": 2
+    "IMPOSSIBILE_DA_SOLO": 3
    }
   },
   {
@@ -1765,21 +2046,24 @@
    "viaggi": 116,
    "senzaNumero": 55,
    "trasferte": 21,
-   "assegnati": 91,
-   "nonAssegnati": 25,
-   "portoChiuso": 6,
-   "mediaFerialeAutistaGiorno": 33.31761194029851,
+   "assegnati": 105,
+   "nonAssegnati": 11,
+   "portoChiuso": 5,
+   "mediaFerialeAutistaGiorno": 36.53314285714285,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 743.1296,
-   "guidaVuotoMin": 1833,
-   "attesaMin": 698,
-   "impegnoMedioMin": 769.16,
-   "navette": 9,
-   "pause": 12,
-   "riposi": 42,
+   "proiezioneMensile": 834.3424000000001,
+   "guidaVuotoMin": 2167,
+   "attesaMin": 1027,
+   "impegnoMedioMin": 1042.2,
+   "navette": 5,
+   "pause": 21,
+   "riposi": 45,
+   "cause": {
+    "chiusuraDiProva": 11
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 19,
-    "PORTO_CHIUSO": 6
+    "IMPOSSIBILE_DA_SOLO": 6,
+    "PORTO_CHIUSO": 5
    }
   },
   {
@@ -1787,21 +2071,26 @@
    "viaggi": 220,
    "senzaNumero": 106,
    "trasferte": 51,
-   "assegnati": 192,
-   "nonAssegnati": 28,
+   "assegnati": 209,
+   "nonAssegnati": 11,
    "portoChiuso": 4,
-   "mediaFerialeAutistaGiorno": 33.13177966101696,
-   "mediaSabatoAutistaGiorno": 59.21208333333332,
-   "proiezioneMensile": 872.1024,
-   "guidaVuotoMin": 3331,
-   "attesaMin": 1341,
-   "impegnoMedioMin": 1818.12,
-   "navette": 12,
-   "pause": 36,
-   "riposi": 117,
+   "mediaFerialeAutistaGiorno": 36.943333333333335,
+   "mediaSabatoAutistaGiorno": 60.490399999999994,
+   "proiezioneMensile": 960.7407999999998,
+   "guidaVuotoMin": 4011,
+   "attesaMin": 2148,
+   "impegnoMedioMin": 2201.88,
+   "navette": 17,
+   "pause": 59,
+   "riposi": 115,
+   "cause": {
+    "chiusuraDiProva": 9,
+    "capacitaAutisti": 2
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 24,
-    "PORTO_CHIUSO": 4
+    "IMPOSSIBILE_DA_SOLO": 5,
+    "PORTO_CHIUSO": 4,
+    "CAPACITA": 2
    }
   },
   {
@@ -1809,21 +2098,24 @@
    "viaggi": 108,
    "senzaNumero": 51,
    "trasferte": 19,
-   "assegnati": 89,
-   "nonAssegnati": 19,
-   "portoChiuso": 5,
-   "mediaFerialeAutistaGiorno": 31.830895522388047,
+   "assegnati": 99,
+   "nonAssegnati": 9,
+   "portoChiuso": 3,
+   "mediaFerialeAutistaGiorno": 32.26624999999999,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 701.6544000000002,
-   "guidaVuotoMin": 1357,
-   "attesaMin": 281,
-   "impegnoMedioMin": 663.36,
-   "navette": 6,
-   "pause": 7,
-   "riposi": 42,
+   "proiezioneMensile": 765.8144,
+   "guidaVuotoMin": 1417,
+   "attesaMin": 481,
+   "impegnoMedioMin": 896.08,
+   "navette": 7,
+   "pause": 19,
+   "riposi": 46,
+   "cause": {
+    "chiusuraDiProva": 9
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 14,
-    "PORTO_CHIUSO": 5
+    "PORTO_CHIUSO": 3,
+    "IMPOSSIBILE_DA_SOLO": 6
    }
   },
   {
@@ -1831,21 +2123,24 @@
    "viaggi": 107,
    "senzaNumero": 56,
    "trasferte": 31,
-   "assegnati": 84,
-   "nonAssegnati": 23,
-   "portoChiuso": 6,
-   "mediaFerialeAutistaGiorno": 33.24121212121212,
+   "assegnati": 97,
+   "nonAssegnati": 10,
+   "portoChiuso": 4,
+   "mediaFerialeAutistaGiorno": 36.76820895522389,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 730.8543999999999,
-   "guidaVuotoMin": 1249,
-   "attesaMin": 326,
-   "impegnoMedioMin": 643.16,
-   "navette": 9,
-   "pause": 11,
-   "riposi": 41,
+   "proiezioneMensile": 813.9104,
+   "guidaVuotoMin": 1464,
+   "attesaMin": 555,
+   "impegnoMedioMin": 923.84,
+   "navette": 8,
+   "pause": 25,
+   "riposi": 42,
+   "cause": {
+    "chiusuraDiProva": 10
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 17,
-    "PORTO_CHIUSO": 6
+    "PORTO_CHIUSO": 4,
+    "IMPOSSIBILE_DA_SOLO": 6
    }
   },
   {
@@ -1853,20 +2148,24 @@
    "viaggi": 224,
    "senzaNumero": 106,
    "trasferte": 53,
-   "assegnati": 183,
-   "nonAssegnati": 41,
+   "assegnati": 208,
+   "nonAssegnati": 16,
    "portoChiuso": 7,
-   "mediaFerialeAutistaGiorno": 34.103739130434796,
-   "mediaSabatoAutistaGiorno": 65.26590909090909,
-   "proiezioneMensile": 870.0448000000001,
-   "guidaVuotoMin": 4370,
-   "attesaMin": 1083,
-   "impegnoMedioMin": 1591.6,
-   "navette": 8,
-   "pause": 19,
-   "riposi": 111,
+   "mediaFerialeAutistaGiorno": 37.22042735042735,
+   "mediaSabatoAutistaGiorno": 73.18249999999999,
+   "proiezioneMensile": 987.3872000000001,
+   "guidaVuotoMin": 4950,
+   "attesaMin": 1458,
+   "impegnoMedioMin": 2134,
+   "navette": 6,
+   "pause": 47,
+   "riposi": 115,
+   "cause": {
+    "fuoriOrarioStruttura": 5,
+    "chiusuraDiProva": 11
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 34,
+    "IMPOSSIBILE_DA_SOLO": 9,
     "PORTO_CHIUSO": 7
    }
   },
@@ -1875,21 +2174,24 @@
    "viaggi": 116,
    "senzaNumero": 58,
    "trasferte": 26,
-   "assegnati": 97,
-   "nonAssegnati": 19,
-   "portoChiuso": 4,
-   "mediaFerialeAutistaGiorno": 34.06571428571429,
+   "assegnati": 109,
+   "nonAssegnati": 7,
+   "portoChiuso": 2,
+   "mediaFerialeAutistaGiorno": 37.09465753424658,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 785.472,
-   "guidaVuotoMin": 1381,
-   "attesaMin": 495,
-   "impegnoMedioMin": 833.32,
-   "navette": 7,
-   "pause": 10,
-   "riposi": 45,
+   "proiezioneMensile": 901.7312000000002,
+   "guidaVuotoMin": 2023,
+   "attesaMin": 636,
+   "impegnoMedioMin": 1114.16,
+   "navette": 11,
+   "pause": 23,
+   "riposi": 47,
+   "cause": {
+    "chiusuraDiProva": 7
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 15,
-    "PORTO_CHIUSO": 4
+    "IMPOSSIBILE_DA_SOLO": 5,
+    "PORTO_CHIUSO": 2
    }
   },
   {
@@ -1897,21 +2199,24 @@
    "viaggi": 127,
    "senzaNumero": 59,
    "trasferte": 23,
-   "assegnati": 105,
-   "nonAssegnati": 22,
+   "assegnati": 118,
+   "nonAssegnati": 9,
    "portoChiuso": 6,
-   "mediaFerialeAutistaGiorno": 40.11724637681159,
+   "mediaFerialeAutistaGiorno": 44.298732394366205,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 895.3888,
-   "guidaVuotoMin": 1121,
-   "attesaMin": 789,
-   "impegnoMedioMin": 755.4,
-   "navette": 3,
-   "pause": 9,
-   "riposi": 44,
+   "proiezioneMensile": 1028.8672000000001,
+   "guidaVuotoMin": 1526,
+   "attesaMin": 1120,
+   "impegnoMedioMin": 992,
+   "navette": 7,
+   "pause": 23,
+   "riposi": 46,
+   "cause": {
+    "chiusuraDiProva": 9
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 16,
-    "PORTO_CHIUSO": 6
+    "PORTO_CHIUSO": 6,
+    "IMPOSSIBILE_DA_SOLO": 3
    }
   },
   {
@@ -1919,21 +2224,25 @@
    "viaggi": 166,
    "senzaNumero": 80,
    "trasferte": 47,
-   "assegnati": 132,
-   "nonAssegnati": 34,
-   "portoChiuso": 4,
-   "mediaFerialeAutistaGiorno": 31.84990740740741,
+   "assegnati": 155,
+   "nonAssegnati": 11,
+   "portoChiuso": 2,
+   "mediaFerialeAutistaGiorno": 33.82435897435897,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 662.3596800000001,
-   "guidaVuotoMin": 1783,
-   "attesaMin": 354,
-   "impegnoMedioMin": 1138.08,
-   "navette": 1,
-   "pause": 14,
-   "riposi": 83,
+   "proiezioneMensile": 771.3504000000003,
+   "guidaVuotoMin": 2808,
+   "attesaMin": 645,
+   "impegnoMedioMin": 1673.92,
+   "navette": 6,
+   "pause": 38,
+   "riposi": 92,
+   "cause": {
+    "fuoriOrarioStruttura": 5,
+    "chiusuraDiProva": 6
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 30,
-    "PORTO_CHIUSO": 4
+    "IMPOSSIBILE_DA_SOLO": 9,
+    "PORTO_CHIUSO": 2
    }
   },
   {
@@ -1941,21 +2250,26 @@
    "viaggi": 159,
    "senzaNumero": 89,
    "trasferte": 41,
-   "assegnati": 129,
-   "nonAssegnati": 30,
-   "portoChiuso": 3,
-   "mediaFerialeAutistaGiorno": 32.947142857142865,
+   "assegnati": 147,
+   "nonAssegnati": 12,
+   "portoChiuso": 1,
+   "mediaFerialeAutistaGiorno": 36.36255102040817,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 801.3168,
-   "guidaVuotoMin": 2872,
-   "attesaMin": 597,
-   "impegnoMedioMin": 1145.2,
-   "navette": 11,
-   "pause": 15,
-   "riposi": 73,
+   "proiezioneMensile": 884.0472000000001,
+   "guidaVuotoMin": 3057,
+   "attesaMin": 1223,
+   "impegnoMedioMin": 1555.92,
+   "navette": 12,
+   "pause": 41,
+   "riposi": 72,
+   "cause": {
+    "chiusuraDiProva": 8,
+    "capacitaAutisti": 4
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 27,
-    "PORTO_CHIUSO": 3
+    "IMPOSSIBILE_DA_SOLO": 7,
+    "PORTO_CHIUSO": 1,
+    "CAPACITA": 4
    }
   },
   {
@@ -1963,20 +2277,23 @@
    "viaggi": 105,
    "senzaNumero": 61,
    "trasferte": 17,
-   "assegnati": 86,
-   "nonAssegnati": 19,
+   "assegnati": 94,
+   "nonAssegnati": 11,
    "portoChiuso": 4,
-   "mediaFerialeAutistaGiorno": 32.27138461538462,
+   "mediaFerialeAutistaGiorno": 33.34220588235295,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 684.0447999999999,
-   "guidaVuotoMin": 1052,
-   "attesaMin": 278,
-   "impegnoMedioMin": 582.88,
+   "proiezioneMensile": 738.3264,
+   "guidaVuotoMin": 1616,
+   "attesaMin": 362,
+   "impegnoMedioMin": 742.44,
    "navette": 4,
-   "pause": 9,
-   "riposi": 40,
+   "pause": 14,
+   "riposi": 43,
+   "cause": {
+    "chiusuraDiProva": 11
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 15,
+    "IMPOSSIBILE_DA_SOLO": 7,
     "PORTO_CHIUSO": 4
    }
   },
@@ -1985,21 +2302,25 @@
    "viaggi": 180,
    "senzaNumero": 92,
    "trasferte": 44,
-   "assegnati": 144,
-   "nonAssegnati": 36,
-   "portoChiuso": 4,
-   "mediaFerialeAutistaGiorno": 30.022434782608705,
+   "assegnati": 167,
+   "nonAssegnati": 13,
+   "portoChiuso": 3,
+   "mediaFerialeAutistaGiorno": 33.22166666666667,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 695.53536,
-   "guidaVuotoMin": 2545,
-   "attesaMin": 543,
-   "impegnoMedioMin": 1214.32,
-   "navette": 17,
-   "pause": 14,
-   "riposi": 88,
+   "proiezioneMensile": 805.7472,
+   "guidaVuotoMin": 3236,
+   "attesaMin": 1223,
+   "impegnoMedioMin": 1697.68,
+   "navette": 21,
+   "pause": 41,
+   "riposi": 94,
+   "cause": {
+    "chiusuraDiProva": 9,
+    "fuoriOrarioStruttura": 4
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 32,
-    "PORTO_CHIUSO": 4
+    "PORTO_CHIUSO": 3,
+    "IMPOSSIBILE_DA_SOLO": 10
    }
   },
   {
@@ -2007,21 +2328,25 @@
    "viaggi": 150,
    "senzaNumero": 64,
    "trasferte": 34,
-   "assegnati": 127,
-   "nonAssegnati": 23,
-   "portoChiuso": 4,
-   "mediaFerialeAutistaGiorno": 33.38999999999998,
+   "assegnati": 140,
+   "nonAssegnati": 10,
+   "portoChiuso": 3,
+   "mediaFerialeAutistaGiorno": 33.987157894736825,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 726.7968000000001,
-   "guidaVuotoMin": 2158,
-   "attesaMin": 908,
-   "impegnoMedioMin": 1085.16,
+   "proiezioneMensile": 796.5071999999999,
+   "guidaVuotoMin": 2900,
+   "attesaMin": 915,
+   "impegnoMedioMin": 1345.6,
    "navette": 9,
-   "pause": 19,
-   "riposi": 63,
+   "pause": 30,
+   "riposi": 70,
+   "cause": {
+    "chiusuraDiProva": 9,
+    "fuoriOrarioStruttura": 1
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 19,
-    "PORTO_CHIUSO": 4
+    "IMPOSSIBILE_DA_SOLO": 7,
+    "PORTO_CHIUSO": 3
    }
   },
   {
@@ -2029,21 +2354,26 @@
    "viaggi": 175,
    "senzaNumero": 82,
    "trasferte": 33,
-   "assegnati": 147,
-   "nonAssegnati": 28,
+   "assegnati": 159,
+   "nonAssegnati": 16,
    "portoChiuso": 4,
-   "mediaFerialeAutistaGiorno": 35.281965811965804,
+   "mediaFerialeAutistaGiorno": 37.67193277310926,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 806.0140799999999,
-   "guidaVuotoMin": 3480,
-   "attesaMin": 909,
-   "impegnoMedioMin": 1320.24,
-   "navette": 7,
-   "pause": 23,
-   "riposi": 91,
+   "proiezioneMensile": 881.8483200000001,
+   "guidaVuotoMin": 3547,
+   "attesaMin": 1203,
+   "impegnoMedioMin": 1570.36,
+   "navette": 11,
+   "pause": 32,
+   "riposi": 94,
+   "cause": {
+    "chiusuraDiProva": 13,
+    "capacitaAutisti": 3
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 24,
-    "PORTO_CHIUSO": 4
+    "IMPOSSIBILE_DA_SOLO": 9,
+    "PORTO_CHIUSO": 4,
+    "CAPACITA": 3
    }
   },
   {
@@ -2051,21 +2381,26 @@
    "viaggi": 212,
    "senzaNumero": 108,
    "trasferte": 46,
-   "assegnati": 184,
-   "nonAssegnati": 28,
-   "portoChiuso": 5,
-   "mediaFerialeAutistaGiorno": 34.554537037037036,
-   "mediaSabatoAutistaGiorno": 75.29391304347827,
-   "proiezioneMensile": 886.9839999999999,
-   "guidaVuotoMin": 3011,
-   "attesaMin": 983,
-   "impegnoMedioMin": 1390.72,
-   "navette": 8,
-   "pause": 17,
-   "riposi": 106,
+   "assegnati": 202,
+   "nonAssegnati": 10,
+   "portoChiuso": 4,
+   "mediaFerialeAutistaGiorno": 35.83068965517242,
+   "mediaSabatoAutistaGiorno": 77.04291666666667,
+   "proiezioneMensile": 967.2624000000001,
+   "guidaVuotoMin": 3174,
+   "attesaMin": 1386,
+   "impegnoMedioMin": 1839.68,
+   "navette": 4,
+   "pause": 39,
+   "riposi": 113,
+   "cause": {
+    "chiusuraDiProva": 9,
+    "capacitaAutisti": 1
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 23,
-    "PORTO_CHIUSO": 5
+    "PORTO_CHIUSO": 4,
+    "IMPOSSIBILE_DA_SOLO": 5,
+    "CAPACITA": 1
    }
   },
   {
@@ -2073,21 +2408,24 @@
    "viaggi": 112,
    "senzaNumero": 57,
    "trasferte": 25,
-   "assegnati": 95,
-   "nonAssegnati": 17,
-   "portoChiuso": 3,
-   "mediaFerialeAutistaGiorno": 31.541176470588226,
+   "assegnati": 105,
+   "nonAssegnati": 7,
+   "portoChiuso": 2,
+   "mediaFerialeAutistaGiorno": 33.55929577464787,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 702.3359999999999,
-   "guidaVuotoMin": 1750,
-   "attesaMin": 408,
-   "impegnoMedioMin": 839.24,
-   "navette": 5,
-   "pause": 15,
-   "riposi": 42,
+   "proiezioneMensile": 768.8671999999998,
+   "guidaVuotoMin": 1811,
+   "attesaMin": 775,
+   "impegnoMedioMin": 1045,
+   "navette": 2,
+   "pause": 24,
+   "riposi": 45,
+   "cause": {
+    "chiusuraDiProva": 7
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 14,
-    "PORTO_CHIUSO": 3
+    "PORTO_CHIUSO": 2,
+    "IMPOSSIBILE_DA_SOLO": 5
    }
   },
   {
@@ -2095,21 +2433,24 @@
    "viaggi": 229,
    "senzaNumero": 107,
    "trasferte": 48,
-   "assegnati": 190,
-   "nonAssegnati": 39,
-   "portoChiuso": 5,
-   "mediaFerialeAutistaGiorno": 34.51534482758622,
-   "mediaSabatoAutistaGiorno": 61.81727272727273,
-   "proiezioneMensile": 872.6016000000002,
-   "guidaVuotoMin": 4063,
-   "attesaMin": 1657,
-   "impegnoMedioMin": 1619.08,
-   "navette": 9,
-   "pause": 26,
-   "riposi": 112,
+   "assegnati": 221,
+   "nonAssegnati": 8,
+   "portoChiuso": 4,
+   "mediaFerialeAutistaGiorno": 39.27809917355373,
+   "mediaSabatoAutistaGiorno": 75.10130434782609,
+   "proiezioneMensile": 1063.9968000000001,
+   "guidaVuotoMin": 4960,
+   "attesaMin": 2478,
+   "impegnoMedioMin": 2249.92,
+   "navette": 17,
+   "pause": 55,
+   "riposi": 119,
+   "cause": {
+    "chiusuraDiProva": 8
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 34,
-    "PORTO_CHIUSO": 5
+    "PORTO_CHIUSO": 4,
+    "IMPOSSIBILE_DA_SOLO": 4
    }
   },
   {
@@ -2117,21 +2458,24 @@
    "viaggi": 184,
    "senzaNumero": 104,
    "trasferte": 25,
-   "assegnati": 164,
-   "nonAssegnati": 20,
-   "portoChiuso": 8,
-   "mediaFerialeAutistaGiorno": 34.7341592920354,
+   "assegnati": 176,
+   "nonAssegnati": 8,
+   "portoChiuso": 5,
+   "mediaFerialeAutistaGiorno": 37.909009009009004,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 765.11232,
-   "guidaVuotoMin": 2441,
-   "attesaMin": 708,
-   "impegnoMedioMin": 1197.16,
-   "navette": 6,
-   "pause": 20,
-   "riposi": 88,
+   "proiezioneMensile": 827.1168,
+   "guidaVuotoMin": 2851,
+   "attesaMin": 1026,
+   "impegnoMedioMin": 1470.56,
+   "navette": 10,
+   "pause": 35,
+   "riposi": 86,
+   "cause": {
+    "chiusuraDiProva": 8
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 12,
-    "PORTO_CHIUSO": 8
+    "PORTO_CHIUSO": 5,
+    "IMPOSSIBILE_DA_SOLO": 3
    }
   },
   {
@@ -2139,21 +2483,24 @@
    "viaggi": 140,
    "senzaNumero": 68,
    "trasferte": 39,
-   "assegnati": 119,
-   "nonAssegnati": 21,
-   "portoChiuso": 3,
-   "mediaFerialeAutistaGiorno": 29.894361702127664,
+   "assegnati": 131,
+   "nonAssegnati": 9,
+   "portoChiuso": 2,
+   "mediaFerialeAutistaGiorno": 32.80989473684211,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 700.8168,
-   "guidaVuotoMin": 2786,
-   "attesaMin": 681,
-   "impegnoMedioMin": 1053.64,
-   "navette": 11,
-   "pause": 19,
-   "riposi": 69,
+   "proiezioneMensile": 767.2656,
+   "guidaVuotoMin": 2854,
+   "attesaMin": 1039,
+   "impegnoMedioMin": 1263.52,
+   "navette": 8,
+   "pause": 31,
+   "riposi": 70,
+   "cause": {
+    "chiusuraDiProva": 9
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 18,
-    "PORTO_CHIUSO": 3
+    "IMPOSSIBILE_DA_SOLO": 7,
+    "PORTO_CHIUSO": 2
    }
   },
   {
@@ -2161,21 +2508,24 @@
    "viaggi": 106,
    "senzaNumero": 43,
    "trasferte": 29,
-   "assegnati": 82,
-   "nonAssegnati": 24,
-   "portoChiuso": 4,
-   "mediaFerialeAutistaGiorno": 36.57311475409835,
+   "assegnati": 93,
+   "nonAssegnati": 13,
+   "portoChiuso": 2,
+   "mediaFerialeAutistaGiorno": 37.30104477611941,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 717.1071999999999,
-   "guidaVuotoMin": 830,
-   "attesaMin": 608,
-   "impegnoMedioMin": 772.32,
-   "navette": 1,
-   "pause": 16,
-   "riposi": 36,
+   "proiezioneMensile": 812.5344,
+   "guidaVuotoMin": 959,
+   "attesaMin": 810,
+   "impegnoMedioMin": 993.44,
+   "navette": 4,
+   "pause": 28,
+   "riposi": 42,
+   "cause": {
+    "chiusuraDiProva": 13
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 20,
-    "PORTO_CHIUSO": 4
+    "IMPOSSIBILE_DA_SOLO": 11,
+    "PORTO_CHIUSO": 2
    }
   },
   {
@@ -2183,21 +2533,24 @@
    "viaggi": 188,
    "senzaNumero": 102,
    "trasferte": 39,
-   "assegnati": 160,
-   "nonAssegnati": 28,
-   "portoChiuso": 6,
-   "mediaFerialeAutistaGiorno": 34.794285714285714,
+   "assegnati": 178,
+   "nonAssegnati": 10,
+   "portoChiuso": 4,
+   "mediaFerialeAutistaGiorno": 37.80965217391302,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 750.1363199999998,
-   "guidaVuotoMin": 1960,
-   "attesaMin": 1100,
-   "impegnoMedioMin": 1409,
-   "navette": 1,
-   "pause": 24,
-   "riposi": 86,
+   "proiezioneMensile": 840.5971199999999,
+   "guidaVuotoMin": 2205,
+   "attesaMin": 1323,
+   "impegnoMedioMin": 1765.04,
+   "navette": 3,
+   "pause": 42,
+   "riposi": 89,
+   "cause": {
+    "chiusuraDiProva": 10
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 22,
-    "PORTO_CHIUSO": 6
+    "IMPOSSIBILE_DA_SOLO": 6,
+    "PORTO_CHIUSO": 4
    }
   },
   {
@@ -2205,21 +2558,26 @@
    "viaggi": 190,
    "senzaNumero": 102,
    "trasferte": 51,
-   "assegnati": 159,
-   "nonAssegnati": 31,
-   "portoChiuso": 3,
-   "mediaFerialeAutistaGiorno": 34.93584070796461,
+   "assegnati": 181,
+   "nonAssegnati": 9,
+   "portoChiuso": 2,
+   "mediaFerialeAutistaGiorno": 36.42206611570248,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 771.4079999999999,
-   "guidaVuotoMin": 2736,
-   "attesaMin": 1040,
-   "impegnoMedioMin": 1388.6,
-   "navette": 7,
-   "pause": 24,
-   "riposi": 88,
+   "proiezioneMensile": 855.75744,
+   "guidaVuotoMin": 3202,
+   "attesaMin": 1595,
+   "impegnoMedioMin": 1946.36,
+   "navette": 5,
+   "pause": 56,
+   "riposi": 96,
+   "cause": {
+    "chiusuraDiProva": 5,
+    "capacitaAutisti": 4
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 28,
-    "PORTO_CHIUSO": 3
+    "PORTO_CHIUSO": 2,
+    "IMPOSSIBILE_DA_SOLO": 3,
+    "CAPACITA": 4
    }
   },
   {
@@ -2227,20 +2585,23 @@
    "viaggi": 215,
    "senzaNumero": 109,
    "trasferte": 57,
-   "assegnati": 183,
-   "nonAssegnati": 32,
+   "assegnati": 210,
+   "nonAssegnati": 5,
    "portoChiuso": 3,
-   "mediaFerialeAutistaGiorno": 33.901785714285715,
-   "mediaSabatoAutistaGiorno": 54.7747619047619,
-   "proiezioneMensile": 794.7632000000001,
-   "guidaVuotoMin": 3369,
-   "attesaMin": 635,
-   "impegnoMedioMin": 1625.36,
-   "navette": 2,
-   "pause": 27,
-   "riposi": 108,
+   "mediaFerialeAutistaGiorno": 36.4105,
+   "mediaSabatoAutistaGiorno": 63.635909090909074,
+   "proiezioneMensile": 932.68,
+   "guidaVuotoMin": 4039,
+   "attesaMin": 1332,
+   "impegnoMedioMin": 2215.44,
+   "navette": 6,
+   "pause": 55,
+   "riposi": 117,
+   "cause": {
+    "chiusuraDiProva": 5
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 29,
+    "IMPOSSIBILE_DA_SOLO": 2,
     "PORTO_CHIUSO": 3
    }
   },
@@ -2249,21 +2610,24 @@
    "viaggi": 116,
    "senzaNumero": 54,
    "trasferte": 30,
-   "assegnati": 91,
-   "nonAssegnati": 25,
-   "portoChiuso": 4,
-   "mediaFerialeAutistaGiorno": 35.64447761194029,
+   "assegnati": 108,
+   "nonAssegnati": 8,
+   "portoChiuso": 3,
+   "mediaFerialeAutistaGiorno": 37.860684931506846,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 783.4176,
-   "guidaVuotoMin": 1866,
-   "attesaMin": 512,
-   "impegnoMedioMin": 664.44,
-   "navette": 6,
-   "pause": 10,
-   "riposi": 42,
+   "proiezioneMensile": 919.6255999999998,
+   "guidaVuotoMin": 2367,
+   "attesaMin": 661,
+   "impegnoMedioMin": 1035.96,
+   "navette": 11,
+   "pause": 26,
+   "riposi": 48,
+   "cause": {
+    "chiusuraDiProva": 8
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 21,
-    "PORTO_CHIUSO": 4
+    "IMPOSSIBILE_DA_SOLO": 5,
+    "PORTO_CHIUSO": 3
    }
   },
   {
@@ -2271,21 +2635,24 @@
    "viaggi": 115,
    "senzaNumero": 50,
    "trasferte": 23,
-   "assegnati": 87,
-   "nonAssegnati": 28,
-   "portoChiuso": 4,
-   "mediaFerialeAutistaGiorno": 32.09476923076924,
+   "assegnati": 104,
+   "nonAssegnati": 11,
+   "portoChiuso": 3,
+   "mediaFerialeAutistaGiorno": 33.4382191780822,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 677.1712000000001,
-   "guidaVuotoMin": 876,
-   "attesaMin": 434,
-   "impegnoMedioMin": 619.04,
+   "proiezioneMensile": 790.7167999999999,
+   "guidaVuotoMin": 1415,
+   "attesaMin": 989,
+   "impegnoMedioMin": 1025.24,
    "navette": 3,
-   "pause": 8,
-   "riposi": 40,
+   "pause": 26,
+   "riposi": 48,
+   "cause": {
+    "chiusuraDiProva": 11
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 24,
-    "PORTO_CHIUSO": 4
+    "PORTO_CHIUSO": 3,
+    "IMPOSSIBILE_DA_SOLO": 8
    }
   },
   {
@@ -2293,21 +2660,24 @@
    "viaggi": 111,
    "senzaNumero": 57,
    "trasferte": 19,
-   "assegnati": 87,
-   "nonAssegnati": 24,
+   "assegnati": 101,
+   "nonAssegnati": 10,
    "portoChiuso": 6,
-   "mediaFerialeAutistaGiorno": 34.20157142857143,
+   "mediaFerialeAutistaGiorno": 38.85357142857144,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 772.5151999999998,
-   "guidaVuotoMin": 1296,
-   "attesaMin": 482,
-   "impegnoMedioMin": 768.92,
-   "navette": 2,
-   "pause": 11,
+   "proiezioneMensile": 870.32,
+   "guidaVuotoMin": 1438,
+   "attesaMin": 714,
+   "impegnoMedioMin": 995.4,
+   "navette": 0,
+   "pause": 21,
    "riposi": 44,
+   "cause": {
+    "chiusuraDiProva": 10
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 18,
-    "PORTO_CHIUSO": 6
+    "PORTO_CHIUSO": 6,
+    "IMPOSSIBILE_DA_SOLO": 4
    }
   },
   {
@@ -2315,21 +2685,27 @@
    "viaggi": 242,
    "senzaNumero": 125,
    "trasferte": 52,
-   "assegnati": 202,
-   "nonAssegnati": 40,
+   "assegnati": 225,
+   "nonAssegnati": 17,
    "portoChiuso": 6,
-   "mediaFerialeAutistaGiorno": 32.597692307692306,
-   "mediaSabatoAutistaGiorno": 72.27083333333333,
-   "proiezioneMensile": 894.1487999999998,
-   "guidaVuotoMin": 4701,
-   "attesaMin": 878,
-   "impegnoMedioMin": 1714.2,
-   "navette": 4,
-   "pause": 20,
-   "riposi": 116,
+   "mediaFerialeAutistaGiorno": 34.57274193548387,
+   "mediaSabatoAutistaGiorno": 78.03625000000001,
+   "proiezioneMensile": 990.3824,
+   "guidaVuotoMin": 4702,
+   "attesaMin": 1411,
+   "impegnoMedioMin": 2209.2,
+   "navette": 3,
+   "pause": 46,
+   "riposi": 122,
+   "cause": {
+    "fuoriOrarioStruttura": 4,
+    "chiusuraDiProva": 12,
+    "capacitaAutisti": 1
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 34,
-    "PORTO_CHIUSO": 6
+    "IMPOSSIBILE_DA_SOLO": 10,
+    "PORTO_CHIUSO": 6,
+    "CAPACITA": 1
    }
   },
   {
@@ -2337,21 +2713,25 @@
    "viaggi": 153,
    "senzaNumero": 85,
    "trasferte": 35,
-   "assegnati": 124,
-   "nonAssegnati": 29,
+   "assegnati": 142,
+   "nonAssegnati": 11,
    "portoChiuso": 4,
-   "mediaFerialeAutistaGiorno": 35.13879120879122,
+   "mediaFerialeAutistaGiorno": 37.838125,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 777.0312,
-   "guidaVuotoMin": 1574,
-   "attesaMin": 995,
-   "impegnoMedioMin": 996.32,
-   "navette": 4,
-   "pause": 16,
-   "riposi": 66,
+   "proiezioneMensile": 871.7903999999999,
+   "guidaVuotoMin": 2179,
+   "attesaMin": 1225,
+   "impegnoMedioMin": 1408.4,
+   "navette": 0,
+   "pause": 35,
+   "riposi": 69,
+   "cause": {
+    "chiusuraDiProva": 10,
+    "fuoriOrarioStruttura": 1
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 25,
-    "PORTO_CHIUSO": 4
+    "PORTO_CHIUSO": 4,
+    "IMPOSSIBILE_DA_SOLO": 7
    }
   },
   {
@@ -2359,20 +2739,23 @@
    "viaggi": 139,
    "senzaNumero": 72,
    "trasferte": 23,
-   "assegnati": 120,
-   "nonAssegnati": 19,
+   "assegnati": 128,
+   "nonAssegnati": 11,
    "portoChiuso": 3,
-   "mediaFerialeAutistaGiorno": 30.499325842696635,
+   "mediaFerialeAutistaGiorno": 32.52633333333333,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 661.0656000000001,
-   "guidaVuotoMin": 1665,
-   "attesaMin": 623,
-   "impegnoMedioMin": 953.28,
-   "navette": 4,
-   "pause": 13,
+   "proiezioneMensile": 709.7687999999998,
+   "guidaVuotoMin": 1922,
+   "attesaMin": 713,
+   "impegnoMedioMin": 1092.92,
+   "navette": 3,
+   "pause": 16,
    "riposi": 64,
+   "cause": {
+    "chiusuraDiProva": 11
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 16,
+    "IMPOSSIBILE_DA_SOLO": 8,
     "PORTO_CHIUSO": 3
    }
   },
@@ -2381,21 +2764,26 @@
    "viaggi": 220,
    "senzaNumero": 107,
    "trasferte": 44,
-   "assegnati": 184,
-   "nonAssegnati": 36,
+   "assegnati": 205,
+   "nonAssegnati": 15,
    "portoChiuso": 5,
-   "mediaFerialeAutistaGiorno": 34.16564814814815,
-   "mediaSabatoAutistaGiorno": 72.1886956521739,
-   "proiezioneMensile": 876.8368,
-   "guidaVuotoMin": 3073,
-   "attesaMin": 1119,
-   "impegnoMedioMin": 1560.72,
+   "mediaFerialeAutistaGiorno": 35.64966101694915,
+   "mediaSabatoAutistaGiorno": 83.40458333333332,
+   "proiezioneMensile": 1014.1392000000002,
+   "guidaVuotoMin": 3601,
+   "attesaMin": 1409,
+   "impegnoMedioMin": 2107.92,
    "navette": 13,
-   "pause": 23,
-   "riposi": 105,
+   "pause": 47,
+   "riposi": 117,
+   "cause": {
+    "chiusuraDiProva": 11,
+    "capacitaAutisti": 4
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 31,
-    "PORTO_CHIUSO": 5
+    "IMPOSSIBILE_DA_SOLO": 6,
+    "PORTO_CHIUSO": 5,
+    "CAPACITA": 4
    }
   },
   {
@@ -2403,20 +2791,23 @@
    "viaggi": 189,
    "senzaNumero": 80,
    "trasferte": 42,
-   "assegnati": 166,
-   "nonAssegnati": 23,
+   "assegnati": 183,
+   "nonAssegnati": 6,
    "portoChiuso": 2,
-   "mediaFerialeAutistaGiorno": 31.808640776699026,
-   "mediaSabatoAutistaGiorno": 81.61434782608694,
-   "proiezioneMensile": 829.3471999999999,
-   "guidaVuotoMin": 2946,
-   "attesaMin": 1002,
-   "impegnoMedioMin": 1272.16,
-   "navette": 3,
-   "pause": 24,
-   "riposi": 100,
+   "mediaFerialeAutistaGiorno": 31.18810344827586,
+   "mediaSabatoAutistaGiorno": 79.9648,
+   "proiezioneMensile": 908.3104000000001,
+   "guidaVuotoMin": 3558,
+   "attesaMin": 1153,
+   "impegnoMedioMin": 1640.2,
+   "navette": 6,
+   "pause": 39,
+   "riposi": 116,
+   "cause": {
+    "chiusuraDiProva": 6
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 21,
+    "IMPOSSIBILE_DA_SOLO": 4,
     "PORTO_CHIUSO": 2
    }
   },
@@ -2425,20 +2816,24 @@
    "viaggi": 220,
    "senzaNumero": 119,
    "trasferte": 51,
-   "assegnati": 182,
-   "nonAssegnati": 38,
+   "assegnati": 208,
+   "nonAssegnati": 12,
    "portoChiuso": 0,
-   "mediaFerialeAutistaGiorno": 33.917777777777765,
-   "mediaSabatoAutistaGiorno": 69.07913043478261,
-   "proiezioneMensile": 848.3103999999998,
-   "guidaVuotoMin": 4328,
-   "attesaMin": 1134,
-   "impegnoMedioMin": 1720.6,
-   "navette": 5,
-   "pause": 23,
-   "riposi": 105,
+   "mediaFerialeAutistaGiorno": 34.41300813008131,
+   "mediaSabatoAutistaGiorno": 65.98360000000001,
+   "proiezioneMensile": 955.5824000000002,
+   "guidaVuotoMin": 5039,
+   "attesaMin": 1272,
+   "impegnoMedioMin": 2326.8,
+   "navette": 9,
+   "pause": 52,
+   "riposi": 120,
+   "cause": {
+    "fuoriOrarioStruttura": 7,
+    "chiusuraDiProva": 5
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 38
+    "IMPOSSIBILE_DA_SOLO": 12
    }
   },
   {
@@ -2446,20 +2841,23 @@
    "viaggi": 106,
    "senzaNumero": 59,
    "trasferte": 15,
-   "assegnati": 87,
-   "nonAssegnati": 19,
+   "assegnati": 97,
+   "nonAssegnati": 9,
    "portoChiuso": 2,
-   "mediaFerialeAutistaGiorno": 33.773714285714306,
+   "mediaFerialeAutistaGiorno": 36.60394366197181,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 775.7312000000002,
-   "guidaVuotoMin": 734,
-   "attesaMin": 274,
-   "impegnoMedioMin": 675.68,
-   "navette": 6,
-   "pause": 8,
-   "riposi": 45,
+   "proiezioneMensile": 841.2416000000001,
+   "guidaVuotoMin": 769,
+   "attesaMin": 439,
+   "impegnoMedioMin": 827.76,
+   "navette": 3,
+   "pause": 13,
+   "riposi": 46,
+   "cause": {
+    "chiusuraDiProva": 9
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 17,
+    "IMPOSSIBILE_DA_SOLO": 7,
     "PORTO_CHIUSO": 2
    }
   },
@@ -2468,21 +2866,24 @@
    "viaggi": 146,
    "senzaNumero": 70,
    "trasferte": 35,
-   "assegnati": 121,
-   "nonAssegnati": 25,
-   "portoChiuso": 8,
-   "mediaFerialeAutistaGiorno": 35.66568181818183,
+   "assegnati": 141,
+   "nonAssegnati": 5,
+   "portoChiuso": 4,
+   "mediaFerialeAutistaGiorno": 38.92802083333333,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 770.0591999999998,
-   "guidaVuotoMin": 2235,
-   "attesaMin": 614,
-   "impegnoMedioMin": 991.56,
-   "navette": 7,
-   "pause": 15,
-   "riposi": 63,
+   "proiezioneMensile": 911.3016,
+   "guidaVuotoMin": 3318,
+   "attesaMin": 783,
+   "impegnoMedioMin": 1403.12,
+   "navette": 6,
+   "pause": 35,
+   "riposi": 71,
+   "cause": {
+    "chiusuraDiProva": 5
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 17,
-    "PORTO_CHIUSO": 8
+    "PORTO_CHIUSO": 4,
+    "IMPOSSIBILE_DA_SOLO": 1
    }
   },
   {
@@ -2490,21 +2891,24 @@
    "viaggi": 191,
    "senzaNumero": 104,
    "trasferte": 38,
-   "assegnati": 166,
-   "nonAssegnati": 25,
-   "portoChiuso": 6,
-   "mediaFerialeAutistaGiorno": 34.50478632478631,
+   "assegnati": 182,
+   "nonAssegnati": 9,
+   "portoChiuso": 4,
+   "mediaFerialeAutistaGiorno": 37.38983471074379,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 792.39552,
-   "guidaVuotoMin": 2612,
-   "attesaMin": 826,
-   "impegnoMedioMin": 1422.72,
-   "navette": 9,
-   "pause": 20,
-   "riposi": 91,
+   "proiezioneMensile": 884.00064,
+   "guidaVuotoMin": 2873,
+   "attesaMin": 1106,
+   "impegnoMedioMin": 1758.32,
+   "navette": 8,
+   "pause": 36,
+   "riposi": 96,
+   "cause": {
+    "chiusuraDiProva": 9
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 19,
-    "PORTO_CHIUSO": 6
+    "PORTO_CHIUSO": 4,
+    "IMPOSSIBILE_DA_SOLO": 5
    }
   },
   {
@@ -2512,21 +2916,24 @@
    "viaggi": 105,
    "senzaNumero": 44,
    "trasferte": 25,
-   "assegnati": 86,
-   "nonAssegnati": 19,
-   "portoChiuso": 2,
-   "mediaFerialeAutistaGiorno": 29.198695652173917,
+   "assegnati": 98,
+   "nonAssegnati": 7,
+   "portoChiuso": 1,
+   "mediaFerialeAutistaGiorno": 33.03633802816902,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 660.7072000000002,
-   "guidaVuotoMin": 1308,
-   "attesaMin": 273,
-   "impegnoMedioMin": 724.08,
-   "navette": 5,
-   "pause": 9,
-   "riposi": 44,
+   "proiezioneMensile": 763.3856,
+   "guidaVuotoMin": 1587,
+   "attesaMin": 571,
+   "impegnoMedioMin": 981.52,
+   "navette": 4,
+   "pause": 23,
+   "riposi": 46,
+   "cause": {
+    "chiusuraDiProva": 7
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 17,
-    "PORTO_CHIUSO": 2
+    "PORTO_CHIUSO": 1,
+    "IMPOSSIBILE_DA_SOLO": 6
    }
   },
   {
@@ -2534,22 +2941,26 @@
    "viaggi": 223,
    "senzaNumero": 109,
    "trasferte": 51,
-   "assegnati": 193,
-   "nonAssegnati": 30,
-   "portoChiuso": 3,
-   "mediaFerialeAutistaGiorno": 33.886140350877184,
-   "mediaSabatoAutistaGiorno": 73.05652173913042,
-   "proiezioneMensile": 901.3312000000001,
-   "guidaVuotoMin": 3654,
-   "attesaMin": 1013,
-   "impegnoMedioMin": 1705.28,
-   "navette": 9,
-   "pause": 26,
-   "riposi": 111,
+   "assegnati": 214,
+   "nonAssegnati": 9,
+   "portoChiuso": 2,
+   "mediaFerialeAutistaGiorno": 35.83799999999998,
+   "mediaSabatoAutistaGiorno": 74.42159999999998,
+   "proiezioneMensile": 988.9759999999999,
+   "guidaVuotoMin": 3812,
+   "attesaMin": 1246,
+   "impegnoMedioMin": 2130.24,
+   "navette": 2,
+   "pause": 42,
+   "riposi": 120,
+   "cause": {
+    "chiusuraDiProva": 7,
+    "capacitaAutisti": 2
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 26,
-    "PORTO_CHIUSO": 3,
-    "CAPACITA": 1
+    "PORTO_CHIUSO": 2,
+    "IMPOSSIBILE_DA_SOLO": 5,
+    "CAPACITA": 2
    }
   },
   {
@@ -2557,21 +2968,24 @@
    "viaggi": 186,
    "senzaNumero": 96,
    "trasferte": 37,
-   "assegnati": 152,
-   "nonAssegnati": 34,
-   "portoChiuso": 5,
-   "mediaFerialeAutistaGiorno": 33.792654867256644,
+   "assegnati": 176,
+   "nonAssegnati": 10,
+   "portoChiuso": 4,
+   "mediaFerialeAutistaGiorno": 37.19033613445377,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 740.8454399999999,
-   "guidaVuotoMin": 2233,
-   "attesaMin": 634,
-   "impegnoMedioMin": 1058.32,
-   "navette": 4,
-   "pause": 13,
-   "riposi": 88,
+   "proiezioneMensile": 865.0847999999996,
+   "guidaVuotoMin": 2840,
+   "attesaMin": 1063,
+   "impegnoMedioMin": 1543.6,
+   "navette": 8,
+   "pause": 33,
+   "riposi": 93,
+   "cause": {
+    "chiusuraDiProva": 10
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 29,
-    "PORTO_CHIUSO": 5
+    "IMPOSSIBILE_DA_SOLO": 6,
+    "PORTO_CHIUSO": 4
    }
   },
   {
@@ -2579,21 +2993,24 @@
    "viaggi": 117,
    "senzaNumero": 64,
    "trasferte": 20,
-   "assegnati": 93,
-   "nonAssegnati": 24,
-   "portoChiuso": 2,
-   "mediaFerialeAutistaGiorno": 33.532028985507246,
+   "assegnati": 113,
+   "nonAssegnati": 4,
+   "portoChiuso": 1,
+   "mediaFerialeAutistaGiorno": 38.177600000000005,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 743.5872000000002,
-   "guidaVuotoMin": 1368,
-   "attesaMin": 439,
-   "impegnoMedioMin": 818.6,
-   "navette": 1,
-   "pause": 11,
-   "riposi": 44,
+   "proiezioneMensile": 922.6623999999999,
+   "guidaVuotoMin": 1651,
+   "attesaMin": 886,
+   "impegnoMedioMin": 1155.76,
+   "navette": 2,
+   "pause": 26,
+   "riposi": 50,
+   "cause": {
+    "chiusuraDiProva": 4
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 22,
-    "PORTO_CHIUSO": 2
+    "IMPOSSIBILE_DA_SOLO": 3,
+    "PORTO_CHIUSO": 1
    }
   },
   {
@@ -2601,21 +3018,24 @@
    "viaggi": 146,
    "senzaNumero": 74,
    "trasferte": 33,
-   "assegnati": 114,
-   "nonAssegnati": 32,
-   "portoChiuso": 7,
-   "mediaFerialeAutistaGiorno": 31.027303370786527,
+   "assegnati": 133,
+   "nonAssegnati": 13,
+   "portoChiuso": 5,
+   "mediaFerialeAutistaGiorno": 34.223829787234045,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 669.9431999999998,
-   "guidaVuotoMin": 1027,
-   "attesaMin": 588,
-   "impegnoMedioMin": 838.88,
-   "navette": 3,
-   "pause": 16,
-   "riposi": 64,
+   "proiezioneMensile": 776.8896,
+   "guidaVuotoMin": 1440,
+   "attesaMin": 1030,
+   "impegnoMedioMin": 1223.32,
+   "navette": 2,
+   "pause": 34,
+   "riposi": 68,
+   "cause": {
+    "chiusuraDiProva": 13
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 25,
-    "PORTO_CHIUSO": 7
+    "PORTO_CHIUSO": 5,
+    "IMPOSSIBILE_DA_SOLO": 8
    }
   },
   {
@@ -2623,21 +3043,25 @@
    "viaggi": 114,
    "senzaNumero": 53,
    "trasferte": 25,
-   "assegnati": 88,
-   "nonAssegnati": 26,
-   "portoChiuso": 4,
-   "mediaFerialeAutistaGiorno": 33.56264705882352,
+   "assegnati": 103,
+   "nonAssegnati": 11,
+   "portoChiuso": 3,
+   "mediaFerialeAutistaGiorno": 36.714788732394354,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 762.3231999999999,
-   "guidaVuotoMin": 1154,
-   "attesaMin": 376,
-   "impegnoMedioMin": 737.32,
-   "navette": 10,
-   "pause": 9,
-   "riposi": 43,
+   "proiezioneMensile": 853.3599999999999,
+   "guidaVuotoMin": 1419,
+   "attesaMin": 695,
+   "impegnoMedioMin": 1054.92,
+   "navette": 6,
+   "pause": 22,
+   "riposi": 45,
+   "cause": {
+    "fuoriOrarioStruttura": 1,
+    "chiusuraDiProva": 10
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 22,
-    "PORTO_CHIUSO": 4
+    "IMPOSSIBILE_DA_SOLO": 8,
+    "PORTO_CHIUSO": 3
    }
   },
   {
@@ -2645,21 +3069,24 @@
    "viaggi": 110,
    "senzaNumero": 50,
    "trasferte": 29,
-   "assegnati": 85,
-   "nonAssegnati": 25,
-   "portoChiuso": 9,
-   "mediaFerialeAutistaGiorno": 33.90378787878787,
+   "assegnati": 98,
+   "nonAssegnati": 12,
+   "portoChiuso": 6,
+   "mediaFerialeAutistaGiorno": 36.90728571428573,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 738.4479999999999,
-   "guidaVuotoMin": 1535,
-   "attesaMin": 478,
-   "impegnoMedioMin": 738.08,
-   "navette": 7,
-   "pause": 13,
-   "riposi": 41,
+   "proiezioneMensile": 845.9232,
+   "guidaVuotoMin": 2049,
+   "attesaMin": 658,
+   "impegnoMedioMin": 1018.68,
+   "navette": 6,
+   "pause": 28,
+   "riposi": 45,
+   "cause": {
+    "chiusuraDiProva": 12
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 16,
-    "PORTO_CHIUSO": 9
+    "IMPOSSIBILE_DA_SOLO": 6,
+    "PORTO_CHIUSO": 6
    }
   },
   {
@@ -2667,21 +3094,26 @@
    "viaggi": 218,
    "senzaNumero": 109,
    "trasferte": 44,
-   "assegnati": 183,
-   "nonAssegnati": 35,
-   "portoChiuso": 2,
-   "mediaFerialeAutistaGiorno": 33.2285593220339,
-   "mediaSabatoAutistaGiorno": 57.73954545454544,
-   "proiezioneMensile": 854.5984,
-   "guidaVuotoMin": 2566,
-   "attesaMin": 536,
-   "impegnoMedioMin": 1245.12,
-   "navette": 15,
-   "pause": 14,
-   "riposi": 115,
+   "assegnati": 213,
+   "nonAssegnati": 5,
+   "portoChiuso": 1,
+   "mediaFerialeAutistaGiorno": 36.08575,
+   "mediaSabatoAutistaGiorno": 66.63,
+   "proiezioneMensile": 986.5663999999997,
+   "guidaVuotoMin": 3108,
+   "attesaMin": 1363,
+   "impegnoMedioMin": 1952.16,
+   "navette": 17,
+   "pause": 45,
+   "riposi": 120,
+   "cause": {
+    "chiusuraDiProva": 4,
+    "capacitaAutisti": 1
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 33,
-    "PORTO_CHIUSO": 2
+    "IMPOSSIBILE_DA_SOLO": 3,
+    "PORTO_CHIUSO": 1,
+    "CAPACITA": 1
    }
   },
   {
@@ -2689,21 +3121,27 @@
    "viaggi": 104,
    "senzaNumero": 61,
    "trasferte": 27,
-   "assegnati": 79,
-   "nonAssegnati": 25,
-   "portoChiuso": 4,
-   "mediaFerialeAutistaGiorno": 34.16849999999999,
+   "assegnati": 91,
+   "nonAssegnati": 13,
+   "portoChiuso": 3,
+   "mediaFerialeAutistaGiorno": 33.20985714285714,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 662.4352,
-   "guidaVuotoMin": 1137,
-   "attesaMin": 265,
-   "impegnoMedioMin": 655.4,
-   "navette": 2,
-   "pause": 6,
-   "riposi": 35,
+   "proiezioneMensile": 753.5007999999999,
+   "guidaVuotoMin": 1635,
+   "attesaMin": 305,
+   "impegnoMedioMin": 954.12,
+   "navette": 3,
+   "pause": 19,
+   "riposi": 45,
+   "cause": {
+    "fuoriOrarioStruttura": 2,
+    "chiusuraDiProva": 10,
+    "capacitaAutisti": 1
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 21,
-    "PORTO_CHIUSO": 4
+    "IMPOSSIBILE_DA_SOLO": 9,
+    "PORTO_CHIUSO": 3,
+    "CAPACITA": 1
    }
   },
   {
@@ -2711,21 +3149,24 @@
    "viaggi": 192,
    "senzaNumero": 96,
    "trasferte": 37,
-   "assegnati": 159,
-   "nonAssegnati": 33,
-   "portoChiuso": 1,
-   "mediaFerialeAutistaGiorno": 37.71366972477064,
+   "assegnati": 175,
+   "nonAssegnati": 17,
+   "portoChiuso": 0,
+   "mediaFerialeAutistaGiorno": 38.4994957983193,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 806.5516799999999,
-   "guidaVuotoMin": 2612,
-   "attesaMin": 1120,
-   "impegnoMedioMin": 1264.24,
-   "navette": 9,
-   "pause": 18,
-   "riposi": 84,
+   "proiezioneMensile": 900.7564800000002,
+   "guidaVuotoMin": 3583,
+   "attesaMin": 1230,
+   "impegnoMedioMin": 1611.16,
+   "navette": 11,
+   "pause": 31,
+   "riposi": 94,
+   "cause": {
+    "fuoriOrarioStruttura": 6,
+    "chiusuraDiProva": 11
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 32,
-    "PORTO_CHIUSO": 1
+    "IMPOSSIBILE_DA_SOLO": 17
    }
   },
   {
@@ -2733,20 +3174,23 @@
    "viaggi": 184,
    "senzaNumero": 91,
    "trasferte": 42,
-   "assegnati": 147,
-   "nonAssegnati": 37,
+   "assegnati": 173,
+   "nonAssegnati": 11,
    "portoChiuso": 6,
-   "mediaFerialeAutistaGiorno": 29.853873873873866,
+   "mediaFerialeAutistaGiorno": 33.01404958677688,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 655.4457600000001,
-   "guidaVuotoMin": 2515,
-   "attesaMin": 861,
-   "impegnoMedioMin": 1269.88,
+   "proiezioneMensile": 786.1823999999999,
+   "guidaVuotoMin": 3489,
+   "attesaMin": 1171,
+   "impegnoMedioMin": 1874.12,
    "navette": 10,
-   "pause": 18,
-   "riposi": 86,
+   "pause": 42,
+   "riposi": 95,
+   "cause": {
+    "chiusuraDiProva": 11
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 31,
+    "IMPOSSIBILE_DA_SOLO": 5,
     "PORTO_CHIUSO": 6
    }
   },
@@ -2755,21 +3199,26 @@
    "viaggi": 216,
    "senzaNumero": 100,
    "trasferte": 53,
-   "assegnati": 173,
-   "nonAssegnati": 43,
+   "assegnati": 204,
+   "nonAssegnati": 12,
    "portoChiuso": 2,
-   "mediaFerialeAutistaGiorno": 31.528090909090903,
-   "mediaSabatoAutistaGiorno": 70.31238095238096,
-   "proiezioneMensile": 805.5440000000001,
-   "guidaVuotoMin": 3559,
-   "attesaMin": 515,
-   "impegnoMedioMin": 1632.84,
-   "navette": 9,
-   "pause": 23,
-   "riposi": 105,
+   "mediaFerialeAutistaGiorno": 34.22649572649572,
+   "mediaSabatoAutistaGiorno": 78.04400000000001,
+   "proiezioneMensile": 964.0959999999998,
+   "guidaVuotoMin": 4382,
+   "attesaMin": 1605,
+   "impegnoMedioMin": 2323.32,
+   "navette": 7,
+   "pause": 60,
+   "riposi": 116,
+   "cause": {
+    "chiusuraDiProva": 9,
+    "capacitaAutisti": 3
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 41,
-    "PORTO_CHIUSO": 2
+    "IMPOSSIBILE_DA_SOLO": 7,
+    "PORTO_CHIUSO": 2,
+    "CAPACITA": 3
    }
   },
   {
@@ -2777,21 +3226,26 @@
    "viaggi": 211,
    "senzaNumero": 107,
    "trasferte": 52,
-   "assegnati": 172,
-   "nonAssegnati": 39,
-   "portoChiuso": 3,
-   "mediaFerialeAutistaGiorno": 34.54999999999999,
-   "mediaSabatoAutistaGiorno": 57.84166666666667,
-   "proiezioneMensile": 832.08,
-   "guidaVuotoMin": 3596,
-   "attesaMin": 634,
-   "impegnoMedioMin": 1468.64,
-   "navette": 15,
-   "pause": 21,
-   "riposi": 105,
+   "assegnati": 202,
+   "nonAssegnati": 9,
+   "portoChiuso": 2,
+   "mediaFerialeAutistaGiorno": 36.51465517241378,
+   "mediaSabatoAutistaGiorno": 64.50583333333333,
+   "proiezioneMensile": 951.0144,
+   "guidaVuotoMin": 4197,
+   "attesaMin": 1315,
+   "impegnoMedioMin": 2192,
+   "navette": 16,
+   "pause": 61,
+   "riposi": 115,
+   "cause": {
+    "chiusuraDiProva": 8,
+    "capacitaAutisti": 1
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 36,
-    "PORTO_CHIUSO": 3
+    "IMPOSSIBILE_DA_SOLO": 6,
+    "PORTO_CHIUSO": 2,
+    "CAPACITA": 1
    }
   },
   {
@@ -2799,21 +3253,26 @@
    "viaggi": 198,
    "senzaNumero": 100,
    "trasferte": 46,
-   "assegnati": 156,
-   "nonAssegnati": 42,
+   "assegnati": 182,
+   "nonAssegnati": 16,
    "portoChiuso": 5,
-   "mediaFerialeAutistaGiorno": 33.64427272727274,
+   "mediaFerialeAutistaGiorno": 37.46652173913045,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 725.92704,
-   "guidaVuotoMin": 3237,
-   "attesaMin": 1072,
-   "impegnoMedioMin": 1323.92,
-   "navette": 8,
-   "pause": 22,
-   "riposi": 84,
+   "proiezioneMensile": 840.7007999999998,
+   "guidaVuotoMin": 3620,
+   "attesaMin": 1267,
+   "impegnoMedioMin": 1836.08,
+   "navette": 7,
+   "pause": 44,
+   "riposi": 90,
+   "cause": {
+    "chiusuraDiProva": 12,
+    "capacitaAutisti": 4
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 37,
-    "PORTO_CHIUSO": 5
+    "PORTO_CHIUSO": 5,
+    "IMPOSSIBILE_DA_SOLO": 7,
+    "CAPACITA": 4
    }
   },
   {
@@ -2821,21 +3280,24 @@
    "viaggi": 223,
    "senzaNumero": 104,
    "trasferte": 53,
-   "assegnati": 192,
-   "nonAssegnati": 31,
-   "portoChiuso": 5,
-   "mediaFerialeAutistaGiorno": 34.02495726495727,
-   "mediaSabatoAutistaGiorno": 51.670416666666675,
-   "proiezioneMensile": 849.7616,
-   "guidaVuotoMin": 3390,
-   "attesaMin": 754,
-   "impegnoMedioMin": 1760.56,
-   "navette": 9,
-   "pause": 26,
-   "riposi": 116,
+   "assegnati": 218,
+   "nonAssegnati": 5,
+   "portoChiuso": 2,
+   "mediaFerialeAutistaGiorno": 36.39784,
+   "mediaSabatoAutistaGiorno": 61.221599999999995,
+   "proiezioneMensile": 984.0431999999998,
+   "guidaVuotoMin": 3880,
+   "attesaMin": 1343,
+   "impegnoMedioMin": 2314.68,
+   "navette": 7,
+   "pause": 54,
+   "riposi": 125,
+   "cause": {
+    "chiusuraDiProva": 5
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 26,
-    "PORTO_CHIUSO": 5
+    "IMPOSSIBILE_DA_SOLO": 3,
+    "PORTO_CHIUSO": 2
    }
   },
   {
@@ -2843,21 +3305,24 @@
    "viaggi": 211,
    "senzaNumero": 106,
    "trasferte": 43,
-   "assegnati": 186,
-   "nonAssegnati": 25,
-   "portoChiuso": 4,
-   "mediaFerialeAutistaGiorno": 32.22377192982456,
-   "mediaSabatoAutistaGiorno": 65.39375,
-   "proiezioneMensile": 862.8735999999999,
-   "guidaVuotoMin": 2910,
-   "attesaMin": 713,
-   "impegnoMedioMin": 1522.4,
-   "navette": 15,
-   "pause": 28,
-   "riposi": 113,
+   "assegnati": 206,
+   "nonAssegnati": 5,
+   "portoChiuso": 3,
+   "mediaFerialeAutistaGiorno": 33.96725,
+   "mediaSabatoAutistaGiorno": 70.7552,
+   "proiezioneMensile": 960.7920000000001,
+   "guidaVuotoMin": 3266,
+   "attesaMin": 1538,
+   "impegnoMedioMin": 1919.92,
+   "navette": 16,
+   "pause": 50,
+   "riposi": 120,
+   "cause": {
+    "chiusuraDiProva": 5
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 21,
-    "PORTO_CHIUSO": 4
+    "IMPOSSIBILE_DA_SOLO": 2,
+    "PORTO_CHIUSO": 3
    }
   },
   {
@@ -2865,21 +3330,24 @@
    "viaggi": 170,
    "senzaNumero": 91,
    "trasferte": 39,
-   "assegnati": 151,
-   "nonAssegnati": 19,
-   "portoChiuso": 2,
-   "mediaFerialeAutistaGiorno": 31.586666666666655,
+   "assegnati": 166,
+   "nonAssegnati": 4,
+   "portoChiuso": 1,
+   "mediaFerialeAutistaGiorno": 34.76444444444442,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 735.4368000000001,
-   "guidaVuotoMin": 2624,
-   "attesaMin": 500,
-   "impegnoMedioMin": 1159,
-   "navette": 4,
-   "pause": 17,
-   "riposi": 95,
+   "proiezioneMensile": 800.1484800000002,
+   "guidaVuotoMin": 2776,
+   "attesaMin": 662,
+   "impegnoMedioMin": 1477,
+   "navette": 10,
+   "pause": 36,
+   "riposi": 92,
+   "cause": {
+    "chiusuraDiProva": 4
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 17,
-    "PORTO_CHIUSO": 2
+    "PORTO_CHIUSO": 1,
+    "IMPOSSIBILE_DA_SOLO": 3
    }
   },
   {
@@ -2887,21 +3355,26 @@
    "viaggi": 184,
    "senzaNumero": 99,
    "trasferte": 29,
-   "assegnati": 156,
-   "nonAssegnati": 28,
+   "assegnati": 175,
+   "nonAssegnati": 9,
    "portoChiuso": 2,
-   "mediaFerialeAutistaGiorno": 34.4558407079646,
+   "mediaFerialeAutistaGiorno": 35.131626016260164,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 772.51392,
-   "guidaVuotoMin": 2641,
-   "attesaMin": 1127,
-   "impegnoMedioMin": 1295.2,
-   "navette": 13,
-   "pause": 19,
-   "riposi": 88,
+   "proiezioneMensile": 850.7884800000002,
+   "guidaVuotoMin": 2958,
+   "attesaMin": 1138,
+   "impegnoMedioMin": 1583.6,
+   "navette": 11,
+   "pause": 28,
+   "riposi": 98,
+   "cause": {
+    "chiusuraDiProva": 8,
+    "capacitaAutisti": 1
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 26,
-    "PORTO_CHIUSO": 2
+    "IMPOSSIBILE_DA_SOLO": 6,
+    "PORTO_CHIUSO": 2,
+    "CAPACITA": 1
    }
   },
   {
@@ -2909,20 +3382,24 @@
    "viaggi": 238,
    "senzaNumero": 113,
    "trasferte": 53,
-   "assegnati": 198,
-   "nonAssegnati": 40,
+   "assegnati": 218,
+   "nonAssegnati": 20,
    "portoChiuso": 5,
-   "mediaFerialeAutistaGiorno": 36.35087719298247,
-   "mediaSabatoAutistaGiorno": 73.614,
-   "proiezioneMensile": 921.0047999999998,
-   "guidaVuotoMin": 4187,
-   "attesaMin": 908,
-   "impegnoMedioMin": 1585.72,
-   "navette": 14,
-   "pause": 18,
-   "riposi": 108,
+   "mediaFerialeAutistaGiorno": 38.35194915254237,
+   "mediaSabatoAutistaGiorno": 68.94916666666666,
+   "proiezioneMensile": 1000.0495999999998,
+   "guidaVuotoMin": 5141,
+   "attesaMin": 1130,
+   "impegnoMedioMin": 2014.12,
+   "navette": 7,
+   "pause": 39,
+   "riposi": 115,
+   "cause": {
+    "chiusuraDiProva": 14,
+    "fuoriOrarioStruttura": 6
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 35,
+    "IMPOSSIBILE_DA_SOLO": 15,
     "PORTO_CHIUSO": 5
    }
   },
@@ -2931,21 +3408,26 @@
    "viaggi": 147,
    "senzaNumero": 69,
    "trasferte": 41,
-   "assegnati": 116,
-   "nonAssegnati": 31,
+   "assegnati": 138,
+   "nonAssegnati": 9,
    "portoChiuso": 3,
-   "mediaFerialeAutistaGiorno": 35.02528735632185,
+   "mediaFerialeAutistaGiorno": 39.00967741935485,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 757.7280000000001,
-   "guidaVuotoMin": 2156,
-   "attesaMin": 750,
-   "impegnoMedioMin": 1127.92,
-   "navette": 11,
-   "pause": 21,
-   "riposi": 62,
+   "proiezioneMensile": 885.0960000000001,
+   "guidaVuotoMin": 2647,
+   "attesaMin": 906,
+   "impegnoMedioMin": 1580.16,
+   "navette": 6,
+   "pause": 35,
+   "riposi": 68,
+   "cause": {
+    "chiusuraDiProva": 7,
+    "capacitaAutisti": 2
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 28,
-    "PORTO_CHIUSO": 3
+    "PORTO_CHIUSO": 3,
+    "IMPOSSIBILE_DA_SOLO": 4,
+    "CAPACITA": 2
    }
   },
   {
@@ -2953,21 +3435,24 @@
    "viaggi": 108,
    "senzaNumero": 60,
    "trasferte": 23,
-   "assegnati": 89,
-   "nonAssegnati": 19,
-   "portoChiuso": 5,
-   "mediaFerialeAutistaGiorno": 32.14521739130435,
+   "assegnati": 98,
+   "nonAssegnati": 10,
+   "portoChiuso": 4,
+   "mediaFerialeAutistaGiorno": 34.85114285714285,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 725.7664000000002,
-   "guidaVuotoMin": 1075,
-   "attesaMin": 557,
-   "impegnoMedioMin": 728.24,
-   "navette": 5,
-   "pause": 13,
-   "riposi": 44,
+   "proiezioneMensile": 799.8656000000002,
+   "guidaVuotoMin": 1203,
+   "attesaMin": 716,
+   "impegnoMedioMin": 908.84,
+   "navette": 6,
+   "pause": 23,
+   "riposi": 45,
+   "cause": {
+    "chiusuraDiProva": 10
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 14,
-    "PORTO_CHIUSO": 5
+    "PORTO_CHIUSO": 4,
+    "IMPOSSIBILE_DA_SOLO": 6
    }
   },
   {
@@ -2975,20 +3460,23 @@
    "viaggi": 148,
    "senzaNumero": 74,
    "trasferte": 28,
-   "assegnati": 119,
-   "nonAssegnati": 29,
+   "assegnati": 136,
+   "nonAssegnati": 12,
    "portoChiuso": 4,
-   "mediaFerialeAutistaGiorno": 34.6251111111111,
+   "mediaFerialeAutistaGiorno": 37.75,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 767.1024000000001,
-   "guidaVuotoMin": 2272,
-   "attesaMin": 432,
-   "impegnoMedioMin": 982.48,
-   "navette": 8,
-   "pause": 12,
-   "riposi": 65,
+   "proiezioneMensile": 890.8200000000002,
+   "guidaVuotoMin": 2784,
+   "attesaMin": 922,
+   "impegnoMedioMin": 1319.48,
+   "navette": 5,
+   "pause": 28,
+   "riposi": 72,
+   "cause": {
+    "chiusuraDiProva": 12
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 25,
+    "IMPOSSIBILE_DA_SOLO": 8,
     "PORTO_CHIUSO": 4
    }
   },
@@ -2997,21 +3485,24 @@
    "viaggi": 238,
    "senzaNumero": 120,
    "trasferte": 48,
-   "assegnati": 205,
-   "nonAssegnati": 33,
-   "portoChiuso": 9,
-   "mediaFerialeAutistaGiorno": 35.575652173913056,
-   "mediaSabatoAutistaGiorno": 75.44217391304349,
-   "proiezioneMensile": 946.6192000000001,
-   "guidaVuotoMin": 3034,
-   "attesaMin": 1842,
-   "impegnoMedioMin": 1558.92,
-   "navette": 9,
-   "pause": 32,
-   "riposi": 113,
+   "assegnati": 225,
+   "nonAssegnati": 13,
+   "portoChiuso": 8,
+   "mediaFerialeAutistaGiorno": 37.606033057851256,
+   "mediaSabatoAutistaGiorno": 75.72125,
+   "proiezioneMensile": 1046.0223999999998,
+   "guidaVuotoMin": 3644,
+   "attesaMin": 1824,
+   "impegnoMedioMin": 1991.36,
+   "navette": 17,
+   "pause": 58,
+   "riposi": 120,
+   "cause": {
+    "chiusuraDiProva": 13
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 24,
-    "PORTO_CHIUSO": 9
+    "IMPOSSIBILE_DA_SOLO": 5,
+    "PORTO_CHIUSO": 8
    }
   },
   {
@@ -3019,20 +3510,23 @@
    "viaggi": 105,
    "senzaNumero": 59,
    "trasferte": 22,
-   "assegnati": 74,
-   "nonAssegnati": 31,
+   "assegnati": 90,
+   "nonAssegnati": 15,
    "portoChiuso": 8,
-   "mediaFerialeAutistaGiorno": 27.632388059701494,
+   "mediaFerialeAutistaGiorno": 33.32970149253731,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 598.8384,
-   "guidaVuotoMin": 963,
-   "attesaMin": 36,
-   "impegnoMedioMin": 512,
+   "proiezioneMensile": 720.9887999999999,
+   "guidaVuotoMin": 1094,
+   "attesaMin": 343,
+   "impegnoMedioMin": 891.84,
    "navette": 2,
-   "pause": 5,
-   "riposi": 42,
+   "pause": 21,
+   "riposi": 41,
+   "cause": {
+    "chiusuraDiProva": 15
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 23,
+    "IMPOSSIBILE_DA_SOLO": 7,
     "PORTO_CHIUSO": 8
    }
   },
@@ -3041,21 +3535,26 @@
    "viaggi": 223,
    "senzaNumero": 108,
    "trasferte": 57,
-   "assegnati": 184,
-   "nonAssegnati": 39,
-   "portoChiuso": 3,
-   "mediaFerialeAutistaGiorno": 34.389482758620694,
-   "mediaSabatoAutistaGiorno": 60.08249999999998,
-   "proiezioneMensile": 884.9856000000002,
-   "guidaVuotoMin": 3531,
-   "attesaMin": 839,
-   "impegnoMedioMin": 1593,
-   "navette": 10,
-   "pause": 25,
-   "riposi": 114,
+   "assegnati": 213,
+   "nonAssegnati": 10,
+   "portoChiuso": 2,
+   "mediaFerialeAutistaGiorno": 37.55661157024793,
+   "mediaSabatoAutistaGiorno": 66.83458333333334,
+   "proiezioneMensile": 1001.3408,
+   "guidaVuotoMin": 4187,
+   "attesaMin": 1993,
+   "impegnoMedioMin": 2172.24,
+   "navette": 11,
+   "pause": 59,
+   "riposi": 118,
+   "cause": {
+    "chiusuraDiProva": 8,
+    "capacitaAutisti": 2
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 36,
-    "PORTO_CHIUSO": 3
+    "IMPOSSIBILE_DA_SOLO": 6,
+    "PORTO_CHIUSO": 2,
+    "CAPACITA": 2
    }
   },
   {
@@ -3063,21 +3562,24 @@
    "viaggi": 103,
    "senzaNumero": 56,
    "trasferte": 29,
-   "assegnati": 83,
-   "nonAssegnati": 20,
+   "assegnati": 91,
+   "nonAssegnati": 12,
    "portoChiuso": 5,
-   "mediaFerialeAutistaGiorno": 31.769062499999997,
+   "mediaFerialeAutistaGiorno": 32.02514285714286,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 663.4304000000002,
-   "guidaVuotoMin": 1195,
-   "attesaMin": 221,
-   "impegnoMedioMin": 630.8,
-   "navette": 4,
-   "pause": 9,
-   "riposi": 39,
+   "proiezioneMensile": 733.3631999999999,
+   "guidaVuotoMin": 1567,
+   "attesaMin": 490,
+   "impegnoMedioMin": 842.28,
+   "navette": 5,
+   "pause": 20,
+   "riposi": 45,
+   "cause": {
+    "chiusuraDiProva": 12
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 15,
-    "PORTO_CHIUSO": 5
+    "PORTO_CHIUSO": 5,
+    "IMPOSSIBILE_DA_SOLO": 7
    }
   },
   {
@@ -3085,20 +3587,23 @@
    "viaggi": 204,
    "senzaNumero": 104,
    "trasferte": 41,
-   "assegnati": 169,
-   "nonAssegnati": 35,
+   "assegnati": 194,
+   "nonAssegnati": 10,
    "portoChiuso": 5,
-   "mediaFerialeAutistaGiorno": 31.039999999999992,
-   "mediaSabatoAutistaGiorno": 52.8732,
-   "proiezioneMensile": 775.7296000000001,
-   "guidaVuotoMin": 3565,
-   "attesaMin": 638,
-   "impegnoMedioMin": 1433.4,
-   "navette": 5,
-   "pause": 19,
-   "riposi": 112,
+   "mediaFerialeAutistaGiorno": 33.05875000000001,
+   "mediaSabatoAutistaGiorno": 58.737199999999994,
+   "proiezioneMensile": 884.0767999999998,
+   "guidaVuotoMin": 3701,
+   "attesaMin": 1306,
+   "impegnoMedioMin": 1881.92,
+   "navette": 9,
+   "pause": 39,
+   "riposi": 118,
+   "cause": {
+    "chiusuraDiProva": 10
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 30,
+    "IMPOSSIBILE_DA_SOLO": 5,
     "PORTO_CHIUSO": 5
    }
   },
@@ -3107,21 +3612,26 @@
    "viaggi": 112,
    "senzaNumero": 60,
    "trasferte": 36,
-   "assegnati": 83,
-   "nonAssegnati": 29,
-   "portoChiuso": 3,
-   "mediaFerialeAutistaGiorno": 34.62126984126984,
+   "assegnati": 99,
+   "nonAssegnati": 13,
+   "portoChiuso": 1,
+   "mediaFerialeAutistaGiorno": 37.22457142857142,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 729.9648000000002,
-   "guidaVuotoMin": 1820,
-   "attesaMin": 362,
-   "impegnoMedioMin": 802.16,
-   "navette": 10,
-   "pause": 12,
-   "riposi": 37,
+   "proiezioneMensile": 849.8303999999999,
+   "guidaVuotoMin": 2283,
+   "attesaMin": 598,
+   "impegnoMedioMin": 1245.36,
+   "navette": 5,
+   "pause": 37,
+   "riposi": 44,
+   "cause": {
+    "chiusuraDiProva": 8,
+    "capacitaAutisti": 5
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 26,
-    "PORTO_CHIUSO": 3
+    "IMPOSSIBILE_DA_SOLO": 7,
+    "PORTO_CHIUSO": 1,
+    "CAPACITA": 5
    }
   },
   {
@@ -3129,20 +3639,24 @@
    "viaggi": 108,
    "senzaNumero": 51,
    "trasferte": 27,
-   "assegnati": 84,
-   "nonAssegnati": 24,
+   "assegnati": 98,
+   "nonAssegnati": 10,
    "portoChiuso": 2,
-   "mediaFerialeAutistaGiorno": 33.01046153846153,
+   "mediaFerialeAutistaGiorno": 35.01028169014084,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 699.4176,
-   "guidaVuotoMin": 1250,
-   "attesaMin": 278,
-   "impegnoMedioMin": 693.68,
-   "navette": 4,
-   "pause": 6,
-   "riposi": 40,
+   "proiezioneMensile": 814.6336,
+   "guidaVuotoMin": 1652,
+   "attesaMin": 659,
+   "impegnoMedioMin": 997.44,
+   "navette": 6,
+   "pause": 22,
+   "riposi": 45,
+   "cause": {
+    "chiusuraDiProva": 9,
+    "fuoriOrarioStruttura": 1
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 22,
+    "IMPOSSIBILE_DA_SOLO": 8,
     "PORTO_CHIUSO": 2
    }
   },
@@ -3151,21 +3665,24 @@
    "viaggi": 218,
    "senzaNumero": 106,
    "trasferte": 41,
-   "assegnati": 194,
-   "nonAssegnati": 24,
+   "assegnati": 210,
+   "nonAssegnati": 8,
    "portoChiuso": 5,
-   "mediaFerialeAutistaGiorno": 36.4682905982906,
-   "mediaSabatoAutistaGiorno": 60.3088,
-   "proiezioneMensile": 930.3216000000001,
-   "guidaVuotoMin": 2990,
-   "attesaMin": 1143,
-   "impegnoMedioMin": 1597.72,
-   "navette": 4,
-   "pause": 31,
-   "riposi": 117,
+   "mediaFerialeAutistaGiorno": 38.36214876033058,
+   "mediaSabatoAutistaGiorno": 63.7844,
+   "proiezioneMensile": 1012.2288000000002,
+   "guidaVuotoMin": 3333,
+   "attesaMin": 1149,
+   "impegnoMedioMin": 1883.68,
+   "navette": 9,
+   "pause": 39,
+   "riposi": 120,
+   "cause": {
+    "chiusuraDiProva": 8
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 19,
-    "PORTO_CHIUSO": 5
+    "PORTO_CHIUSO": 5,
+    "IMPOSSIBILE_DA_SOLO": 3
    }
   },
   {
@@ -3173,21 +3690,26 @@
    "viaggi": 151,
    "senzaNumero": 85,
    "trasferte": 26,
-   "assegnati": 129,
-   "nonAssegnati": 22,
+   "assegnati": 139,
+   "nonAssegnati": 12,
    "portoChiuso": 4,
-   "mediaFerialeAutistaGiorno": 33.566483516483515,
+   "mediaFerialeAutistaGiorno": 36.69108695652175,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 757.092,
-   "guidaVuotoMin": 1484,
-   "attesaMin": 883,
-   "impegnoMedioMin": 1209.72,
-   "navette": 10,
-   "pause": 20,
-   "riposi": 65,
+   "proiezioneMensile": 841.3391999999999,
+   "guidaVuotoMin": 1804,
+   "attesaMin": 1270,
+   "impegnoMedioMin": 1400.08,
+   "navette": 13,
+   "pause": 30,
+   "riposi": 67,
+   "cause": {
+    "chiusuraDiProva": 10,
+    "capacitaAutisti": 2
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 18,
-    "PORTO_CHIUSO": 4
+    "PORTO_CHIUSO": 4,
+    "IMPOSSIBILE_DA_SOLO": 6,
+    "CAPACITA": 2
    }
   },
   {
@@ -3195,21 +3717,24 @@
    "viaggi": 143,
    "senzaNumero": 63,
    "trasferte": 29,
-   "assegnati": 122,
-   "nonAssegnati": 21,
+   "assegnati": 135,
+   "nonAssegnati": 8,
    "portoChiuso": 4,
-   "mediaFerialeAutistaGiorno": 32.72684210526315,
+   "mediaFerialeAutistaGiorno": 35.81208333333334,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 762.972,
-   "guidaVuotoMin": 1912,
-   "attesaMin": 318,
-   "impegnoMedioMin": 970.68,
-   "navette": 7,
-   "pause": 9,
-   "riposi": 70,
+   "proiezioneMensile": 861.1104,
+   "guidaVuotoMin": 2403,
+   "attesaMin": 1180,
+   "impegnoMedioMin": 1244.12,
+   "navette": 15,
+   "pause": 30,
+   "riposi": 71,
+   "cause": {
+    "chiusuraDiProva": 8
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 17,
-    "PORTO_CHIUSO": 4
+    "PORTO_CHIUSO": 4,
+    "IMPOSSIBILE_DA_SOLO": 4
    }
   },
   {
@@ -3217,21 +3742,25 @@
    "viaggi": 208,
    "senzaNumero": 102,
    "trasferte": 42,
-   "assegnati": 174,
-   "nonAssegnati": 34,
-   "portoChiuso": 8,
-   "mediaFerialeAutistaGiorno": 38.02336206896551,
+   "assegnati": 195,
+   "nonAssegnati": 13,
+   "portoChiuso": 7,
+   "mediaFerialeAutistaGiorno": 41.484426229508195,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 848.7763199999999,
-   "guidaVuotoMin": 2395,
-   "attesaMin": 1763,
-   "impegnoMedioMin": 1483.08,
-   "navette": 1,
-   "pause": 26,
-   "riposi": 90,
+   "proiezioneMensile": 989.0112000000001,
+   "guidaVuotoMin": 3260,
+   "attesaMin": 1789,
+   "impegnoMedioMin": 1941.8,
+   "navette": 9,
+   "pause": 45,
+   "riposi": 97,
+   "cause": {
+    "fuoriOrarioStruttura": 3,
+    "chiusuraDiProva": 10
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 26,
-    "PORTO_CHIUSO": 8
+    "IMPOSSIBILE_DA_SOLO": 6,
+    "PORTO_CHIUSO": 7
    }
   },
   {
@@ -3239,21 +3768,25 @@
    "viaggi": 178,
    "senzaNumero": 92,
    "trasferte": 37,
-   "assegnati": 139,
-   "nonAssegnati": 39,
+   "assegnati": 166,
+   "nonAssegnati": 12,
    "portoChiuso": 3,
-   "mediaFerialeAutistaGiorno": 28.11230088495577,
+   "mediaFerialeAutistaGiorno": 33.27771186440678,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 613.76448,
-   "guidaVuotoMin": 2646,
-   "attesaMin": 500,
-   "impegnoMedioMin": 1227.36,
-   "navette": 2,
-   "pause": 16,
-   "riposi": 88,
+   "proiezioneMensile": 771.21984,
+   "guidaVuotoMin": 3413,
+   "attesaMin": 1154,
+   "impegnoMedioMin": 1771.24,
+   "navette": 9,
+   "pause": 39,
+   "riposi": 93,
+   "cause": {
+    "chiusuraDiProva": 10,
+    "fuoriOrarioStruttura": 2
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 36,
-    "PORTO_CHIUSO": 3
+    "PORTO_CHIUSO": 3,
+    "IMPOSSIBILE_DA_SOLO": 9
    }
   },
   {
@@ -3261,20 +3794,23 @@
    "viaggi": 155,
    "senzaNumero": 72,
    "trasferte": 31,
-   "assegnati": 141,
-   "nonAssegnati": 14,
+   "assegnati": 146,
+   "nonAssegnati": 9,
    "portoChiuso": 2,
-   "mediaFerialeAutistaGiorno": 37.15978723404255,
+   "mediaFerialeAutistaGiorno": 38.00374999999999,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 876.7248,
-   "guidaVuotoMin": 2777,
-   "attesaMin": 1355,
-   "impegnoMedioMin": 1186.32,
-   "navette": 16,
-   "pause": 20,
-   "riposi": 69,
+   "proiezioneMensile": 914.0064,
+   "guidaVuotoMin": 2800,
+   "attesaMin": 1498,
+   "impegnoMedioMin": 1300.32,
+   "navette": 17,
+   "pause": 31,
+   "riposi": 71,
+   "cause": {
+    "chiusuraDiProva": 9
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 12,
+    "IMPOSSIBILE_DA_SOLO": 7,
     "PORTO_CHIUSO": 2
    }
   },
@@ -3283,21 +3819,26 @@
    "viaggi": 238,
    "senzaNumero": 115,
    "trasferte": 49,
-   "assegnati": 189,
-   "nonAssegnati": 49,
+   "assegnati": 215,
+   "nonAssegnati": 23,
    "portoChiuso": 8,
-   "mediaFerialeAutistaGiorno": 36.64477477477478,
-   "mediaSabatoAutistaGiorno": 58.542,
-   "proiezioneMensile": 891.3791999999999,
-   "guidaVuotoMin": 2582,
-   "attesaMin": 1070,
-   "impegnoMedioMin": 1641.8,
-   "navette": 4,
-   "pause": 33,
-   "riposi": 110,
+   "mediaFerialeAutistaGiorno": 38.40470588235294,
+   "mediaSabatoAutistaGiorno": 70.53119999999998,
+   "proiezioneMensile": 1027.7504000000001,
+   "guidaVuotoMin": 3319,
+   "attesaMin": 1371,
+   "impegnoMedioMin": 2106.92,
+   "navette": 9,
+   "pause": 48,
+   "riposi": 119,
+   "cause": {
+    "chiusuraDiProva": 19,
+    "capacitaAutisti": 4
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 41,
-    "PORTO_CHIUSO": 8
+    "PORTO_CHIUSO": 8,
+    "IMPOSSIBILE_DA_SOLO": 11,
+    "CAPACITA": 4
    }
   },
   {
@@ -3305,21 +3846,24 @@
    "viaggi": 213,
    "senzaNumero": 121,
    "trasferte": 49,
-   "assegnati": 181,
-   "nonAssegnati": 32,
-   "portoChiuso": 5,
-   "mediaFerialeAutistaGiorno": 35.466306306306315,
-   "mediaSabatoAutistaGiorno": 71.63217391304347,
-   "proiezioneMensile": 915.8880000000001,
-   "guidaVuotoMin": 2978,
-   "attesaMin": 1515,
-   "impegnoMedioMin": 1635.92,
-   "navette": 14,
-   "pause": 34,
-   "riposi": 109,
+   "assegnati": 204,
+   "nonAssegnati": 9,
+   "portoChiuso": 3,
+   "mediaFerialeAutistaGiorno": 37.98827586206896,
+   "mediaSabatoAutistaGiorno": 76.2,
+   "proiezioneMensile": 1016.8704000000001,
+   "guidaVuotoMin": 3293,
+   "attesaMin": 1426,
+   "impegnoMedioMin": 2004.4,
+   "navette": 12,
+   "pause": 51,
+   "riposi": 114,
+   "cause": {
+    "chiusuraDiProva": 9
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 27,
-    "PORTO_CHIUSO": 5
+    "IMPOSSIBILE_DA_SOLO": 6,
+    "PORTO_CHIUSO": 3
    }
   },
   {
@@ -3327,21 +3871,24 @@
    "viaggi": 109,
    "senzaNumero": 54,
    "trasferte": 25,
-   "assegnati": 85,
-   "nonAssegnati": 24,
+   "assegnati": 101,
+   "nonAssegnati": 8,
    "portoChiuso": 3,
-   "mediaFerialeAutistaGiorno": 30.176086956521733,
+   "mediaFerialeAutistaGiorno": 34.64123287671234,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 675.8879999999999,
-   "guidaVuotoMin": 1429,
-   "attesaMin": 376,
-   "impegnoMedioMin": 707.8,
-   "navette": 3,
-   "pause": 12,
-   "riposi": 44,
+   "proiezioneMensile": 822.0191999999997,
+   "guidaVuotoMin": 1814,
+   "attesaMin": 547,
+   "impegnoMedioMin": 1004.4,
+   "navette": 4,
+   "pause": 22,
+   "riposi": 48,
+   "cause": {
+    "chiusuraDiProva": 8
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 21,
-    "PORTO_CHIUSO": 3
+    "PORTO_CHIUSO": 3,
+    "IMPOSSIBILE_DA_SOLO": 5
    }
   },
   {
@@ -3349,21 +3896,24 @@
    "viaggi": 219,
    "senzaNumero": 115,
    "trasferte": 47,
-   "assegnati": 191,
-   "nonAssegnati": 28,
-   "portoChiuso": 5,
-   "mediaFerialeAutistaGiorno": 32.0275,
-   "mediaSabatoAutistaGiorno": 65.67760000000001,
-   "proiezioneMensile": 871.5408,
-   "guidaVuotoMin": 3816,
-   "attesaMin": 998,
-   "impegnoMedioMin": 1645.4,
-   "navette": 9,
-   "pause": 22,
-   "riposi": 115,
+   "assegnati": 214,
+   "nonAssegnati": 5,
+   "portoChiuso": 4,
+   "mediaFerialeAutistaGiorno": 34.6972131147541,
+   "mediaSabatoAutistaGiorno": 71.85624999999999,
+   "proiezioneMensile": 969.2176000000001,
+   "guidaVuotoMin": 3950,
+   "attesaMin": 1456,
+   "impegnoMedioMin": 2144.12,
+   "navette": 10,
+   "pause": 48,
+   "riposi": 120,
+   "cause": {
+    "chiusuraDiProva": 5
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 23,
-    "PORTO_CHIUSO": 5
+    "PORTO_CHIUSO": 4,
+    "IMPOSSIBILE_DA_SOLO": 1
    }
   },
   {
@@ -3371,21 +3921,26 @@
    "viaggi": 220,
    "senzaNumero": 112,
    "trasferte": 59,
-   "assegnati": 170,
-   "nonAssegnati": 50,
-   "portoChiuso": 5,
-   "mediaFerialeAutistaGiorno": 34.61752293577979,
-   "mediaSabatoAutistaGiorno": 58.23857142857144,
-   "proiezioneMensile": 813.8112000000001,
-   "guidaVuotoMin": 4021,
-   "attesaMin": 1220,
-   "impegnoMedioMin": 1496.72,
-   "navette": 9,
-   "pause": 24,
-   "riposi": 105,
+   "assegnati": 212,
+   "nonAssegnati": 8,
+   "portoChiuso": 3,
+   "mediaFerialeAutistaGiorno": 37.53129032258065,
+   "mediaSabatoAutistaGiorno": 58.36199999999999,
+   "proiezioneMensile": 1013.2688,
+   "guidaVuotoMin": 5413,
+   "attesaMin": 1881,
+   "impegnoMedioMin": 2489.44,
+   "navette": 22,
+   "pause": 66,
+   "riposi": 124,
+   "cause": {
+    "chiusuraDiProva": 6,
+    "capacitaAutisti": 2
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 45,
-    "PORTO_CHIUSO": 5
+    "IMPOSSIBILE_DA_SOLO": 3,
+    "PORTO_CHIUSO": 3,
+    "CAPACITA": 2
    }
   },
   {
@@ -3393,20 +3948,24 @@
    "viaggi": 148,
    "senzaNumero": 69,
    "trasferte": 33,
-   "assegnati": 113,
-   "nonAssegnati": 35,
+   "assegnati": 132,
+   "nonAssegnati": 16,
    "portoChiuso": 5,
-   "mediaFerialeAutistaGiorno": 34.42586206896552,
+   "mediaFerialeAutistaGiorno": 35.70073684210528,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 740.412,
-   "guidaVuotoMin": 1987,
-   "attesaMin": 882,
-   "impegnoMedioMin": 987.52,
-   "navette": 9,
-   "pause": 18,
-   "riposi": 62,
+   "proiezioneMensile": 857.1768000000002,
+   "guidaVuotoMin": 2582,
+   "attesaMin": 992,
+   "impegnoMedioMin": 1341.72,
+   "navette": 18,
+   "pause": 31,
+   "riposi": 70,
+   "cause": {
+    "fuoriOrarioStruttura": 4,
+    "chiusuraDiProva": 12
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 30,
+    "IMPOSSIBILE_DA_SOLO": 11,
     "PORTO_CHIUSO": 5
    }
   },
@@ -3415,21 +3974,24 @@
    "viaggi": 152,
    "senzaNumero": 74,
    "trasferte": 38,
-   "assegnati": 115,
-   "nonAssegnati": 37,
+   "assegnati": 138,
+   "nonAssegnati": 14,
    "portoChiuso": 8,
-   "mediaFerialeAutistaGiorno": 31.94666666666667,
+   "mediaFerialeAutistaGiorno": 37.54096774193549,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 709.248,
-   "guidaVuotoMin": 1970,
-   "attesaMin": 472,
-   "impegnoMedioMin": 923.96,
-   "navette": 8,
-   "pause": 12,
-   "riposi": 65,
+   "proiezioneMensile": 869.1144000000002,
+   "guidaVuotoMin": 2614,
+   "attesaMin": 1146,
+   "impegnoMedioMin": 1399.16,
+   "navette": 13,
+   "pause": 37,
+   "riposi": 68,
+   "cause": {
+    "chiusuraDiProva": 14
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 29,
-    "PORTO_CHIUSO": 8
+    "PORTO_CHIUSO": 8,
+    "IMPOSSIBILE_DA_SOLO": 6
    }
   },
   {
@@ -3437,21 +3999,24 @@
    "viaggi": 108,
    "senzaNumero": 47,
    "trasferte": 22,
-   "assegnati": 91,
-   "nonAssegnati": 17,
-   "portoChiuso": 4,
-   "mediaFerialeAutistaGiorno": 32.082647058823525,
+   "assegnati": 104,
+   "nonAssegnati": 4,
+   "portoChiuso": 3,
+   "mediaFerialeAutistaGiorno": 34.9033783783784,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 704.5183999999999,
-   "guidaVuotoMin": 1097,
-   "attesaMin": 447,
-   "impegnoMedioMin": 713.48,
-   "navette": 2,
-   "pause": 10,
-   "riposi": 43,
+   "proiezioneMensile": 836.1120000000002,
+   "guidaVuotoMin": 1558,
+   "attesaMin": 986,
+   "impegnoMedioMin": 1040.6,
+   "navette": 3,
+   "pause": 31,
+   "riposi": 48,
+   "cause": {
+    "chiusuraDiProva": 4
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 13,
-    "PORTO_CHIUSO": 4
+    "IMPOSSIBILE_DA_SOLO": 1,
+    "PORTO_CHIUSO": 3
    }
   },
   {
@@ -3459,21 +4024,24 @@
    "viaggi": 230,
    "senzaNumero": 120,
    "trasferte": 48,
-   "assegnati": 187,
-   "nonAssegnati": 43,
-   "portoChiuso": 6,
-   "mediaFerialeAutistaGiorno": 31.379469026548655,
-   "mediaSabatoAutistaGiorno": 76.0073913043478,
-   "proiezioneMensile": 861.4480000000003,
-   "guidaVuotoMin": 2868,
-   "attesaMin": 1251,
-   "impegnoMedioMin": 1480.08,
-   "navette": 9,
-   "pause": 20,
-   "riposi": 110,
+   "assegnati": 224,
+   "nonAssegnati": 6,
+   "portoChiuso": 3,
+   "mediaFerialeAutistaGiorno": 35.327073170731715,
+   "mediaSabatoAutistaGiorno": 91.93478260869563,
+   "proiezioneMensile": 1055.9568000000004,
+   "guidaVuotoMin": 3903,
+   "attesaMin": 2252,
+   "impegnoMedioMin": 2339,
+   "navette": 14,
+   "pause": 62,
+   "riposi": 120,
+   "cause": {
+    "chiusuraDiProva": 6
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 37,
-    "PORTO_CHIUSO": 6
+    "PORTO_CHIUSO": 3,
+    "IMPOSSIBILE_DA_SOLO": 3
    }
   },
   {
@@ -3481,20 +4049,24 @@
    "viaggi": 217,
    "senzaNumero": 107,
    "trasferte": 48,
-   "assegnati": 176,
-   "nonAssegnati": 41,
+   "assegnati": 206,
+   "nonAssegnati": 11,
    "portoChiuso": 4,
-   "mediaFerialeAutistaGiorno": 30.972982456140347,
-   "mediaSabatoAutistaGiorno": 70.62833333333334,
-   "proiezioneMensile": 855.36,
-   "guidaVuotoMin": 2986,
-   "attesaMin": 682,
-   "impegnoMedioMin": 1503.08,
-   "navette": 12,
-   "pause": 19,
-   "riposi": 110,
+   "mediaFerialeAutistaGiorno": 34.20313559322034,
+   "mediaSabatoAutistaGiorno": 77.36800000000001,
+   "proiezioneMensile": 971.2271999999999,
+   "guidaVuotoMin": 3563,
+   "attesaMin": 1304,
+   "impegnoMedioMin": 2138.36,
+   "navette": 10,
+   "pause": 46,
+   "riposi": 118,
+   "cause": {
+    "chiusuraDiProva": 10,
+    "fuoriOrarioStruttura": 1
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 37,
+    "IMPOSSIBILE_DA_SOLO": 7,
     "PORTO_CHIUSO": 4
    }
   },
@@ -3503,21 +4075,24 @@
    "viaggi": 140,
    "senzaNumero": 70,
    "trasferte": 23,
-   "assegnati": 116,
-   "nonAssegnati": 24,
+   "assegnati": 131,
+   "nonAssegnati": 9,
    "portoChiuso": 3,
-   "mediaFerialeAutistaGiorno": 31.638478260869547,
+   "mediaFerialeAutistaGiorno": 33.93979381443299,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 710.5776,
-   "guidaVuotoMin": 1690,
-   "attesaMin": 361,
-   "impegnoMedioMin": 815.8,
-   "navette": 5,
-   "pause": 6,
-   "riposi": 67,
+   "proiezioneMensile": 809.3183999999999,
+   "guidaVuotoMin": 1861,
+   "attesaMin": 592,
+   "impegnoMedioMin": 1137.24,
+   "navette": 8,
+   "pause": 25,
+   "riposi": 72,
+   "cause": {
+    "chiusuraDiProva": 9
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 21,
-    "PORTO_CHIUSO": 3
+    "PORTO_CHIUSO": 3,
+    "IMPOSSIBILE_DA_SOLO": 6
    }
   },
   {
@@ -3525,21 +4100,26 @@
    "viaggi": 149,
    "senzaNumero": 79,
    "trasferte": 34,
-   "assegnati": 122,
-   "nonAssegnati": 27,
-   "portoChiuso": 5,
-   "mediaFerialeAutistaGiorno": 33.347472527472526,
+   "assegnati": 139,
+   "nonAssegnati": 10,
+   "portoChiuso": 1,
+   "mediaFerialeAutistaGiorno": 35.53843750000001,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 735.5088000000001,
-   "guidaVuotoMin": 1932,
-   "attesaMin": 638,
-   "impegnoMedioMin": 962.56,
+   "proiezioneMensile": 826.0056000000002,
+   "guidaVuotoMin": 2305,
+   "attesaMin": 650,
+   "impegnoMedioMin": 1295.16,
    "navette": 3,
-   "pause": 19,
-   "riposi": 65,
+   "pause": 33,
+   "riposi": 69,
+   "cause": {
+    "chiusuraDiProva": 8,
+    "capacitaAutisti": 2
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 22,
-    "PORTO_CHIUSO": 5
+    "PORTO_CHIUSO": 1,
+    "IMPOSSIBILE_DA_SOLO": 7,
+    "CAPACITA": 2
    }
   },
   {
@@ -3547,20 +4127,23 @@
    "viaggi": 108,
    "senzaNumero": 47,
    "trasferte": 20,
-   "assegnati": 90,
-   "nonAssegnati": 18,
+   "assegnati": 103,
+   "nonAssegnati": 5,
    "portoChiuso": 3,
-   "mediaFerialeAutistaGiorno": 33.50857142857143,
+   "mediaFerialeAutistaGiorno": 35.72243243243245,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 769.7919999999999,
-   "guidaVuotoMin": 1424,
-   "attesaMin": 333,
-   "impegnoMedioMin": 722.48,
-   "navette": 6,
-   "pause": 6,
-   "riposi": 45,
+   "proiezioneMensile": 874.7071999999998,
+   "guidaVuotoMin": 1970,
+   "attesaMin": 754,
+   "impegnoMedioMin": 1029.84,
+   "navette": 9,
+   "pause": 18,
+   "riposi": 48,
+   "cause": {
+    "chiusuraDiProva": 5
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 15,
+    "IMPOSSIBILE_DA_SOLO": 2,
     "PORTO_CHIUSO": 3
    }
   },
@@ -3569,21 +4152,24 @@
    "viaggi": 151,
    "senzaNumero": 77,
    "trasferte": 40,
-   "assegnati": 125,
-   "nonAssegnati": 26,
-   "portoChiuso": 5,
-   "mediaFerialeAutistaGiorno": 31.98689655172413,
+   "assegnati": 143,
+   "nonAssegnati": 8,
+   "portoChiuso": 4,
+   "mediaFerialeAutistaGiorno": 34.568924731182804,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 684.6863999999999,
-   "guidaVuotoMin": 2085,
-   "attesaMin": 643,
-   "impegnoMedioMin": 1003.36,
-   "navette": 7,
-   "pause": 12,
-   "riposi": 62,
+   "proiezioneMensile": 790.7784,
+   "guidaVuotoMin": 2289,
+   "attesaMin": 1538,
+   "impegnoMedioMin": 1407.88,
+   "navette": 8,
+   "pause": 36,
+   "riposi": 68,
+   "cause": {
+    "chiusuraDiProva": 8
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 21,
-    "PORTO_CHIUSO": 5
+    "IMPOSSIBILE_DA_SOLO": 4,
+    "PORTO_CHIUSO": 4
    }
   },
   {
@@ -3591,21 +4177,24 @@
    "viaggi": 181,
    "senzaNumero": 99,
    "trasferte": 31,
-   "assegnati": 154,
-   "nonAssegnati": 27,
-   "portoChiuso": 3,
-   "mediaFerialeAutistaGiorno": 33.83699115044248,
+   "assegnati": 173,
+   "nonAssegnati": 8,
+   "portoChiuso": 2,
+   "mediaFerialeAutistaGiorno": 36.29159663865547,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 761.0073599999998,
-   "guidaVuotoMin": 2349,
-   "attesaMin": 1403,
-   "impegnoMedioMin": 1361.52,
-   "navette": 14,
-   "pause": 21,
-   "riposi": 88,
+   "proiezioneMensile": 865.6704000000002,
+   "guidaVuotoMin": 3156,
+   "attesaMin": 1869,
+   "impegnoMedioMin": 1724.48,
+   "navette": 19,
+   "pause": 40,
+   "riposi": 93,
+   "cause": {
+    "chiusuraDiProva": 8
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 24,
-    "PORTO_CHIUSO": 3
+    "IMPOSSIBILE_DA_SOLO": 6,
+    "PORTO_CHIUSO": 2
    }
   },
   {
@@ -3613,20 +4202,23 @@
    "viaggi": 106,
    "senzaNumero": 55,
    "trasferte": 22,
-   "assegnati": 83,
-   "nonAssegnati": 23,
+   "assegnati": 95,
+   "nonAssegnati": 11,
    "portoChiuso": 3,
-   "mediaFerialeAutistaGiorno": 36.779384615384615,
+   "mediaFerialeAutistaGiorno": 43.184000000000005,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 781.0111999999999,
-   "guidaVuotoMin": 1084,
-   "attesaMin": 366,
-   "impegnoMedioMin": 583.36,
-   "navette": 5,
-   "pause": 7,
+   "proiezioneMensile": 907.8272000000002,
+   "guidaVuotoMin": 1503,
+   "attesaMin": 790,
+   "impegnoMedioMin": 875.64,
+   "navette": 3,
+   "pause": 23,
    "riposi": 40,
+   "cause": {
+    "chiusuraDiProva": 11
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 20,
+    "IMPOSSIBILE_DA_SOLO": 8,
     "PORTO_CHIUSO": 3
    }
   },
@@ -3635,21 +4227,24 @@
    "viaggi": 108,
    "senzaNumero": 47,
    "trasferte": 21,
-   "assegnati": 92,
-   "nonAssegnati": 16,
-   "portoChiuso": 3,
-   "mediaFerialeAutistaGiorno": 34.643939393939384,
+   "assegnati": 102,
+   "nonAssegnati": 6,
+   "portoChiuso": 2,
+   "mediaFerialeAutistaGiorno": 36.88449275362318,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 747.6799999999998,
-   "guidaVuotoMin": 1273,
-   "attesaMin": 337,
-   "impegnoMedioMin": 700.92,
-   "navette": 5,
-   "pause": 8,
-   "riposi": 41,
+   "proiezioneMensile": 824.0095999999999,
+   "guidaVuotoMin": 1761,
+   "attesaMin": 688,
+   "impegnoMedioMin": 939.56,
+   "navette": 3,
+   "pause": 21,
+   "riposi": 44,
+   "cause": {
+    "chiusuraDiProva": 6
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 13,
-    "PORTO_CHIUSO": 3
+    "IMPOSSIBILE_DA_SOLO": 4,
+    "PORTO_CHIUSO": 2
    }
   },
   {
@@ -3657,21 +4252,25 @@
    "viaggi": 186,
    "senzaNumero": 106,
    "trasferte": 39,
-   "assegnati": 154,
-   "nonAssegnati": 32,
+   "assegnati": 169,
+   "nonAssegnati": 17,
    "portoChiuso": 4,
-   "mediaFerialeAutistaGiorno": 34.16271028037384,
+   "mediaFerialeAutistaGiorno": 35.43513043478262,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 713.35872,
-   "guidaVuotoMin": 2370,
-   "attesaMin": 874,
-   "impegnoMedioMin": 1127.76,
+   "proiezioneMensile": 793.92768,
+   "guidaVuotoMin": 2827,
+   "attesaMin": 1257,
+   "impegnoMedioMin": 1465,
    "navette": 6,
-   "pause": 17,
-   "riposi": 82,
+   "pause": 35,
+   "riposi": 90,
+   "cause": {
+    "chiusuraDiProva": 13,
+    "fuoriOrarioStruttura": 4
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 28,
-    "PORTO_CHIUSO": 4
+    "PORTO_CHIUSO": 4,
+    "IMPOSSIBILE_DA_SOLO": 13
    }
   },
   {
@@ -3679,21 +4278,24 @@
    "viaggi": 238,
    "senzaNumero": 119,
    "trasferte": 65,
-   "assegnati": 201,
-   "nonAssegnati": 37,
-   "portoChiuso": 8,
-   "mediaFerialeAutistaGiorno": 36.50686956521739,
-   "mediaSabatoAutistaGiorno": 69.98679999999999,
-   "proiezioneMensile": 970.8735999999997,
-   "guidaVuotoMin": 4033,
-   "attesaMin": 2146,
-   "impegnoMedioMin": 1813.52,
+   "assegnati": 228,
+   "nonAssegnati": 10,
+   "portoChiuso": 6,
+   "mediaFerialeAutistaGiorno": 40.728442622950816,
+   "mediaSabatoAutistaGiorno": 72.25680000000001,
+   "proiezioneMensile": 1101.6463999999999,
+   "guidaVuotoMin": 4524,
+   "attesaMin": 2214,
+   "impegnoMedioMin": 2305.28,
    "navette": 12,
-   "pause": 48,
-   "riposi": 115,
+   "pause": 75,
+   "riposi": 121,
+   "cause": {
+    "chiusuraDiProva": 10
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 29,
-    "PORTO_CHIUSO": 8
+    "PORTO_CHIUSO": 6,
+    "IMPOSSIBILE_DA_SOLO": 4
    }
   },
   {
@@ -3701,21 +4303,24 @@
    "viaggi": 176,
    "senzaNumero": 90,
    "trasferte": 35,
-   "assegnati": 154,
-   "nonAssegnati": 22,
+   "assegnati": 167,
+   "nonAssegnati": 9,
    "portoChiuso": 6,
-   "mediaFerialeAutistaGiorno": 32.63373913043479,
+   "mediaFerialeAutistaGiorno": 34.3222033898305,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 745.5129599999998,
-   "guidaVuotoMin": 1850,
-   "attesaMin": 573,
-   "impegnoMedioMin": 1324.56,
-   "navette": 13,
-   "pause": 26,
-   "riposi": 90,
+   "proiezioneMensile": 810.24384,
+   "guidaVuotoMin": 2482,
+   "attesaMin": 1012,
+   "impegnoMedioMin": 1594.8,
+   "navette": 17,
+   "pause": 39,
+   "riposi": 93,
+   "cause": {
+    "chiusuraDiProva": 9
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 16,
-    "PORTO_CHIUSO": 6
+    "PORTO_CHIUSO": 6,
+    "IMPOSSIBILE_DA_SOLO": 3
    }
   },
   {
@@ -3723,22 +4328,26 @@
    "viaggi": 191,
    "senzaNumero": 112,
    "trasferte": 37,
-   "assegnati": 159,
-   "nonAssegnati": 32,
-   "portoChiuso": 6,
-   "mediaFerialeAutistaGiorno": 33.017130434782615,
+   "assegnati": 176,
+   "nonAssegnati": 15,
+   "portoChiuso": 4,
+   "mediaFerialeAutistaGiorno": 35.209999999999994,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 746.2982400000002,
-   "guidaVuotoMin": 2286,
-   "attesaMin": 796,
-   "impegnoMedioMin": 1320.04,
-   "navette": 9,
-   "pause": 20,
-   "riposi": 90,
+   "proiezioneMensile": 841.03872,
+   "guidaVuotoMin": 2627,
+   "attesaMin": 707,
+   "impegnoMedioMin": 1730.08,
+   "navette": 12,
+   "pause": 38,
+   "riposi": 96,
+   "cause": {
+    "chiusuraDiProva": 10,
+    "capacitaAutisti": 5
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 25,
-    "PORTO_CHIUSO": 6,
-    "CAPACITA": 1
+    "PORTO_CHIUSO": 4,
+    "IMPOSSIBILE_DA_SOLO": 6,
+    "CAPACITA": 5
    }
   },
   {
@@ -3746,21 +4355,24 @@
    "viaggi": 152,
    "senzaNumero": 66,
    "trasferte": 34,
-   "assegnati": 120,
-   "nonAssegnati": 32,
+   "assegnati": 142,
+   "nonAssegnati": 10,
    "portoChiuso": 6,
-   "mediaFerialeAutistaGiorno": 36.651807228915665,
+   "mediaFerialeAutistaGiorno": 38.8777894736842,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 742.104,
-   "guidaVuotoMin": 1416,
-   "attesaMin": 768,
-   "impegnoMedioMin": 897,
-   "navette": 5,
-   "pause": 14,
-   "riposi": 58,
+   "proiezioneMensile": 912.8136,
+   "guidaVuotoMin": 2243,
+   "attesaMin": 953,
+   "impegnoMedioMin": 1288.04,
+   "navette": 11,
+   "pause": 27,
+   "riposi": 69,
+   "cause": {
+    "chiusuraDiProva": 10
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 26,
-    "PORTO_CHIUSO": 6
+    "PORTO_CHIUSO": 6,
+    "IMPOSSIBILE_DA_SOLO": 4
    }
   },
   {
@@ -3768,21 +4380,24 @@
    "viaggi": 116,
    "senzaNumero": 51,
    "trasferte": 29,
-   "assegnati": 102,
-   "nonAssegnati": 14,
-   "portoChiuso": 5,
-   "mediaFerialeAutistaGiorno": 35.30558823529412,
+   "assegnati": 109,
+   "nonAssegnati": 7,
+   "portoChiuso": 4,
+   "mediaFerialeAutistaGiorno": 35.743333333333354,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 781.0496,
-   "guidaVuotoMin": 1720,
-   "attesaMin": 877,
-   "impegnoMedioMin": 844.88,
+   "proiezioneMensile": 836.3264000000001,
+   "guidaVuotoMin": 2055,
+   "attesaMin": 592,
+   "impegnoMedioMin": 966.24,
    "navette": 4,
-   "pause": 15,
-   "riposi": 43,
+   "pause": 19,
+   "riposi": 47,
+   "cause": {
+    "chiusuraDiProva": 7
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 9,
-    "PORTO_CHIUSO": 5
+    "IMPOSSIBILE_DA_SOLO": 3,
+    "PORTO_CHIUSO": 4
    }
   },
   {
@@ -3790,21 +4405,24 @@
    "viaggi": 196,
    "senzaNumero": 96,
    "trasferte": 46,
-   "assegnati": 152,
-   "nonAssegnati": 44,
-   "portoChiuso": 7,
-   "mediaFerialeAutistaGiorno": 33.70303571428571,
+   "assegnati": 180,
+   "nonAssegnati": 16,
+   "portoChiuso": 4,
+   "mediaFerialeAutistaGiorno": 37.3299173553719,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 740.1100799999999,
-   "guidaVuotoMin": 2843,
-   "attesaMin": 819,
-   "impegnoMedioMin": 1416,
-   "navette": 8,
-   "pause": 22,
-   "riposi": 87,
+   "proiezioneMensile": 892.2086399999998,
+   "guidaVuotoMin": 2909,
+   "attesaMin": 1491,
+   "impegnoMedioMin": 1939.04,
+   "navette": 13,
+   "pause": 47,
+   "riposi": 96,
+   "cause": {
+    "chiusuraDiProva": 16
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 37,
-    "PORTO_CHIUSO": 7
+    "IMPOSSIBILE_DA_SOLO": 12,
+    "PORTO_CHIUSO": 4
    }
   },
   {
@@ -3812,21 +4430,23 @@
    "viaggi": 227,
    "senzaNumero": 107,
    "trasferte": 49,
-   "assegnati": 196,
-   "nonAssegnati": 31,
-   "portoChiuso": 1,
-   "mediaFerialeAutistaGiorno": 38.59305084745762,
-   "mediaSabatoAutistaGiorno": 67.5891304347826,
-   "proiezioneMensile": 991.7648000000002,
-   "guidaVuotoMin": 4105,
-   "attesaMin": 1068,
-   "impegnoMedioMin": 1775.44,
-   "navette": 9,
-   "pause": 29,
-   "riposi": 115,
+   "assegnati": 223,
+   "nonAssegnati": 4,
+   "portoChiuso": 0,
+   "mediaFerialeAutistaGiorno": 42.21845528455284,
+   "mediaSabatoAutistaGiorno": 74.75708333333334,
+   "proiezioneMensile": 1137.1263999999999,
+   "guidaVuotoMin": 4436,
+   "attesaMin": 1238,
+   "impegnoMedioMin": 2289.92,
+   "navette": 12,
+   "pause": 49,
+   "riposi": 122,
+   "cause": {
+    "chiusuraDiProva": 4
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 30,
-    "PORTO_CHIUSO": 1
+    "IMPOSSIBILE_DA_SOLO": 4
    }
   },
   {
@@ -3834,20 +4454,23 @@
    "viaggi": 218,
    "senzaNumero": 103,
    "trasferte": 40,
-   "assegnati": 183,
-   "nonAssegnati": 35,
+   "assegnati": 209,
+   "nonAssegnati": 9,
    "portoChiuso": 3,
-   "mediaFerialeAutistaGiorno": 32.876517857142844,
-   "mediaSabatoAutistaGiorno": 50.49739130434782,
-   "proiezioneMensile": 781.3775999999998,
-   "guidaVuotoMin": 3105,
-   "attesaMin": 917,
-   "impegnoMedioMin": 1712.4,
-   "navette": 4,
-   "pause": 26,
-   "riposi": 109,
+   "mediaFerialeAutistaGiorno": 34.83611570247935,
+   "mediaSabatoAutistaGiorno": 53.05125000000001,
+   "proiezioneMensile": 894.144,
+   "guidaVuotoMin": 3378,
+   "attesaMin": 1264,
+   "impegnoMedioMin": 2140.4,
+   "navette": 10,
+   "pause": 41,
+   "riposi": 120,
+   "cause": {
+    "chiusuraDiProva": 9
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 32,
+    "IMPOSSIBILE_DA_SOLO": 6,
     "PORTO_CHIUSO": 3
    }
   },
@@ -3856,20 +4479,23 @@
    "viaggi": 210,
    "senzaNumero": 118,
    "trasferte": 40,
-   "assegnati": 179,
-   "nonAssegnati": 31,
+   "assegnati": 202,
+   "nonAssegnati": 8,
    "portoChiuso": 1,
-   "mediaFerialeAutistaGiorno": 34.040458715596344,
-   "mediaSabatoAutistaGiorno": 68.17304347826088,
-   "proiezioneMensile": 855.7424000000001,
-   "guidaVuotoMin": 2042,
-   "attesaMin": 884,
-   "impegnoMedioMin": 1292.72,
-   "navette": 7,
-   "pause": 18,
-   "riposi": 107,
+   "mediaFerialeAutistaGiorno": 35.580756302520996,
+   "mediaSabatoAutistaGiorno": 73.15208333333334,
+   "proiezioneMensile": 979.1616000000001,
+   "guidaVuotoMin": 2338,
+   "attesaMin": 1221,
+   "impegnoMedioMin": 1774.6,
+   "navette": 13,
+   "pause": 42,
+   "riposi": 118,
+   "cause": {
+    "chiusuraDiProva": 8
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 30,
+    "IMPOSSIBILE_DA_SOLO": 7,
     "PORTO_CHIUSO": 1
    }
   },
@@ -3878,21 +4504,27 @@
    "viaggi": 179,
    "senzaNumero": 90,
    "trasferte": 36,
-   "assegnati": 149,
-   "nonAssegnati": 30,
+   "assegnati": 169,
+   "nonAssegnati": 10,
    "portoChiuso": 5,
-   "mediaFerialeAutistaGiorno": 31.326637168141595,
+   "mediaFerialeAutistaGiorno": 34.045950413223146,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 693.1027199999997,
-   "guidaVuotoMin": 2511,
-   "attesaMin": 765,
-   "impegnoMedioMin": 1342.28,
-   "navette": 7,
-   "pause": 22,
-   "riposi": 88,
+   "proiezioneMensile": 813.9955200000002,
+   "guidaVuotoMin": 3200,
+   "attesaMin": 885,
+   "impegnoMedioMin": 1744.88,
+   "navette": 12,
+   "pause": 32,
+   "riposi": 95,
+   "cause": {
+    "chiusuraDiProva": 7,
+    "fuoriOrarioStruttura": 2,
+    "capacitaAutisti": 1
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 25,
-    "PORTO_CHIUSO": 5
+    "PORTO_CHIUSO": 5,
+    "IMPOSSIBILE_DA_SOLO": 4,
+    "CAPACITA": 1
    }
   },
   {
@@ -3900,20 +4532,23 @@
    "viaggi": 113,
    "senzaNumero": 60,
    "trasferte": 23,
-   "assegnati": 95,
-   "nonAssegnati": 18,
+   "assegnati": 105,
+   "nonAssegnati": 8,
    "portoChiuso": 2,
-   "mediaFerialeAutistaGiorno": 32.53573529411765,
+   "mediaFerialeAutistaGiorno": 34.56708333333333,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 717.5776000000001,
-   "guidaVuotoMin": 1528,
-   "attesaMin": 613,
-   "impegnoMedioMin": 788.08,
+   "proiezioneMensile": 806.0255999999999,
+   "guidaVuotoMin": 1647,
+   "attesaMin": 919,
+   "impegnoMedioMin": 1017.24,
    "navette": 3,
-   "pause": 15,
-   "riposi": 43,
+   "pause": 24,
+   "riposi": 47,
+   "cause": {
+    "chiusuraDiProva": 8
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 16,
+    "IMPOSSIBILE_DA_SOLO": 6,
     "PORTO_CHIUSO": 2
    }
   },
@@ -3922,20 +4557,23 @@
    "viaggi": 183,
    "senzaNumero": 98,
    "trasferte": 39,
-   "assegnati": 157,
-   "nonAssegnati": 26,
+   "assegnati": 175,
+   "nonAssegnati": 8,
    "portoChiuso": 3,
-   "mediaFerialeAutistaGiorno": 33.300089285714286,
+   "mediaFerialeAutistaGiorno": 36.2991304347826,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 721.8451200000001,
-   "guidaVuotoMin": 1741,
-   "attesaMin": 734,
-   "impegnoMedioMin": 1141.8,
-   "navette": 3,
-   "pause": 12,
-   "riposi": 87,
+   "proiezioneMensile": 813.0048000000002,
+   "guidaVuotoMin": 2152,
+   "attesaMin": 1538,
+   "impegnoMedioMin": 1559.6,
+   "navette": 6,
+   "pause": 39,
+   "riposi": 89,
+   "cause": {
+    "chiusuraDiProva": 8
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 23,
+    "IMPOSSIBILE_DA_SOLO": 5,
     "PORTO_CHIUSO": 3
    }
   },
@@ -3944,21 +4582,24 @@
    "viaggi": 150,
    "senzaNumero": 76,
    "trasferte": 27,
-   "assegnati": 129,
-   "nonAssegnati": 21,
+   "assegnati": 139,
+   "nonAssegnati": 11,
    "portoChiuso": 3,
-   "mediaFerialeAutistaGiorno": 32.83505263157895,
+   "mediaFerialeAutistaGiorno": 34.01,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 760.6392000000001,
-   "guidaVuotoMin": 2353,
-   "attesaMin": 421,
-   "impegnoMedioMin": 1002.12,
+   "proiezioneMensile": 811.9151999999999,
+   "guidaVuotoMin": 2408,
+   "attesaMin": 992,
+   "impegnoMedioMin": 1190.48,
    "navette": 5,
-   "pause": 11,
-   "riposi": 70,
+   "pause": 26,
+   "riposi": 73,
+   "cause": {
+    "chiusuraDiProva": 11
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 18,
-    "PORTO_CHIUSO": 3
+    "PORTO_CHIUSO": 3,
+    "IMPOSSIBILE_DA_SOLO": 8
    }
   },
   {
@@ -3966,21 +4607,24 @@
    "viaggi": 96,
    "senzaNumero": 47,
    "trasferte": 25,
-   "assegnati": 76,
-   "nonAssegnati": 20,
-   "portoChiuso": 6,
-   "mediaFerialeAutistaGiorno": 27.450606060606052,
+   "assegnati": 86,
+   "nonAssegnati": 10,
+   "portoChiuso": 5,
+   "mediaFerialeAutistaGiorno": 30.91028985507247,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 598.9567999999999,
-   "guidaVuotoMin": 768,
-   "attesaMin": 72,
-   "impegnoMedioMin": 624.6,
-   "navette": 6,
-   "pause": 9,
-   "riposi": 41,
+   "proiezioneMensile": 698.4992,
+   "guidaVuotoMin": 983,
+   "attesaMin": 319,
+   "impegnoMedioMin": 840.04,
+   "navette": 5,
+   "pause": 21,
+   "riposi": 43,
+   "cause": {
+    "chiusuraDiProva": 10
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 14,
-    "PORTO_CHIUSO": 6
+    "PORTO_CHIUSO": 5,
+    "IMPOSSIBILE_DA_SOLO": 5
    }
   },
   {
@@ -3988,21 +4632,24 @@
    "viaggi": 141,
    "senzaNumero": 69,
    "trasferte": 29,
-   "assegnati": 115,
-   "nonAssegnati": 26,
-   "portoChiuso": 8,
-   "mediaFerialeAutistaGiorno": 30.09695652173913,
+   "assegnati": 129,
+   "nonAssegnati": 12,
+   "portoChiuso": 7,
+   "mediaFerialeAutistaGiorno": 32.17229166666668,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 678.9408000000001,
-   "guidaVuotoMin": 1411,
-   "attesaMin": 379,
-   "impegnoMedioMin": 867.04,
-   "navette": 6,
-   "pause": 14,
-   "riposi": 67,
+   "proiezioneMensile": 755.6496,
+   "guidaVuotoMin": 1929,
+   "attesaMin": 749,
+   "impegnoMedioMin": 1111.68,
+   "navette": 7,
+   "pause": 27,
+   "riposi": 71,
+   "cause": {
+    "chiusuraDiProva": 12
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 18,
-    "PORTO_CHIUSO": 8
+    "PORTO_CHIUSO": 7,
+    "IMPOSSIBILE_DA_SOLO": 5
    }
   },
   {
@@ -4010,21 +4657,25 @@
    "viaggi": 223,
    "senzaNumero": 108,
    "trasferte": 50,
-   "assegnati": 179,
-   "nonAssegnati": 44,
-   "portoChiuso": 5,
-   "mediaFerialeAutistaGiorno": 30.901559633027524,
-   "mediaSabatoAutistaGiorno": 64.508,
-   "proiezioneMensile": 800.1552000000001,
-   "guidaVuotoMin": 3512,
-   "attesaMin": 748,
-   "impegnoMedioMin": 1484.64,
-   "navette": 2,
-   "pause": 20,
-   "riposi": 109,
+   "assegnati": 206,
+   "nonAssegnati": 17,
+   "portoChiuso": 3,
+   "mediaFerialeAutistaGiorno": 32.738739495798306,
+   "mediaSabatoAutistaGiorno": 72.15039999999999,
+   "proiezioneMensile": 919.9472000000001,
+   "guidaVuotoMin": 3787,
+   "attesaMin": 1552,
+   "impegnoMedioMin": 2039.52,
+   "navette": 5,
+   "pause": 45,
+   "riposi": 119,
+   "cause": {
+    "fuoriOrarioStruttura": 8,
+    "chiusuraDiProva": 9
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 39,
-    "PORTO_CHIUSO": 5
+    "IMPOSSIBILE_DA_SOLO": 14,
+    "PORTO_CHIUSO": 3
    }
   },
   {
@@ -4032,21 +4683,27 @@
    "viaggi": 189,
    "senzaNumero": 91,
    "trasferte": 42,
-   "assegnati": 148,
-   "nonAssegnati": 41,
+   "assegnati": 165,
+   "nonAssegnati": 24,
    "portoChiuso": 3,
-   "mediaFerialeAutistaGiorno": 33.56356435643565,
+   "mediaFerialeAutistaGiorno": 33.979009009009026,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 664.30464,
-   "guidaVuotoMin": 3248,
-   "attesaMin": 1272,
-   "impegnoMedioMin": 1311.24,
-   "navette": 7,
-   "pause": 24,
-   "riposi": 76,
+   "proiezioneMensile": 745.2806400000002,
+   "guidaVuotoMin": 4113,
+   "attesaMin": 1400,
+   "impegnoMedioMin": 1706.84,
+   "navette": 11,
+   "pause": 36,
+   "riposi": 85,
+   "cause": {
+    "fuoriOrarioStruttura": 8,
+    "chiusuraDiProva": 14,
+    "capacitaAutisti": 2
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 38,
-    "PORTO_CHIUSO": 3
+    "IMPOSSIBILE_DA_SOLO": 19,
+    "PORTO_CHIUSO": 3,
+    "CAPACITA": 2
    }
   },
   {
@@ -4054,21 +4711,24 @@
    "viaggi": 116,
    "senzaNumero": 62,
    "trasferte": 23,
-   "assegnati": 93,
-   "nonAssegnati": 23,
-   "portoChiuso": 5,
-   "mediaFerialeAutistaGiorno": 33.56014705882353,
+   "assegnati": 105,
+   "nonAssegnati": 11,
+   "portoChiuso": 4,
+   "mediaFerialeAutistaGiorno": 35.66945205479453,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 759.0687999999999,
-   "guidaVuotoMin": 1340,
-   "attesaMin": 748,
-   "impegnoMedioMin": 703.72,
+   "proiezioneMensile": 862.0384000000001,
+   "guidaVuotoMin": 1537,
+   "attesaMin": 1076,
+   "impegnoMedioMin": 968.72,
    "navette": 9,
-   "pause": 10,
-   "riposi": 43,
+   "pause": 24,
+   "riposi": 48,
+   "cause": {
+    "chiusuraDiProva": 11
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 18,
-    "PORTO_CHIUSO": 5
+    "IMPOSSIBILE_DA_SOLO": 7,
+    "PORTO_CHIUSO": 4
    }
   },
   {
@@ -4076,20 +4736,23 @@
    "viaggi": 122,
    "senzaNumero": 60,
    "trasferte": 29,
-   "assegnati": 96,
-   "nonAssegnati": 26,
+   "assegnati": 109,
+   "nonAssegnati": 13,
    "portoChiuso": 6,
-   "mediaFerialeAutistaGiorno": 35.41114285714288,
+   "mediaFerialeAutistaGiorno": 39.0867123287671,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 806.0095999999999,
-   "guidaVuotoMin": 1471,
-   "attesaMin": 618,
-   "impegnoMedioMin": 785.08,
-   "navette": 4,
-   "pause": 10,
-   "riposi": 45,
+   "proiezioneMensile": 929.0656,
+   "guidaVuotoMin": 1852,
+   "attesaMin": 763,
+   "impegnoMedioMin": 1026.88,
+   "navette": 5,
+   "pause": 21,
+   "riposi": 48,
+   "cause": {
+    "chiusuraDiProva": 13
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 20,
+    "IMPOSSIBILE_DA_SOLO": 7,
     "PORTO_CHIUSO": 6
    }
   },
@@ -4098,21 +4761,26 @@
    "viaggi": 175,
    "senzaNumero": 79,
    "trasferte": 42,
-   "assegnati": 154,
-   "nonAssegnati": 21,
+   "assegnati": 167,
+   "nonAssegnati": 8,
    "portoChiuso": 5,
-   "mediaFerialeAutistaGiorno": 36.8985046728972,
+   "mediaFerialeAutistaGiorno": 37.366929824561396,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 765.72288,
-   "guidaVuotoMin": 2316,
-   "attesaMin": 739,
-   "impegnoMedioMin": 1470.04,
+   "proiezioneMensile": 825.56736,
+   "guidaVuotoMin": 2482,
+   "attesaMin": 1273,
+   "impegnoMedioMin": 1734.32,
    "navette": 4,
-   "pause": 31,
-   "riposi": 81,
+   "pause": 42,
+   "riposi": 88,
+   "cause": {
+    "chiusuraDiProva": 7,
+    "capacitaAutisti": 1
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 16,
-    "PORTO_CHIUSO": 5
+    "PORTO_CHIUSO": 5,
+    "IMPOSSIBILE_DA_SOLO": 2,
+    "CAPACITA": 1
    }
   },
   {
@@ -4120,21 +4788,26 @@
    "viaggi": 210,
    "senzaNumero": 105,
    "trasferte": 51,
-   "assegnati": 170,
-   "nonAssegnati": 40,
-   "portoChiuso": 8,
-   "mediaFerialeAutistaGiorno": 32.22369369369368,
-   "mediaSabatoAutistaGiorno": 66.0775,
-   "proiezioneMensile": 851.6304,
-   "guidaVuotoMin": 2770,
-   "attesaMin": 683,
-   "impegnoMedioMin": 1445.8,
-   "navette": 16,
-   "pause": 23,
-   "riposi": 110,
+   "assegnati": 201,
+   "nonAssegnati": 9,
+   "portoChiuso": 7,
+   "mediaFerialeAutistaGiorno": 36.63350427350428,
+   "mediaSabatoAutistaGiorno": 79.2675,
+   "proiezioneMensile": 1014.1663999999997,
+   "guidaVuotoMin": 3466,
+   "attesaMin": 1516,
+   "impegnoMedioMin": 2132.92,
+   "navette": 15,
+   "pause": 61,
+   "riposi": 116,
+   "cause": {
+    "chiusuraDiProva": 8,
+    "capacitaAutisti": 1
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 32,
-    "PORTO_CHIUSO": 8
+    "PORTO_CHIUSO": 7,
+    "IMPOSSIBILE_DA_SOLO": 1,
+    "CAPACITA": 1
    }
   },
   {
@@ -4142,21 +4815,26 @@
    "viaggi": 227,
    "senzaNumero": 124,
    "trasferte": 53,
-   "assegnati": 195,
-   "nonAssegnati": 32,
+   "assegnati": 217,
+   "nonAssegnati": 10,
    "portoChiuso": 1,
-   "mediaFerialeAutistaGiorno": 35.944700854700855,
-   "mediaSabatoAutistaGiorno": 64.3391304347826,
-   "proiezioneMensile": 928.8527999999998,
-   "guidaVuotoMin": 5150,
-   "attesaMin": 1169,
-   "impegnoMedioMin": 1899.24,
-   "navette": 12,
-   "pause": 30,
-   "riposi": 114,
+   "mediaFerialeAutistaGiorno": 38.32256198347109,
+   "mediaSabatoAutistaGiorno": 69.34217391304348,
+   "proiezioneMensile": 1009.9040000000002,
+   "guidaVuotoMin": 5353,
+   "attesaMin": 1638,
+   "impegnoMedioMin": 2412.72,
+   "navette": 8,
+   "pause": 59,
+   "riposi": 119,
+   "cause": {
+    "chiusuraDiProva": 7,
+    "capacitaAutisti": 3
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 31,
-    "PORTO_CHIUSO": 1
+    "IMPOSSIBILE_DA_SOLO": 6,
+    "PORTO_CHIUSO": 1,
+    "CAPACITA": 3
    }
   },
   {
@@ -4164,20 +4842,24 @@
    "viaggi": 113,
    "senzaNumero": 57,
    "trasferte": 24,
-   "assegnati": 95,
-   "nonAssegnati": 18,
+   "assegnati": 106,
+   "nonAssegnati": 7,
    "portoChiuso": 0,
-   "mediaFerialeAutistaGiorno": 37.877272727272725,
+   "mediaFerialeAutistaGiorno": 37.53383561643836,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 809.5680000000002,
-   "guidaVuotoMin": 1110,
-   "attesaMin": 565,
-   "impegnoMedioMin": 692.92,
-   "navette": 3,
-   "pause": 11,
-   "riposi": 41,
+   "proiezioneMensile": 905.5904,
+   "guidaVuotoMin": 1699,
+   "attesaMin": 947,
+   "impegnoMedioMin": 976.6,
+   "navette": 9,
+   "pause": 26,
+   "riposi": 48,
+   "cause": {
+    "fuoriOrarioStruttura": 2,
+    "chiusuraDiProva": 5
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 18
+    "IMPOSSIBILE_DA_SOLO": 7
    }
   },
   {
@@ -4185,20 +4867,23 @@
    "viaggi": 113,
    "senzaNumero": 54,
    "trasferte": 21,
-   "assegnati": 87,
-   "nonAssegnati": 26,
+   "assegnati": 102,
+   "nonAssegnati": 11,
    "portoChiuso": 1,
-   "mediaFerialeAutistaGiorno": 32.60197183098591,
+   "mediaFerialeAutistaGiorno": 36.926164383561655,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 756.7168000000001,
-   "guidaVuotoMin": 1328,
-   "attesaMin": 235,
-   "impegnoMedioMin": 695.28,
+   "proiezioneMensile": 878.5952,
+   "guidaVuotoMin": 1550,
+   "attesaMin": 376,
+   "impegnoMedioMin": 977.84,
    "navette": 5,
-   "pause": 6,
-   "riposi": 46,
+   "pause": 16,
+   "riposi": 48,
+   "cause": {
+    "chiusuraDiProva": 11
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 25,
+    "IMPOSSIBILE_DA_SOLO": 10,
     "PORTO_CHIUSO": 1
    }
   },
@@ -4207,20 +4892,23 @@
    "viaggi": 154,
    "senzaNumero": 85,
    "trasferte": 35,
-   "assegnati": 124,
-   "nonAssegnati": 30,
+   "assegnati": 145,
+   "nonAssegnati": 9,
    "portoChiuso": 5,
-   "mediaFerialeAutistaGiorno": 33.641739130434786,
+   "mediaFerialeAutistaGiorno": 39.274000000000015,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 752.4096,
-   "guidaVuotoMin": 2581,
-   "attesaMin": 542,
-   "impegnoMedioMin": 1013.6,
+   "proiezioneMensile": 905.0472000000001,
+   "guidaVuotoMin": 3214,
+   "attesaMin": 1968,
+   "impegnoMedioMin": 1467,
    "navette": 4,
-   "pause": 12,
-   "riposi": 66,
+   "pause": 36,
+   "riposi": 70,
+   "cause": {
+    "chiusuraDiProva": 9
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 25,
+    "IMPOSSIBILE_DA_SOLO": 4,
     "PORTO_CHIUSO": 5
    }
   },
@@ -4229,20 +4917,24 @@
    "viaggi": 179,
    "senzaNumero": 93,
    "trasferte": 35,
-   "assegnati": 151,
-   "nonAssegnati": 28,
+   "assegnati": 168,
+   "nonAssegnati": 11,
    "portoChiuso": 0,
-   "mediaFerialeAutistaGiorno": 35.9025,
+   "mediaFerialeAutistaGiorno": 37.37747826086956,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 765.59424,
-   "guidaVuotoMin": 3275,
-   "attesaMin": 691,
-   "impegnoMedioMin": 1240.52,
-   "navette": 11,
-   "pause": 15,
-   "riposi": 82,
+   "proiezioneMensile": 844.49472,
+   "guidaVuotoMin": 3754,
+   "attesaMin": 779,
+   "impegnoMedioMin": 1578.24,
+   "navette": 10,
+   "pause": 31,
+   "riposi": 87,
+   "cause": {
+    "chiusuraDiProva": 9,
+    "fuoriOrarioStruttura": 2
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 28
+    "IMPOSSIBILE_DA_SOLO": 11
    }
   },
   {
@@ -4250,21 +4942,24 @@
    "viaggi": 215,
    "senzaNumero": 112,
    "trasferte": 42,
-   "assegnati": 187,
-   "nonAssegnati": 28,
-   "portoChiuso": 5,
-   "mediaFerialeAutistaGiorno": 33.31849557522123,
-   "mediaSabatoAutistaGiorno": 57.86599999999999,
-   "proiezioneMensile": 873.8624,
-   "guidaVuotoMin": 2083,
-   "attesaMin": 765,
-   "impegnoMedioMin": 1439.56,
-   "navette": 25,
-   "pause": 19,
-   "riposi": 112,
+   "assegnati": 208,
+   "nonAssegnati": 7,
+   "portoChiuso": 2,
+   "mediaFerialeAutistaGiorno": 36.72370689655173,
+   "mediaSabatoAutistaGiorno": 61.782799999999995,
+   "proiezioneMensile": 973.5231999999999,
+   "guidaVuotoMin": 2429,
+   "attesaMin": 1386,
+   "impegnoMedioMin": 1885.52,
+   "navette": 28,
+   "pause": 42,
+   "riposi": 116,
+   "cause": {
+    "chiusuraDiProva": 7
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 23,
-    "PORTO_CHIUSO": 5
+    "IMPOSSIBILE_DA_SOLO": 5,
+    "PORTO_CHIUSO": 2
    }
   },
   {
@@ -4272,21 +4967,24 @@
    "viaggi": 153,
    "senzaNumero": 73,
    "trasferte": 32,
-   "assegnati": 120,
-   "nonAssegnati": 33,
-   "portoChiuso": 6,
-   "mediaFerialeAutistaGiorno": 31.110543478260862,
+   "assegnati": 142,
+   "nonAssegnati": 11,
+   "portoChiuso": 3,
+   "mediaFerialeAutistaGiorno": 35.20680412371133,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 701.3208000000001,
-   "guidaVuotoMin": 1664,
-   "attesaMin": 474,
-   "impegnoMedioMin": 1071,
-   "navette": 6,
-   "pause": 19,
-   "riposi": 67,
+   "proiezioneMensile": 843.6143999999999,
+   "guidaVuotoMin": 2020,
+   "attesaMin": 1239,
+   "impegnoMedioMin": 1469.92,
+   "navette": 10,
+   "pause": 38,
+   "riposi": 72,
+   "cause": {
+    "chiusuraDiProva": 11
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 27,
-    "PORTO_CHIUSO": 6
+    "IMPOSSIBILE_DA_SOLO": 8,
+    "PORTO_CHIUSO": 3
    }
   },
   {
@@ -4294,21 +4992,24 @@
    "viaggi": 100,
    "senzaNumero": 52,
    "trasferte": 18,
-   "assegnati": 82,
-   "nonAssegnati": 18,
-   "portoChiuso": 5,
-   "mediaFerialeAutistaGiorno": 27.850845070422526,
+   "assegnati": 94,
+   "nonAssegnati": 6,
+   "portoChiuso": 4,
+   "mediaFerialeAutistaGiorno": 31.16794520547944,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 639.1712,
-   "guidaVuotoMin": 1008,
-   "attesaMin": 144,
-   "impegnoMedioMin": 633.92,
-   "navette": 2,
-   "pause": 5,
-   "riposi": 46,
+   "proiezioneMensile": 744.0831999999999,
+   "guidaVuotoMin": 1124,
+   "attesaMin": 356,
+   "impegnoMedioMin": 881.56,
+   "navette": 5,
+   "pause": 17,
+   "riposi": 47,
+   "cause": {
+    "chiusuraDiProva": 6
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 13,
-    "PORTO_CHIUSO": 5
+    "IMPOSSIBILE_DA_SOLO": 2,
+    "PORTO_CHIUSO": 4
    }
   },
   {
@@ -4316,22 +5017,26 @@
    "viaggi": 183,
    "senzaNumero": 90,
    "trasferte": 44,
-   "assegnati": 153,
-   "nonAssegnati": 30,
-   "portoChiuso": 5,
-   "mediaFerialeAutistaGiorno": 37.086146788990824,
+   "assegnati": 175,
+   "nonAssegnati": 8,
+   "portoChiuso": 4,
+   "mediaFerialeAutistaGiorno": 38.49760330578514,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 783.8188799999998,
-   "guidaVuotoMin": 2192,
-   "attesaMin": 950,
-   "impegnoMedioMin": 1389.32,
-   "navette": 4,
-   "pause": 30,
-   "riposi": 84,
+   "proiezioneMensile": 905.8963200000001,
+   "guidaVuotoMin": 3242,
+   "attesaMin": 1509,
+   "impegnoMedioMin": 1885.12,
+   "navette": 6,
+   "pause": 55,
+   "riposi": 96,
+   "cause": {
+    "chiusuraDiProva": 6,
+    "capacitaAutisti": 2
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 24,
-    "PORTO_CHIUSO": 5,
-    "CAPACITA": 1
+    "PORTO_CHIUSO": 4,
+    "IMPOSSIBILE_DA_SOLO": 2,
+    "CAPACITA": 2
    }
   },
   {
@@ -4339,21 +5044,25 @@
    "viaggi": 162,
    "senzaNumero": 83,
    "trasferte": 35,
-   "assegnati": 131,
-   "nonAssegnati": 31,
-   "portoChiuso": 3,
-   "mediaFerialeAutistaGiorno": 31.015849056603773,
+   "assegnati": 148,
+   "nonAssegnati": 14,
+   "portoChiuso": 2,
+   "mediaFerialeAutistaGiorno": 32.969568965517254,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 640.8345599999999,
-   "guidaVuotoMin": 1383,
-   "attesaMin": 613,
-   "impegnoMedioMin": 1105.04,
+   "proiezioneMensile": 743.89824,
+   "guidaVuotoMin": 1757,
+   "attesaMin": 581,
+   "impegnoMedioMin": 1488.6,
    "navette": 5,
-   "pause": 11,
-   "riposi": 81,
+   "pause": 26,
+   "riposi": 90,
+   "cause": {
+    "fuoriOrarioStruttura": 5,
+    "chiusuraDiProva": 9
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 28,
-    "PORTO_CHIUSO": 3
+    "IMPOSSIBILE_DA_SOLO": 12,
+    "PORTO_CHIUSO": 2
    }
   },
   {
@@ -4361,21 +5070,24 @@
    "viaggi": 177,
    "senzaNumero": 82,
    "trasferte": 37,
-   "assegnati": 155,
-   "nonAssegnati": 22,
-   "portoChiuso": 4,
-   "mediaFerialeAutistaGiorno": 34.146517857142854,
+   "assegnati": 168,
+   "nonAssegnati": 9,
+   "portoChiuso": 3,
+   "mediaFerialeAutistaGiorno": 36.422,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 743.88672,
-   "guidaVuotoMin": 2834,
-   "attesaMin": 555,
-   "impegnoMedioMin": 1226.76,
-   "navette": 5,
-   "pause": 22,
-   "riposi": 87,
+   "proiezioneMensile": 829.15776,
+   "guidaVuotoMin": 3180,
+   "attesaMin": 958,
+   "impegnoMedioMin": 1476.08,
+   "navette": 13,
+   "pause": 34,
+   "riposi": 89,
+   "cause": {
+    "chiusuraDiProva": 9
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 18,
-    "PORTO_CHIUSO": 4
+    "PORTO_CHIUSO": 3,
+    "IMPOSSIBILE_DA_SOLO": 6
    }
   },
   {
@@ -4383,21 +5095,26 @@
    "viaggi": 108,
    "senzaNumero": 58,
    "trasferte": 21,
-   "assegnati": 83,
-   "nonAssegnati": 25,
-   "portoChiuso": 8,
-   "mediaFerialeAutistaGiorno": 31.24376811594204,
+   "assegnati": 97,
+   "nonAssegnati": 11,
+   "portoChiuso": 6,
+   "mediaFerialeAutistaGiorno": 35.46749999999999,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 702.6624,
-   "guidaVuotoMin": 1316,
-   "attesaMin": 231,
-   "impegnoMedioMin": 813.76,
-   "navette": 4,
-   "pause": 10,
-   "riposi": 44,
+   "proiezioneMensile": 842.7712000000001,
+   "guidaVuotoMin": 1763,
+   "attesaMin": 480,
+   "impegnoMedioMin": 1070.2,
+   "navette": 8,
+   "pause": 22,
+   "riposi": 47,
+   "cause": {
+    "chiusuraDiProva": 10,
+    "capacitaAutisti": 1
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 17,
-    "PORTO_CHIUSO": 8
+    "PORTO_CHIUSO": 6,
+    "IMPOSSIBILE_DA_SOLO": 4,
+    "CAPACITA": 1
    }
   },
   {
@@ -4405,20 +5122,24 @@
    "viaggi": 115,
    "senzaNumero": 65,
    "trasferte": 18,
-   "assegnati": 105,
-   "nonAssegnati": 10,
+   "assegnati": 108,
+   "nonAssegnati": 7,
    "portoChiuso": 3,
-   "mediaFerialeAutistaGiorno": 35.38222222222222,
+   "mediaFerialeAutistaGiorno": 38.75880597014927,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 828.0064000000002,
-   "guidaVuotoMin": 1739,
-   "attesaMin": 635,
-   "impegnoMedioMin": 816.16,
-   "navette": 4,
-   "pause": 12,
-   "riposi": 47,
+   "proiezioneMensile": 859.7887999999998,
+   "guidaVuotoMin": 1854,
+   "attesaMin": 468,
+   "impegnoMedioMin": 850.08,
+   "navette": 9,
+   "pause": 13,
+   "riposi": 42,
+   "cause": {
+    "fuoriOrarioStruttura": 2,
+    "chiusuraDiProva": 5
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 7,
+    "IMPOSSIBILE_DA_SOLO": 4,
     "PORTO_CHIUSO": 3
    }
   },
@@ -4427,21 +5148,25 @@
    "viaggi": 112,
    "senzaNumero": 53,
    "trasferte": 22,
-   "assegnati": 88,
-   "nonAssegnati": 24,
-   "portoChiuso": 4,
-   "mediaFerialeAutistaGiorno": 33.25031250000001,
+   "assegnati": 99,
+   "nonAssegnati": 13,
+   "portoChiuso": 3,
+   "mediaFerialeAutistaGiorno": 33.36816901408451,
    "mediaSabatoAutistaGiorno": null,
-   "proiezioneMensile": 700.1664000000001,
-   "guidaVuotoMin": 995,
-   "attesaMin": 548,
-   "impegnoMedioMin": 697.2,
-   "navette": 6,
-   "pause": 11,
-   "riposi": 39,
+   "proiezioneMensile": 783.7248000000002,
+   "guidaVuotoMin": 1068,
+   "attesaMin": 708,
+   "impegnoMedioMin": 926.4,
+   "navette": 8,
+   "pause": 22,
+   "riposi": 43,
+   "cause": {
+    "fuoriOrarioStruttura": 2,
+    "chiusuraDiProva": 11
+   },
    "codici": {
-    "IMPOSSIBILE_DA_SOLO": 20,
-    "PORTO_CHIUSO": 4
+    "IMPOSSIBILE_DA_SOLO": 10,
+    "PORTO_CHIUSO": 3
    }
   }
  ]

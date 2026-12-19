@@ -15,3 +15,11 @@ test('V5.2: obiettivi 35 €/giorno e 980 €/mese nel piano; ritiro presso term
   assert.ok(pend.size > 0 && p.byDriver.some(b => b.trips.some(t => pend.has(t.id))), 'viaggi senza numero assegnati');
   assert.ok(segs.length > 0, 'trasferimento a vuoto verso terminal/deposito per il ritiro');
 });
+import { causa } from './simulate-v52.mjs';
+test('regressione non assegnati: il generatore non produce appuntamenti già fuori orario; resta solo la chiusura di prova e i cicli che non entrano nell’orario', () => {
+  const cnt = o => { const { summary } = run52(8, o); return summary; };
+  const A = cnt({ feasibile: true }), B = cnt({ feasibile: false });
+  assert.ok(A.nonAssegnatiMedi < B.nonAssegnatiMedi, `${A.nonAssegnatiMedi} < ${B.nonAssegnatiMedi}`);
+  assert.ok((A.nonAssegnatiPerCausa.fuoriOrarioStruttura ?? 0) < (B.nonAssegnatiPerCausa.fuoriOrarioStruttura ?? 0));
+  assert.equal(causa({ code: 'CAPACITA', reason: '' }), 'capacitaAutisti'); assert.equal(causa({ code: 'PORTO_CHIUSO', reason: 'x (chiusura di prova)' }), 'chiusuraDiProva');
+});

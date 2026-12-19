@@ -50,10 +50,16 @@ export function buildStructure(locations, kind, { id, nome, apertura, chiusura }
   if (locations.some(l => l !== old && SECTIONS[kind].tipi.includes(l.tipo) && key(l.nome) === key(n))) throw new Error('Struttura già presente.');
   const base = old ? { ...old, orari: old.orari ? { ...old.orari } : undefined } : { id: NAPLES_TERMINALS.find(t => key(t.nome) === key(n))?.id || 'S-' + key(n).replace(/[^A-Z0-9]+/g, '-'), tipo: SECTIONS[kind].nuovo, porto: kind === 'pieni' ? REFERENCE_PORT : null, compagnie: [] };
   const l = { ...base, nome: n }; delete l.eliminata;
-  if (!String(apertura ?? '').trim() && !String(chiusura ?? '').trim()) { if (l.orari) { delete l.orari['*']; if (!Object.keys(l.orari).length) delete l.orari; } } else setHours(l, apertura, chiusura);
+  const h0 = hoursOf(old), same = old?.orari?.['*'] && String(apertura ?? '').trim() === h0.apertura && String(chiusura ?? '').trim() === h0.chiusura;
+  if (same) { /* orari invariati: pause e orari per giorno restano */ } else if (!String(apertura ?? '').trim() && !String(chiusura ?? '').trim()) { if (l.orari) { delete l.orari['*']; if (!Object.keys(l.orari).length) delete l.orari; } } else setHours(l, apertura, chiusura);
   if (!l.orari) delete l.orari; return l;
 }
 /** Una struttura usata in viaggi non si elimina: i dati restano. */
+/** Testo orari per l'elenco: tutte le fasce del giorno predefinito; se solo orari per giorno, lo segnala; altrimenti non indicati. */
+export function hoursText(loc) {
+  const iv = loc?.orari?.['*']; if (iv?.length) return iv.map(([a, b]) => hm(a) + ' – ' + hm(b)).join(', ');
+  return loc?.orari && Object.keys(loc.orari).length ? 'orari per giorno (avanzate)' : 'orari non indicati';
+}
 export const usageOf = (trips, id) => trips.filter(t => [t.ritiro, t.destinazione, t.riconsegna].includes(id)).length;
 /** Rimuove dall'elenco le strutture eliminate (marcate `eliminata` nella memoria) e restituisce le chiavi da non rigenerare. */
 export function purgeDeleted(locations) {
