@@ -78,6 +78,7 @@ export function learn(mem) {
 }
 
 export const isBase = l => !!l && l.baseOperativa === true && !!l.verificatoIl;
+export const isLtsDriver = (d, L = []) => !!d && (d.fonte === 'lts' || !!d.ref || L.find(l => l.id === d.base)?.fonte === 'lts');
 export const isLts = (t, L = []) => !!t && (t.fonte === 'lts' || t.lts === true || [t.ritiro, t.destinazione, t.riconsegna].some(i => L.find(l => l.id === i)?.fonte === 'lts'));
 const ctxOf = (kind, a, b, L, base = null) => {
   const tp = id => L.find(l => l.id === id)?.tipo, ids = [a.riconsegna, b.ritiro, a.ritiro, b.riconsegna].filter(Boolean);
@@ -91,13 +92,15 @@ const iso = m => new Date(m * 6e4).toISOString();
 
 /** Confronto strategie sulla semantica del motore V3.6: l'orario del viaggio è l'appuntamento al RITIRO; si verifica l'intero percorso
  *  (ritiro → cliente → riconsegna → trasferimento → viaggio successivo) con tempi appresi, aperture, cut-off, riposi (motore) e mezzi. */
-export function compare(mem, trips, { locations: L = [], byNum = {}, carrierAllows, navi = {}, isOpen = null, drivers = [], evaluate = null, cfg = {}, max = 40 } = {}) {
+export function compare(mem, trips, { locations: L = [], byNum = {}, carrierAllows, navi = {}, isOpen = null, drivers = [], evaluate = null, validate = null, cfg = {}, max = 40 } = {}) {
   const minN = mem?.minN ?? MIN_N, tol = cfg.tolerance ?? 15, maxAcc = cfg.maxAccWait ?? 120, nameOf = id => L.find(l => l.id === id)?.nome || id || '?', T = new Map(trips.map(t => [t.id, t])), locOf = id => L.find(l => l.id === id);
   const load = new Map(); for (const t of trips) if (t.autista) load.set(t.autista, (load.get(t.autista) || 0) + 1);
   const mean = load.size ? sum([...load.values()]) / load.size : 0, perm = real(mem, 'permanenza'), wait = real(mem, 'terminale');
   const dwellOf = t => { const dh = t.tipo === 'sgancio' || t.dh, v = perm.filter(o => dh ? (o.modo === 'dh' || /sgancio|aggancio/.test(o.modo || '')) : o.cliente === norm(t.cliente) && o.op === (t.operazione === 'carico' ? 'carico' : 'scarico')).map(o => o.min); return { p80: q80(v), n: v.length, dh }; };
   const wt = (id, dir) => { const v = wait.filter(o => o.sito === id && o.dir === dir).map(o => o.min); return { p80: q80(v), n: v.length }; };
-  const out = [];
+  const startOf = t => at(t.data, t.ora) ?? 0, out = [];
+  const seqOf = (id, mods) => { let s = trips.filter(t => t.autista === id); for (const m of mods) if (m.drv === id) s = s.filter(t => t.id !== m.a.id && t.id !== m.b.id).concat([m.a1, m.b1]); return s.sort((p, q) => startOf(p) - startOf(q)); };
+  const strutt = (id, op, formato, comp, label) => { const l = locOf(id), p = []; if (!l || l.tipo === 'cliente') return p; if (l.formati?.length && !l.formati.includes(formato)) p.push(`${l.nome} non gestisce il formato ${formato} (${label})`); if (l.compagnie?.length && !l.compagnie.some(c => norm(c) === norm(comp))) p.push(`${l.nome} non serve ${comp} (${label})`); if (l.operazioni?.length && !l.operazioni.includes(op)) p.push(`${l.nome}: operazione ${op} non consentita (${label})`); return p; };
   const build = (kind, c, a, b, ru, alt) => {
     const reuse = kind.startsWith('riuso'), da = a.riconsegna || a.destinazione, db = b.ritiro, firma = signature(c.tipo, da, db), mancanti = [], blocchi = [], need = [], vinc = [], aut = [];
     const dName = a.autista || b.autista || null, dr = drivers.find(d => d.id === dName) || null;
@@ -144,12 +147,23 @@ export function compare(mem, trips, { locations: L = [], byNum = {}, carrierAllo
     else { const B = dr.base, x = take(kmBetween(mem, da, B, 'vuoto'), 'vuoto ' + nameOf(da) + '→' + nameOf(B)), y = take(kmBetween(mem, B, db, 'vuoto'), 'vuoto ' + nameOf(B) + '→' + nameOf(db)), z = take(kmBetween(mem, da, db, 'vuoto'), 'vuoto ' + nameOf(da) + '→' + nameOf(db)); if (x != null && y != null && z != null) { sav = rnd(x + y - z); calc = `rientro evitato alla base di ${dr.nome} (${nameOf(B)}): ${x} + ${y} − ${z} km`; } }
     if (sav != null && !(sav > 0)) blocchi.push('nessun risparmio di km a vuoto (' + sav + ' km)');
     vinc.push('indicazioni su riposi e guida: validate con il motore normativo sul piano dell’autista');
+    let mod = null;
     if (!dr) mancanti.push('autista non assegnato: riposi e compatibilità del mezzo non valutabili');
     else {
       for (const t of [a, b]) { if (!compatDrv(dr, t)) blocchi.push('mezzo/autista ' + dr.nome + ' non compatibile con formato/compagnia di ' + t.id); if ((dr.indisponibile || []).includes(t.data)) blocchi.push(dr.nome + ' indisponibile il ' + t.data); }
       if (typeof evaluate !== 'function') mancanti.push('motore normativo non disponibile');
-      else if (!reuse || tFree != null) { const seq = reuse ? [{ ...a, tipo: 'sgancio', riconsegna: undefined }, { ...b, tipo: 'diretto', ritiro: a.destinazione, data: iso(tFree).slice(0, 10), ora: iso(tFree).slice(11, 16) }] : [a, b]; const r = evaluate(dr, seq); if (!r?.ok) blocchi.push('motore: ' + (r?.code || 'esito non valido') + ' — ' + (r?.reason || '')); }
+      else {
+        const base = evaluate(dr, seqOf(dr.id, []));
+        if (!base?.ok) blocchi.push('programmazione attuale di ' + dr.nome + ' già non valida: ' + (base?.code || '') + ' ' + (base?.reason || ''));
+        else if (!reuse || tFree != null) {
+          if (reuse) mod = { drv: dr.id, a, b, a1: { ...a, tipo: 'sgancio', riconsegna: undefined, autista: dr.id }, b1: { ...b, tipo: 'diretto', ritiro: a.destinazione, data: iso(tFree).slice(0, 10), ora: iso(tFree).slice(11, 16), autista: dr.id } };
+          else if (trips.some(t => t.autista === dr.id && t.id !== a.id && t.id !== b.id && startOf(t) > startOf(a) && startOf(t) < startOf(b))) blocchi.push('viaggi intermedi nella programmazione di ' + dr.nome + ': la concatenazione non sarebbe consecutiva');
+          const r = evaluate(dr, seqOf(dr.id, mod ? [mod] : [])); if (!r?.ok) blocchi.push('motore (intera programmazione di ' + dr.nome + '): ' + (r?.code || 'esito non valido') + ' — ' + (r?.reason || ''));
+        }
+      }
     }
+    if (typeof validate !== 'function') mancanti.push('compatibilità di terminal, compagnie e container non verificabile'); else for (const t of [a, b]) for (const p of validate(t)) blocchi.push('compatibilità ' + t.id + ': ' + p);
+    if (reuse && ru.ok) { const ca = byNum[a.container]; for (const p of strutt(b.riconsegna, 'consegna_pieno', ca?.formato || b.formato, ca?.compagnia || b.compagnia, 'riconsegna export')) blocchi.push('compatibilità container: ' + p); }
     let equita = 'invariata: assegnazione demandata al motore';
     if (a.autista && b.autista && a.autista !== b.autista) equita = 'da verificare: autisti diversi';
     else if (dName && load.size >= 2) { const next = (load.get(dName) || 0) + (a.autista && b.autista ? 0 : 1), sq = next > mean * 1.25 + 1; equita = (sq ? 'squilibrio: ' : 'verificata: carico ') + dName + ' ' + next + ' viaggi (media ' + rnd(mean) + ')'; if (sq) blocchi.push('equità: ' + equita); }
@@ -160,18 +174,22 @@ export function compare(mem, trips, { locations: L = [], byNum = {}, carrierAllo
     if (sav != null && att === NV) mancanti.push('evidenze insufficienti (< ' + minN + ' osservazioni per i dati usati)');
     const atteso = sav == null ? null : rnd(sav * (cal?.fattore ?? 1)); if (atteso != null && atteso <= 0 && sav > 0) blocchi.push('esiti reali in perdita su strategie dello stesso tipo (fattore ' + cal.fattore + ')');
     const score = atteso == null ? null : atteso * (st.n >= minN ? st.stima : 1), M = [...new Set(mancanti)], proponibile = !M.length && !blocchi.length && sav > 0 && att !== NV;
-    return { id: pairKey(c.a, c.b) + (alt ? '~trad' : ''), a: c.a, b: c.b, tipo: kind, etichetta: LABEL[kind] + (alt ? ' — alternativa tradizionale' : ''), firma, ctx, tags: c.tags, lts: isLts(a, L) || isLts(b, L), autista: dName,
+    return { id: pairKey(c.a, c.b) + (alt ? '~trad' : ''), a: c.a, b: c.b, tipo: kind, etichetta: LABEL[kind] + (alt ? ' — alternativa tradizionale' : ''), firma, ctx, tags: c.tags, lts: isLts(a, L) || isLts(b, L) || isLtsDriver(dr, L), autista: dName,
       motivazione: `${comboType(a, b)}: ${nameOf(da)} → ${nameOf(db)}${a.data !== b.data ? ' (multigiorno)' : ''}${c.tags.length ? ' — ' + c.tags.join(', ') : ''}`,
       risparmioKm: sav, risparmioAtteso: atteso, calibrazione: cal, risparmioCalc: calc || NV, attendibilita: att, storico: st.esito === 'in osservazione' && !st.n ? 'nessuno storico' : st.esito, storicoDettaglio: st, puntualita, cutoff: cutMsg, equita,
-      mancanti: M, blocchi, fattibile: !blocchi.length, proponibile, applicabile: proponibile, score, selezionata: false, conflitto: null, vincoli: vinc, autorizzazioni: aut, approvazione: 'manuale: nessuna applicazione automatica' };
+      mancanti: M, blocchi, fattibile: !blocchi.length, proponibile, applicabile: proponibile, score, selezionata: false, conflitto: null, mod, vincoli: vinc, autorizzazioni: aut, approvazione: 'manuale: nessuna applicazione automatica' };
   };
   for (const c of findCombos(trips, { portOf: id => locOf(id)?.porto || null, byNum, carrierAllows, max: 400 })) {
     const a = T.get(c.a), b = T.get(c.b), ru = riusoEval(c, a, b);
     if (ru) { out.push(build(ru.ok ? 'riuso_autorizzato' : 'riuso_non_autorizzato', c, a, b, ru, false)); out.push(build('concatenazione', c, a, b, null, true)); }
     else out.push(build(isDh(a) || isDh(b) ? 'sgancio_aggancio' : 'concatenazione', c, a, b, null, false));
   }
-  const used = new Map();
-  for (const s of out.filter(x => x.proponibile).sort((p, q) => q.score - p.score)) { const hit = used.get(s.a) || used.get(s.b); if (hit) s.conflitto = hit; else { s.selezionata = true; used.set(s.a, s.id); used.set(s.b, s.id); } }
+  const used = new Map(), acc = [];
+  for (const s of out.filter(x => x.proponibile).sort((p, q) => q.score - p.score)) {
+    const hit = used.get(s.a) || used.get(s.b); if (hit) { s.conflitto = hit; continue; }
+    if (s.mod) { const mods = [...acc.map(x => x.mod).filter(Boolean), s.mod], dr = drivers.find(d => d.id === s.mod.drv), r = evaluate(dr, seqOf(dr.id, mods)); if (!r?.ok) { s.conflitto = 'validazione congiunta: ' + (r?.code || '') + ' ' + (r?.reason || ''); s.blocchi.push('validazione congiunta con le altre strategie selezionate: ' + (r?.code || '') + ' — ' + (r?.reason || '')); s.proponibile = s.applicabile = s.fattibile = false; continue; } }
+    s.selezionata = true; used.set(s.a, s.id); used.set(s.b, s.id); acc.push(s);
+  }
   const g = s => (s.selezionata ? 0 : s.proponibile ? 1 : 2);
   return out.sort((p, q) => g(p) - g(q) || (q.score ?? -1) - (p.score ?? -1)).slice(0, max);
 }

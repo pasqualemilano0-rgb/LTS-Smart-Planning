@@ -19,5 +19,5 @@ export async function seedReuse(m, { eff = 40, km = [25, 25, 8] } = {}) {
 }
 export const DRV = [{ id: 'X', nome: 'Xavier', base: 'BS', formati: ['40'], compagnie: [] }];
 export const OKE = () => ({ ok: true });
-export const ctxc = (o = {}) => ({ locations: L, byNum: AUT, isOpen: open, drivers: DRV, evaluate: OKE, ...o });
+export const ctxc = (o = {}) => ({ locations: L, byNum: AUT, isOpen: open, drivers: DRV, evaluate: OKE, validate: () => [], ...o });
 export const waits = async (m, sito = 'T1', dirs = ['import', 'export'], n = 3) => { for (const d of dirs) for (let i = 0; i < n; i++) await m.registerWait({ sito, kind: 'terminal', dir: d, data: '2027-01-0' + (i + 1), arrivo: '09:00', uscita: '09:30', origine: 'reale' }); };

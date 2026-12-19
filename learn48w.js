@@ -1,4 +1,4 @@
-import { completate } from './learn48.js';
+import { completate, isLtsDriver } from './learn48.js';
 
 const num = v => (v == null || v === '' || !Number.isFinite(+v) ? null : +v);
 const compatDrv = (d, t) => (d.formati || []).includes(t.formato) && (!d.compagnie?.length || d.compagnie.includes(t.compagnia));
@@ -12,6 +12,7 @@ export async function registraEsito(mem, { id, esito, autista, kmVuoto = null, r
   if (p.registrata) throw new Error('Esito già registrato per questa coppia di viaggi.');
   if (p.conflitto) throw new Error('Esito incompatibile: ' + p.conflitto + ' (un viaggio può avere un solo esito come precedente e uno come successivo).');
   const d = drivers.find(x => x.id === autista); if (!d) throw new Error('Autista esecutore obbligatorio: la strategia deve essere stata realmente eseguita.');
+  if (isLtsDriver(d, locations)) throw new Error('Autista o base da LTS: esito non salvato (identificativi LTS solo in memoria).');
   if (!p.trips.every(t => compatDrv(d, t))) throw new Error('Autista non compatibile con formato/compagnia dei viaggi.');
   for (const [k, v] of Object.entries({ kmVuoto, risparmioStimato })) if (v !== null && v !== '' && !(num(v) >= 0)) throw new Error('Valore non valido: ' + k + '.');
   const rr = num(risparmioReale); if (risparmioReale !== null && risparmioReale !== '' && rr == null) throw new Error('Valore non valido: risparmioReale.');

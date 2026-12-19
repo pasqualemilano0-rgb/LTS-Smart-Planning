@@ -31,7 +31,7 @@ test('V4.8.2-2: verifica dell’intero percorso: ritiro, cliente, riconsegna, at
 });
 test('V4.8.2-3: riposi (motore), disponibilità e compatibilità dei mezzi', async () => {
   const m = await mk(); await seedReuse(m); let seq = null;
-  const bad = compare(m, trips(), ctxc({ evaluate: () => ({ ok: false, code: 'LIMITE_IMPEGNO', reason: 'oltre 780' }) })).find(x => x.tipo === 'riuso_autorizzato'); assert.equal(bad.proponibile, false); assert.ok(bad.blocchi.some(x => /motore: LIMITE_IMPEGNO/.test(x)));
+  const bad = compare(m, trips(), ctxc({ evaluate: () => ({ ok: false, code: 'LIMITE_IMPEGNO', reason: 'oltre 780' }) })).find(x => x.tipo === 'riuso_autorizzato'); assert.equal(bad.proponibile, false); assert.ok(bad.blocchi.some(x => /LIMITE_IMPEGNO/.test(x)));
   compare(m, trips(), ctxc({ evaluate: (d, s) => { seq = s; return { ok: true }; } })); assert.equal(seq.length, 2);
   const none = compare(m, trips(), ctxc({ evaluate: null })).find(x => x.tipo === 'riuso_autorizzato'); assert.ok(none.mancanti.some(x => /motore normativo non disponibile/.test(x)));
   const nd = compare(m, trips({ autista: undefined }, { autista: undefined }), ctxc()).find(x => x.tipo === 'riuso_autorizzato'); assert.equal(nd.proponibile, false); assert.ok(nd.mancanti.some(x => /autista non assegnato/.test(x)));
