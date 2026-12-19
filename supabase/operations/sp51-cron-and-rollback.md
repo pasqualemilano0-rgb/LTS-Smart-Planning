@@ -19,3 +19,6 @@ Disabilitare il flag, sospendere il job e revocare EXECUTE a `sp51_runner` su `s
 Per disinstallare dopo export e autorizzazione esplicita, rimuovere prima il job e la RPC pubblica, poi le policy e i grant aggiunti sulle sorgenti, lo schema privato e infine i ruoli dedicati. Verificare ogni dipendenza prima della rimozione. Il rollback ordinario conserva gli oggetti per consentire l’analisi.
 
 [Architettura e budget](../../docs/V5.1-PERMANENT-CLOUD-SYNC.md)
+
+## Rimozione completa e log Cron
+Dopo `cron.unschedule('smart-planning-v51')`, export e autorizzazione: [sp51-uninstall.sql](sp51-uninstall.sql). Potatura dei log Cron del job: [sp51-prune-cron-log.sql](sp51-prune-cron-log.sql). Prova su PostgreSQL reale: `tests/cloud51-realpg.mjs`.

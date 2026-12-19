@@ -12,7 +12,6 @@ grant sp51_worker, sp51_projection, sp51_guard to current_user with set true;
 create schema sp51;
 revoke all on schema sp51 from public;
 grant usage on schema sp51 to sp51_runner, sp51_worker, sp51_projection, sp51_guard, authenticated;
-grant usage on schema auth to sp51_guard;
 grant select (user_id, role, enabled, removed_at) on public.lts_account_access to sp51_projection, sp51_guard;
 grant select (user_id, revision, updated_at, payload) on public.lts_account_archives to sp51_projection;
 grant select (id, client, city, cents, revision, updated_at) on public.lts_company_tariffs to sp51_projection;
@@ -23,7 +22,7 @@ grant execute on function public.lts_session_is_active(uuid, uuid) to sp51_guard
 create policy sp51_projection_access on public.lts_account_access for select to sp51_projection
   using (role = 'driver' and enabled and removed_at is null);
 create policy sp51_guard_access on public.lts_account_access for select to sp51_guard
-  using ((role = 'driver' and enabled and removed_at is null) or user_id = (select auth.uid()));
+  using ((role = 'driver' and enabled and removed_at is null) or user_id::text = (select case when pg_input_is_valid(nullif(current_setting('request.jwt.claims', true), ''), 'jsonb') then nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub' end));
 create policy sp51_projection_archives on public.lts_account_archives for select to sp51_projection
   using (user_id in (select a.user_id from public.lts_account_access a));
 create policy sp51_projection_tariffs on public.lts_company_tariffs for select to sp51_projection using (true);
@@ -42,7 +41,8 @@ insert into sp51.control default values;
 create table sp51.archives (
   driver_id uuid primary key,
   revision bigint,
-  updated_at timestamptz
+  updated_at timestamptz,
+  read_day date
 );
 create table sp51.items (
   key text primary key,
@@ -65,21 +65,26 @@ create table sp51.runs (
   anomaly text
 );
 
-create function sp51.can_read() returns boolean language sql stable security definer
+create function sp51.can_read() returns boolean language plpgsql stable security definer
 set search_path = pg_catalog as $$
-  select case when auth.uid() is not null and auth.jwt()->>'aal' = 'aal2'
-     and pg_input_is_valid(auth.jwt()->>'session_id','uuid') then
-    exists (select 1 from public.lts_account_access a
-      where a.user_id = auth.uid() and a.role = 'admin' and a.enabled and a.removed_at is null)
-    and public.lts_admin_verified_totp_factor(auth.uid()) is not null
-    and public.lts_session_is_active(auth.uid(), (auth.jwt()->>'session_id')::uuid)
-  else false end;
+declare raw text := nullif(current_setting('request.jwt.claims', true), ''); c jsonb; uid uuid; sid uuid;
+begin
+  if raw is null or not pg_input_is_valid(raw, 'jsonb') then return false; end if;
+  c := raw::jsonb;
+  if c->>'aal' is distinct from 'aal2' or c->>'sub' is null or c->>'session_id' is null
+    or not pg_input_is_valid(c->>'sub', 'uuid') or not pg_input_is_valid(c->>'session_id', 'uuid') then return false; end if;
+  uid := (c->>'sub')::uuid; sid := (c->>'session_id')::uuid;
+  return exists (select 1 from public.lts_account_access a
+      where a.user_id = uid and a.role = 'admin' and a.enabled and a.removed_at is null)
+    and public.lts_admin_verified_totp_factor(uid) is not null
+    and coalesce(public.lts_session_is_active(uid, sid), false);
+end;
 $$;
 
 create function sp51.active_drivers() returns setof uuid language sql stable security definer
 set search_path = pg_catalog as $$
   select a.user_id from public.lts_account_access a
-    where a.role = 'driver' and a.enabled and a.removed_at is null;
+    where a.role = 'driver' and a.enabled and a.removed_at is null and sp51.can_read();
 $$;
 
 do $$
@@ -151,8 +156,10 @@ begin
     raise exception using errcode = 'P5101', message = 'ARCHIVIO_NON_VALIDO';
   end if;
   driver_name := left(btrim(concat_ws(' ', doc#>>'{profile,firstName}',doc#>>'{profile,lastName}')),120);
-  select coalesce(jsonb_agg(jsonb_build_object('name',s->>'name','city',s->>'city','address',s->>'address')
-    order by ord),'[]'::jsonb) into sites from jsonb_array_elements(doc->'customers') with ordinality as x(s,ord);
+  select coalesce(jsonb_agg(z.item order by z.ord),'[]'::jsonb) into sites from (
+    select ord, jsonb_build_object('name',s->>'name','city',s->>'city','address',s->>'address') as item
+    from jsonb_array_elements(doc->'customers') with ordinality as x(s,ord)) z
+  where octet_length(z.item::text) <= 1650;
   select coalesce(jsonb_agg(to_jsonb(o)),'[]'::jsonb) into observations from (
     select (t->>'date')::date as day, upper(btrim(t->>'city')) as city, count(*)::int as trips
     from jsonb_array_elements(doc->'trips') t
@@ -177,6 +184,7 @@ declare
   changed boolean := false;
   affected integer;
   archive_reads integer := 0;
+  daily_reads integer := 0;
   outcome text;
 begin
   if current_setting('transaction_isolation') not in ('repeatable read','serializable') then
@@ -200,11 +208,18 @@ begin
     delete from sp51.archives a where not exists (
       select 1 from jsonb_to_recordset(versions) v(driver_id uuid) where v.driver_id = a.driver_id);
     for record_version in
-      select v.* from jsonb_to_recordset(versions) v(driver_id uuid, revision bigint, updated_at timestamptz)
+      select v.driver_id, v.revision, v.updated_at,
+        (a.driver_id is null or (a.revision,a.updated_at) is distinct from (v.revision,v.updated_at)) as must
+      from jsonb_to_recordset(versions) v(driver_id uuid, revision bigint, updated_at timestamptz)
       left join sp51.archives a using (driver_id)
       where a.driver_id is null or (a.revision,a.updated_at) is distinct from (v.revision,v.updated_at)
-        or (prior.last_ok at time zone 'UTC')::date is distinct from day_utc
+        or a.read_day is distinct from day_utc
+      order by 4 desc, a.read_day nulls first, v.driver_id
     loop
+      if not record_version.must then
+        exit when daily_reads >= 40;
+        daily_reads := daily_reads + 1;
+      end if;
       archive_reads := archive_reads + 1;
       projected := sp51.project_archive(record_version.driver_id, day_utc);
       delete from sp51.items where driver_id = record_version.driver_id;
@@ -217,8 +232,8 @@ begin
       insert into sp51.observations
         select record_version.driver_id, o.day,o.city,o.trips
         from jsonb_to_recordset(projected->'observations') o(day date,city text,trips integer);
-      insert into sp51.archives values (record_version.driver_id,record_version.revision,record_version.updated_at)
-        on conflict (driver_id) do update set revision = excluded.revision, updated_at = excluded.updated_at;
+      insert into sp51.archives values (record_version.driver_id,record_version.revision,record_version.updated_at,day_utc)
+        on conflict (driver_id) do update set revision = excluded.revision, updated_at = excluded.updated_at, read_day = excluded.read_day;
       changed := true;
     end loop;
     with catalog as materialized (select * from sp51.catalog()),
