@@ -41,7 +41,7 @@ test('V4.8-5: riutilizzo container mai proponibile senza autorizzazione della co
   const no = compare(m, trips(), ctxc({ byNum: cont({ autorizzato: false }) }))[0], si = compare(m, trips(), ctxc())[0];
   assert.equal(no.tipo, 'riuso_non_autorizzato'); assert.equal(no.proponibile, false); assert.ok(no.autorizzazioni.some(x => /non autorizzato/.test(x)));
   assert.equal(si.tipo, 'riuso_autorizzato'); assert.equal(si.proponibile, true, JSON.stringify([si.mancanti, si.blocchi]));
-  assert.equal(si.risparmioKm, 42); assert.equal(si.attendibilita, 'bassa'); assert.match(si.risparmioCalc, /25 \+ 25 − 8/);
+  assert.equal(si.risparmioKm, 42); assert.equal(si.attendibilita, 'bassa'); assert.match(si.risparmioCalc, /attuale 50 km − ottimizzata 8 km/); assert.equal(si.risparmioTipo, 'stimato');
   assert.match(si.approvazione, /manuale/); assert.ok(si.vincoli.length); assert.ok(si.motivazione);
 });
 test('V4.8-6: senza km appresi il risparmio è non valutabile (null), mai 0', async () => {

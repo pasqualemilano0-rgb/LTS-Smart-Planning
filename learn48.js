@@ -61,6 +61,10 @@ export function calibrazione(mem, tipo) {
   return r.length >= (mem?.minN ?? MIN_N) ? { fattore: Math.min(1.5, Math.max(-1, med(r))), n: r.length } : null;
 }
 
+/** Risparmio REALE: mediana dei risparmi misurati in esecuzioni reali dello stesso tipo (almeno minN). */
+export function risparmioReale(mem, tipo) { const v = executed(mem).filter(o => o.ctx?.tipoStrategia === tipo && num(o.risparmioReale) != null).map(o => +o.risparmioReale); return v.length >= (mem?.minN ?? MIN_N) ? { km: rnd(med(v)), n: v.length } : null; }
+/** Tratte a vuoto di una programmazione (trasferimenti e tratte interne a vuoto), dalla base dell'autista. */
+const legsOf = (seq, base) => { const out = []; let loc = base; for (const t of seq) { out.push([loc, t.ritiro, 'vuoto']); const ph = phases(t); out.push([t.ritiro, t.destinazione, ph[0].stato]); if (ph[1] && t.riconsegna) { out.push([t.destinazione, t.riconsegna, ph[1].stato]); loc = t.riconsegna; } else loc = t.destinazione; } return out.filter(l => l[2] === 'vuoto'); };
 export function learn(mem) {
   const minN = mem?.minN ?? MIN_N, perm = real(mem, 'permanenza'), term = real(mem, 'terminale'), cl = real(mem, 'cliente'), combos = executed(mem);
   const clienti = [...grp(perm, o => o.cliente)].map(([c, it]) => ({ cliente: c, siti: new Set(it.map(o => o.sito).filter(Boolean)).size, carico: dwellRow(mem, it.filter(o => o.op === 'carico'), 'carico'), scarico: dwellRow(mem, it.filter(o => o.op === 'scarico'), 'scarico') })).sort((a, b) => (b.carico.n + b.scarico.n) - (a.carico.n + a.scarico.n));
@@ -99,7 +103,7 @@ export function compare(mem, trips, { locations: L = [], byNum = {}, carrierAllo
   const dwellOf = t => { const dh = t.tipo === 'sgancio' || t.dh, v = perm.filter(o => dh ? (o.modo === 'dh' || /sgancio|aggancio/.test(o.modo || '')) : o.cliente === norm(t.cliente) && o.op === (t.operazione === 'carico' ? 'carico' : 'scarico')).map(o => o.min); return { p80: q80(v), n: v.length, dh }; };
   const wt = (id, dir) => { const v = wait.filter(o => o.sito === id && o.dir === dir).map(o => o.min); return { p80: q80(v), n: v.length }; };
   const startOf = t => at(t.data, t.ora) ?? 0, out = [];
-  const seqOf = (id, mods) => { let s = trips.filter(t => t.autista === id); for (const m of mods) if (m.drv === id) s = s.filter(t => t.id !== m.a.id && t.id !== m.b.id).concat([m.a1, m.b1]); return s.sort((p, q) => startOf(p) - startOf(q)); };
+  const seqOf = (id, mods) => { let s = trips.filter(t => t.autista === id); for (const m of mods) if (m.drv === id) s = m.ins ? s.concat(m.ins.filter(t => !s.some(x => x.id === t.id))) : s.filter(t => t.id !== m.a.id && t.id !== m.b.id).concat([m.a1, m.b1]); return s.sort((p, q) => startOf(p) - startOf(q)); };
   const strutt = (id, op, formato, comp, label) => { const l = locOf(id), p = []; if (!l || l.tipo === 'cliente') return p; if (l.formati?.length && !l.formati.includes(formato)) p.push(`${l.nome} non gestisce il formato ${formato} (${label})`); if (l.compagnie?.length && !l.compagnie.some(c => norm(c) === norm(comp))) p.push(`${l.nome} non serve ${comp} (${label})`); if (l.operazioni?.length && !l.operazioni.includes(op)) p.push(`${l.nome}: operazione ${op} non consentita (${label})`); return p; };
   const build = (kind, c, a, b, ru, alt) => {
     const reuse = kind.startsWith('riuso'), da = a.riconsegna || a.destinazione, db = b.ritiro, firma = signature(c.tipo, da, db), mancanti = [], blocchi = [], need = [], vinc = [], aut = [];
@@ -138,16 +142,24 @@ export function compare(mem, trips, { locations: L = [], byNum = {}, carrierAllo
       if (ra && tr != null) { const arr = ra.end + tr; puntualita = arr <= S2 + tol ? `compatibile (arrivo al ritiro ${Math.round(S2 + tol - arr)} min prima dell’appuntamento + tolleranza)` : `non compatibile (${Math.round(arr - S2)} min dopo l’appuntamento)`; if (arr > S2 + tol) blocchi.push('appuntamento: ' + puntualita); run(b, Math.max(arr, S2), 'ritiro'); }
     }
     const take = (x, label) => { need.push(x.n); if (x.km == null) mancanti.push('km ' + label + ': ' + NV); return x.km; };
-    if (reuse) {
+    const unass = [a, b].filter(t => !t.autista); let mod = null, tipoSav = null;
+    if (dr) { if (reuse) { if (tFree != null) mod = { drv: dr.id, a, b, a1: { ...a, tipo: 'sgancio', riconsegna: undefined, autista: dr.id }, b1: { ...b, tipo: 'diretto', ritiro: a.destinazione, data: iso(tFree).slice(0, 10), ora: iso(tFree).slice(11, 16), autista: dr.id } }; } else if (unass.length) mod = { drv: dr.id, ins: unass.map(t => ({ ...t, autista: dr.id })) }; }
+    if (reuse) { aut.push(...(ru.ok ? ['autorizzazione compagnia registrata: ' + (byNum[a.container]?.streetTurn?.riferimento || '')] : ru.motivi)); vinc.push('autorizzazione della compagnia e idoneità del container da verificare prima dell’uso'); }
+    if (unass.length) vinc.push('viaggio non assegnato (' + unass.map(t => t.id).join(', ') + '): integrazione nel turno verificata con il motore; risparmio ipotetico, non incrementale');
+    if (dr && !unass.length && a.autista === b.autista && (!reuse || mod)) {
+      const B = legsOf(seqOf(dr.id, []), dr.base), O = legsOf(seqOf(dr.id, mod ? [mod] : []), dr.base), cnt = new Map(); for (const l of B) cnt.set(l.join('>'), (cnt.get(l.join('>')) || 0) + 1);
+      const onlyO = []; for (const l of O) { const k = l.join('>'); if (cnt.get(k) > 0) cnt.set(k, cnt.get(k) - 1); else onlyO.push(l); }
+      const onlyB = []; const c2 = new Map(); for (const l of O) c2.set(l.join('>'), (c2.get(l.join('>')) || 0) + 1); for (const l of B) { const k = l.join('>'); if (c2.get(k) > 0) c2.set(k, c2.get(k) - 1); else onlyB.push(l); }
+      const km = ls => { const v = ls.map(l => take(kmBetween(mem, l[0], l[1], 'vuoto'), 'vuoto ' + nameOf(l[0]) + '→' + nameOf(l[1]))); return v.every(x => x != null) ? sum(v) : null; }, sb = km(onlyB), so = km(onlyO);
+      if (sb != null && so != null) { sav = rnd(sb - so); tipoSav = 'stimato'; calc = `incrementale: programmazione attuale ${rnd(sb)} km − ottimizzata ${rnd(so)} km a vuoto (solo tratte che cambiano)`; if (!reuse && !onlyB.length && !onlyO.length) blocchi.push('km a vuoto già evitati dal motore: i due viaggi sono già consecutivi nella programmazione di ' + dr.nome); }
+    } else if (reuse) {
       const x = take(kmBetween(mem, a.destinazione, a.riconsegna, 'vuoto'), 'vuoto ' + nameOf(a.destinazione) + '→' + nameOf(a.riconsegna)), y = take(kmBetween(mem, b.ritiro, b.destinazione, 'vuoto'), 'vuoto ' + nameOf(b.ritiro) + '→' + nameOf(b.destinazione)), z = take(kmBetween(mem, a.destinazione, b.destinazione, 'vuoto'), 'vuoto ' + nameOf(a.destinazione) + '→' + nameOf(b.destinazione));
-      if (x != null && y != null && z != null) { sav = rnd(x + y - z); calc = `vuoto evitato: ${x} + ${y} − ${z} km`; }
-      aut.push(...(ru.ok ? ['autorizzazione compagnia registrata: ' + (byNum[a.container]?.streetTurn?.riferimento || '')] : ru.motivi)); vinc.push('autorizzazione della compagnia e idoneità del container da verificare prima dell’uso');
+      if (x != null && y != null && z != null) { sav = rnd(x + y - z); tipoSav = 'ipotetico'; calc = `ipotetico (viaggio non assegnato): vuoto evitato ${x} + ${y} − ${z} km`; }
     } else if (!dr) mancanti.push('autista non assegnato: base operativa effettiva non determinabile');
     else if (!isBase(locOf(dr.base))) mancanti.push('base operativa di ' + dr.nome + ' non verificata');
-    else { const B = dr.base, x = take(kmBetween(mem, da, B, 'vuoto'), 'vuoto ' + nameOf(da) + '→' + nameOf(B)), y = take(kmBetween(mem, B, db, 'vuoto'), 'vuoto ' + nameOf(B) + '→' + nameOf(db)), z = take(kmBetween(mem, da, db, 'vuoto'), 'vuoto ' + nameOf(da) + '→' + nameOf(db)); if (x != null && y != null && z != null) { sav = rnd(x + y - z); calc = `rientro evitato alla base di ${dr.nome} (${nameOf(B)}): ${x} + ${y} − ${z} km`; } }
+    else { const B = dr.base, x = take(kmBetween(mem, da, B, 'vuoto'), 'vuoto ' + nameOf(da) + '→' + nameOf(B)), y = take(kmBetween(mem, B, db, 'vuoto'), 'vuoto ' + nameOf(B) + '→' + nameOf(db)), z = take(kmBetween(mem, da, db, 'vuoto'), 'vuoto ' + nameOf(da) + '→' + nameOf(db)); if (x != null && y != null && z != null) { sav = rnd(x + y - z); tipoSav = 'ipotetico'; calc = `ipotetico (viaggio non assegnato): rientro evitato alla base di ${dr.nome} (${nameOf(B)}): ${x} + ${y} − ${z} km`; } }
     if (sav != null && !(sav > 0)) blocchi.push('nessun risparmio di km a vuoto (' + sav + ' km)');
     vinc.push('indicazioni su riposi e guida: validate con il motore normativo sul piano dell’autista');
-    let mod = null;
     if (!dr) mancanti.push('autista non assegnato: riposi e compatibilità del mezzo non valutabili');
     else {
       for (const t of [a, b]) { if (!compatDrv(dr, t)) blocchi.push('mezzo/autista ' + dr.nome + ' non compatibile con formato/compagnia di ' + t.id); if ((dr.indisponibile || []).includes(t.data)) blocchi.push(dr.nome + ' indisponibile il ' + t.data); }
@@ -156,8 +168,7 @@ export function compare(mem, trips, { locations: L = [], byNum = {}, carrierAllo
         const base = evaluate(dr, seqOf(dr.id, []));
         if (!base?.ok) blocchi.push('programmazione attuale di ' + dr.nome + ' già non valida: ' + (base?.code || '') + ' ' + (base?.reason || ''));
         else if (!reuse || tFree != null) {
-          if (reuse) mod = { drv: dr.id, a, b, a1: { ...a, tipo: 'sgancio', riconsegna: undefined, autista: dr.id }, b1: { ...b, tipo: 'diretto', ritiro: a.destinazione, data: iso(tFree).slice(0, 10), ora: iso(tFree).slice(11, 16), autista: dr.id } };
-          else if (trips.some(t => t.autista === dr.id && t.id !== a.id && t.id !== b.id && startOf(t) > startOf(a) && startOf(t) < startOf(b))) blocchi.push('viaggi intermedi nella programmazione di ' + dr.nome + ': la concatenazione non sarebbe consecutiva');
+          if (!reuse && !unass.length && trips.some(t => t.autista === dr.id && t.id !== a.id && t.id !== b.id && startOf(t) > startOf(a) && startOf(t) < startOf(b))) blocchi.push('viaggi intermedi nella programmazione di ' + dr.nome + ': la concatenazione non sarebbe consecutiva');
           const r = evaluate(dr, seqOf(dr.id, mod ? [mod] : [])); if (!r?.ok) blocchi.push('motore (intera programmazione di ' + dr.nome + '): ' + (r?.code || 'esito non valido') + ' — ' + (r?.reason || ''));
         }
       }
@@ -176,7 +187,7 @@ export function compare(mem, trips, { locations: L = [], byNum = {}, carrierAllo
     const score = atteso == null ? null : atteso * (st.n >= minN ? st.stima : 1), M = [...new Set(mancanti)], proponibile = !M.length && !blocchi.length && sav > 0 && att !== NV;
     return { id: pairKey(c.a, c.b) + (alt ? '~trad' : ''), a: c.a, b: c.b, tipo: kind, etichetta: LABEL[kind] + (alt ? ' — alternativa tradizionale' : ''), firma, ctx, tags: c.tags, lts: isLts(a, L) || isLts(b, L) || isLtsDriver(dr, L), autista: dName,
       motivazione: `${comboType(a, b)}: ${nameOf(da)} → ${nameOf(db)}${a.data !== b.data ? ' (multigiorno)' : ''}${c.tags.length ? ' — ' + c.tags.join(', ') : ''}`,
-      risparmioKm: sav, risparmioAtteso: atteso, calibrazione: cal, risparmioCalc: calc || NV, attendibilita: att, storico: st.esito === 'in osservazione' && !st.n ? 'nessuno storico' : st.esito, storicoDettaglio: st, puntualita, cutoff: cutMsg, equita,
+      risparmioKm: sav, risparmioTipo: tipoSav, risparmio: { stimato: tipoSav === 'stimato' ? sav : null, ipotetico: tipoSav === 'ipotetico' ? sav : null, reale: risparmioReale(mem, ctx.tipoStrategia) }, risparmioAtteso: atteso, calibrazione: cal, risparmioCalc: calc || NV, attendibilita: att, storico: st.esito === 'in osservazione' && !st.n ? 'nessuno storico' : st.esito, storicoDettaglio: st, puntualita, cutoff: cutMsg, equita,
       mancanti: M, blocchi, fattibile: !blocchi.length, proponibile, applicabile: proponibile, score, selezionata: false, conflitto: null, mod, vincoli: vinc, autorizzazioni: aut, approvazione: 'manuale: nessuna applicazione automatica' };
   };
   for (const c of findCombos(trips, { portOf: id => locOf(id)?.porto || null, byNum, carrierAllows, max: 400 })) {
@@ -194,7 +205,7 @@ export function compare(mem, trips, { locations: L = [], byNum = {}, carrierAllo
   return out.sort((p, q) => g(p) - g(q) || (q.score ?? -1) - (p.score ?? -1)).slice(0, max);
 }
 
-export const totaleRisparmio = list => { const v = list.filter(s => s.selezionata && s.risparmioKm > 0); return { n: v.length, km: v.length ? rnd(sum(v.map(s => s.risparmioKm))) : null, kmAtteso: v.length ? rnd(sum(v.map(s => s.risparmioAtteso))) : null }; };
+export const totaleRisparmio = list => { const v = list.filter(s => s.selezionata && s.risparmioTipo === 'stimato' && s.risparmioKm > 0), h = list.filter(s => s.selezionata && s.risparmioTipo === 'ipotetico' && s.risparmioKm > 0); return { n: v.length, km: v.length ? rnd(sum(v.map(s => s.risparmioKm))) : null, kmAtteso: v.length ? rnd(sum(v.map(s => s.risparmioAtteso))) : null, nIpotetici: h.length, kmIpotetico: h.length ? rnd(sum(h.map(s => s.risparmioKm))) : null }; };
 
 /** Coppie di viaggi COMPLETATI con strategia realmente eseguita: stesso container IMPORT→EXPORT = riutilizzo; altrimenti concatenazione dello stesso autista (dichiarato in registrazione). */
 export function completate(mem, trips, { locations: L = [], byNum = {}, carrierAllows } = {}) {

@@ -29,11 +29,11 @@ test('V4.8.1-2: percorrenze direzionali e per stato: inversa o a pieno non valgo
 const chain = async (m, { base = true, wait = 3 } = {}) => {
   await dw(m, 'Alfa', 'scarico'); for (let i = 0; i < 3; i++) { await rt(m, 'T1', 'BS', 18, 'vuoto'); await rt(m, 'BS', 'T1', 22, 'vuoto'); await rt(m, 'T1', 'C1', 30, 'pieno'); await rt(m, 'C1', 'T1', 30, 'vuoto'); }
   for (let i = 0; i < wait; i++) await m.registerWait({ sito: 'T1', kind: 'terminal', dir: 'import', data: '2027-01-0' + (i + 1), arrivo: '09:00', uscita: '09:30', origine: 'reale' });
-  return [{ ...trips()[0], id: 'A' }, { ...trips()[0], id: 'B', ora: '14:00', cliente: 'Alfa', container: 'X' }];
+  return [{ ...trips()[0], id: 'A' }, { ...trips()[0], id: 'B', ora: '14:00', cliente: 'Alfa', container: 'X', autista: undefined }];
 };
 test('V4.8.1-3: concatenazione: risparmio solo con base operativa verificata', async () => {
   const m = await mk(), tr = await chain(m), s = compare(m, tr, ctxc())[0];
-  assert.equal(s.tipo, 'concatenazione'); assert.equal(s.risparmioKm, 40); assert.match(s.risparmioCalc, /rientro evitato alla base di Xavier \(Sede\): 18 \+ 22 − 0/); assert.equal(s.proponibile, true, JSON.stringify([s.mancanti, s.blocchi]));
+  assert.equal(s.tipo, 'concatenazione'); assert.equal(s.risparmioKm, 40); assert.match(s.risparmioCalc, /ipotetico.*rientro evitato alla base di Xavier \(Sede\): 18 \+ 22 − 0/); assert.equal(s.proponibile, true, JSON.stringify([s.mancanti, s.blocchi]));
   const nb = compare(m, tr, ctxc({ locations: L.map(l => ({ ...l, verificatoIl: undefined })) }))[0]; assert.equal(nb.risparmioKm, null); assert.equal(nb.proponibile, false); assert.ok(nb.mancanti.some(x => /base operativa di Xavier non verificata/.test(x)));
   assert.equal(isBase({ id: 'x', baseOperativa: true }), false); assert.equal(isBase(L[3]), true);
 });

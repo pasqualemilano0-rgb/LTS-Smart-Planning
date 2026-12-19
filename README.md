@@ -119,3 +119,6 @@ Tempi allineati al motore V3.6 (l'orario del viaggio è l'appuntamento al **riti
 
 ## V4.8.3 — Final Safety Hardening
 Nessuna nuova funzione. Ogni strategia è verificata dal motore V3.6 sull'intera programmazione dell'autista (viaggi precedenti, intermedi e successivi) e le strategie selezionate sono validate congiuntamente: se l'insieme viola appuntamenti, riposi, disponibilità o cut-off, la strategia meno vantaggiosa viene scartata. Compatibilità di terminal, compagnie, formati, operazioni e container verificata con `validateTrip`. Esiti non salvati se viaggi, strutture, basi o autisti provengono da LTS (anche identificativi). Test di integrazione con il motore reale (`tests/v483.test.mjs`).
+
+## V4.8.4 — Final Release Validation
+Viaggi non assegnati: la strategia è proponibile solo se l'integrazione nel turno dell'autista è verificata dal motore V3.6 (altrimenti non valutabile). Risparmio incrementale: confronto tra programmazione esistente e ottimizzata sulle sole tratte a vuoto che cambiano (km già evitati dal motore esclusi). Risparmio distinto in **stimato** (incrementale, contato nei totali), **ipotetico** (viaggi non assegnati, escluso dai totali) e **reale** (mediana di esecuzioni reali).
