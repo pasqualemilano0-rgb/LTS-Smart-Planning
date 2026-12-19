@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { createClient as realCreate } from '../lts-client.mjs';
 import { apply, wipe, EXTRA_KEYS } from '../lts-import.mjs';
-import { createSync, createPeriodic, SYNC } from '../sync49.mjs';
+import { createSync, createPeriodic, SYNC, stateSig, previewFresh, suspendReason } from '../sync49.mjs';
 const PINS = [createHash('sha256').update('abcdefghijkl.supabase.co').digest('hex')];
 const H = 'https://abcdefghijkl.supabase.co/functions/v1/';
 const CFG = { loginEndpoint: H + 'lts-phone-auth', reportEndpoint: H + 'lts-company-report', tariffsEndpoint: H + 'lts-company-tariffs', adminRecordsEndpoint: H + 'lts-admin-records' };
@@ -29,7 +29,7 @@ const mk = w => async (u, o) => {
 };
 const fresh = () => ({ drivers: [], locations: [{ id: 'NA', nome: 'Porto di Napoli', tipo: 'porto' }], trips: [], tt: {}, locks: {}, sospesi: [], priv: { loc: {}, tt: {}, prof: {} } });
 async function setup(w = world(), exp = () => {}) { const c = realCreate(CFG, mk(w), exp, PINS); await c.login('1', 'x'); let t = 1e6; const clock = { t, adv: ms => { clock.t += ms; } }; clock.t = t; const sy = createSync({ now: () => clock.t }); return { w, c, sy, clock, S: fresh() }; }
-const go = async (x, o) => { const r = await x.sy.run(x.c, x.S, undefined, o); if (!r.blocked) { apply(x.S, r.data); x.sy.commit(r, x.c); } return r; };
+const go = async (x, o) => { const r = await x.sy.run(x.c, x.S, undefined, o); if (!r.blocked && !(r.partial && x.S.live)) apply(x.S, r.data); x.sy.commit(r, x.c); return r; };
 
 test('V4.9: prima sincronizzazione = tutto nuovo, nessun errore, endpoint solo di lettura', async () => {
   const x = await setup(), r = await go(x);
@@ -81,8 +81,8 @@ test('V4.9: riduzione anomala (liste svuotate) bloccata, nulla applicato, snapsh
 test('V4.9: limite richieste 429 sugli archivi → parziale, dati precedenti mantenuti, nessuna lettura oltre', async () => {
   const x = await setup(); await go(x); x.clock.adv(60000);
   x.w.drivers = x.w.drivers.map(d => ({ ...d, counts: { trips: 99 } })); x.w.fail = { ['read:' + U(11)]: 429 }; x.w.log.length = 0;
-  const r = await go(x);
-  assert.ok(r.partial); assert.ok(r.anomalies.some(a => a.code === 'LIMITE_API')); assert.equal(x.w.log.filter(a => a.startsWith('read')).length, 1); assert.equal(r.delta.archivi.reused, 2);
+  const r = await go(x), n0 = x.sy.info().syncs;
+  assert.ok(r.partial); assert.ok(x.sy.info().wait > 0, 'backoff dopo 429 sugli archivi'); assert.equal(x.sy.info().syncs, n0); assert.ok(r.anomalies.some(a => a.code === 'LIMITE_API')); assert.equal(x.w.log.filter(a => a.startsWith('read')).length, 1); assert.equal(r.delta.archivi.reused, 2);
 });
 test('V4.9: 429 sull’elenco → backoff esponenziale e rifiuto delle richieste ravvicinate', async () => {
   const x = await setup(); await go(x); x.clock.adv(60000); x.w.fail = { list: 429 };
@@ -133,4 +133,73 @@ test('V4.9: UI — pulsante, indicatori e periodico spento di default; stato non
   assert.match(a, /id="l-sync"/); assert.match(a, /Sincronizza ora/); assert.match(a, /id="s-ult"/); assert.match(a, /<option value="0"\$\{per\.active \? '' : ' selected'\}>disattivato/);
   assert.match(a, /per\.stop\(\); sync\.wipe\(\); ltsRes = null;/);
   assert.doesNotMatch(a, /localStorage\.setItem\([^)]*(sync|lts)/i);
+});
+
+const REP = (g = 3) => ({ drivers: [{ id: U(11), name: 'Rossi Mario', days: g, trips: 9, totalCents: 30000 }], month: '2026-12' });
+const PORTS = (c = ['MSC'], d = ['DEP1']) => ({ compagnie: c, depositi: d });
+const ex = (r, p) => async () => ({ report: r, ports: p });
+const codes = r => r.anomalies.map(a => a.code);
+async function two(mut, e1, e2, w) { const x = await setup(w); x.clock.adv(0); const r1 = await x.sy.run(x.c, x.S, e1); apply(x.S, r1.data); x.sy.commit(r1, x.c); x.clock.adv(60000); mut?.(x.w); const r2 = await x.sy.run(x.c, x.S, e2 ?? e1); return { x, r1, r2 }; }
+
+test('V4.9 anomalia STORICO_VARIATO: compensi/giorni cambiati', async () => {
+  const { r2 } = await two(null, ex(REP(3), PORTS()), ex(REP(4), PORTS()));
+  assert.ok(codes(r2).includes('STORICO_VARIATO')); assert.equal(r2.delta.history.changed.length, 1); assert.equal(r2.total, 1);
+});
+test('V4.9 anomalie COMPAGNIA_NUOVA/RIMOSSA e DEPOSITO_NUOVO/RIMOSSO', async () => {
+  const { r2 } = await two(null, ex(REP(), PORTS(['MSC'], ['DEP1'])), ex(REP(), PORTS(['MAERSK'], ['DEP2'])));
+  for (const c of ['COMPAGNIA_NUOVA', 'COMPAGNIA_RIMOSSA', 'DEPOSITO_NUOVO', 'DEPOSITO_RIMOSSO']) assert.ok(codes(r2).includes(c), c);
+  assert.ok(!r2.unchanged);
+});
+test('V4.9: storico/porti invariati → nessuna variazione; storico o porti assenti → parziale, non cancellano il precedente', async () => {
+  const a = await two(null, ex(REP(), PORTS()), ex(REP(), PORTS())); assert.ok(a.r2.unchanged);
+  const b = await two(null, ex(REP(), PORTS()), ex(null, null)); assert.ok(b.r2.partial); assert.ok(codes(b.r2).includes('STORICO_ASSENTE') && codes(b.r2).includes('PORTI_ASSENTI'));
+  assert.equal(b.r2.delta.history.removed.length, 0); assert.equal(b.r2.delta.ports.removed.length, 0);
+});
+test('V4.9: sincronizzazione parziale non sostituisce l’ultimo snapshot completo valido', async () => {
+  const { x, r2 } = await two(null, ex(REP(), PORTS()), ex(null, null)); const n = x.sy.info().syncs, t = x.sy.info().lastOk;
+  assert.equal(x.sy.commit(r2, x.c), false); assert.equal(x.sy.info().syncs, n); assert.equal(x.sy.info().lastOk, t); assert.ok(x.sy.info().lastPartial);
+  x.clock.adv(60000); const r3 = await x.sy.run(x.c, x.S, ex(REP(), PORTS())); assert.ok(r3.unchanged, 'confronto con lo snapshot completo precedente');
+});
+test('V4.9 429: su report storico → backoff e LIMITE_API', async () => {
+  const { x, r2 } = await two(null, ex(REP(), PORTS()), async () => { throw Object.assign(new Error('429'), { status: 429 }); });
+  assert.ok(codes(r2).includes('LIMITE_API')); assert.ok(x.sy.info().wait >= SYNC.backoffBase); await assert.rejects(() => x.sy.run(x.c, x.S), e => e.code === 'LIMITE');
+});
+test('V4.9 429: su porti → backoff; il commit non azzera il backoff', async () => {
+  const { x, r2 } = await two(null, ex(REP(), PORTS()), async () => ({ report: REP(), ports: PORTS(), limited: true }));
+  assert.ok(x.sy.info().wait > 0); x.sy.commit(r2, x.c); assert.ok(x.sy.info().wait > 0); assert.ok(x.sy.info().fails >= 1);
+});
+test('V4.9: il backoff vale per tutti gli endpoint e non è aggirabile con force', async () => {
+  const x = await setup(); await go(x); x.clock.adv(60000); x.w.fail = { list: 429 }; await assert.rejects(() => x.sy.run(x.c, x.S));
+  x.w.fail = null; x.w.log.length = 0; await assert.rejects(() => x.sy.run(x.c, x.S, undefined, { force: true }), e => e.code === 'LIMITE'); assert.equal(x.w.log.length, 0);
+});
+test('V4.9 anomalia EXTRA_VARIATO', async () => {
+  const { r2 } = await two(w => { w.extras[0] = { ...w.extras[0], cents: 9999 }; }); assert.ok(codes(r2).includes('EXTRA_VARIATO')); assert.equal(r2.delta.extras.changed.length, 1);
+});
+test('V4.9 anomalia AUTISTA_NON_PIU_ATTIVO (conserva viaggi)', async () => {
+  const { x, r2 } = await two(w => { w.drivers[1] = { ...w.drivers[1], status: 'disabled' }; }); assert.ok(codes(r2).includes('AUTISTA_NON_PIU_ATTIVO'));
+  apply(x.S, r2.data); assert.equal(x.S.drivers.filter(d => /Bianchi/.test(d.nome)).length, 0); assert.equal(x.S.inattivi.length, 1);
+});
+test('V4.9 anomalia SEDE_NON_PIU_IN_LTS: sede conservata', async () => {
+  const { x, r2 } = await two(w => { w.drivers[1] = { ...w.drivers[1], counts: { trips: 9 } }; w.archives[U(12)] = []; }); assert.ok(codes(r2).includes('SEDE_NON_PIU_IN_LTS'));
+  const n = x.S.locations.length; apply(x.S, r2.data); assert.equal(x.S.locations.length, n);
+});
+test('V4.9 anomalie TARIFFA_VARIATA, TARIFFA_RIMOSSA, AUTISTA_RINOMINATO, INDIRIZZO_VARIATO insieme', async () => {
+  const { r2 } = await two(w => { w.tariffs[0] = { ...w.tariffs[0], cents: 1, revision: 2 }; w.tariffs.splice(1, 1); w.drivers[0] = { ...w.drivers[0], name: 'Altro Nome' }; w.drivers[1] = { ...w.drivers[1], counts: { trips: 7 } }; w.archives[U(12)] = [{ name: 'Beta', city: 'Salerno', address: 'Altra via' }]; });
+  for (const c of ['TARIFFA_VARIATA', 'TARIFFA_RIMOSSA', 'AUTISTA_RINOMINATO', 'INDIRIZZO_VARIATO']) assert.ok(codes(r2).includes(c), c);
+});
+test('V4.9 anomalie CONFLITTO_SEDE_MANUALE e AUTISTA_ASSOCIATO (già coperte) + RIDUZIONE_ANOMALA autisti', async () => {
+  const w = world(); for (let i = 20; i < 26; i++) w.drivers.push({ id: U(i), name: 'Aut ' + i, status: 'active', counts: null });
+  const { r2 } = await two(w2 => { w2.drivers = w2.drivers.slice(0, 2); }, undefined, undefined, w); assert.ok(r2.blocked); assert.ok(codes(r2).includes('RIDUZIONE_ANOMALA'));
+});
+test('V4.9: anteprima obsoleta — stato locale, sincronizzazioni o età cambiati', async () => {
+  const S = fresh(), t0 = 1e6, pv = { sig: stateSig(S), n: 0, t: t0 };
+  assert.ok(previewFresh(pv, S, 0, t0 + 1000));
+  S.trips.push({ id: 'T' }); assert.equal(previewFresh(pv, S, 0, t0 + 1000), false, 'viaggio aggiunto a mano');
+  const S2 = fresh(), p2 = { sig: stateSig(S2), n: 0, t: t0 }; S2.drivers.push({ id: 'D', nome: 'X' }); assert.equal(previewFresh(p2, S2, 0, t0), false, 'autista aggiunto');
+  const S3 = fresh(), p3 = { sig: stateSig(S3), n: 0, t: t0 }; assert.equal(previewFresh(p3, S3, 1, t0), false, 'nuova sincronizzazione'); assert.equal(previewFresh(p3, S3, 0, t0 + 700000), false, 'troppo vecchia'); assert.equal(previewFresh(null, S3, 0), false);
+});
+test('V4.9: periodico sospeso con modifiche manuali, app inattiva o in background', () => {
+  assert.equal(suspendReason({}), ''); assert.match(suspendReason({ editing: true }), /manuale/); assert.match(suspendReason({ hidden: true }), /background/);
+  assert.match(suspendReason({ idleMs: 700000 }), /inattiva/); assert.equal(suspendReason({ idleMs: 1000 }), ''); assert.match(suspendReason({ busy: true }), /corso/);
+  const a = readFileSync(new URL('../app.js', import.meta.url), 'utf8'); assert.match(a, /if \(auto && pause\(\)\) return true;/); assert.match(a, /doSync\(true\)/);
 });
