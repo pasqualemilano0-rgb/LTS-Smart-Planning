@@ -201,5 +201,15 @@ test('V4.9: anteprima obsoleta — stato locale, sincronizzazioni o età cambiat
 test('V4.9: periodico sospeso con modifiche manuali, app inattiva o in background', () => {
   assert.equal(suspendReason({}), ''); assert.match(suspendReason({ editing: true }), /manuale/); assert.match(suspendReason({ hidden: true }), /background/);
   assert.match(suspendReason({ idleMs: 700000 }), /inattiva/); assert.equal(suspendReason({ idleMs: 1000 }), ''); assert.match(suspendReason({ busy: true }), /corso/);
-  const a = readFileSync(new URL('../app.js', import.meta.url), 'utf8'); assert.match(a, /if \(auto && pause\(\)\) return true;/); assert.match(a, /doSync\(true\)/);
+  const a = readFileSync(new URL('../app.js', import.meta.url), 'utf8'); assert.match(a, /if \(auto && pause\(false\)\) return true;/); assert.match(a, /doSync\(true\)/);
+});
+test('V4.9: dopo 429 su un archivio extra() non viene eseguito e nessuna altra richiesta parte', async () => {
+  const x = await setup(); await go(x); x.clock.adv(60000); x.w.drivers = x.w.drivers.map(d => ({ ...d, counts: { trips: 50 } })); x.w.fail = { ['read:' + U(11)]: 429 }; x.w.log.length = 0; let called = 0;
+  const r = await x.sy.run(x.c, x.S, async () => { called++; return {}; });
+  assert.equal(called, 0); assert.ok(r.limited); assert.deepEqual(x.w.log.filter(a => !a.startsWith('list')), ['read:' + U(11)]); assert.ok(x.sy.info().wait > 0);
+});
+test('V4.9: doSync(auto) non confonde il proprio ltsBusy con una sospensione', () => {
+  const a = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  assert.match(a, /if \(auto && pause\(false\)\) return true;/); assert.match(a, /if \(auto && pause\(false\)\) \{ ltsMsg/); assert.doesNotMatch(a, /if \(auto && pause\(\)\)/);
+  assert.match(a, /sync\.hit\(\)/); assert.match(a, /if \(limited\) break;/);
 });

@@ -472,7 +472,7 @@ let ltsMsg = '', ltsBusy = false, ltsPrev = null, ltsRes = null;
 const sync = createSync(), per = createPeriodic();
 let lastAct = Date.now(); for (const ev of ['pointerdown', 'keydown', 'touchstart', 'wheel']) document.addEventListener(ev, () => { lastAct = Date.now(); }, { passive: true, capture: true });
 const editing = () => !!($('#tf') || vw.edit || vw.panel || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '') && document.activeElement.id !== 'l-per');
-const pause = () => suspendReason({ hidden: document.hidden, idleMs: Date.now() - lastAct, editing: editing(), busy: ltsBusy });
+const pause = (busy = ltsBusy) => suspendReason({ hidden: document.hidden, idleMs: Date.now() - lastAct, editing: editing(), busy });
 const stamp = () => ({ sig: stateSig(S), t: Date.now(), n: sync.info().syncs });
 const ltsStamp = () => { const i = sync.info(); return i.lastOk ? new Date(i.lastOk).toLocaleTimeString('it-IT') : 'mai'; };
 const ltsWipe = (why) => {
@@ -528,14 +528,14 @@ const ltsErr = e => {
 async function doSync(auto) {
   const c = client; if (!c?.authenticated) { ltsMsg = 'Accedi con Authenticator prima di sincronizzare.'; render(); return false; }
   if (ltsBusy) return true;
-  if (auto && pause()) return true;
+  if (auto && pause(false)) return true;
   if ($('#tf')) form = { ...form, ...Object.fromEntries(new FormData($('#tf'))) };
   ltsBusy = true; ltsMsg = ''; render(); let ok = true;
   try {
     const res = await sync.run(c, S, () => ltsExtra(true));
     if (client !== c || !c.authenticated || c.epoch !== res.epoch) throw Object.assign(new Error('Sessione terminata.'), { ended: true });
     ltsRes = { delta: res.delta, anomalies: res.anomalies };
-    if (auto && pause()) { ltsMsg = 'Sincronizzazione periodica sospesa (' + pause() + '): nulla applicato.'; ltsBusy = false; render(); return true; }
+    if (auto && pause(false)) { ltsMsg = 'Sincronizzazione periodica sospesa (' + pause(false) + '): nulla applicato.'; ltsBusy = false; render(); return true; }
     if (res.blocked) { ltsMsg = 'Sincronizzazione bloccata da conflitti o riduzione anomala: nulla applicato, dati precedenti conservati.'; ok = false; }
     else if (res.partial && (S.live || sync.info().syncs)) { sync.commit(res, c); ltsMsg = 'Sincronizzazione PARZIALE: ultimo snapshot completo valido conservato, nulla applicato (vedi anomalie).'; ok = !!res.limited; }
     else if (res.first && !S.live) { ltsPrev = { data: res.data, epoch: res.epoch, p: res.plan, sync: res, ...stamp() }; ltsMsg = 'Prima sincronizzazione: controlla l’anteprima e applica.'; }
@@ -565,15 +565,16 @@ function bindLts() {
 }
 async function ltsExtra(strict) {
   const report = await client.report(new Date().toISOString().slice(0, 7), null, 0, 1).catch(e => { if (e.ended || [401, 403, 428].includes(e.status) || strict && e.status === 429) throw e; return null; });
-  const pj = {}; let limited = false; for (const [k, f] of Object.entries(PORT_URLS)) pj[k] = await fetch(PORTI_BASE + f, { credentials: 'omit' }).then(r => { if (r.status === 429) limited = true; return r.ok ? r.json() : null; }).catch(() => null);
+  const pj = {}; let limited = false; for (const [k, f] of Object.entries(PORT_URLS)) { if (limited) break; pj[k] = await fetch(PORTI_BASE + f, { credentials: 'omit' }).then(r => { if (r.status === 429) limited = true; return r.ok ? r.json() : null; }).catch(() => null); }
   return { report, limited, ports: pj.conateco || pj.sct || pj.tfg ? portsInfo(pj) : null };
 }
+const lim = () => { sync.hit(); return Object.assign(new Error('Limite richieste (429): importazione sospesa, riprova più tardi.'), { status: 429 }); };
 async function importLts() {
-  client.need();
-  const [tariffs, drivers] = [await client.tariffs(), await client.drivers()];
+  client.need(); if (sync.info().wait > 0) throw Object.assign(new Error('Limite richieste attivo: attendi ' + Math.ceil(sync.info().wait / 1000) + ' s.'), { code: 'LIMITE' });
+  const tariffs = await client.tariffs().catch(e => { throw e.status === 429 ? lim() : e; }), drivers = await client.drivers().catch(e => { throw e.status === 429 ? lim() : e; });
   const states = []; let archiveErrors = 0;
-  for (const d of (drivers.drivers ?? []).filter(x => x.status === 'active' && x.counts !== null && UUID.test(x.id || ''))) { try { const r = await client.archive(d.id); if (r.archive?.state) states.push(r.archive.state); else archiveErrors++; } catch (e) { if (e.ended || [401, 403, 428].includes(e.status)) throw e; archiveErrors++; } }
-  const { report, ports } = await ltsExtra();
+  for (const d of (drivers.drivers ?? []).filter(x => x.status === 'active' && x.counts !== null && UUID.test(x.id || ''))) { try { const r = await client.archive(d.id); if (r.archive?.state) states.push(r.archive.state); else archiveErrors++; } catch (e) { if (e.status === 429) throw lim(); if (e.ended || [401, 403, 428].includes(e.status)) throw e; archiveErrors++; } }
+  const { report, ports, limited } = await ltsExtra(true).catch(e => { throw e.status === 429 ? lim() : e; }); if (limited) throw lim();
   return collect({ tariffs, drivers, states, archiveErrors, report, ports });
 }
 function ltsPreview() {

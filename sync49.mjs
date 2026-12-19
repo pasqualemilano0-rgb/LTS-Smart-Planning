@@ -25,6 +25,8 @@ export function createSync({ now = () => Date.now(), cfg = {} } = {}) {
   return {
     get busy() { return st.busy; },
     info: () => ({ lastOk: st.lastOk, lastTry: st.lastTry, lastPartial: st.partial, lastErr: st.lastErr, syncs: st.n, wait: wait(), fails: st.fails, first: !st.snap, hist: st.hist.slice() }),
+    /** Registra un 429 ottenuto fuori da run (importazione manuale): stesso backoff. */
+    hit: () => backoff(),
     wipe() { st.snap = null; st.partial = null; st.arch = new Map(); st.n = 0; st.lastOk = st.lastTry = st.lastErr = null; st.nextAt = 0; st.fails = 0; st.busy = false; st.hist = []; },
     /** Legge (senza applicare): elenchi, archivi modificati, report; confronta con lo snapshot. */
     async run(client, S, extra = async () => ({}), opt = {}) {
@@ -44,7 +46,7 @@ export function createSync({ now = () => Date.now(), cfg = {} } = {}) {
           try { const r = await client.archive(d.id); live(); if (r.archive?.state) { arch.set(d.id, { sig: s, state: r.archive.state }); states.push(r.archive.state); reads.read++; } else reads.failed++; }
           catch (e) { if (lc(e)) throw e; if (e.status === 429) { limited = hit429 = true; extraIssues.push({ code: 'LIMITE_API', msg: 'Limite richieste raggiunto (429): letture archivi interrotte, dati precedenti mantenuti dove disponibili.', partial: true }); if (prev) { arch.set(d.id, prev); states.push(prev.state); reads.reused++; } else reads.failed++; } else { reads.failed++; if (prev) { arch.set(d.id, prev); states.push(prev.state); } } }
         }
-        const ex = await extra().catch(e => { if (lc(e)) throw e; if (e.status === 429) { hit429 = true; extraIssues.push({ code: 'LIMITE_API', msg: 'Limite richieste (429) su report storico: storico non aggiornato.', partial: true }); } return {}; }); live();
+        const ex = hit429 ? {} : await extra().catch(e => { if (lc(e)) throw e; if (e.status === 429) { hit429 = true; extraIssues.push({ code: 'LIMITE_API', msg: 'Limite richieste (429) su report storico: storico non aggiornato.', partial: true }); } return {}; }); live();
         if (ex.limited) { hit429 = true; extraIssues.push({ code: 'LIMITE_API', msg: 'Limite richieste (429) sui dati porti: porti e depositi non aggiornati.', partial: true }); }
         const data = collect({ tariffs, drivers, states, archiveErrors: reads.failed, report: ex.report ?? null, ports: ex.ports ?? null });
         if (extraIssues.length) { data.issues.push(...extraIssues); data.partial = true; }
