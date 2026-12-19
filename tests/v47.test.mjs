@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isoToIt, itToIso, parseHm, modeOf, stepsOf, isDirty, check, newSite, structNames, MODES } from '../v47.js';
+import { isoToIt, itToIso, parseHm, modeOf, stepsOf, isDirty, check, newSite, structNames, MODES, recoveryRoles, siteMismatch, reconcile, verifiche } from '../v47.js';
 import { roles } from '../flow.js';
 const L = [
   { id: 'P1', nome: 'Porto di Salerno', tipo: 'porto', porto: 'SA' }, { id: 'P2', nome: 'Porto di Napoli', tipo: 'porto', porto: 'NA' },
@@ -58,13 +58,40 @@ test('V4.7-8: date e orari non validi sono bloccati, data passata è un avviso',
   assert.match(run(base({ dataIt: '31/02/2027' })).errors.join(), /Data non valida/); assert.match(run(base({ ora: '8:00 PM' })).errors.join(), /Orario non valido/);
   assert.match(run(base({ dataIt: '01/01/2020' })).warnings.join(), /passato/);
 });
-test('V4.7-9: aggancio richiede un container sganciato e una riconsegna ammessa', () => {
-  const c = { numero: 'CSQU3054383', compagnia: 'MSC', formato: '40', riconsegnaA: 'D1' };
-  assert.equal(run({ mode: 'aggancio', cs: c.numero, dataIt: '05/01/2027', ora: '09:00', prov: {} }, { containers: [c] }).complete, true);
-  assert.equal(run({ mode: 'aggancio', dataIt: '05/01/2027', ora: '09:00', prov: {} }, { containers: [c] }).complete, false);
+test('V4.7-9: aggancio richiede un container sganciato presso un cliente e una riconsegna ammessa', () => {
+  const c = { numero: 'CSQU3054383', compagnia: 'MSC', formato: '40', direzione: 'import', stato: 'sganciato_cliente', sganciatoPresso: 'C1', riconsegnaA: 'D1' };
+  const ag = (o = {}, cs = [c]) => run({ mode: 'aggancio', cs: c.numero, dataIt: '05/01/2027', ora: '09:00', prov: {}, ...o }, { containers: cs });
+  assert.equal(ag().complete, true); assert.equal(ag({ cs: '' }).complete, false);
   const senza = { ...c, riconsegnaA: '' };
-  assert.match(run({ mode: 'aggancio', cs: senza.numero, dataIt: '05/01/2027', ora: '09:00', prov: {} }, { containers: [senza] }).errors.join(), /riconsegna/i);
-  assert.match(run({ mode: 'aggancio', cs: senza.numero, riconsegna: 'C1', dataIt: '05/01/2027', ora: '09:00', prov: {} }, { containers: [senza] }).errors.join(), /non è ammesso/);
+  assert.match(ag({}, [senza]).errors.join(), /riconsegna/i); assert.match(ag({ riconsegna: 'C1' }, [senza]).errors.join(), /non è ammesso/); assert.equal(ag({ riconsegna: 'D1' }, [senza]).complete, true);
+  assert.match(ag({}, [{ ...c, stato: 'disponibile_terminal' }]).errors.join(), /non risulta sganciato/);
+  assert.match(ag({}, [{ ...c, sganciatoPresso: 'T1' }]).errors.join(), /stabilimento cliente/);
+});
+test('V4.7.1-1: aggancio EXPORT: la consegna è un porto/terminal, un deposito non è ammesso; IMPORT l’opposto non vale', () => {
+  const ex = { numero: 'CSQU3054383', compagnia: 'MSC', formato: '40', direzione: 'export', stato: 'sganciato_cliente', sganciatoPresso: 'C1' };
+  const ag = (c, o = {}) => run({ mode: 'aggancio', cs: c.numero, dataIt: '05/01/2027', ora: '09:00', prov: {}, ...o }, { containers: [c] });
+  assert.equal(ag({ ...ex, riconsegnaA: 'T1' }).complete, true); assert.equal(ag({ ...ex, riconsegnaA: 'P1' }).complete, true);
+  assert.match(ag({ ...ex, riconsegnaA: 'D1' }).errors.join(), /non è ammesso come consegna/);
+  const im = { ...ex, direzione: 'import' }; assert.equal(ag({ ...im, riconsegnaA: 'D1' }).complete, true);
+  assert.equal(recoveryRoles(ex).riconsegna.k.includes('deposito'), false); assert.equal(recoveryRoles(im).riconsegna.k.includes('deposito'), true); assert.equal(recoveryRoles(ex).ritiro.k.join(), 'cliente');
+});
+test('V4.7.1-2: incongruenza cliente/stabilimento bloccante', () => {
+  assert.match(run(base({ cliente: 'Beta' })).errors.join(), /Incongruenza/); assert.equal(run(base({ cliente: ' alfa ' })).errors.length, 0);
+  assert.equal(siteMismatch('Beta', L[4]), true); assert.equal(siteMismatch('Alfa', L[4]), false); assert.equal(siteMismatch('', L[4]), false); assert.equal(siteMismatch('x', L[0]), false);
+});
+test('V4.7.1-3: cambio operazione/modalità azzera solo i campi non coerenti', () => {
+  const f = base({ operazione: 'scarico', booking: 'BK1', ritiro: 'T1', riconsegna: 'D1', prov: { ritiro: 'confermato', booking: 'confermato' } });
+  let r = reconcile({ ...f, operazione: 'carico' }, L); assert.equal(r.form.ritiro, 'T1'); assert.equal(r.form.riconsegna, undefined); assert.deepEqual(r.cleared, ['Riconsegna']);
+  r = reconcile({ ...f, operazione: 'carico', riconsegna: 'T1' }, L); assert.deepEqual(r.cleared, []); assert.equal(r.form.booking, 'BK1');
+  r = reconcile({ ...f, operazione: 'scarico', ritiro: 'D1' }, L); assert.deepEqual(r.cleared, ['Ritiro', 'Booking']); assert.equal(r.form.prov.ritiro, undefined); assert.equal(r.form.booking, undefined);
+  r = reconcile({ ...f, mode: 'sgancio' }, L); assert.equal(r.form.riconsegna, undefined, 'lo sgancio non ha riconsegna nel motore'); assert.ok(r.cleared.includes('Riconsegna'));
+  r = reconcile({ ...f, mode: 'aggancio', cs: 'X' }, L); assert.deepEqual(r.cleared, ['Riconsegna']); r = reconcile({ ...f, cs: 'X' }, L); assert.ok(r.cleared.includes('Container sganciato') && !('cs' in r.form));
+});
+test('V4.7.1-4: «Non valutabile» in assenza di dati, mai esito positivo implicito', () => {
+  const v = verifiche({ ritiro: 'T1', riconsegna: 'D1', operazione: 'carico', booking: 'BK' }, {}), st = k => v.find(x => x.k === k).st;
+  assert.equal(st('tariffa'), 'nv'); assert.equal(st('percorrenza'), 'nv'); assert.equal(st('compat-ritiro'), 'nv'); assert.equal(st('compat-riconsegna'), 'nv'); assert.equal(st('nave'), 'nv'); assert.match(v[0].txt, /Non valutabile/);
+  const w = verifiche({ ritiro: 'T1', operazione: 'scarico' }, { tariff: 120, travel: 35, compat: { ritiro: 'incompatibile' } }); assert.deepEqual(w.map(x => x.st), ['ok', 'ok', 'bad']);
+  assert.equal(verifiche({ operazione: 'scarico' }, { tariff: 0 }).find(x => x.k === 'tariffa').st, 'ok');
 });
 test('V4.7-10: bozza: i valori suggeriti non contano, il lavoro dell’utente sì', () => {
   assert.equal(isDirty({}), false); assert.equal(isDirty({ dataIt: '19/12/2026', prov: { data: 'suggerito' }, operazione: 'carico', mode: 'dh' }), false);

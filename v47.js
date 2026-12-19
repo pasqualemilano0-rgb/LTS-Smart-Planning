@@ -13,6 +13,11 @@ export function itToIso(s) {
 }
 /** HH:MM (24 ore; anche H:MM, HH.MM); nessun AM/PM. */
 export function parseHm(s) { const m = /^(\d{1,2})[:.](\d{2})$/.exec(String(s ?? '').trim()); return m && +m[1] < 24 && +m[2] < 60 ? `${pad(+m[1])}:${m[2]}` : null; }
+/** Cliente e stabilimento coerenti: lo stabilimento di un altro cliente è un'incongruenza bloccante. */
+export const siteMismatch = (cliente, loc) => !!(loc && loc.tipo === 'cliente' && loc.cliente && String(cliente || '').trim() && nz(loc.cliente) !== nz(cliente));
+export const RECSTATI = ['sganciato_cliente', 'vuoto_da_riconsegnare'];
+/** Aggancio: direzione e ruoli dal container (come il motore: ritiro dal cliente, riconsegna per direzione). */
+export const recoveryRoles = c => roles({ operazione: c?.direzione === 'import' ? 'scarico' : 'carico', recupero: true });
 export const isStruct = l => l && l.tipo !== 'cliente';
 export const structNames = locs => new Set(locs.filter(isStruct).map(l => nz(l.nome)));
 export const MODES = [['diretto', 'Diretto', 'Ritiro, consegna al cliente e riconsegna'], ['dh', 'Diretto con sgancio e aggancio', 'Sgancio e aggancio presso il cliente'], ['sgancio', 'Sgancio', 'Il container resta dal cliente'], ['aggancio', 'Aggancio', 'Recupero di un container già sganciato']];
@@ -28,12 +33,14 @@ export function check(f, { locations, containers = [], today = '', trips = [] })
   const row = (k, sec, label, val, { req = true, shown = val } = {}) => { const has = val != null && String(val).trim() !== ''; const st = !has ? (req ? 'mancante' : 'non indicato') : prov[k] === 'suggerito' ? 'suggerito' : 'confermato'; if (!has && req) miss.add(sec); rows.push({ k, sec, label, val: has ? shown : '—', st }); return has; };
   const iso = itToIso(f.dataIt ?? isoToIt(f.data)) ?? (f.data && /^\d{4}-\d{2}-\d{2}$/.test(f.data) ? f.data : null), hm = parseHm(f.ora);
   if (mode === 'aggancio') {
-    const c = containers.find(x => x.numero === f.cs);
-    row('cs', 'container', 'Container da agganciare', f.cs, { shown: c ? c.numero + ' · ' + c.compagnia + ' · ' + c.formato : f.cs });
+    const c = containers.find(x => x.numero === f.cs), Rr = recoveryRoles(c);
+    row('cs', 'container', 'Container da agganciare', f.cs, { shown: c ? c.numero + ' · ' + c.compagnia + ' · ' + c.formato + ' · ' + (c.direzione === 'import' ? 'IMPORT' : 'EXPORT') : f.cs });
     if (f.cs && !c) errors.push('Container non trovato tra quelli sganciati.');
-    const dest = c?.riconsegnaA || f.riconsegna, Rr = roles({ operazione: 'scarico', tipo: 'diretto' }).riconsegna; row('riconsegna', 'container', 'Riconsegna a', dest, { shown: L(dest)?.nome });
-    if (c && !c.riconsegnaA && !f.riconsegna) errors.push('Indica il terminal o deposito di riconsegna: non è presente nel container.');
-    if (dest && L(dest) && !Rr.k.includes(L(dest).tipo)) errors.push(L(dest).nome + ' non è ammesso come riconsegna.');
+    if (c && !RECSTATI.includes(c.stato)) errors.push('Il container non risulta sganciato presso un cliente.');
+    if (c) { const rit = c.sganciatoPresso || c.posizione, rl = L(rit); row('ritiro', 'container', 'Ritiro presso (container sganciato)', rit, { shown: rl?.nome }); if (!rl || !Rr.ritiro.k.includes(rl.tipo)) errors.push('Il container non risulta sganciato presso uno stabilimento cliente.'); }
+    const dest = c?.riconsegnaA || f.riconsegna; row('riconsegna', 'container', c?.direzione === 'import' ? 'Riconsegna vuoto a' : 'Consegna pieno al terminal', dest, { shown: L(dest)?.nome });
+    if (c && !c.riconsegnaA && !f.riconsegna) errors.push('Indica ' + Rr.riconsegna.lab + ': non è presente nel container.');
+    if (dest && (!L(dest) || !Rr.riconsegna.k.includes(L(dest).tipo))) errors.push((L(dest)?.nome || 'Destinazione') + ' non è ammesso come ' + Rr.riconsegna.lab + '.');
   } else {
     row('operazione', 'modo', 'Import / Export', f.operazione, { shown: f.operazione === 'carico' ? 'EXPORT — carico' : 'IMPORT — scarico' });
     const cl = String(f.cliente || '').trim();
@@ -41,7 +48,7 @@ export function check(f, { locations, containers = [], today = '', trips = [] })
     if (cl && structNames(locations).has(nz(cl))) errors.push('«' + cl + '» è un porto, terminal o deposito: non può essere un cliente.');
     const d = L(f.destinazione); row('destinazione', 'cliente', 'Stabilimento cliente', f.destinazione, { shown: d?.nome });
     if (f.destinazione && !d) errors.push('Stabilimento non valido.'); else if (d && d.tipo !== 'cliente') errors.push(d.nome + ' non è uno stabilimento cliente.');
-    else if (d?.cliente && cl && nz(d.cliente) !== nz(cl)) warnings.push('Lo stabilimento appartiene a «' + d.cliente + '», non a «' + cl + '».');
+    else if (siteMismatch(cl, d)) errors.push('Incongruenza: lo stabilimento appartiene a «' + d.cliente + '», non a «' + cl + '».');
     row('compagnia', 'container', 'Compagnia marittima', f.compagnia); row('formato', 'container', 'Formato container', f.formato);
     if (f.formato && !FORMATI.includes(f.formato)) errors.push('Formato non valido.');
     const ct = String(f.container || '').trim();
@@ -68,4 +75,27 @@ export function newSite({ cliente, citta = '', indirizzo = '' }, locations) {
   const nome = c + (city ? ' — ' + city : '') + (a ? ' — ' + a : ''), id = 'M:' + [...nz([c, city, a].join('|'))].reduce((h, ch) => (Math.imul(h, 31) + ch.codePointAt(0)) >>> 0, 7).toString(36);
   if (locations.some(l => l.id === id || nz(l.nome) === nz(nome))) return { error: 'Stabilimento già presente.' };
   return { site: { id, tipo: 'cliente', nome, cliente: c, citta: city, indirizzo: a, porto: null, fonte: 'manuale' } };
+}
+
+/** Cambio di operazione/modalità: azzera i campi non più coerenti e li elenca. */
+export function reconcile(f, locations) {
+  const o = { ...f, prov: { ...(f.prov || {}) } }, out = [], mode = modeOf(o), L = id => locations.find(l => l.id === id), drop = (k, lab) => { if (o[k] != null && String(o[k]).trim() !== '') { out.push(lab); } delete o[k]; delete o.prov[k]; };
+  if (mode === 'aggancio') drop('riconsegna', 'Riconsegna');
+  else {
+    drop('cs', 'Container sganciato');
+    const R = roles({ operazione: o.operazione === 'carico' ? 'carico' : 'scarico', tipo: mode === 'sgancio' ? 'sgancio' : 'diretto', dh: mode === 'dh' });
+    for (const [k, lab] of [['ritiro', 'Ritiro'], ['riconsegna', 'Riconsegna']]) if (o[k] && (!R[k] || !L(o[k]) || !R[k].k.includes(L(o[k]).tipo))) drop(k, lab);
+    if (o.operazione !== 'carico') drop('booking', 'Booking');
+  }
+  return { form: o, cleared: out };
+}
+export const NV = 'Non valutabile';
+/** Verifiche con stato ok / bad / nv (non valutabile per mancanza di dati): mai un esito positivo senza dati. */
+export function verifiche(f, { tariff, travel, compat = {}, nave } = {}) {
+  const v = [], has = x => x != null && x !== '';
+  v.push(has(tariff) ? { k: 'tariffa', label: 'Tariffa', st: 'ok', txt: '€ ' + Number(tariff).toFixed(2).replace('.', ',') } : { k: 'tariffa', label: 'Tariffa', st: 'nv', txt: NV + ': nessuna tariffa disponibile' });
+  v.push(has(travel) ? { k: 'percorrenza', label: 'Percorrenza', st: 'ok', txt: travel + ' min' } : { k: 'percorrenza', label: 'Percorrenza', st: 'nv', txt: NV + ': tempo di percorrenza non registrato' });
+  for (const [slot, lab] of [['ritiro', 'Ritiro'], ['riconsegna', 'Riconsegna']]) if (f[slot]) { const s = compat[slot]; v.push(s === 'compatibile' ? { k: 'compat-' + slot, label: 'Compagnia · ' + lab, st: 'ok', txt: 'compatibile' } : s === 'incompatibile' ? { k: 'compat-' + slot, label: 'Compagnia · ' + lab, st: 'bad', txt: 'incompatibile con la compagnia' } : { k: 'compat-' + slot, label: 'Compagnia · ' + lab, st: 'nv', txt: NV + ': compatibilità non verificata' }); }
+  if (f.operazione === 'carico' && String(f.booking || '').trim()) v.push(nave ? { k: 'nave', label: 'Nave e accettazione', st: 'ok', txt: nave } : { k: 'nave', label: 'Nave e accettazione', st: 'nv', txt: NV + ': nave non associata al booking' });
+  return v;
 }

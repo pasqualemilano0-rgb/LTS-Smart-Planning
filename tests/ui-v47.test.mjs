@@ -104,3 +104,103 @@ test('UI V4.7: menu semplificato: 4 voci principali e «Altro» ripiegato, nessu
     await M.page.click('#morebtn'); await M.page.waitForSelector('#more:not([hidden])'); const vis = await M.page.locator('#more button:visible').count(); assert.ok(vis <= 8, 'voci visibili iniziali: ' + vis);
   } finally { await M.close(); }
 });
+
+// ---- V4.7.1 ----
+const S0 = 'CSQU3054383';
+const mkSite = async (T, cli, citta) => { await T.go('clienti'); await T.page.fill('#sf [name=cliente]', cli); await T.page.fill('#sf [name=citta]', citta); await T.page.fill('#sf [name=indirizzo]', 'Via Prova 1'); await T.page.click('#s-save'); await T.page.waitForTimeout(200); };
+const mkTerminal = async (T, nome) => { T.page.once('dialog', d => d.accept(nome)); await T.go('term'); await T.page.click('#t-new'); await T.page.waitForTimeout(250); };
+const mkCont = async (T, { numero, dir, presso, dest }) => {
+  const p = T.page; await T.go('cont');
+  await p.fill('#cf [name=numero]', numero); await p.fill('#cf [name=compagnia]', 'MSC'); await p.selectOption('#cf [name=direzione]', dir); await p.selectOption('#cf [name=pienoVuoto]', dir === 'import' ? 'vuoto' : 'pieno');
+  await p.selectOption('#cf [name=stato]', 'sganciato_cliente');
+  await p.selectOption('#cf [name=sganciatoPresso]', { label: presso }); await p.selectOption('#cf [name=riconsegnaA]', { label: dest });
+  await p.click('#csv'); await p.waitForTimeout(300); const e = await p.locator('#cerr').innerText().catch(() => ''); assert.equal(e, '', 'container non salvato: ' + e);
+};
+const aggancio = async (T, numero, extra = async () => {}) => {
+  const p = T.page; await T.nuovo(); await p.click('[data-mode=aggancio]'); await T.next();
+  await p.selectOption('#tf [name=cs]', numero); await p.waitForTimeout(150); await extra(); await T.next();
+  await p.fill('#tf [name=dataIt]', '12/01/2027'); await p.fill('#tf [name=ora]', '09:15'); await p.dispatchEvent('#tf [name=ora]', 'change'); await T.next();
+};
+for (const [dir, numero, dest, term] of [['import', S0, 'Terminal Prova', true], ['export', S0, 'Porto di Salerno', false]]) {
+  test(`UI V4.7.1 [${dir}]: aggancio ${dir.toUpperCase()}: ruoli, riconsegna per direzione e salvataggio reale simulato`, { skip }, async () => {
+    const T = await open(dir === 'import' ? 'android' : 'desktop'); try {
+      const p = T.page; await mkSite(T, 'Cliente Agg', 'Nola'); if (term) await mkTerminal(T, dest);
+      await mkCont(T, { numero, dir, presso: 'Cliente Agg — Nola — Via Prova 1', dest });
+      await aggancio(T, numero);
+      const s = await T.text(); assert.match(s, new RegExp(dir === 'import' ? 'IMPORT' : 'EXPORT')); assert.match(s, /12\/01\/2027/); assert.match(s, /09:15/); assert.match(s, /Cliente Agg — Nola/); assert.match(s, new RegExp(dest));
+      assert.equal(await p.locator('.rt .tag.bad').count(), 0, s); assert.equal(await p.locator('#terr').innerText(), '');
+      await p.click('#add'); await p.waitForTimeout(300); assert.match(await T.text(), /Viaggio R0001 salvato/);
+      await p.evaluate(() => document.querySelector('.vhb')?.click()); await p.waitForTimeout(150); const l = await T.text(); assert.match(l, /Cliente Agg/); assert.match(l, new RegExp(numero)); assert.deepEqual(T.errs, []);
+    } finally { await T.close(); }
+  });
+}
+test('UI V4.7.1: aggancio EXPORT: un deposito non è ammesso come consegna; la riconsegna segue il container', { skip }, async () => {
+  const T = await open('desktop'); try {
+    const p = T.page; await mkSite(T, 'Cliente Agg', 'Nola'); await T.go('cont');
+    await p.fill('#cf [name=numero]', S0); await p.fill('#cf [name=compagnia]', 'MSC'); await p.selectOption('#cf [name=direzione]', 'export'); await p.selectOption('#cf [name=stato]', 'sganciato_cliente'); await p.selectOption('#cf [name=sganciatoPresso]', { label: 'Cliente Agg — Nola — Via Prova 1' }); await p.click('#csv'); await p.waitForTimeout(300);
+    let o = []; await aggancio(T, S0, async () => { o = await p.$$eval('#tf [name=riconsegna] option', os => os.map(x => x.textContent)); await p.selectOption('#tf [name=riconsegna]', { label: 'Porto di Napoli' }); });
+    assert.ok(o.every(x => !/deposito|Cliente/i.test(x)) && o.some(x => /Porto di Salerno/.test(x)), o.join()); await p.click('#add'); await p.waitForTimeout(300); assert.match(await T.text(), /Viaggio R0001 salvato/);
+  } finally { await T.close(); }
+});
+test('UI V4.7.1: autisti inseriti a mano, con controlli', { skip }, async () => {
+  const T = await open('desktop'); try {
+    const p = T.page; await T.go('imp'); await p.click('#d-add'); assert.match(await p.locator('#dmsg').innerText(), /nome e cognome/);
+    await p.fill('#df [name=nome]', 'Mario Rossi'); await p.fill('#df [name=formati]', '99'); await p.click('#d-add'); assert.match(await p.locator('#dmsg').innerText(), /Formati ammessi/);
+    await p.fill('#df [name=formati]', '20, 40'); await p.fill('#df [name=compagnie]', 'MSC'); await p.click('#d-add'); await p.waitForTimeout(200);
+    assert.match(await T.text(), /Autista Mario Rossi aggiunto/); assert.equal(await p.locator('[data-f=nome]').first().inputValue(), 'Mario Rossi'); assert.equal(await p.locator('[data-f=formati]').first().inputValue(), '20,40');
+    await p.fill('#df [name=nome]', ' mario  ROSSI '); await p.fill('#df [name=formati]', '40'); await p.click('#d-add'); assert.match(await p.locator('#dmsg').innerText(), /Esiste già/);
+  } finally { await T.close(); }
+});
+test('UI V4.7.1: cliente e stabilimento incongruenti bloccati; il cambio cliente toglie lo stabilimento altrui', { skip }, async () => {
+  const T = await open('desktop'); try {
+    const p = T.page; await mkSite(T, 'Alfa Srl', 'Nola'); await mkSite(T, 'Beta Srl', 'Caserta');
+    await T.nuovo(); await p.click('.dir.im'); await T.next(); await p.fill('#tf [name=cliente]', 'Alfa Srl'); await p.dispatchEvent('#tf [name=cliente]', 'change');
+    const sel = () => p.$eval('#tf [name=destinazione]', e => e.selectedOptions[0]?.textContent || '');
+    let o = await p.$$eval('#tf [name=destinazione] option:not([disabled])', os => os.map(x => x.textContent)); assert.ok(o.some(x => /Alfa/.test(x)) && !o.some(x => /Beta/.test(x)), o.join()); assert.match(await sel(), /Alfa/, 'unico stabilimento del cliente proposto');
+    await p.fill('#tf [name=cliente]', 'Beta Srl'); await p.dispatchEvent('#tf [name=cliente]', 'change'); assert.match(await sel(), /Beta/); assert.doesNotMatch(await sel(), /Alfa/);
+    await p.fill('#tf [name=cliente]', 'Gamma Srl'); await p.dispatchEvent('#tf [name=cliente]', 'change'); assert.equal(await p.inputValue('#tf [name=destinazione]'), '', 'nessuno stabilimento di altri clienti');
+    o = await p.$$eval('#tf [name=destinazione] option:not([disabled])', os => os.map(x => x.textContent)); assert.ok(!o.some(x => /Alfa|Beta/.test(x)), o.join());
+    await p.click('[data-go=riepilogo]'); await p.click('#add'); assert.match(await p.locator('#terr').innerText(), /Dati mancanti/);
+  } finally { await T.close(); }
+});
+test('UI V4.7.1: il cambio import/export e modalità azzera i campi residui non coerenti e lo segnala', { skip }, async () => {
+  const T = await open('desktop'); try {
+    const p = T.page; await mkTerminal(T, 'Terminal Prova'); await T.nuovo(); await p.click('.dir.ex'); await T.next(); await T.next(); await T.next();
+    await p.fill('#tf [name=booking]', 'BK777'); await T.next(); const v = await p.$$eval('#tf [name=ritiro] option', os => os.find(o => /Terminal Prova/.test(o.textContent)).value);
+    await p.selectOption('#tf [name=ritiro]', v); await p.selectOption('#tf [name=riconsegna]', 'SA');
+    await p.click('[data-go=modo]'); await p.click('.dir.im'); await p.waitForTimeout(150); assert.match(await T.text(), /Campi azzerati.*Booking/);
+    await p.click('[data-go=container]'); assert.equal(await p.inputValue('#tf [name=booking]'), '', 'booking azzerato'); assert.equal(await p.locator('#tf [name=booking]').isVisible(), false); await p.click('[data-go=terminal]'); assert.equal(await p.inputValue('#tf [name=ritiro]'), v); assert.equal(await p.inputValue('#tf [name=riconsegna]'), 'SA');
+    await p.click('[data-go=modo]'); await p.click('[data-mode=sgancio]'); await p.waitForTimeout(150); assert.match(await T.text(), /Campi azzerati.*Riconsegna/); await p.click('[data-go=terminal]'); assert.equal(await p.locator('#tf [name=riconsegna]').count(), 0); assert.equal(await p.inputValue('#tf [name=ritiro]'), v);
+  } finally { await T.close(); }
+});
+test('UI V4.7.1: sigillo salvato, visibile nel dettaglio e modificabile con controllo', { skip }, async () => {
+  const T = await open('desktop'); try {
+    const p = T.page; await flow(T, { dir: 'scarico', mode: 'sgancio' }); await p.click('#add'); await p.waitForTimeout(300);
+    await p.evaluate(() => document.querySelector('.vhb').click()); await p.waitForTimeout(150); assert.match(await p.locator('.vdet').innerText(), /SIGILLO\s*SL123456/i);
+    await p.click('[data-act=edit]'); await p.fill('[data-qe] [name=sigillo]', 'x'); await p.evaluate(() => document.querySelector('[data-qe]').requestSubmit()); await p.waitForTimeout(150); assert.match(await p.locator('[data-qerr]').innerText(), /Sigillo non valido/);
+    await p.fill('[data-qe] [name=sigillo]', 'NEW-7788'); await p.evaluate(() => document.querySelector('[data-qe]').requestSubmit()); await p.waitForTimeout(200);
+    await p.evaluate(() => { const b = document.querySelector('.vhb'); if (b.getAttribute('aria-expanded') !== 'true') b.click(); }); assert.match(await p.locator('.vdet').innerText(), /NEW-7788/); assert.doesNotMatch(await T.text(), /SL123456/);
+    await p.click('[data-act=edit]'); await p.fill('[data-qe] [name=sigillo]', ''); await p.evaluate(() => document.querySelector('[data-qe]').requestSubmit()); await p.waitForTimeout(200); assert.doesNotMatch(await T.text(), /NEW-7788/);
+    await p.fill('#vq', 'SL123'); assert.deepEqual(T.errs, []);
+  } finally { await T.close(); }
+});
+test('UI V4.7.1: riepilogo con «Non valutabile» in assenza di dati e mobile compatto', { skip }, async () => {
+  for (const dev of ['iphone', 'android']) {
+    const T = await open(dev); try {
+      const p = T.page; await flow(T, { dir: 'carico', mode: 'diretto' });
+      const vf = await p.locator('.vf').innerText(); assert.match(vf, /Tariffa[\s\S]*Non valutabile/); assert.match(vf, /Percorrenza[\s\S]*Non valutabile/); assert.match(vf, /Nave e accettazione[\s\S]*Non valutabile/);
+      assert.equal(await p.locator('.vf .tag.ok').count(), 0, 'nessun esito positivo senza dati'); assert.match(await p.locator('.note.opt').innerText(), /Facoltativi non indicati/);
+      const h = await p.$$eval('.rt tr', r => r.map(x => x.getBoundingClientRect().height)); assert.ok(Math.max(...h) < 80, 'righe compatte: ' + h.join());
+      assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'nessuno scorrimento orizzontale');
+    } finally { await T.close(); }
+  }
+});
+test('UI V4.7.1: nessun pulsante duplicato visibile', { skip }, async () => {
+  const T = await open('desktop'); try {
+    const p = T.page, vis = (t, scope = 'body') => p.locator(`${scope} button:visible`, { hasText: t }).count();
+    assert.equal(await vis('Nuovo viaggio'), 1, 'home'); assert.equal(await vis('Genera programmazione'), 1, 'home');
+    await T.go('viaggi'); assert.equal(await vis('Nuovo viaggio'), 1, 'viaggi'); assert.equal(await vis('Genera programmazione'), 1, 'viaggi');
+    await T.go('turni'); assert.equal(await vis('Genera'), 1, 'turni');
+    await T.nuovo(); assert.equal(await vis('Nuovo viaggio'), 0, 'nuovo'); assert.equal(await vis('Genera programmazione'), 0, 'nuovo');
+  } finally { await T.close(); }
+});
