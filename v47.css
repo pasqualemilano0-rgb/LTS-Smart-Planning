@@ -75,3 +75,11 @@ body[data-tab=viaggi] #newbtn,body[data-tab=viaggi] #genbtn,body[data-tab=nuovo]
 .top .brand-logo{display:block;width:160px;height:58px;object-fit:contain;padding:4px 8px;box-sizing:border-box}
 @media(max-width:600px){.top .brand-logo{width:144px;height:54px}}
 @media(max-width:360px){.top .brand-logo{width:118px;height:48px}}
+
+/* Feedback visibile della direzione selezionata, anche dopo il rerender. */
+.wf .dirsel button.dir{position:relative}
+.wf .dirsel button.dir.ex[aria-pressed="true"]{border-color:var(--ex);background:var(--exs);color:var(--ink);box-shadow:inset 0 0 0 1px var(--ex)}
+.wf .dirsel button.dir.im[aria-pressed="true"]{border-color:var(--im);background:var(--ims);color:var(--ink);box-shadow:inset 0 0 0 1px var(--im)}
+.wf .dirsel button.dir[aria-pressed="true"]::after{content:"✓";position:absolute;top:6px;right:9px;font-size:15px;line-height:1;font-weight:800}
+.wf .dirsel button.dir.ex[aria-pressed="true"]::after{color:var(--ex)}
+.wf .dirsel button.dir.im[aria-pressed="true"]::after{color:var(--im)}
