@@ -6,13 +6,15 @@ import { Memory, idbStore, memStore, dwellMinutes, ORIGINI } from './memory.js';
 import { createClient, LTS_ENDPOINTS, retryAfterMs } from './lts-client.mjs';
 import { createSync, createPeriodic, stateSig, previewFresh, suspendReason } from './sync49.mjs';
 import { tripValue, navettaCandidate, portsInfo } from './lts-adapter.mjs';
+import { searchCustomers, siteTariff } from './customer-search.mjs';
 import { UUID, canApply, scrubForm, collect, plan as impPlan, apply as impApply, wipe as impWipe } from './lts-import.mjs';
 import { isOpen, carrierProblems, parseIntervals, fmtIntervals, hhmm, pt, normLoc } from './terminals.js';
 import { seedCarriers, search, suggest, carrierMap, norm as nz, sigla } from './carriers.js';
 import { evaluate, compat } from './engine.js';
 import { runStrategies, strategyList, replan } from './optimizer.js';
 import { candidates as vCandidates, departureRisk } from './vessels.js';
-import { pendingContainer, containerPhase, numberGate, associateContainer, STATES, stateOf, tripState, nextExec, isDhTrip, shiftDate, weekRange, inRange, hints as tHints, filterTrips } from './trips.js';
+import { pendingContainer, containerPhase, numberGate, associateContainer, tripStateP, withoutPendingGaps } from './pending.js';
+import { STATES, stateOf, tripState, nextExec, isDhTrip, shiftDate, weekRange, inRange, hints as tHints, filterTrips } from './trips.js';
 import { assignTrailers, parseCsv, CSV_HEAD } from './resources.js';
 import { cutoffPlan, trafficProfile } from './eta.js';
 import { checkRestrictions, routeCost } from './truck.js';
@@ -119,7 +121,7 @@ function viaggi() {
   const f = { compagnia: '', formato: '', ora: '', cliente: '', ritiro: '', destinazione: '', riconsegna: '', priorita: 'normale', valore: '', ...form }, mode = modeOf(f), st = stepsOf(f), cur = st.some(s => s[0] === f.step) ? f.step : 'modo', idx = st.findIndex(s => s[0] === cur), C = chk(f);
   const car = CARR().find(c => nz(c.nome) === nz(f.compagnia)), stMap = compMarks(f.compagnia), mk = { compatibile: '✓ ', incompatibile: '✕ ', 'non verificato': '? ' };
   const R0 = roles({ operazione: f.operazione || 'scarico', tipo: mode === 'sgancio' ? 'sgancio' : 'diretto', dh: mode === 'dh' });
-  const opts = (sel, kinds, pred = () => true) => '<option value="">— seleziona —</option>' + S.locations.filter(l => l.id === sel || (kinds.includes(l.tipo) && pred(l))).sort((a, b) => nz(a.nome).localeCompare(nz(b.nome), 'it')).map(l => `<option value="${esc(l.id)}"${l.id === sel ? ' selected' : ''}>${stMap[l.id] ? mk[stMap[l.id]] : ''}${esc(l.nome)}${['terminal', 'terminal_esterno', 'deposito'].includes(l.tipo) ? ' · ' + KINDS[l.tipo] : ''}</option>`).join('');
+  const opts = (sel, kinds, pred = () => true) => '<option value="">— seleziona —</option>' + S.locations.filter(l => l.id === sel || (kinds.includes(l.tipo) && pred(l))).sort((a, b) => nz(a.nome).localeCompare(nz(b.nome), 'it')).map(l => `<option value="${esc(l.id)}"${l.id === sel ? ' selected' : ''}>${stMap[l.id] ? mk[stMap[l.id]] : ''}${esc(l.nome)}${['terminal', 'terminal_esterno', 'deposito'].includes(l.tipo) ? ' · ' + KINDS[l.tipo] : ''}${l.tipo === 'cliente' && siteTariff(l, S.live?.idx) != null ? ' · € ' + siteTariff(l, S.live.idx).toFixed(2).replace('.', ',') : ''}</option>`).join('');
   const chips = search(CARR(), '', carrierUse()).slice(0, 8).map(c => `<button type="button" class="chip${car?.id === c.id ? ' on' : ''}" data-cc="${esc(c.nome)}">${mono(c)}${esc(c.nome.split(' ')[0])}</button>`).join('');
   const P = k => (form.prov?.[k] ? ` data-p="${form.prov[k]}"` : ''), names = [...new Set([...S.trips.map(t => t.cliente), ...S.locations.filter(l => l.cliente).map(l => l.cliente)])].filter(c => c && !structNames(S.locations).has(nz(c)));
   const sec = (k, h, body) => `<section class="vs" data-s="${k}"${cur === k ? '' : ' hidden'}><h2>${h}</h2>${body}</section>`, ex = f.operazione === 'carico';
@@ -127,7 +129,7 @@ function viaggi() {
   const S1 = sec('modo', 'Tipo di viaggio', `<div class="seg dirsel" role="group" aria-label="Import o export"${mode === 'aggancio' ? ' hidden' : ''}><button type="button" class="dir ex${f.operazione === 'carico' ? ' on' : ''}" data-dir="carico" aria-pressed="${f.operazione === 'carico'}">EXPORT<small>carico</small></button><button type="button" class="dir im${f.operazione === 'scarico' ? ' on' : ''}" data-dir="scarico" aria-pressed="${f.operazione === 'scarico'}">IMPORT<small>scarico</small></button></div><input type="hidden" name="operazione" value="${esc(f.operazione || '')}"><input type="hidden" name="mode" value="${mode}">
     <div class="modes" role="group" aria-label="Modalità">${MODES.map(([k, t, d]) => `<button type="button" class="mode${k === mode ? ' on' : ''}" data-mode="${k}" aria-pressed="${k === mode}"><b>${t}</b><small>${d}</small></button>`).join('')}</div>`);
   const S2 = sec('cliente', 'Cliente e stabilimento', `<div class="auto" id="pfx"${f.da ? '' : ' hidden'}>${ico('sparkles', 16)}<span>${f.da ? 'Valori <b>suggeriti</b> dall’ultimo viaggio ' + esc(f.da) + ': confermali o modificali. Quelli presenti in anagrafica sono già <b>confermati</b>.' : ''}</span></div>
-    <div class="grid"><div><label>Cliente<input name="cliente" list="cli-dl" value="${esc(f.cliente)}" autocomplete="off"></label><datalist id="cli-dl">${names.map(c => `<option value="${esc(c)}">`).join('')}</datalist></div>
+    <div class="grid"><div><label>Cliente<input name="cliente" list="cli-dl" value="${esc(f.cliente)}" autocomplete="off"></label><datalist id="cli-dl">${names.map(c => { const m = searchCustomers(S.locations, S.live?.idx, c, 1)[0]; return `<option value="${esc(c)}"${m ? ` label="${esc(c)} · ${m.sedi.length} ${m.sedi.length === 1 ? 'sede' : 'sedi'}"` : ''}>`; }).join('')}</datalist></div>
     <div><label${P('destinazione')}>Stabilimento cliente<select name="destinazione">${opts(f.destinazione, ['cliente'], l => !siteMismatch(f.cliente, l))}</select></label></div></div>
     <p class="note">Porti, terminal e depositi non sono clienti. <button type="button" class="lnk" id="ns-open">+ Nuovo stabilimento</button></p>`);
   const S3 = sec('quando', 'Data e appuntamento', `<div class="grid"><div><label${P('data')}>Data (gg/mm/aaaa)<input name="dataIt" value="${esc(f.dataIt || '')}" inputmode="numeric" placeholder="gg/mm/aaaa" autocomplete="off"></label></div>
@@ -981,7 +983,7 @@ function extraBlock() {
   const un = (P.unassigned || []).filter(u => u.code === 'DISPONIBILITA_NON_CONFERMATA'); if (un.length) out.push(un.length + ' viaggi trattenuti: ritiro prima della disponibilità del container.');
   const live = new Set(S.locations.filter(l => MEM.termStats(l.id).tutte.n >= MEM.minN).map(l => l.id)), fg = facilityGaps(PT(), S.locations, Object.fromEntries([...live].map(i => [i, true])));
   if (fg.length) out.push(fg.length + ' strutture con informazioni indispensabili mancanti (' + fg.slice(0, 4).map(g => g.nome + ': ' + g.mancanti.join('/')).join('; ') + (fg.length > 4 ? '…' : '') + '): completa l’anagrafica prima dell’approvazione.');
-  const tg = tripGaps(PT(), { byNum: byNum(), navi: NAVI(), locations: S.locations }); if (tg.length) out.push(tg.length + ' viaggi con dati indispensabili mancanti (' + tg.slice(0, 4).map(g => g.id + ': ' + g.motivo).join('; ') + (tg.length > 4 ? '…' : '') + ').');
+  const tg = withoutPendingGaps(tripGaps(PT(), { byNum: byNum(), navi: NAVI(), locations: S.locations })); if (tg.length) out.push(tg.length + ' viaggi con dati indispensabili mancanti (' + tg.slice(0, 4).map(g => g.id + ': ' + g.motivo).join('; ') + (tg.length > 4 ? '…' : '') + ').');
   S.extraBlock = out;
 }
 const contLoc = id => locName(id);
@@ -1188,7 +1190,7 @@ function importPanel() {
   ${r ? (r.missing.length ? `<p class="err">Colonne mancanti: ${esc(r.missing.join(', '))}</p>` : `<p><b>${r.ok.length}</b> righe valide, <b>${r.err.length}</b> con errori.</p>${r.ok.length ? tbl(['Data', 'Ora', 'Cliente', 'Compagnia', 'Fmt', 'Ritiro → Destinazione', 'Container', 'Esito'], r.ok.slice(0, 40).map(t => `<tr><td>${esc(t.data)}</td><td>${esc(t.ora)}</td><td>${esc(t.cliente)}</td><td>${esc(t.compagnia)}</td><td>${esc(t.formato)}</td><td>${esc(locName(t.ritiro))} → ${esc(locName(t.destinazione))}</td><td>${esc(t.container || '—')}</td><td><span class="tag ok">valida${t.dh ? ' · sgancio + aggancio' : ''}</span></td></tr>`)) : ''}${r.err.slice(0, 20).map(x => `<p class="err">Riga ${x.riga}: ${esc(x.e.join('; '))}</p>`).join('')}<div class="row"><button class="btn" id="csvgo"${r.ok.length ? '' : ' disabled'}>Importa ${r.ok.length} viaggi validi</button></div>`) : ''}</section>`;
 }
 function viaggi34() {
-  const all = S.trips, C = new Map(all.map(t => [t.id, trCtx(t)])), SO = t => tripState(t, C.get(t.id));
+  const all = S.trips, C = new Map(all.map(t => [t.id, trCtx(t)])), SO = t => tripStateP(t, C.get(t.id));
   const HF = t => tHints(t, all, { portOf: PORT, cont: C.get(t.id).cont, nave: C.get(t.id).nave, atRisk: C.get(t.id).atRisk });
   const [a, z] = vw.mode === 'giorno' ? [vw.date, vw.date] : vw.mode === 'settimana' ? weekRange(vw.date) : [null, null];
   const base = all.filter(t => a == null || inRange(t.data, a, z)), cnt = Object.fromEntries(STATES.map(s => [s.k, 0])); base.forEach(t => cnt[SO(t)]++);

@@ -22,7 +22,7 @@ test('lacune viaggio: booking, accettazione, container, deposito', () => {
   const L = [{ id: 'D', nome: 'D', tipo: 'deposito', compagnie: ['MSC'] }, { id: 'X', tipo: 'cliente' }, { id: 'TN', tipo: 'terminal' }];
   const g = tripGaps([{ id: 'e1', operazione: 'carico' }, { id: 'e2', operazione: 'carico', booking: 'B' }, { id: 'e3', operazione: 'carico', booking: 'B', accettazione: { cutoff: 'x' } }, { id: 'i1', operazione: 'scarico' }, { id: 'i2', operazione: 'scarico', container: 'C1', compagnia: 'MSC', riconsegna: 'D' }, { id: 'i3', operazione: 'scarico', container: 'C1', riconsegna: 'D', compagnia: 'ZIM' }], { byNum: { C1: { dispConfermata: '2026-12-21T08:00' } }, locations: L });
   const m = Object.fromEntries(g.map(x => [x.id, x.motivo]));
-  assert.ok(/senza booking/.test(m.e1) && /cut-off/.test(m.e2) && !m.e3 && !m.i1 && !m.i2 && /deposito non verificato/.test(m.i3));
+  assert.ok(/senza booking/.test(m.e1) && /cut-off/.test(m.e2) && !m.e3 && /senza container/.test(m.i1) && !m.i2 && /deposito non verificato/.test(m.i3));
 });
 test('combinazioni ordinate: fattibilità e punteggio, nessun riutilizzo presunto', () => {
   const L = [{ id: 'TN', nome: 'TN', tipo: 'terminal', porto: 'NA' }, { id: 'DV', nome: 'DV', tipo: 'deposito' }, { id: 'X', tipo: 'cliente', nome: 'X' }, { id: 'Y', tipo: 'cliente', nome: 'Y' }];

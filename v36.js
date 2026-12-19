@@ -24,7 +24,7 @@ export function tripGaps(trips, { byNum = {}, navi = {}, locations = [] } = {}) 
   for (const t of trips) {
     if (t.esec === 'completato') continue; const d = dirOf(t), c = byNum[t.container], g = m => out.push({ id: t.id, motivo: m });
     if (d === 'export' && !t.recupero) { if (!t.booking) g('EXPORT senza booking'); else if (!(navi[t.booking]?.cutoff || t.accettazione?.cutoff)) g('booking senza accettazione e cut-off confermati'); }
-    if (d === 'import' && !t.recupero) { if (c && !c.dispConfermata) g('disponibilità del container non confermata'); }
+    if (d === 'import' && !t.recupero) { if (!c) g('IMPORT senza container collegato: disponibilità non verificata'); else if (!c.dispConfermata) g('disponibilità del container non confermata'); }
     if (d === 'import' && faseOf(t) !== 'sgancio' && t.riconsegna && L[t.riconsegna] && L[t.riconsegna].tipo !== 'cliente') { const dep = c && (c.depositiAutorizzati?.length ? c.depositiAutorizzati : c.riconsegnaA ? [c.riconsegnaA] : null), l = L[t.riconsegna]; if (!dep && !(l.compagnie || []).some(x => String(x).toUpperCase() === String(t.compagnia || '').toUpperCase())) g('riconsegna vuoto: deposito non verificato come autorizzato per la compagnia'); }
   }
   return out;

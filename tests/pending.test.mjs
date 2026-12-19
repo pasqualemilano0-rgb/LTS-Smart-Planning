@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pendingContainer, containerPhase, numberGate, associateContainer, tripState } from '../trips.js';
+import { pendingContainer, containerPhase, numberGate, associateContainer, tripStateP as tripState, withoutPendingGaps } from '../pending.js';
 import { tripGaps } from '../v36.js';
 
 const T = (o = {}) => ({ id: 'V1', operazione: 'scarico', formato: '40', data: '2027-01-05', ...o });
@@ -11,7 +11,7 @@ test('senza numero: DA RITIRARE automatico per IMPORT e EXPORT, mai un numero in
   assert.equal(tripState(T({ operazione: 'carico' }), { pending: true, issues: ['x'] }), 'da_verificare');
 });
 test('tratte IMPORT/EXPORT programmabili senza numero: nessuna lacuna bloccante per il container', () => {
-  const g = tripGaps([T({ id: 'i' }), T({ id: 'e', operazione: 'carico', booking: 'B', accettazione: { cutoff: 'x' } })], {});
+  const g = withoutPendingGaps(tripGaps([T({ id: 'i' }), T({ id: 'e', operazione: 'carico', booking: 'B', accettazione: { cutoff: 'x' } })], {}));
   assert.deepEqual(g, []);
 });
 test('fasi: programmato, da ritirare, ritirato, riconsegnato', () => {
