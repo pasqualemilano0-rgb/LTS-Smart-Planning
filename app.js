@@ -5,7 +5,7 @@ import { RULES } from './legal.js';
 import { Memory, idbStore, memStore, dwellMinutes, ORIGINI } from './memory.js';
 import { createClient } from './lts-client.mjs';
 import { tripValue, navettaCandidate, portsInfo } from './lts-adapter.mjs';
-import { UUID, canApply, collect, plan as impPlan, apply as impApply, wipe as impWipe } from './lts-import.mjs';
+import { UUID, canApply, scrubForm, collect, plan as impPlan, apply as impApply, wipe as impWipe } from './lts-import.mjs';
 import { isOpen, carrierProblems, parseIntervals, fmtIntervals, hhmm, pt, normLoc } from './terminals.js';
 import { seedCarriers, search, suggest, carrierMap, norm as nz, sigla } from './carriers.js';
 import { evaluate, compat } from './engine.js';
@@ -391,7 +391,15 @@ async function ttSave(a, b, m) { const lts = [a, b].some(i => S.locations.find(l
 const PORT_URLS = { conateco: 'conateco.json', sct: 'sct.json', tfg: 'tfg_schedule.json' };
 const PORTI_BASE = 'https://pasqualemilano0-rgb.github.io/LTS-Registro-Viaggi/porti/data/';
 let ltsMsg = '', ltsBusy = false, ltsPrev = null;
-const ltsWipe = (why) => { client?.abort(); client = null; ltsPrev = null; impWipe(S); ltsState = why; invalidatePlan(); };
+const ltsWipe = (why) => {
+  if ($('#tf')) form = { ...form, ...Object.fromEntries(new FormData($('#tf'))) };
+  client?.abort(); client = null; ltsPrev = null; const info = impWipe(S); ltsState = why; invalidatePlan();
+  form = scrubForm(form, info); flash = ''; ltsMsg = ''; selTrip = null; vw.q = ''; vw.edit = null; vw.panel = false;
+  vw.sel = new Set([...vw.sel].filter(id => S.trips.some(t => t.id === id))); vw.open = new Set([...vw.open].filter(id => S.trips.some(t => t.id === id)));
+  info.drivers.forEach(d => dcOpen.delete(d));
+  for (const id of ['q', 'q2', 'ph', 'pw', 'otp']) { const e = $('#' + id); if (e) e.value = ''; }
+  for (const id of ['sr', 'sr2']) { const e = $('#' + id); if (e) { e.hidden = true; e.innerHTML = ''; } }
+};
 function lts() {
   const L = S.live, c = client?.authenticated;
   const rows = L ? [
@@ -419,7 +427,7 @@ function bindLts() {
   const busy = async f => { ltsBusy = true; msg(''); try { await f(); } catch (e) { if (unreachable(e)) { ltsState = 'non raggiungibile'; msg('LTS non raggiungibile (rete o endpoint). Nessun dato caricato, nessun dato dimostrativo sostituito.'); } else if (e.ended || e.name === 'AbortError') { msg('Sessione terminata: operazione annullata, nessun dato applicato.'); } else { if (e.status === 401 || e.status === 403) ltsState = 'non autorizzato'; msg(e.message || 'Errore'); } } ltsBusy = false; render(); };
   $('#l-login').onclick = () => busy(async () => {
     const raw = $('#cfg').value, ph = $('#ph').value.trim(), pw = $('#pw').value; let cfg; try { cfg = JSON.parse(raw); } catch { throw new Error('JSON endpoint non valido.'); }
-    const old = client; old?.logout(); ltsWipe('non connesso'); render(); if ($('#cfg')) { $('#cfg').value = raw; $('#ph').value = ph; }
+    const old = client; old?.logout(); ltsWipe('non connesso'); render(); if ($('#cfg')) { $('#cfg').value = raw; }
     try { client = createClient(cfg, undefined, st => { ltsWipe('non autorizzato'); render(); }); const r = await client.login(ph, pw); if ($('#pw')) $('#pw').value = ''; ltsState = r.mfa ? 'autenticato' : 'attesa codice Authenticator';
     msg(r.mfa ? 'Accesso eseguito.' : 'Inserisci il codice Authenticator.'); } catch (e) { if ($('#pw')) $('#pw').value = ''; ltsWipe('non connesso'); throw e; }
   });

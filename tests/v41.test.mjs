@@ -27,7 +27,7 @@ test('V4.1-5: nessuna emoji pittografica residua nell’interfaccia (solo icone 
   assert.equal(m, null, 'emoji trovate: ' + m);
 });
 test('V4.1: versione e cache aggiornate, motore invariato', () => {
-  assert.match(html, /<title>LTS Smart Planning V4.6.3<\/title>/);
-  assert.match(readFileSync('sw.js', 'utf8'), /lts-sp-v4\.6\.0-3/);
-  assert.match(readFileSync('manifest.json', 'utf8'), /V4.6.3/);
+  assert.match(html, /<title>LTS Smart Planning V4.6.4<\/title>/);
+  assert.match(readFileSync('sw.js', 'utf8'), /lts-sp-v4\.6\.0-4/);
+  assert.match(readFileSync('manifest.json', 'utf8'), /V4.6.4/);
 });

@@ -83,3 +83,6 @@ Logout durante l'importazione, deduplicazione tariffe per revisione, identificaz
 
 ## V4.6.3 — Session & Extra Integrity
 Chiusura sessione lato server, nessun dato precedente durante nuovo accesso o autenticazione fallita, extra discordanti bloccati, test sui flussi reali dell'interfaccia. Vedi docs/V4.6-RESOCONTO.md.
+
+## V4.6.4 — Privacy Closure
+Ricerca globale, bozze e moduli ripuliti dai dati LTS a logout, cambio account e scadenza; lavoro manuale preservato; suite grafica che si salta senza Chromium. Vedi docs/V4.6-RESOCONTO.md.

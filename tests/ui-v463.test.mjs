@@ -16,8 +16,9 @@ const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers
 
 async function rig(opts = {}) {
   const srv = http.createServer((q, r) => { const f = join(ROOT, normalize(q.url.split('?')[0]).replace(/^\/+$/, 'index.html')); const p = existsSync(f) && !f.endsWith('/') ? f : join(ROOT, 'index.html'); r.writeHead(200, { 'content-type': MIME[extname(p)] || 'text/plain' }); r.end(readFileSync(p)); });
-  await new Promise(r => srv.listen(0, r));
-  const browser = await pw.chromium.launch(), ctx = await browser.newContext({ serviceWorkers: 'block' }), page = await ctx.newPage();
+  await new Promise(r => srv.listen(0, r)); srv.unref();
+  let browser; try { browser = await pw.chromium.launch({ timeout: 15000 }); } catch (e) { srv.close(); throw e; }
+  const ctx = await browser.newContext({ serviceWorkers: 'block' }), page = await ctx.newPage(); page.setDefaultTimeout(8000);
   const log = [], errs = []; page.on('pageerror', e => errs.push(e.message));
   const hex = PINNED[0];
   await page.addInitScript(({ host, hex }) => { const d = crypto.subtle.digest.bind(crypto.subtle); crypto.subtle.digest = async (a, data) => (new TextDecoder().decode(data) === host ? new Uint8Array(hex.match(/../g).map(h => parseInt(h, 16))).buffer : d(a, data)); }, { host: HOST, hex });
@@ -32,13 +33,14 @@ async function rig(opts = {}) {
       if (bd.action === 'logout') { if (opts.logoutDelay) await new Promise(x => setTimeout(x, opts.logoutDelay)); return send({}, opts.logoutFail ? 500 : 200); }
       return send({});
     }
+    if (opts.expire) return send({}, 401);
     const a = owner[auth]; if (!a || !/2$/.test(auth)) return send({}, 428);
     if (u.endsWith('lts-company-tariffs')) return send({ tariffs: [{ id: U(1), client: a.cli, city: 'Nola', cents: 4500, revision: 1 }], extraRates: opts.extras ?? [{ serviceKey: 'sabatoTrasferta', cents: 1200, revision: 1 }] });
     if (u.endsWith('lts-admin-records')) return bd.action === 'list' ? send({ drivers: [{ id: a.did, name: a.drv, status: 'active', counts: {} }] }) : send({ archive: { state: { customers: [{ name: a.cli, city: 'Nola', address: 'Via X 1' }] } } });
     return send({});
   });
   await ctx.route('https://pasqualemilano0-rgb.github.io/**', r => r.fulfill({ status: 404, headers: cors, body: '' }));
-  page.on("console", m => process.env.DBG && console.log("C", m.text())); await page.goto('http://localhost:' + srv.address().port + '/'); await page.waitForTimeout(800);
+  try { await page.goto('http://localhost:' + srv.address().port + '/'); await page.waitForTimeout(800); } catch (e) { await browser.close(); srv.close(); throw e; }
   const go = async t => { await page.evaluate(t => [...document.querySelectorAll('#subtabs [data-t],#tabs [data-t],#more [data-t]')].find(x => x.dataset.t === t).click(), t); await page.waitForTimeout(200); };
   const text = () => page.evaluate(() => document.body.textContent + ' ' + [...document.querySelectorAll('input,textarea')].map(e => e.value).join(' '));
   const login = async (ph, pw2 = 'x') => { await go('lts'); await page.fill('#cfg', CFG); await page.fill('#ph', ph); await page.fill('#pw', pw2); await page.click('#l-login'); };
@@ -47,9 +49,10 @@ async function rig(opts = {}) {
   const full = async ph => { await login(ph); await otp('123456'); };
   const preview = async () => { await page.click('#l-prev'); await page.waitForTimeout(600); };
   const close = async () => { await browser.close(); srv.close(); };
-  return { page, log, errs, go, text, login, full, otp, preview, close };
+  return { page, log, errs, go, text, login, full, otp, preview, close, opts };
 }
-const skip = pw ? {} : { skip: 'playwright non disponibile: non eseguito' };
+const chromiumOk = pw ? await pw.chromium.launch({ timeout: 15000 }).then(b => b.close().then(() => true), () => false) : false;
+const skip = chromiumOk ? { timeout: 90000 } : { skip: 'Playwright/Chromium non disponibile: non eseguito' };
 
 test('UI V4.6.3: logout invia la chiusura al server con il token e pulisce subito la sessione locale', skip, async () => {
   const t = await rig({ logoutDelay: 1200 });
@@ -98,4 +101,24 @@ test('UI V4.6.3: extra discordanti non verificabili bloccano l’importazione; c
   try { await t.full('1'); await t.preview(); const s = await t.text(); assert.match(s, /EXTRA_CONFLITTO_BLOCCANTE/); assert.match(s, /Importazione bloccata/); assert.equal(await t.page.locator('#l-apply').count(), 0); await t.go('imp'); assert.doesNotMatch(await t.text(), /Autista Alfa/); } finally { await t.close(); }
   t = await rig({ extras: [{ serviceKey: 'adr', cents: 100, revision: 1 }, { serviceKey: 'adr', cents: 200, revision: 3 }] });
   try { await t.full('1'); await t.preview(); const s = await t.text(); assert.match(s, /EXTRA_CONFLITTO —/); assert.equal(await t.page.locator('#l-apply').count(), 1); } finally { await t.close(); }
+});
+
+const draft = async t => { await t.go('viaggi'); if (!(await t.page.locator('#tf').count())) await t.page.click('#vnew'); await t.page.evaluate(() => { const d = document.querySelector('#advf'); if (d) d.open = true; }); await t.page.fill('#tf [name=cliente]', 'Cliente Alfa'); await t.page.fill('#tf [name=note]', 'nota manuale'); await t.page.fill('#tf [name=valore]', '77'); await t.page.dispatchEvent('#tf [name=note]', 'change'); };
+const dirty = async t => { await t.page.fill('#q', 'Cliente'); await t.page.waitForTimeout(200); assert.match(await t.page.locator('#sr').innerHTML(), /Cliente Alfa/); };
+const clean = async (t, why) => {
+  assert.equal(await t.page.inputValue('#q'), '', why); assert.equal((await t.page.locator('#sr').innerHTML()).trim(), '', why);
+  await t.go('viaggi'); if (!(await t.page.locator('#tf').count())) await t.page.click('#vnew');
+  assert.equal(await t.page.inputValue('#tf [name=cliente]'), '', why); assert.equal(await t.page.inputValue('#tf [name=valore]'), '', why);
+  assert.equal(await t.page.inputValue('#tf [name=note]'), 'nota manuale', 'lavoro manuale preservato: ' + why);
+  const all = await t.text(); assert.doesNotMatch(all, /Cliente Alfa|Autista Alfa/, why);
+};
+const connect = async t => { await t.full('1'); await t.preview(); await t.page.click('#l-apply'); await t.page.waitForTimeout(300); await dirty(t); await draft(t); await t.go('lts'); };
+test('UI V4.6.4: logout elimina ricerca, bozza e risultati con dati LTS e preserva la bozza manuale', skip, async () => {
+  const t = await rig(); try { await connect(t); await t.page.click('#l-out'); await t.page.waitForTimeout(400); await clean(t, 'logout'); } finally { await t.close(); }
+});
+test('UI V4.6.4: sessione scaduta elimina ricerca e bozza con dati LTS', skip, async () => {
+  const t = await rig(); try { await connect(t); t.opts.expire = true; await t.page.click('#l-prev'); await t.page.waitForTimeout(600); await clean(t, 'scadenza'); } finally { await t.close(); }
+});
+test('UI V4.6.4: cambio account elimina ricerca e bozza con dati del precedente', skip, async () => {
+  const t = await rig(); try { await connect(t); await t.login('2'); await t.page.waitForTimeout(500); await clean(t, 'cambio account'); } finally { await t.close(); }
 });

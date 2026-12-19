@@ -5,7 +5,7 @@ import { createClient as realCreate, checkConfig, PINNED } from '../lts-client.m
 import { createHash } from 'node:crypto';
 const PINS = [createHash('sha256').update('abcdefghijkl.supabase.co').digest('hex')];
 const createClient = (c, f, e) => realCreate(c, f, e, PINS);
-import { cleanTariffs, cleanDrivers, cleanSites, cleanHistory, collect, plan, apply, wipe, canApply, siteId, EXTRA_KEYS } from '../lts-import.mjs';
+import { cleanTariffs, cleanDrivers, cleanSites, cleanHistory, collect, plan, apply, wipe, canApply, scrubForm, siteId, EXTRA_KEYS } from '../lts-import.mjs';
 const U = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
 const CFG = { loginEndpoint: 'https://abcdefghijkl.supabase.co/functions/v1/lts-phone-auth', reportEndpoint: 'https://abcdefghijkl.supabase.co/functions/v1/lts-company-report', tariffsEndpoint: 'https://abcdefghijkl.supabase.co/functions/v1/lts-company-tariffs', adminRecordsEndpoint: 'https://abcdefghijkl.supabase.co/functions/v1/lts-admin-records' };
 const extras = Object.fromEntries(EXTRA_KEYS.map((k, i) => [k, 1000 + i]));
@@ -244,4 +244,20 @@ test('V4.6.3-3: extra — revisione più recente anche a importi uguali; discord
   const bad = cleanTariffs({ tariffs: [], extraRates: [X('adr', 100, 2), X('adr', 200, 2), X('adr', 300, 9), X('pernotto', 5, 1, '2026-01-01T00:00:00Z'), X('pernotto', 6, 1, '2026-02-01T00:00:00Z')] });
   assert.equal(bad.extras.adr, null); assert.equal(bad.extras.pernotto, 6); assert.ok(bad.issues.some(i => i.code === 'EXTRA_CONFLITTO_BLOCCANTE' && i.blocking));
   const d = collect({ tariffs: { tariffs: [], extraRates: [X('adr', 100, 2), X('adr', 200, 2)] }, drivers: drv, states: [] }); assert.equal(d.blocked, true); assert.throws(() => apply(fresh(), d), /bloccata/);
+});
+
+// ===== V4.6.4 =====
+test('V4.6.4-1: scrubForm toglie solo cliente/sedi/compenso LTS e conserva il lavoro manuale', () => {
+  const S = fresh(); apply(S, collect({ tariffs: tar, drivers: drv, states }));
+  const k = S.locations.find(l => l.cliente === 'Acme').id, info = wipe(S);
+  assert.ok(info.gone.has(k) && info.clienti.has('ACME') && info.drivers.size === 2);
+  const a = scrubForm({ cliente: 'acme', note: 'manuale', booking: 'B1', valore: '50', ritiro: 'NA', destinazione: k, prov: { x: 1 } }, info);
+  assert.deepEqual(a, { note: 'manuale', booking: 'B1', ritiro: 'NA', prov: {} });
+  const b = scrubForm({ cliente: 'Libero', note: 'n', valore: '10', ritiro: 'NA' }, info); assert.deepEqual(b, { cliente: 'Libero', note: 'n', valore: '10', ritiro: 'NA' });
+  assert.deepEqual(scrubForm({ cliente: 'ACME   ', riconsegna: 'NA' }, info), { riconsegna: 'NA', prov: {} });
+});
+test('V4.6.4-2: senza Chromium la suite grafica si salta subito, senza restare bloccata', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const t0 = Date.now(), r = spawnSync(process.execPath, ['--test', new URL('./ui-v463.test.mjs', import.meta.url).pathname], { env: { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => k !== 'NODE_TEST_CONTEXT')), PLAYWRIGHT_BROWSERS_PATH: '/nonexistent' }, encoding: 'utf8', timeout: 60000 });
+  assert.equal(r.status, 0, r.stdout.slice(-300)); assert.match(r.stdout, /# fail 0/); assert.match(r.stdout, /# skipped 8/); assert.ok(Date.now() - t0 < 30000);
 });

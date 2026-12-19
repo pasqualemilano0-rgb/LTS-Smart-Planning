@@ -149,7 +149,7 @@ export function apply(S, data) {
 }
 /** Logout / sessione scaduta: rimuove ogni dato aziendale LTS dalla sessione. Il lavoro manuale resta (in sessione, senza nomi): viaggi su sedi LTS sospesi con cliente/compenso oscurati, annotazioni per id stabile. */
 export function wipe(S) {
-  const gone = new Set(S.locations.filter(l => l.fonte === 'lts').map(l => l.id)), touch = t => ids(t).some(x => gone.has(x));
+  const gone = new Set(S.locations.filter(l => l.fonte === 'lts').map(l => l.id)), clienti = new Set(S.locations.filter(l => l.fonte === 'lts' && l.cliente).map(l => normKey(l.cliente))), drivers = new Set(S.drivers.filter(d => d.fonte === 'lts').map(d => d.id)), touch = t => ids(t).some(x => gone.has(x));
   S.locations = S.locations.filter(l => !gone.has(l.id));
   const lg = new Set(S.drivers.filter(d => d.fonte === 'lts').map(d => d.id));
   S.drivers = S.drivers.filter(d => d.fonte !== 'lts'); S.inattivi = (S.inattivi ?? []).filter(d => d.fonte !== 'lts');
@@ -161,7 +161,14 @@ export function wipe(S) {
   for (const k of Object.keys(S.locks ?? {})) if (lg.has(S.locks[k]) || !S.trips.some(t => t.id === k)) delete S.locks[k];
   if (S.cfg?.navettaLts) { S.cfg.navettaValue = 0; delete S.cfg.navettaLts; }
   S.live = null; S.plan = null; S.approval = null; S.opt = null; S.assign = undefined; S.derived = {}; S.extraBlock = [];
-  return S;
+  return { gone, clienti, drivers };
 }
 /** Un'anteprima si applica solo con sessione amministratore+MFA ancora valida, della stessa sessione che l'ha prodotta, e senza conflitti bloccanti. */
 export const canApply = (client, prev) => !!prev && !!client?.authenticated && prev.epoch === client.epoch && !prev.data?.blocked;
+/** Bozza di inserimento: toglie solo ciò che deriva da dati LTS (cliente, sedi, compenso); il resto del lavoro manuale resta. */
+export function scrubForm(f, info) {
+  const o = { ...f }; let lts = info.clienti.has(normKey(o.cliente));
+  for (const k of ['ritiro', 'destinazione', 'riconsegna']) if (info.gone.has(o[k])) { delete o[k]; lts = true; }
+  if (lts) { delete o.cliente; delete o.valore; o.prov = {}; }
+  return o;
+}
