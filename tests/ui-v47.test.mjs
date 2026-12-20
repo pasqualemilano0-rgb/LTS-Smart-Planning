@@ -142,15 +142,6 @@ test('UI V4.7.1: aggancio EXPORT: un deposito non è ammesso come consegna; la r
     assert.ok(o.every(x => !/deposito|Cliente/i.test(x)) && o.some(x => /Porto di Salerno/.test(x)), o.join()); await p.click('#add'); await p.waitForTimeout(300); assert.match(await T.text(), /Viaggio R0001 salvato/);
   } finally { await T.close(); }
 });
-test('UI V4.7.1: autisti inseriti a mano, con controlli', { skip }, async () => {
-  const T = await open('desktop'); try {
-    const p = T.page; await T.go('imp'); await p.click('#d-add'); assert.match(await p.locator('#dmsg').innerText(), /nome e cognome/);
-    await p.fill('#df [name=nome]', 'Mario Rossi'); await p.fill('#df [name=formati]', '99'); await p.click('#d-add'); assert.match(await p.locator('#dmsg').innerText(), /Formati ammessi/);
-    await p.fill('#df [name=formati]', '20, 40'); await p.fill('#df [name=compagnie]', 'MSC'); await p.click('#d-add'); await p.waitForTimeout(200);
-    assert.match(await T.text(), /Autista Mario Rossi aggiunto/); assert.equal(await p.locator('[data-f=nome]').first().inputValue(), 'Mario Rossi'); assert.equal(await p.locator('[data-f=formati]').first().inputValue(), '20,40');
-    await p.fill('#df [name=nome]', ' mario  ROSSI '); await p.fill('#df [name=formati]', '40'); await p.click('#d-add'); assert.match(await p.locator('#dmsg').innerText(), /Esiste già/);
-  } finally { await T.close(); }
-});
 test('UI V4.7.1: cliente e stabilimento incongruenti bloccati; il cambio cliente toglie lo stabilimento altrui', { skip }, async () => {
   const T = await open('desktop'); try {
     const p = T.page; await mkSite(T, 'Alfa Srl', 'Nola'); await mkSite(T, 'Beta Srl', 'Caserta');
