@@ -91,3 +91,8 @@ for (const [N, quante] of Object.entries(SEQ)) {
     }
   });
 }
+test('modifica locale non ancora salvata: un\'unione con una copia remota più recente non la perde (la modifica non salvata è la più recente)', async () => {
+  const st = mem(), A = scheda(st), B = scheda(st); A.S.trips.push({ id: 'V1', uid: U(1), uv: 2, cliente: 'X', data: '2027-01-01' }); await flush(A); await aggiorna(B);
+  B.S.trips[0].cliente = 'Y'; await flush(B); A.S.trips[0].esec = 'completato'; await aggiorna(A);
+  assert.equal(A.S.trips[0].esec, 'completato', 'completamento non salvato conservato'); await flush(A); await aggiorna(B); assert.equal(B.S.trips[0].esec, 'completato');
+});

@@ -80,7 +80,7 @@ export function unisci(S, snap) {
     if (l) {
       if ((!l.uid || (l.lu === '' && t.lu !== '')) && t.uid) { l.uid = t.uid; l.uv = t.uv; if (t.lu !== undefined) l.lu = t.lu; }
       const diverso = (l._h ?? hashTrip(l)) !== (t._h ?? hashTrip(t)); let scelta = 'locale';
-      if (diverso && modDi(l) && modDi(t) > modDi(l)) { const idx = S.trips.indexOf(l); S.trips[idx] = { ...t, id: l.id }; scelta = 'remoto'; l = S.trips[idx]; }
+      const sporco = l._h !== hashTrip(l); if (diverso && !sporco && modDi(l) && (modDi(t) > modDi(l) || (modDi(t) === modDi(l) && String(t._h) > String(l._h)))) { const idx = S.trips.indexOf(l); S.trips[idx] = { ...t, id: l.id }; scelta = 'remoto'; l = S.trips[idx]; }
       if (diverso) rep.conflitti.push({ uid: t.uid, id: t.id, scelta: scelta === 'remoto' ? 'modifica più recente (altra scheda)' : 'modifica più recente (questa scheda)' });
       if (l.id !== t.id) { const clash = S.trips.find(x => x !== l && x.id === t.id); if (clash && !remUid.has(clash.uid)) { const nid = prossimoId(S); rep.rinumerati.push([clash.id, nid]); rinomina(S, clash, nid); } if (!S.trips.some(x => x !== l && x.id === t.id)) { const v = l.id; rinomina(S, l, t.id); mapId[v] = t.id; } }
       continue;
