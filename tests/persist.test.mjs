@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { snapshot, sanitize, ripristina, salva, carica, daLegacy, autistiDaProfili, haContenuto, CHIAVI } from '../lavoro.js';
+import { somma, snapshot, sanitize, ripristina, salva, carica, daLegacy, autistiDaProfili, haContenuto, CHIAVI } from '../lavoro.js';
 import { collect, apply, wipe } from '../lts-import.mjs';
 const U = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
 const tar = { tariffs: [{ id: U(1), client: 'ACME', city: 'NAPOLI', cents: 5000 }], extraRates: [] };
 const drv = { drivers: [{ id: U(11), name: 'Rossi Mario', status: 'active' }, { id: U(12), name: 'Bianchi Luca', status: 'active' }] };
 const states = [{ customers: [{ name: 'Acme', city: 'Napoli', address: 'Via 1' }] }];
 const fresh = () => ({ drivers: [], locations: [{ id: 'NA', nome: 'Porto di Napoli', tipo: 'porto' }], trips: [], tt: {}, locks: {}, sospesi: [], cfg: { svcOk: true }, seq: 1 });
-const mem = () => { const m = new Map(); return { m, async get(k) { return m.get(k); }, async put(v) { for (const [k, x] of v) m.set(k, structuredClone(x)); } }; };
+const mem = () => { const m = new Map(); return { m, async get(k) { return m.get(k); }, async put(v) { for (const [k, x] of v) m.set(k, structuredClone(x)); }, async tx(ch, fn) { const cur = {}; for (const k of ch) cur[k] = structuredClone(m.get(k)); const o = fn(cur); if (o) for (const [k, x] of o) m.set(k, structuredClone(x)); return o ?? null; } }; };
 const lavoro = () => { const S = fresh(); S.locations.push({ id: 'M1', nome: 'Deposito Manuale', tipo: 'deposito' }); S.drivers.push({ id: 'D1', nome: 'Verdi Paolo', base: 'NA', formati: ['40'], compagnie: [] }); S.trips.push({ id: 'V1', ritiro: 'M1', destinazione: 'NA', riconsegna: 'NA' }); S.locks.V1 = { autista: 'D1' }; S.seq = 2; return S; };
 
 test('persistenza: viaggi, autisti, sedi, lock, seq e impostazioni sopravvivono a salva→carica→ripristina', async () => {
@@ -56,4 +56,44 @@ test('recupero: vecchia chiave localStorage e autisti dai profili memoria', () =
   assert.equal(l.trips.length, 1); assert.equal(l.seq, 10); assert.equal(daLegacy('{rotto'), null);
   const r = autistiDaProfili([{ k: 'ROSSI MARIO', formati: ['40'] }, { k: 'VERDI PAOLO' }, { k: 'MSC', cmp: true }, { k: 'X', aut: true }], [{ nome: 'Verdi Paolo' }]);
   assert.equal(r.length, 1); assert.equal(r[0].nome, 'Rossi Mario'); assert.ok(r[0].recuperato); assert.deepEqual(r[0].formati, ['40']);
+});
+
+test('concorrenza: scheda con stato obsoleto non sovrascrive; conflitto → unione additiva e revisione crescente', async () => {
+  const st = mem(), A = { cur: null }, B = { cur: null };
+  const sa = lavoro(); assert.equal(await salva(st, snapshot(sa), A), true); B.rev = A.rev; B.cur = A.cur;
+  sa.trips.push({ id: 'V2', ritiro: 'M1', destinazione: 'NA', data: '2027-01-06' }); assert.equal(await salva(st, snapshot(sa), A), true);
+  const sb = lavoro(); sb.trips.push({ id: 'V3', ritiro: 'M1', destinazione: 'NA', data: '2027-01-07' });
+  const r = await salva(st, snapshot(sb), B); assert.ok(r.conflitto); assert.ok(r.conflitto.trips.some(t => t.id === 'V2'));
+  assert.deepEqual((await carica(st)).trips.map(t => t.id).sort(), ['V1', 'V2']);
+  ripristina(sb, r.conflitto); B.rev = r.conflitto.rev; B.cur = null;
+  assert.equal(await salva(st, snapshot(sb), B), true);
+  const f = await carica(st); assert.deepEqual(f.trips.map(t => t.id).sort(), ['V1', 'V2', 'V3']); assert.ok(f.rev > r.conflitto.rev); assert.ok(f.id && f.writer);
+});
+test('concorrenza: scritture simultanee atomiche, nessun aggiornamento perso', async () => {
+  const st = mem(), mk = id => { const S = lavoro(); S.trips.push({ id, ritiro: 'M1', destinazione: 'NA', data: '2027-01-06' }); return S; };
+  const c = [{ cur: null }, { cur: null }, { cur: null }], S = ['VA', 'VB', 'VC'].map(mk);
+  const dai = async (s, k) => { for (let i = 0; i < 5; i++) { const r = await salva(st, snapshot(s), k); if (!r?.conflitto) return; ripristina(s, r.conflitto); k.rev = r.conflitto.rev; k.cur = null; } };
+  await Promise.all(S.map((s, i) => dai(s, c[i])));
+  const ids = (await carica(st)).trips.map(t => t.id); for (const k of ['VA', 'VB', 'VC']) assert.ok(ids.includes(k), k);
+});
+test('integrità: somma di controllo errata → copia scartata, recupero da precedente', async () => {
+  const st = mem(), c = { cur: null }, S = lavoro(); await salva(st, snapshot(S), c); S.trips.push({ id: 'V9', ritiro: 'M1', destinazione: 'NA' }); await salva(st, snapshot(S), c);
+  const x = st.m.get(CHIAVI.stato); x.trips.pop(); assert.notEqual(x.sum, somma(x)); assert.equal(sanitize(x), null);
+  const r = await carica(st); assert.deepEqual(r.trips.map(t => t.id), ['V1']);
+});
+test('backup protetto: file importato con dati LTS non reintroduce sedi, autisti, tariffe né compensi LTS', () => {
+  const sn = snapshot(lavoro());
+  sn.locations.push({ id: 'L1', nome: 'Cliente LTS', tipo: 'cliente', fonte: 'lts', cliente: 'ACME' }); sn.drivers.push({ id: 'DL', nome: 'Rossi Mario', fonte: 'lts' });
+  sn.trips.push({ id: 'V7', ritiro: 'L1', destinazione: 'NA', cliente: 'ACME', valore: 50 }, { id: 'V8', ritiro: 'M1', destinazione: 'NA', valore: 80, vlts: true }); sn.tt.L1 = { NA: 20 }; delete sn.sum;
+  const r = sanitize(sn); assert.ok(!r.locations.some(l => l.fonte === 'lts')); assert.ok(!r.drivers.some(d => d.fonte === 'lts')); assert.ok(!r.trips.some(t => t.id === 'V7'));
+  const t8 = r.trips.find(t => t.id === 'V8'); assert.equal(t8.valore, null); assert.ok(!('vlts' in t8)); assert.ok(!r.tt.L1);
+  const s7 = r.sospesi.find(t => t.id === 'V7'); assert.equal(s7.cliente, '');
+});
+test('revoca: lo stato salvato subito dopo wipe non contiene dati, tariffe, compensi né storico LTS; il lavoro manuale resta', async () => {
+  const S = lavoro(); S.locations.push({ id: 'L1', nome: 'Cliente LTS', tipo: 'cliente', fonte: 'lts', cliente: 'ACME' }); S.drivers.push({ id: 'DL', nome: 'Rossi Mario', fonte: 'lts' });
+  S.trips.push({ id: 'V7', ritiro: 'L1', destinazione: 'NA', cliente: 'ACME', valore: 50, vlts: true }); S.live = { idx: {}, history: [{ x: 1 }], ports: [] };
+  const st = mem(), c = { cur: null }; await salva(st, snapshot(S), c);
+  wipe(S); await salva(st, snapshot(S), c);
+  for (const k of [CHIAVI.stato, CHIAVI.prec]) { const j = JSON.stringify(st.m.get(k)) ?? ''; assert.ok(!/ACME|Rossi Mario|"id":"L1"|history|vlts/.test(j), k + ': ' + (/ACME|Rossi Mario|"id":"L1"|history|vlts/.exec(j) ?? [''])[0]); }
+  const f = await carica(st); assert.ok(f.trips.some(t => t.id === 'V1')); assert.ok(f.drivers.some(d => d.nome === 'Verdi Paolo'));
 });

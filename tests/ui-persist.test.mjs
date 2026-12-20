@@ -62,3 +62,13 @@ test('UI persistenza: se la lettura fallisce non sovrascrive; recupero salvatagg
   await p.evaluate(() => window.__lts.flush()); await p.reload(); await p.waitForSelector('#view h1'); await p.waitForFunction(() => window.__lts?.st().ready); assert.equal((await st(p)).trips, 1);
   await ctx.close();
 });
+test('UI persistenza: due schede, la scheda obsoleta non sovrascrive il lavoro dell\'altra', { skip }, async () => {
+  const ctx = await browser.newContext({ ...DEV.desktop, locale: 'it-IT', serviceWorkers: 'block' }); const a = await boot(ctx), b = await boot(ctx);
+  await a.bringToFront(); await inserisci(a);
+  await b.evaluate(() => { Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); });
+  await go(b, 'imp'); await b.fill('#df [name=nome]', 'Neri Anna'); await b.fill('#df [name=formati]', '40'); await click(b, '#d-add'); await b.waitForTimeout(300);
+  await b.evaluate(() => window.__lts.flush()); await b.waitForTimeout(200);
+  const c = await boot(ctx); const s = await st(c); assert.equal(s.trips, 1, 'il viaggio della scheda A non va perso'); assert.ok(s.drivers >= 2);
+  await go(c, 'imp'); const h = await c.locator('main').innerHTML(); assert.match(h, /Verdi Paolo/); assert.match(h, /Neri Anna/);
+  assert.deepEqual([a.errs, b.errs, c.errs], [[], [], []]); await ctx.close();
+});

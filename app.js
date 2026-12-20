@@ -81,13 +81,16 @@ let WORK = null, workReady = false, workErr = '', lastSavedAt = '', saving = fal
 async function openWork() {
   for (const mk of [() => idbWork(), () => lsStore()]) { try { const st = mk(); await st.apri(); await st.get('state'); WORK = st; break; } catch {} }
   if (!WORK) { workErr = 'Salvataggio locale non disponibile su questo browser: i dati inseriti si perdono alla chiusura.'; return; }
-  try { let snap = await wkCarica(WORK); if (!snap) { const lg = localStorage.getItem('lts-smart-planning-v1'); if (lg) snap = daLegacy(lg); } wkRip(S, snap); lastSavedAt = snap?.salvato ?? ''; workCache.cur = snap; workReady = true; }
+  try { let snap = await wkCarica(WORK); if (!snap) { const lg = localStorage.getItem('lts-smart-planning-v1'); if (lg) snap = daLegacy(lg); } wkRip(S, snap); lastSavedAt = snap?.salvato ?? ''; workCache.cur = snap; workCache.rev = snap?.rev ?? 0; workReady = true; wkCanale(); }
   catch (e) { workErr = 'Lettura dei dati salvati non riuscita (' + e.message + '): il salvataggio automatico è sospeso per non sovrascriverli.'; }
 }
-async function flushSave() { if (!workReady || !WORK) return; if (saving) { again = true; return; } saving = true; try { do { again = false; const sn = wkSnap(S); if (await wkSalva(WORK, sn, workCache)) lastSavedAt = sn.salvato; workErr = ''; } while (again); } catch (e) { workErr = 'Salvataggio locale non riuscito: ' + e.message; } finally { saving = false; } }
+async function flushSave() { if (!workReady || !WORK) return; if (saving) { again = true; return; } saving = true; try { do { again = false; for (let i = 0; i < 4; i++) { const sn = wkSnap(S), r = await wkSalva(WORK, sn, workCache); if (r?.conflitto) { wkRip(S, r.conflitto); workCache.rev = r.conflitto.rev; workCache.cur = r.conflitto; again = true; break; } if (r) { lastSavedAt = sn.salvato; bc?.postMessage(workCache.rev); } break; } workErr = ''; } while (again); } catch (e) { workErr = 'Salvataggio locale non riuscito: ' + e.message; } finally { saving = false; } }
+let bc = null;
+async function wkAggiorna() { if (!workReady || !WORK) return; try { const st = await wkCarica(WORK); if (st && st.rev > (workCache.rev ?? 0) && st.writer !== workCache.writer) { wkRip(S, st); workCache.rev = st.rev; workCache.cur = st; invalidatePlan(); render(); } } catch {} }
+function wkCanale() { try { bc = new BroadcastChannel('lts-sp-work'); bc.onmessage = () => { if (document.visibilityState === 'visible') wkAggiorna(); }; } catch {} }
 const queueSave = () => { if (workReady) queueMicrotask(flushSave); };
 addEventListener('pagehide', () => { flushSave(); });
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushSave(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushSave(); else wkAggiorna(); });
 const live = () => true;
 const save = () => {};
 let PROFILE = '', memSalvata = true;
@@ -593,7 +596,7 @@ const ltsWipe = (why) => {
   per.stop(); sync.wipe(); ltsRes = null; cloudMode = cloudApplied = false; cloudSnapshot = null; cloudRetryAt = 0; ltsBusy = false; client?.abort(); client = null; ltsPrev = null; const info = impWipe(S); ltsState = why; invalidatePlan();
   form = scrubForm(form, info); flash = ''; ltsMsg = ''; selTrip = null; vw.q = ''; vw.edit = null; vw.panel = false;
   vw.sel = new Set([...vw.sel].filter(id => S.trips.some(t => t.id === id))); vw.open = new Set([...vw.open].filter(id => S.trips.some(t => t.id === id)));
-  info.drivers.forEach(d => dcOpen.delete(d));
+  info.drivers.forEach(d => dcOpen.delete(d)); flushSave();
   for (const id of ['q', 'q2', 'ph', 'pw', 'otp']) { const e = $('#' + id); if (e) e.value = ''; }
   for (const id of ['sr', 'sr2']) { const e = $('#' + id); if (e) { e.hidden = true; e.innerHTML = ''; } }
 };
