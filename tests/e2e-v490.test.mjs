@@ -153,3 +153,33 @@ test('E2E: retry sul 401 e revoca dopo logout con access token scaduto', { skip 
     assert.deepEqual(T.errs, []);
   } finally { await T.close(); }
 });
+
+test('E2E V5.1: job distinto dalla sessione, anteprima cloud e stop del lettore', { skip }, async () => {
+  const { T, p } = await boot('android');
+  try {
+    let calls = 0, enabled = true;
+    const url = 'https://' + AUTH_HOST + '/rest/v1/rpc/sp51_snapshot';
+    await p.route(url, route => {
+      const req = route.request();
+      if (req.method() === 'OPTIONS') return route.fulfill({ status:204, headers:CORS(req.headers().origin) });
+      assert.match(req.headers().authorization, /^Bearer fixture-access-/);
+      calls++;
+      return route.fulfill({ status:200, headers:CORS(req.headers().origin), json: {
+        version: '1:' + '0'.repeat(32), enabled, lastOk: new Date().toISOString(), next:null,
+        rows:[{kind:'site',key:'site:1',data:{name:'Cliente cloud',city:'Napoli'}}],
+        memory:[{city:'NAPOLI',trips:4,days:3}],
+      } });
+    });
+    assert.equal(calls,0);
+    await p.click('#l-cloud-mode');
+    await p.waitForSelector('#l-apply');
+    await p.click('#l-apply');
+    await p.getByText('Dati recuperati', {exact:true}).waitFor();
+    assert.match(await p.locator('main').innerText(),/NAPOLI/);
+    enabled = false;
+    await p.click('#l-cloud-read');
+    await until(p, /Snapshot cloud in attesa o disattivato/);
+    assert.equal(await p.getByText('Dati recuperati',{exact:true}).count(),0);
+    assert.equal(calls,3);
+  } finally { await T.close(); }
+});

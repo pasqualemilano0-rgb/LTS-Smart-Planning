@@ -4,6 +4,8 @@ import { weekKey, DEFAULTS, FORMATI, TIPI, OPERAZIONI, PRIORITA, planTrips, make
 import { RULES } from './legal.js';
 import { Memory, idbStore, memStore, dwellMinutes, ORIGINI } from './memory.js';
 import { createClient, LTS_ENDPOINTS, retryAfterMs } from './lts-client.mjs';
+import { readCloud, cloudImport } from './cloud51.mjs';
+import { cloudCoverage } from './memory-bridge.mjs';
 import { createSync, createPeriodic, stateSig, previewFresh, suspendReason } from './sync49.mjs';
 import { tripValue, navettaCandidate, portsInfo } from './lts-adapter.mjs';
 import { searchCustomers, siteTariff } from './customer-search.mjs';
@@ -477,16 +479,17 @@ async function ttSave(a, b, m) { const lts = [a, b].some(i => S.locations.find(l
 const PORT_URLS = { conateco: 'conateco.json', sct: 'sct.json', tfg: 'tfg_schedule.json' };
 const PORTI_BASE = 'https://pasqualemilano0-rgb.github.io/LTS-Registro-Viaggi/porti/data/';
 let ltsMsg = '', ltsBusy = false, ltsPrev = null, ltsRes = null, loginRetryAt = 0;
+let cloudMode = false, cloudSnapshot = null, cloudApplied = false, cloudRetryAt = 0;
 const sync = createSync();
 const editing = () => !!($('#tf') || vw.edit || vw.panel || document.activeElement?.matches('input, textarea, select:not(#l-per)'));
 const pause = (busy = ltsBusy) => suspendReason({ offline: navigator.onLine === false, hidden: document.hidden, editing: editing(), busy });
-const per = createPeriodic({ available: () => !pause(), wait: () => sync.info().wait });
+const per = createPeriodic({ available: () => !pause(), wait: () => cloudMode ? Math.max(0, cloudRetryAt - Date.now()) : sync.info().wait });
 const activateLts = () => { ltsState = 'connesso'; per.start(() => doSync(true)); };
 const stamp = () => ({ sig: stateSig(S), t: Date.now(), n: sync.info().syncs });
 const ltsStamp = () => { const i = sync.info(); return i.lastOk ? new Date(i.lastOk).toLocaleTimeString('it-IT') : 'mai'; };
 const ltsWipe = (why) => {
   if ($('#tf')) form = { ...form, ...Object.fromEntries(new FormData($('#tf'))) };
-  per.stop(); sync.wipe(); ltsRes = null; ltsBusy = false; client?.abort(); client = null; ltsPrev = null; const info = impWipe(S); ltsState = why; invalidatePlan();
+  per.stop(); sync.wipe(); ltsRes = null; cloudMode = cloudApplied = false; cloudSnapshot = null; cloudRetryAt = 0; ltsBusy = false; client?.abort(); client = null; ltsPrev = null; const info = impWipe(S); ltsState = why; invalidatePlan();
   form = scrubForm(form, info); flash = ''; ltsMsg = ''; selTrip = null; vw.q = ''; vw.edit = null; vw.panel = false;
   vw.sel = new Set([...vw.sel].filter(id => S.trips.some(t => t.id === id))); vw.open = new Set([...vw.open].filter(id => S.trips.some(t => t.id === id)));
   info.drivers.forEach(d => dcOpen.delete(d));
@@ -510,7 +513,7 @@ function lts() {
     <div><h2>Collegamento LTS Registro Viaggi</h2><p>Accesso amministratore · Sola lettura</p></div>
     <span class="tag ${badge}">${esc(ltsState)}</span>
   </div>
-  ${c ? `<div class="row"><button class="btn alt" id="l-prev"${disabled}>Anteprima importazione</button>
+  ${c ? `<div class="row"><button class="btn alt" id="l-prev"${cloudMode ? ' hidden' : disabled}>Anteprima importazione</button>
     <button class="btn alt" id="l-out">Esci</button></div>`
     : client ? `<form class="lts-access" id="l-mfa" autocomplete="off">
     <label>Codice Authenticator<input id="otp" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label>
@@ -523,11 +526,76 @@ function lts() {
   <details class="lts-endpoints"><summary>4 endpoint ufficiali preconfigurati</summary>
     <ul>${Object.values(LTS_ENDPOINTS).map(url => `<li><code>${esc(new URL(url).pathname.split('/').pop())}</code></li>`).join('')}</ul>
   </details></section>
-  ${syncCard(c)}
+  ${cloudCard(c)}
+  ${cloudMode ? '' : syncCard(c)}
   ${ltsPrev ? ltsPreview() : ''}
   ${L ? `<section class="card"><h2>Dati recuperati</h2><div class="tw"><table><thead><tr><th>Dato</th><th>Esito</th><th>Fonte</th></tr></thead><tbody>${rows}</tbody></table></div>
   <p class="note"><b>Non presenti in LTS</b> (da inserire a mano, mai stimati): percorrenze tra luoghi, formato container e compagnia per viaggio, orari dei viaggi, formati/compagnie dei mezzi, orari dei terminal, disponibilità autisti, tempi di attesa, navetta (valore candidato: SABATO TRASFERTA = ${navettaCandidate(L.idx) ?? 'n/d'} €, da confermare).</p>
   <div class="row"><button class="btn alt" id="l-nav"${navettaCandidate(L.idx) == null ? ' disabled' : ''}>Usa SABATO TRASFERTA come valore navetta</button></div></section>` : ''}`;
+}
+function cloudCard(c) {
+  const info = cloudSnapshot?.info;
+  const last = info?.lastOk ? new Date(info.lastOk).toLocaleString('it-IT') : '—';
+  const status = !info ? 'Da verificare' : !info.enabled ? 'Disattivata' : !info.lastOk ? 'In attesa del primo ciclo'
+    : info.anomaly || Date.now() - Date.parse(info.lastOk) > 1800000 ? 'Attenzione' : 'Aggiornata';
+  const memory = cloudSnapshot?.memory ?? [];
+  return `<section class="card"><h2>Sincronizzazione cloud</h2>
+  <div class="lts-sync-status"><span>Job Supabase <b>${esc(status)}</b></span><span>Ultimo ciclo riuscito <b>${esc(last)}</b></span></div>
+  ${info?.anomaly ? `<p class="err">Anomalia del job · ${esc(info.anomaly)}</p>` : ''}
+  <p class="note">Il job Supabase è indipendente dall’accesso amministratore.</p>
+  ${c ? `<div class="row"><button id="l-cloud-mode" class="btn alt"${ltsBusy ? ' disabled' : ''}>${cloudMode ? 'Torna al lettore diretto' : 'Usa lettore cloud'}</button>
+    ${cloudMode ? `<button id="l-cloud-read" class="btn"${ltsBusy ? ' disabled' : ''}>Aggiorna dati cloud</button>` : ''}</div>` : ''}
+  ${memory.length ? `<h3>Memoria logistica · viaggi registrati negli ultimi 90 giorni</h3>${tbl(['Località', 'Viaggi', 'Giorni osservati', 'Affidabilità frequenza', 'Permanenze misurate', 'Permanenza mediana (min)'], cloudCoverage(MEM, memory, S.locations).map(row => `<tr><td>${esc(row.city)}</td><td>${row.trips}</td><td>${row.days}</td><td>${esc(row.frequenza)}</td><td>${row.misure}</td><td>${esc(row.permanenzaMediana)}${row.daRaccogliere ? ' · da raccogliere' : ''}</td></tr>`))}<p class="note">Il cloud fornisce solo frequenze. Le permanenze vengono dalla memoria locale reale (minimo 3 misure); senza misure restano «non valutabile».</p>` : ''}
+  </section>`;
+}
+function clearCloudImport() {
+  if (!cloudApplied) return;
+  if ($('#tf')) form = { ...form, ...Object.fromEntries(new FormData($('#tf'))) };
+  form = scrubForm(form, impWipe(S));
+  cloudApplied = false;
+  invalidatePlan();
+}
+async function refreshCloud(auto = false) {
+  const c = client, epoch = c?.epoch;
+  if (!cloudMode || !c?.authenticated || ltsBusy || navigator.onLine === false || (auto && pause())) return;
+  if (Date.now() < cloudRetryAt) return;
+  ltsBusy = true;
+  try {
+    const previous = cloudSnapshot;
+    const result = await readCloud(c, previous);
+    if (client !== c || c.epoch !== epoch) return;
+    if (auto && pause(false)) return;
+    if (!result.buckets) {
+      clearCloudImport(); ltsPrev = null; cloudSnapshot = result;
+      ltsMsg = 'Snapshot cloud in attesa o disattivato.';
+      return;
+    }
+    if (previous?.version === result.version && cloudApplied) { cloudSnapshot = result; return; }
+    const data = cloudImport(result, { ports: S.live?.ports ?? null });
+    cloudSnapshot = result;
+    if (data.blocked || data.partial) {
+      ltsPrev = null; clearCloudImport();
+      ltsMsg = 'Snapshot cloud incompleto o in conflitto. Controlla LTS.';
+      return;
+    }
+    if (cloudApplied) {
+      const currentSites = new Set(data.locationsNew.map(site => site.id));
+      if (S.locations.some(site => site.fonte === 'lts' && !currentSites.has(site.id))) clearCloudImport();
+      impApply(S, data); cloudApplied = true; applyMemory(S, MEM); invalidatePlan();
+      ltsMsg = 'Dati cloud aggiornati.';
+    } else {
+      ltsPrev = { data, epoch, p: impPlan(S, data), cloudVersion: result.version, ...stamp() };
+      ltsMsg = 'Snapshot cloud pronto. Conferma l’anteprima.';
+    }
+  } catch (e) {
+    if (client === c) {
+      if (e.status === 404) { clearCloudImport(); cloudSnapshot = null; ltsPrev = null; }
+      if (e.status === 429) cloudRetryAt = Date.now() + Math.max(60000, e.retryAfter || 0);
+      ltsMsg = e.status === 404 ? 'Lettore cloud in attesa di pubblicazione.' : ltsErr(e);
+    }
+  } finally {
+    if (client === c) { ltsBusy = false; if (!auto || !editing()) render(); }
+  }
 }
 function syncCard(c) {
   const i = sync.info(), r = ltsRes, d = r?.delta, n = k => d ? d[k].added.length + ' nuove · ' + d[k].changed.length + ' variate · ' + d[k].removed.length + ' rimosse in LTS' : '';
@@ -643,6 +711,17 @@ function bindLts() {
     if (!client && ltsState === 'non connesso') msg(r?.server
       ? 'Sessione chiusa anche su LTS.' : 'Sessione locale chiusa. Revoca su LTS da confermare.');
   };
+  const mode = $('#l-cloud-mode');
+  if (mode) mode.onclick = () => {
+    if (ltsBusy) return;
+    cloudMode = !cloudMode;
+    ltsPrev = null;
+    if (cloudMode) { per.start(() => refreshCloud(true)); return refreshCloud(); }
+    clearCloudImport(); cloudSnapshot = null; sync.wipe(); ltsRes = null;
+    per.start(() => doSync(true)); render();
+  };
+  const cloudRead = $('#l-cloud-read');
+  if (cloudRead) cloudRead.onclick = () => refreshCloud();
   const preview = $('#l-prev');
   if (preview) preview.onclick = () => {
     const c = client, epoch = c.epoch;
@@ -658,13 +737,27 @@ function bindLts() {
   if (ap) ap.onclick = () => {
     const c = client, pending = ltsPrev;
     return busy(c, async () => {
-      if (canApply(c, pending) && previewFresh(pending, S, sync.info().syncs)) await c.checkSession();
+      if (canApply(c, pending) && previewFresh(pending, S, sync.info().syncs)) {
+        const version = pending.cloudVersion;
+        if (version) {
+          const latest = await c.cloudPage(version);
+          if (!latest.enabled || latest.version !== version) { ltsPrev = null; throw new Error('Snapshot cloud cambiato. Aggiorna i dati.'); }
+        } else await c.checkSession();
+      }
       if (client !== c) return;
       if (!canApply(c, pending) || !previewFresh(pending, S, sync.info().syncs)) {
         ltsPrev = null;
         throw new Error('Anteprima obsoleta. Rifai l’anteprima.');
       }
+      if (pending.cloudVersion) {
+        const sites = new Set(pending.data.locationsNew.map(site => site.id));
+        if (S.locations.some(site => site.fonte === 'lts' && !sites.has(site.id))) {
+          if ($('#tf')) form = { ...form, ...Object.fromEntries(new FormData($('#tf'))) };
+          form = scrubForm(form, impWipe(S));
+        }
+      }
       const r = impApply(S, pending.data);
+      if (pending.cloudVersion) cloudApplied = true;
       if (pending.sync) sync.commit(pending.sync, c);
       ltsPrev = null; applyMem(); invalidatePlan(); ltsState = 'connesso';
       flash = 'Dati LTS importati in sola lettura (' + r.drv.add.length + ' autisti nuovi, ' + r.loc.add.length + ' sedi nuove)' + (r.partial ? ' — importazione parziale' : '') + '.';
