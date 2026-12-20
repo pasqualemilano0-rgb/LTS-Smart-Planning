@@ -2,7 +2,7 @@ import { facilityGaps, tripGaps, rankCombos } from './v36.js';
 import { dirOf, faseOf, roles, phases, KINDS, OPS, DIRL, findCombos, reuseEval } from './flow.js';
 import { weekKey, DEFAULTS, FORMATI, TIPI, OPERAZIONI, PRIORITA, planTrips, makeEnv, hm, hashInputs, dayToDate, normalizeTrip, validateTrip, travel, dayIndex, workingDays, needDaily, alternatives } from './engine.js';
 import { RULES } from './legal.js';
-import { snapshot as wkSnap, sanitize as wkSan, ripristina as wkRip, salva as wkSalva, carica as wkCarica, idbWork, lsStore, daLegacy, autistiDaProfili, conteggi as wkCount, haContenuto as wkHa } from './lavoro.js';
+import { tomba as wkTomba, unisci as wkUnisci, ripulisci as wkRipulisci, snapshot as wkSnap, sanitize as wkSan, ripristina as wkRip, salva as wkSalva, carica as wkCarica, idbWork, lsStore, daLegacy, autistiDaProfili, conteggi as wkCount, haContenuto as wkHa } from './lavoro.js';
 import { Memory, idbStore, memStore, dwellMinutes, ORIGINI } from './memory.js';
 import { createClient, LTS_ENDPOINTS, retryAfterMs } from './lts-client.mjs';
 import { readCloud, cloudImport } from './cloud51.mjs';
@@ -46,12 +46,12 @@ let WORK = null, workReady = false, workErr = '', lastSavedAt = '', saving = fal
 async function openWork() {
   for (const mk of [() => idbWork(), () => lsStore()]) { try { const st = mk(); await st.apri(); await st.get('state'); WORK = st; break; } catch {} }
   if (!WORK) { workErr = 'Salvataggio locale non disponibile su questo browser: i dati inseriti si perdono alla chiusura.'; return; }
-  try { let snap = await wkCarica(WORK); if (!snap) { const lg = localStorage.getItem('lts-smart-planning-v1'); if (lg) snap = daLegacy(lg); } wkRip(S, snap); lastSavedAt = snap?.salvato ?? ''; workCache.cur = snap; workCache.rev = snap?.rev ?? 0; workReady = true; wkCanale(); }
+  try { await wkRipulisci(WORK).catch(() => {}); let snap = await wkCarica(WORK); if (!snap) { const lg = localStorage.getItem('lts-smart-planning-v1'); if (lg) snap = daLegacy(lg); } wkRip(S, snap); lastSavedAt = snap?.salvato ?? ''; workCache.cur = snap; workCache.rev = snap?.rev ?? 0; workReady = true; wkCanale(); }
   catch (e) { workErr = 'Lettura dei dati salvati non riuscita (' + e.message + '): il salvataggio automatico è sospeso per non sovrascriverli.'; }
 }
-async function flushSave() { if (!workReady || !WORK) return; if (saving) { again = true; return; } saving = true; try { do { again = false; for (let i = 0; i < 4; i++) { const sn = wkSnap(S), r = await wkSalva(WORK, sn, workCache); if (r?.conflitto) { wkRip(S, r.conflitto); workCache.rev = r.conflitto.rev; workCache.cur = r.conflitto; again = true; break; } if (r) { lastSavedAt = sn.salvato; bc?.postMessage(workCache.rev); } break; } workErr = ''; } while (again); } catch (e) { workErr = 'Salvataggio locale non riuscito: ' + e.message; } finally { saving = false; } }
-let bc = null;
-async function wkAggiorna() { if (!workReady || !WORK) return; try { const st = await wkCarica(WORK); if (st && st.rev > (workCache.rev ?? 0) && st.writer !== workCache.writer) { wkRip(S, st); workCache.rev = st.rev; workCache.cur = st; invalidatePlan(); render(); } } catch {} }
+async function flushSave() { if (!workReady || !WORK) return; if (saving) { again = true; return; } saving = true; try { do { again = false; for (let i = 0; i < 4; i++) { const sn = wkSnap(S), r = await wkSalva(WORK, sn, workCache); if (r?.conflitto) { const rp = wkUnisci(S, r.conflitto); if (rp.conflitti.length || rp.rinumerati.length) conflictMsg = 'Salvataggio da due schede: ' + rp.conflitti.length + ' conflitti risolti (vince la modifica più recente), ' + rp.rinumerati.length + ' viaggi rinumerati; nessun dato perso.'; workCache.rev = r.conflitto.rev; workCache.cur = r.conflitto; again = true; break; } if (r) { lastSavedAt = sn.salvato; bc?.postMessage(workCache.rev); } break; } workErr = ''; } while (again); } catch (e) { workErr = 'Salvataggio locale non riuscito: ' + e.message; } finally { saving = false; } }
+let bc = null, conflictMsg = '';
+async function wkAggiorna() { if (!workReady || !WORK) return; try { const st = await wkCarica(WORK); if (st && st.rev > (workCache.rev ?? 0) && st.writer !== workCache.writer) { const rp = wkUnisci(S, st); if (rp.conflitti.length || rp.rinumerati.length) conflictMsg = 'Aggiornato da un\'altra scheda: ' + rp.conflitti.length + ' conflitti risolti (vince la modifica più recente), ' + rp.rinumerati.length + ' viaggi rinumerati.'; workCache.rev = st.rev; workCache.cur = st; if (conflictMsg) flash = conflictMsg; invalidatePlan(); render(); } } catch {} }
 function wkCanale() { try { bc = new BroadcastChannel('lts-sp-work'); bc.onmessage = () => { if (document.visibilityState === 'visible') wkAggiorna(); }; } catch {} }
 const queueSave = () => { if (workReady) queueMicrotask(flushSave); };
 addEventListener('pagehide', () => { flushSave(); });
@@ -426,7 +426,7 @@ function bk() {
   <div class="row"><input type="file" id="mi" accept="application/json"><label><input type="radio" name="mm" value="merge" checked> unisci</label><label><input type="radio" name="mm" value="replace"> sostituisci</label><button class="btn alt" id="mgo">Importa</button></div><div id="berr" class="err"></div>
   <h2 style="margin-top:12px">Versioni</h2><div id="vers" class="note">Caricamento…</div></section>
   <section class="card" id="wk"><h2>Dati di lavoro</h2><p class="note">Viaggi, autisti inseriti a mano, anagrafiche, orari e impostazioni si salvano automaticamente su questo dispositivo (IndexedDB) e restano dopo ricarica, chiusura del browser, aggiornamento dell’app e senza connessione. I dati provenienti da LTS (soggetti a revoca della sessione) non vengono salvati: si ricaricano dal collegamento LTS.</p>
-  <p id="wk-info" class="note">${workErr ? esc(workErr) : lastSavedAt ? 'Ultimo salvataggio: ' + esc(lastSavedAt.slice(0, 19).replace('T', ' ')) + ' · ' + (() => { const c = wkCount(wkSnap(S)); return c.viaggi + ' viaggi, ' + c.autisti + ' autisti, ' + c.strutture + ' strutture'; })() : 'Nessun salvataggio ancora.'}</p>
+  <p id="wk-info" class="note">${conflictMsg ? esc(conflictMsg) + ' · ' : ''}${workErr ? esc(workErr) : lastSavedAt ? 'Ultimo salvataggio: ' + esc(lastSavedAt.slice(0, 19).replace('T', ' ')) + ' · ' + (() => { const c = wkCount(wkSnap(S)); return c.viaggi + ' viaggi, ' + c.autisti + ' autisti, ' + c.strutture + ' strutture'; })() : 'Nessun salvataggio ancora.'}</p>
   <div class="row"><button class="btn" id="wk-exp">Esporta dati di lavoro</button><button class="btn alt" id="wk-prev">Ripristina salvataggio precedente</button><button class="btn alt" id="wk-ne">Ripristina ultimo salvataggio con dati</button><button class="btn alt" id="wk-prof">Recupera autisti dai profili salvati</button></div>
   <div class="row"><input type="file" id="wk-file" accept="application/json"><button class="btn alt" id="wk-imp">Importa (aggiunge, non sovrascrive)</button></div></section>`;
 }
@@ -515,7 +515,7 @@ const ltsWipe = (why) => {
   per.stop(); sync.wipe(); ltsRes = null; cloudMode = cloudApplied = false; cloudSnapshot = null; cloudRetryAt = 0; ltsBusy = false; client?.abort(); client = null; ltsPrev = null; const info = impWipe(S); ltsState = why; invalidatePlan();
   form = scrubForm(form, info); flash = ''; ltsMsg = ''; selTrip = null; vw.q = ''; vw.edit = null; vw.panel = false;
   vw.sel = new Set([...vw.sel].filter(id => S.trips.some(t => t.id === id))); vw.open = new Set([...vw.open].filter(id => S.trips.some(t => t.id === id)));
-  info.drivers.forEach(d => dcOpen.delete(d)); flushSave();
+  info.drivers.forEach(d => dcOpen.delete(d)); flushSave().then(() => WORK && wkRipulisci(WORK)).catch(() => {});
   for (const id of ['q', 'q2', 'ph', 'pw', 'otp']) { const e = $('#' + id); if (e) e.value = ''; }
   for (const id of ['sr', 'sr2']) { const e = $('#' + id); if (e) { e.hidden = true; e.innerHTML = ''; } }
 };
@@ -970,7 +970,7 @@ function bindTerm() {
     document.querySelectorAll(`#list-${p} [data-del]`).forEach(b => b.onclick = async () => {
       const l = S.locations.find(i => i.id === b.dataset.del), n = usageOf(S.trips, l.id);
       if (l.fonte === 'lts') return err('Struttura importata da LTS: sola lettura.'); if (n) return err(`“${l.nome}” è usata in ${n} viaggi: non eliminabile.`);
-      if (!confirm(`Eliminare ${l.nome}?`)) return; await MEM.setCatalog('anagrafica', 'lid', { ...l, eliminata: true }, origin()); (S.gone ||= new Set()).add(rkey(l.nome)); S.locations = S.locations.filter(i => i.id !== l.id); if (form.edit === l.id) form.edit = null; invalidatePlan(); flash = 'Struttura eliminata.'; render();
+      if (!confirm(`Eliminare ${l.nome}?`)) return; await MEM.setCatalog('anagrafica', 'lid', { ...l, eliminata: true }, origin()); (S.gone ||= new Set()).add(rkey(l.nome)); wkTomba(S, 'l', l.id); S.locations = S.locations.filter(i => i.id !== l.id); if (form.edit === l.id) form.edit = null; invalidatePlan(); flash = 'Struttura eliminata.'; render();
     });
   }
   const adv = $('#adv-term'); if (adv) adv.ontoggle = () => { form.advOpen = adv.open; };
@@ -1377,7 +1377,7 @@ function bindViaggi34() {
     if (a === 'edit') vw.edit = vw.edit === t.id ? null : t.id;
     else if (a === 'dup') { dup(t); invalidatePlan(); flash = 'Viaggio duplicato (senza container collegato).'; }
     else if (a === 'shift') { t.data = shiftDate(t.data, 1); invalidatePlan(); }
-    else if (a === 'del') { if (!confirm('Eliminare il viaggio ' + t.id + '?')) return; S.trips = S.trips.filter(x => x.id !== t.id); delete S.locks[t.id]; vw.sel.delete(t.id); invalidatePlan(); }
+    else if (a === 'del') { if (!confirm('Eliminare il viaggio ' + t.id + '?')) return; wkTomba(S, 't', t.uid); S.trips = S.trips.filter(x => x.id !== t.id); delete S.locks[t.id]; vw.sel.delete(t.id); invalidatePlan(); }
     else if (a === 'next') { const nx = nextExec(t), gate = numberGate(t, nx); if (gate) { flash = gate; R(); return; } t.esec = nx; flash = t.id + ': ' + stateOf(t.esec).t + '.'; if (t.esec === 'completato') invalidatePlan(); }
     else if (a === 'undo') { delete t.esec; invalidatePlan(); }
     R();
@@ -1397,12 +1397,12 @@ function bindViaggi34() {
   });
   document.querySelectorAll('[data-b]').forEach(b => b.onclick = () => {
     const ids = [...vw.sel], T = S.trips.filter(t => ids.includes(t.id)), k = b.dataset.b;
-    if (k === 'none') vw.sel.clear(); else if (k === 'del') { if (!confirm('Eliminare ' + T.length + ' viaggi?')) return; S.trips = S.trips.filter(t => !ids.includes(t.id)); ids.forEach(i => delete S.locks[i]); vw.sel.clear(); invalidatePlan(); }
+    if (k === 'none') vw.sel.clear(); else if (k === 'del') { if (!confirm('Eliminare ' + T.length + ' viaggi?')) return; S.trips.filter(t => ids.includes(t.id)).forEach(t => wkTomba(S, 't', t.uid)); S.trips = S.trips.filter(t => !ids.includes(t.id)); ids.forEach(i => delete S.locks[i]); vw.sel.clear(); invalidatePlan(); }
     else if (k === 'dup') { T.forEach(dup); invalidatePlan(); vw.sel.clear(); flash = T.length + ' viaggi duplicati.'; }
     else { const d = k === 'date' ? $('#bdate').value : null; if (k === 'date' && !d) return; T.forEach(t => { t.data = d || shiftDate(t.data, +k); }); invalidatePlan(); flash = T.length + ' viaggi spostati.'; }
     R();
   });
-  $('#vclr').onclick = () => { if (confirm('Svuotare l’elenco viaggi?')) { S.trips = []; S.locks = {}; vw.sel.clear(); invalidatePlan(); R(); } };
+  $('#vclr').onclick = () => { if (confirm('Svuotare l’elenco viaggi?')) { S.trips.forEach(t => wkTomba(S, 't', t.uid)); S.trips = []; S.locks = {}; vw.sel.clear(); invalidatePlan(); R(); } };
   if (vw.imp) {
     const ver = text => { vw.it = text; vw.ir = csvImport(text); render(); };
     $('#imp-ver').onclick = () => ver($('#imp-t').value);

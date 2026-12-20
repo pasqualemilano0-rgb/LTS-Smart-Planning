@@ -1,14 +1,21 @@
 /** Persistenza locale dei dati di lavoro (viaggi, autisti manuali, anagrafiche, impostazioni). Solo su questo dispositivo (IndexedDB). I dati derivati da LTS (soggetti a revoca della sessione) NON vengono salvati: si applica la stessa separazione di `wipe`. */
 import { wipe } from './lts-import.mjs';
-export const VERSIONE = 1, CHIAVI = { stato: 'state', prec: 'prev', nonvuoto: 'nonvuoto' };
+export const VERSIONE = 2, VERSIONI = [1, 2], CHIAVI = { stato: 'state', prec: 'prev', nonvuoto: 'nonvuoto' };
 const arr = v => (Array.isArray(v) ? v : []), obj = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
-const SALVA_CFG = c => { const o = structuredClone(obj(c)); delete o.navettaLts; return o; };
+const SALVA_CFG = c => structuredClone(obj(c));
+const uuid = () => crypto.randomUUID?.() ?? 'u-' + Date.now().toString(36) + Math.random().toString(36).slice(2);
+const hashObj = o => { const j = JSON.stringify(o); let h = 0x811c9dc5; for (let i = 0; i < j.length; i++) { h ^= j.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16); };
+const hashTrip = t => { const { uid, mod, _h, ...r } = t; return hashObj(r); };
+/** Identificativo interno immutabile (uid) assegnato alla creazione; `id` (V0001…) è solo la numerazione visualizzata. `mod` = ultima modifica (per risolvere i conflitti), `_h` = impronta dell'ultimo contenuto salvato. */
+export function marca(S, ora = new Date().toISOString()) { for (const t of [...S.trips, ...(S.sospesi ?? [])]) { t.uid ??= uuid(); const h = hashTrip(t); if (t._h !== h) { t._h = h; t.mod = ora; } } }
+export const tomba = (S, tipo, chiave) => { if (chiave != null) (S.tomb ||= {})[tipo + ':' + chiave] = new Date().toISOString(); };
 
 /** Istantanea dei soli dati locali: i dati LTS vengono tolti (viaggi che li toccano → `sospesi`, senza nomi dei clienti LTS). */
 export function snapshot(S) {
-  const lite = structuredClone({ cfg: SALVA_CFG(S.cfg), locations: S.locations, tt: S.tt, drivers: S.drivers, inattivi: S.inattivi ?? [], trips: S.trips, sospesi: S.sospesi ?? [], seq: S.seq, locks: S.locks ?? {}, priv: S.priv ?? { loc: {}, tt: {}, prof: {} }, learn: S.learn, adv: S.adv, etaQ: S.etaQ, live: null, plan: null, approval: null, derived: {}, extraBlock: [] });
+  marca(S);
+  const lite = structuredClone({ cfg: SALVA_CFG(S.cfg), locations: S.locations, tt: S.tt, drivers: S.drivers, inattivi: S.inattivi ?? [], trips: S.trips, sospesi: S.sospesi ?? [], seq: S.seq, locks: S.locks ?? {}, priv: S.priv ?? { loc: {}, tt: {}, prof: {} }, learn: S.learn, adv: S.adv, etaQ: S.etaQ, tomb: S.tomb ?? {}, live: null, plan: null, approval: null, derived: {}, extraBlock: [] });
   wipe(lite);
-  return { v: VERSIONE, salvato: new Date().toISOString(), cfg: lite.cfg, locations: lite.locations.filter(l => l.fonte !== 'lts'), tt: lite.tt, drivers: lite.drivers, trips: lite.trips, sospesi: lite.sospesi, seq: lite.seq, locks: lite.locks, learn: lite.learn, adv: lite.adv, etaQ: lite.etaQ };
+  return { v: VERSIONE, salvato: new Date().toISOString(), tomb: lite.tomb, cfg: lite.cfg, locations: lite.locations.filter(l => l.fonte !== 'lts'), tt: lite.tt, drivers: lite.drivers, trips: lite.trips, sospesi: lite.sospesi, seq: lite.seq, locks: lite.locks, learn: lite.learn, adv: lite.adv, etaQ: lite.etaQ };
 }
 const META = ['salvato', 'id', 'rev', 'writer', 'sum'];
 /** Somma di controllo (FNV-1a) del solo contenuto: rileva copie troncate o alterate. */
@@ -16,31 +23,58 @@ export const somma = o => { const c = { ...o }; for (const k of META) delete c[k
 export const conMeta = (snap, { rev, writer }) => { const o = { ...snap, id: (crypto.randomUUID?.() ?? Date.now() + '-' + Math.random()), rev, writer }; o.sum = somma(o); return o; };
 /** Validazione di ciò che arriva da IndexedDB/file: scarta il malformato e i dati LTS (revoca), senza lanciare. */
 export function sanitize(raw) {
-  if (!raw || typeof raw !== 'object' || raw.v !== VERSIONE) return null;
+  if (!raw || typeof raw !== 'object' || !VERSIONI.includes(raw.v)) return null;
   if (raw.sum !== undefined && raw.sum !== somma(raw)) return null;
   const ok = x => x && typeof x === 'object' && typeof x.id === 'string';
-  const lite = structuredClone({ cfg: obj(raw.cfg), locations: arr(raw.locations).filter(l => ok(l) && typeof l.nome === 'string'), tt: obj(raw.tt), drivers: arr(raw.drivers).filter(d => ok(d) && typeof d.nome === 'string'), trips: arr(raw.trips).filter(ok), sospesi: arr(raw.sospesi).filter(ok), locks: obj(raw.locks), inattivi: [] });
+  const lite = structuredClone({ tomb: Object.fromEntries(Object.entries(obj(raw.tomb)).filter(([k, v]) => typeof k === 'string' && typeof v === 'string')), cfg: obj(raw.cfg), locations: arr(raw.locations).filter(l => ok(l) && typeof l.nome === 'string'), tt: obj(raw.tt), drivers: arr(raw.drivers).filter(d => ok(d) && typeof d.nome === 'string'), trips: arr(raw.trips).filter(ok), sospesi: arr(raw.sospesi).filter(ok), locks: obj(raw.locks), inattivi: [] });
   for (const k of Object.keys(lite.tt)) if (!lite.tt[k] || typeof lite.tt[k] !== 'object') delete lite.tt[k];
+  if (raw.v === 1) delete lite.cfg.navettaValue;
   wipe(lite);
   for (const t of lite.sospesi) delete t.vlts;
-  return { v: VERSIONE, salvato: String(raw.salvato ?? ''), id: raw.id, rev: Number.isFinite(+raw.rev) ? +raw.rev : 0, writer: raw.writer, cfg: lite.cfg, locations: lite.locations, tt: lite.tt, drivers: lite.drivers, trips: lite.trips, sospesi: lite.sospesi, seq: Number.isFinite(+raw.seq) ? +raw.seq : 1, locks: lite.locks, learn: raw.learn, adv: raw.adv, etaQ: raw.etaQ };
+  return { v: VERSIONE, salvato: String(raw.salvato ?? ''), tomb: lite.tomb, id: raw.id, rev: Number.isFinite(+raw.rev) ? +raw.rev : 0, writer: raw.writer, cfg: lite.cfg, locations: lite.locations, tt: lite.tt, drivers: lite.drivers, trips: lite.trips, sospesi: lite.sospesi, seq: Number.isFinite(+raw.seq) ? +raw.seq : 1, locks: lite.locks, learn: raw.learn, adv: raw.adv, etaQ: raw.etaQ };
 }
 export const conteggi = s => ({ viaggi: s.trips.length + s.sospesi.length, autisti: s.drivers.length, strutture: s.locations.length });
 export const haContenuto = s => !!s && (s.trips.length + s.sospesi.length + s.drivers.length > 0);
-/** Applica l'istantanea allo stato: aggiunge senza mai sovrascrivere ciò che è già presente (dati LTS inclusi). */
-export function ripristina(S, snap) {
-  if (!snap) return S;
-  const hasT = new Set(S.trips.map(t => t.id)); for (const t of snap.trips) if (!hasT.has(t.id)) S.trips.push(t);
-  const hasS = new Set((S.sospesi ??= []).map(t => t.id)); for (const t of snap.sospesi) if (!hasS.has(t.id)) S.sospesi.push(t);
-  const hasD = new Set(S.drivers.map(d => d.id)), nomi = new Set(S.drivers.map(d => String(d.nome).trim().toLowerCase())); for (const d of snap.drivers) if (!hasD.has(d.id) && !nomi.has(String(d.nome).trim().toLowerCase()) && d.fonte !== 'lts') S.drivers.push(d);
-  const hasL = new Set(S.locations.map(l => l.id)), hasN = new Set(S.locations.map(l => String(l.nome).trim().toLowerCase())); for (const l of snap.locations) if (!hasL.has(l.id) && !hasN.has(String(l.nome).trim().toLowerCase())) S.locations.push(l);
+const modDi = t => String(t?.mod ?? '');
+/** Rinomina la numerazione visualizzata di un viaggio aggiornando i riferimenti (blocchi, assegnazioni, collegamenti). L'uid non cambia. */
+function rinomina(S, t, nuovo) { const v = t.id; t.id = nuovo; if (S.locks && v in S.locks) { S.locks[nuovo] = S.locks[v]; delete S.locks[v]; } if (S.assign && v in S.assign) { S.assign[nuovo] = S.assign[v]; delete S.assign[v]; } for (const x of S.trips) if (x.md53?.a === v) x.md53.a = nuovo; }
+const prossimoId = S => { let n = Math.max(+S.seq || 1, 1); while (S.trips.some(t => t.id === 'V' + String(n).padStart(4, '0')) || (S.sospesi ?? []).some(t => t.id === 'V' + String(n).padStart(4, '0'))) n++; S.seq = n + 1; return 'V' + String(n).padStart(4, '0'); };
+/** Unione dell'istantanea nello stato, con regole esplicite: (1) le lapidi (tombstone) vincono: ciò che è cancellato non ricompare e viene tolto anche qui; (2) stesso uid: la numerazione dello store è autorevole, il contenuto più recente (`mod`) vince, a parità vince il locale; (3) uid diversi con stessa numerazione: il viaggio locale non ancora salvato riceve un nuovo numero, nessuno è perso. Restituisce il resoconto dei conflitti. */
+export function unisci(S, snap) {
+  const rep = { aggiunti: 0, eliminati: 0, rinumerati: [], conflitti: [] }; if (!snap) return rep;
+  S.tomb ||= {}; for (const [k, v] of Object.entries(snap.tomb ?? {})) if (!(k in S.tomb)) S.tomb[k] = v;
+  const morto = (tipo, k) => k != null && (tipo + ':' + k) in S.tomb;
+  const n0 = S.trips.length; S.trips = S.trips.filter(t => !morto('t', t.uid)); S.sospesi = (S.sospesi ?? []).filter(t => !morto('t', t.uid)); rep.eliminati += n0 - S.trips.length;
+  S.seq = Math.max(+S.seq || 1, snap.seq, ...S.trips.map(t => (/^V(\d+)$/.exec(t.id) ? +RegExp.$1 + 1 : 0)), ...snap.trips.map(t => (/^V(\d+)$/.exec(t.id) ? +RegExp.$1 + 1 : 0)));
+  const remUid = new Set(snap.trips.map(t => t.uid).filter(Boolean)), mapId = {};
+  for (const t of snap.trips) {
+    if (morto('t', t.uid)) continue;
+    let l = (t.uid && S.trips.find(x => x.uid === t.uid)) || S.trips.find(x => x.id === t.id && (!x.uid || !t.uid));
+    if (l) {
+      if (!l.uid && t.uid) l.uid = t.uid;
+      const diverso = (l._h ?? hashTrip(l)) !== (t._h ?? hashTrip(t)); let scelta = 'locale';
+      if (diverso && modDi(l) && modDi(t) > modDi(l)) { const idx = S.trips.indexOf(l); S.trips[idx] = { ...t, id: l.id }; scelta = 'remoto'; l = S.trips[idx]; }
+      if (diverso) rep.conflitti.push({ uid: t.uid, id: t.id, scelta: scelta === 'remoto' ? 'modifica più recente (altra scheda)' : 'modifica più recente (questa scheda)' });
+      if (l.id !== t.id) { const clash = S.trips.find(x => x !== l && x.id === t.id); if (clash && !remUid.has(clash.uid)) { const nid = prossimoId(S); rep.rinumerati.push([clash.id, nid]); rinomina(S, clash, nid); } if (!S.trips.some(x => x !== l && x.id === t.id)) { const v = l.id; rinomina(S, l, t.id); mapId[v] = t.id; } }
+      continue;
+    }
+    const clash = S.trips.find(x => x.id === t.id && x.uid !== t.uid);
+    if (clash) { const nid = prossimoId(S); rep.rinumerati.push([clash.id, nid]); rinomina(S, clash, nid); }
+    S.trips.push(t); rep.aggiunti++;
+  }
+  const hasS = new Set((S.sospesi ??= []).map(t => t.id)); for (const t of snap.sospesi) if (!hasS.has(t.id) && !morto('t', t.uid)) S.sospesi.push(t);
+  const nd = S.drivers.length; S.drivers = S.drivers.filter(d => !morto('d', d.id)); rep.eliminati += nd - S.drivers.length;
+  const hasD = new Set(S.drivers.map(d => d.id)), nomi = new Set(S.drivers.map(d => String(d.nome).trim().toLowerCase())); const mapD = {}; for (const d of snap.drivers) { if (morto('d', d.id) || d.fonte === 'lts' || nomi.has(String(d.nome).trim().toLowerCase())) continue; if (hasD.has(d.id)) { let n = 1; while (hasD.has('M' + String(n).padStart(2, '0'))) n++; mapD[d.id] = 'M' + String(n).padStart(2, '0'); S.drivers.push({ ...d, id: mapD[d.id] }); hasD.add(mapD[d.id]); } else { S.drivers.push(d); hasD.add(d.id); } }
+  const nl = S.locations.length; S.locations = S.locations.filter(l => l.fonte === 'lts' || !morto('l', l.id)); rep.eliminati += nl - S.locations.length;
+  const hasL = new Set(S.locations.map(l => l.id)), hasN = new Set(S.locations.map(l => String(l.nome).trim().toLowerCase())); for (const l of snap.locations) if (!morto('l', l.id) && !hasL.has(l.id) && !hasN.has(String(l.nome).trim().toLowerCase())) S.locations.push(l);
   for (const l of snap.locations) { const i = S.locations.findIndex(x => x.id === l.id && x.fonte !== 'lts'); if (i >= 0) S.locations[i] = { ...S.locations[i], ...l }; }
   for (const [a, m] of Object.entries(snap.tt)) for (const [b, v] of Object.entries(obj(m))) if (Number.isFinite(v)) (S.tt[a] ||= {})[b] ??= v;
-  for (const [k, v] of Object.entries(snap.locks)) if (S.trips.some(t => t.id === k) && !(k in S.locks)) S.locks[k] = v;
+  for (const [k, v] of Object.entries(snap.locks)) { const kk = mapId[k] ?? k; if (S.trips.some(t => t.id === kk) && !(kk in S.locks)) S.locks[kk] = v?.autista && mapD[v.autista] ? { ...v, autista: mapD[v.autista] } : v; }
   S.seq = Math.max(+S.seq || 1, snap.seq, ...S.trips.map(t => (/^V(\d+)$/.exec(t.id) ? +RegExp.$1 + 1 : 0)));
   S.cfg = { ...S.cfg, ...snap.cfg }; for (const k of ['learn', 'adv', 'etaQ']) if (snap[k] !== undefined) S[k] = snap[k];
-  return S;
+  return rep;
 }
+export function ripristina(S, snap) { unisci(S, snap); return S; }
 /** Archivio IndexedDB con connessione tenuta aperta: la scrittura parte in modo sincrono (utile in `pagehide`) e in una sola transazione. */
 export function idbWork(nome = 'lts-sp-work') {
   let db = null, aperto = null;
@@ -77,3 +111,9 @@ export async function carica(store, chiave = CHIAVI.stato) {
 /** Recupero dei vecchi dati: chiave storica `lts-smart-planning-v1` (non più cancellata) e profili autista del catalogo memoria (solo il nome normalizzato è noto). */
 export function daLegacy(txt) { try { const o = JSON.parse(txt); return sanitize({ v: VERSIONE, salvato: '', cfg: o.cfg, locations: [], tt: {}, drivers: arr(o.drivers), trips: arr(o.trips), sospesi: [], seq: o.seq, locks: o.locks }); } catch { return null; } }
 export const autistiDaProfili = (profili, drivers) => { const nomi = new Set(drivers.map(d => String(d.nome).toUpperCase().replace(/\s+/g, ' ').trim())); return profili.filter(p => p?.k && !p.aut && !p.cmp && !p.sos && !p.cmb && !nomi.has(String(p.k).toUpperCase().replace(/\s+/g, ' ').trim())).map((p, i) => ({ id: 'R' + String(i + 1).padStart(2, '0'), nome: String(p.k).toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase()), base: null, formati: p.formati?.length ? p.formati : ['20', '40', '40HC', '45'], compagnie: p.compagnie ?? [], recuperato: true })); };
+const canon = o => JSON.stringify(o, (k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).filter(([x]) => !META.includes(x) && v[x] !== undefined).sort(([a], [b]) => (a < b ? -1 : 1))) : v));
+/** Riscrive stato e copie di sicurezza già presenti nell'archivio eliminando ciò che deriva da LTS (anche da copie scritte da versioni precedenti). Atomico; le copie illeggibili restano com'erano. */
+export async function ripulisci(store) {
+  const tutte = [CHIAVI.stato, CHIAVI.prec, CHIAVI.nonvuoto];
+  return store.tx(tutte, cur => { const voci = []; for (const k of tutte) { const raw = cur[k]; if (!raw || (raw.sum !== undefined && raw.sum !== somma(raw))) continue; const pulito = sanitize({ ...raw, sum: undefined }); if (!pulito) continue; const nuovo = { ...pulito, id: raw.id, rev: raw.rev ?? 0, writer: raw.writer, salvato: raw.salvato ?? pulito.salvato }; nuovo.sum = somma(nuovo); if (canon(nuovo) !== canon(raw)) voci.push([k, nuovo]); } return voci.length ? voci : null; });
+}
