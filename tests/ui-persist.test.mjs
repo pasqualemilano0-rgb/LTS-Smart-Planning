@@ -72,3 +72,27 @@ test('UI persistenza: due schede, la scheda obsoleta non sovrascrive il lavoro d
   await go(c, 'imp'); const h = await c.locator('main').innerHTML(); assert.match(h, /Verdi Paolo/); assert.match(h, /Neri Anna/);
   assert.deepEqual([a.errs, b.errs, c.errs], [[], [], []]); await ctx.close();
 });
+const ids = p => p.evaluate(() => window.__lts.ids());
+const pronta = async p => { await p.waitForSelector('#view h1'); await p.waitForFunction(() => window.__lts?.st().ready); };
+const vista = async p => { await go(p, 'viaggi'); await p.evaluate(() => { const b = [...document.querySelectorAll('button,a,label')].find(x => /^(Mostra tutti|Tutti)$/i.test(x.textContent.trim())); b?.click(); }); await p.waitForTimeout(150); };
+for (const dev of ['desktop', 'android', 'iphone']) {
+  test(`UI duplicazione [${dev}]: nuovo UUID (singola e multipla), originale intatto, salvataggio, ricarica, concorrenza, cancellazione`, { skip }, async () => {
+    const ctx = await browser.newContext({ ...DEV[dev], locale: 'it-IT', serviceWorkers: 'block' }); const a = await boot(ctx); await inserisci(a); await vista(a);
+    const [[id0, uid0]] = await ids(a);
+    await a.evaluate(() => document.querySelector('[data-tg]').click()); await a.waitForSelector('[data-act=dup]'); await click(a, '[data-act=dup]'); await a.waitForTimeout(200);
+    let l = await ids(a); assert.equal(l.length, 2); assert.equal(new Set(l.map(x => x[1])).size, 2, 'UUID distinti dopo duplicazione singola'); assert.equal(l[0][1], uid0, 'UUID originale preservato'); assert.equal(l[0][0], id0); assert.notEqual(l[1][0], id0);
+    for (let i = 0; i < 2; i++) { await a.evaluate(i => document.querySelectorAll('[data-sel]')[i].click(), i); await a.waitForTimeout(100); } await a.waitForSelector('[data-b=dup]'); await click(a, '[data-b=dup]'); await a.waitForTimeout(200);
+    l = await ids(a); assert.equal(l.length, 4); assert.equal(new Set(l.map(x => x[1])).size, 4, 'UUID distinti dopo duplicazione multipla'); assert.equal(new Set(l.map(x => x[0])).size, 4, 'numerazione indipendente'); assert.equal(l[0][1], uid0);
+    await a.evaluate(() => window.__lts.flush()); await a.reload(); await pronta(a);
+    assert.deepEqual(await ids(a), l, 'salvataggio e ricarica: stessi UUID e numeri');
+    const b = await boot(ctx); assert.deepEqual(await ids(b), l);
+    await vista(b); await vista(a);
+    for (const p of [a, b]) { await p.evaluate(() => document.querySelector('[data-tg]').click()); await p.waitForSelector('[data-act=dup]'); await click(p, '[data-act=dup]'); await p.waitForTimeout(150); await p.evaluate(() => window.__lts.flush()); await p.waitForTimeout(250); }
+    await b.reload(); await pronta(b); await a.reload(); await pronta(a);
+    const fa = await ids(a), fb = await ids(b); assert.deepEqual(fa, fb); assert.ok(fa.length >= 5 && fa.length <= 6, 'nessuna perdita in concorrenza'); assert.equal(new Set(fa.map(x => x[1])).size, fa.length); assert.equal(new Set(fa.map(x => x[0])).size, fa.length);
+    const ultimo = fa.at(-1)[0]; a.on('dialog', d => d.accept()); await vista(a); await a.evaluate(i => document.querySelector(`[data-id="${i}"] [data-tg]`).click(), ultimo); await a.waitForSelector(`[data-act=del][data-id="${ultimo}"]`); await click(a, `[data-act=del][data-id="${ultimo}"]`); await a.waitForTimeout(200);
+    await a.evaluate(() => window.__lts.flush()); await b.reload(); await pronta(b); const fin = await ids(b);
+    assert.ok(!fin.some(x => x[0] === ultimo), 'cancellato non riappare'); assert.equal(fin.length, fa.length - 1); assert.ok(fin.some(x => x[1] === uid0));
+    assert.deepEqual([a.errs, b.errs], [[], []]); await ctx.close();
+  });
+}

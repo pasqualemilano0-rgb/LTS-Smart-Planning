@@ -2,7 +2,7 @@ import { facilityGaps, tripGaps, rankCombos } from './v36.js';
 import { dirOf, faseOf, roles, phases, KINDS, OPS, DIRL, findCombos, reuseEval } from './flow.js';
 import { weekKey, DEFAULTS, FORMATI, TIPI, OPERAZIONI, PRIORITA, planTrips, makeEnv, hm, hashInputs, dayToDate, normalizeTrip, validateTrip, travel, dayIndex, workingDays, needDaily, alternatives } from './engine.js';
 import { RULES } from './legal.js';
-import { tomba as wkTomba, unisci as wkUnisci, ripulisci as wkRipulisci, snapshot as wkSnap, sanitize as wkSan, ripristina as wkRip, salva as wkSalva, carica as wkCarica, idbWork, lsStore, daLegacy, autistiDaProfili, conteggi as wkCount, haContenuto as wkHa } from './lavoro.js';
+import { clona as wkClona, tomba as wkTomba, unisci as wkUnisci, ripulisci as wkRipulisci, snapshot as wkSnap, sanitize as wkSan, ripristina as wkRip, salva as wkSalva, carica as wkCarica, idbWork, lsStore, daLegacy, autistiDaProfili, conteggi as wkCount, haContenuto as wkHa } from './lavoro.js';
 import { Memory, idbStore, memStore, dwellMinutes, ORIGINI } from './memory.js';
 import { createClient, LTS_ENDPOINTS, retryAfterMs } from './lts-client.mjs';
 import { readCloud, cloudImport } from './cloud51.mjs';
@@ -1371,7 +1371,7 @@ function bindViaggi34() {
   $('#vq').oninput = e => { vw.q = e.target.value; const pos = e.target.selectionStart; render(); const q = $('#vq'); q.focus(); q.setSelectionRange(pos, pos); };
   document.querySelectorAll('[data-sel]').forEach(b => b.onchange = () => { b.checked ? vw.sel.add(b.dataset.sel) : vw.sel.delete(b.dataset.sel); R(); });
     document.querySelectorAll('[data-tg]').forEach(b => b.onclick = () => { const id = b.dataset.tg, o = !vw.open.has(id); o ? vw.open.add(id) : vw.open.delete(id); b.closest('.vc').classList.toggle('open', o); b.setAttribute('aria-expanded', o); });
-  const dup = t => { const c = { ...t, id: 'V' + String(S.seq++).padStart(4, '0') }; delete c.container; delete c.esec; S.trips.push(c); return c; };
+  const dup = t => { const c = wkClona(t, 'V' + String(S.seq++).padStart(4, '0')); delete c.container; delete c.esec; S.trips.push(c); return c; };
   document.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
     const t = S.trips.find(x => x.id === b.dataset.id); if (!t) return; const a = b.dataset.act;
     if (a === 'edit') vw.edit = vw.edit === t.id ? null : t.id;
@@ -1561,5 +1561,5 @@ await openMem();
 await openWork();
 applyMem();
 render();
-window.__lts = { flush: flushSave, st: () => ({ trips: S.trips.length, drivers: S.drivers.length, ready: workReady, err: workErr }) };
+window.__lts = { flush: flushSave, ids: () => S.trips.map(t => [t.id, t.uid]), st: () => ({ trips: S.trips.length, drivers: S.drivers.length, ready: workReady, err: workErr }) };
 if ('serviceWorker' in navigator) { const reg = () => navigator.serviceWorker.register('sw.js').catch(() => {}); document.readyState === 'complete' ? reg() : addEventListener('load', reg); }

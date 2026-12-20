@@ -125,3 +125,10 @@ test('audit #13: tariffa navetta LTS (€42), maturato e storico LTS non sopravv
   const st = mem(); st.m.set(CHIAVI.stato, { ...old, sum: undefined }); st.m.set(CHIAVI.prec, { ...old, sum: undefined }); await ripulisci(st); for (const k of [CHIAVI.stato, CHIAVI.prec]) { const j = JSON.stringify(st.m.get(k)); assert.ok(!/navettaValue":42|storico|"earned"/.test(j), k); }
   const m = { ...sn }; m.drivers = [{ id: 'M2', nome: 'Manuale', mtd: { earned: 100, fonte: 'manuale' } }]; assert.equal(sanitize({ ...m, sum: undefined }).drivers[0].mtd.earned, 100, 'dato manuale preservato');
 });
+
+test('duplicazione: clona() assegna nuovo uid e numero, l\'originale resta; marca() ripara uid duplicati già salvati', async () => {
+  const { clona, marca } = await import('../lavoro.js');
+  const S = lavoro(); marca(S); const o = S.trips[0], uid0 = o.uid, c = clona(o, 'V9'); assert.notEqual(c.uid, uid0); assert.equal(o.uid, uid0); assert.equal(c.id, 'V9'); assert.ok(!('mod' in c) && !('_h' in c));
+  S.trips.push({ ...o, id: 'V2' }); marca(S); assert.equal(new Set(S.trips.map(t => t.uid)).size, 2); assert.equal(S.trips[0].uid, uid0);
+  const st = mem(); await salva(st, snapshot(S), { cur: null }); const N = fresh(); ripristina(N, await carica(st)); assert.deepEqual(N.trips.map(t => t.uid), S.trips.map(t => t.uid));
+});
