@@ -43,7 +43,7 @@ for (const dev of ['desktop', 'android', 'iphone']) test(`PWA ciclo di vita [${d
   assert.deepEqual(errs, []); await ctx.close();
 });
 test('rollback: una nuova versione del SW elimina la cache precedente senza toccare IndexedDB (verifica statica del ciclo)', () => {
-  const swt = readFileSync(ROOT + 'sw.js', 'utf8'); assert.match(swt, /k\.filter\(x => x !== V\)\.map\(x => caches\.delete\(x\)\)/); assert.match(swt, /skipWaiting/); assert.match(swt, /clients\.claim/);
+  const swt = readFileSync(ROOT + 'sw.js', 'utf8'); assert.match(swt, /k\.filter\(x => x\.startsWith\('lts-sp-'\) && x !== V\)\.map\(x => caches\.delete\(x\)\)/); assert.match(swt, /skipWaiting/); assert.match(swt, /clients\.claim/);
   assert.ok(!/indexedDB|localStorage/.test(swt), 'il service worker non tocca i dati locali');
   const F = eval(swt.match(/FILES = (\[.*?\]);/)[1]), y = readFileSync(ROOT + '.github/workflows/pages.yml', 'utf8'); for (const f of F) if (f !== './' && !f.startsWith('icons/')) { assert.ok(existsSync(ROOT + f), f + ' assente'); assert.ok(y.includes(f) || /index\.html/.test(f), f + ' non copiato nella pubblicazione'); }
 });

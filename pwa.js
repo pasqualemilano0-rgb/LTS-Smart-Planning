@@ -14,7 +14,7 @@ export function initPwa(win, onChange = () => {}) {
   mq?.addEventListener?.('change', () => { read(); emit(); });
   read();
   /** Rivaluta lo stato dai segnali reali: all'avvio e a ogni ritorno in primo piano (installazione/disinstallazione avvenute mentre l'app era in background). */
-  const rivaluta = () => Promise.resolve().then(() => win.navigator?.getInstalledRelatedApps?.()).then(a => { read(); if (Array.isArray(a)) { s.related = a.length > 0; if (!s.related && s.installedEvt && !s.standalone && !s.iosStandalone) s.installedEvt = false; } emit(); }).catch(() => { read(); emit(); });
+  const rivaluta = () => Promise.resolve().then(() => win.navigator?.getInstalledRelatedApps?.()).then(a => { read(); if (Array.isArray(a)) { s.related = a.length > 0; if (!s.related && !s.standalone && !s.iosStandalone) s.installedEvt = false; } else if (!s.standalone && !s.iosStandalone) { s.related = false; s.installedEvt = false; } emit(); }).catch(() => { read(); if (!s.standalone && !s.iosStandalone) { s.related = false; s.installedEvt = false; } emit(); });
   rivaluta();
   win.addEventListener('pageshow', rivaluta); win.document?.addEventListener('visibilitychange', () => { if (win.document.visibilityState === 'visible') rivaluta(); });
   return { state, rivaluta, install: async () => { const d = s.deferred; if (!d) return 'nessun-prompt'; s.deferred = null; d.prompt(); const r = await d.userChoice?.catch(() => null); emit(); return r?.outcome ?? 'sconosciuto'; } };
