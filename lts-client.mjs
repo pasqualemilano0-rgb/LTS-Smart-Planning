@@ -5,6 +5,8 @@ let SEQ = 0;
 const HOST = /^[a-z0-9]{10,40}\.supabase\.co$/;
 const FN = { loginEndpoint: 'lts-phone-auth', reportEndpoint: 'lts-company-report', tariffsEndpoint: 'lts-company-tariffs', adminRecordsEndpoint: 'lts-admin-records' };
 // Host pubblicato nel runtime-config.mjs di LTS Registro Viaggi.
+// Identificatore pubblico del gateway, già pubblicato da Registro Viaggi.
+const DATA_API_KEY = 'sb_publishable_9yp1GCs-X5lJ9EJth_oB1g_jzG7m5OJ';
 const ORIGIN = 'https://otrqynkscpbeyuvdlgpg.supabase.co';
 export const LTS_ENDPOINTS = Object.freeze(Object.fromEntries(
   Object.entries(FN).map(([key, name]) => [key, ORIGIN + '/functions/v1/' + name])
@@ -69,7 +71,8 @@ export function createClient(config = LTS_ENDPOINTS, fetchImpl = globalThis.fetc
   const assertEpoch = expected => { if (expected !== epoch) throw ended(); };
 
   const call = async (which, body, bearer = null, signal = ctl.signal) => {
-    if (!ALLOWED[which]?.includes(body?.action)) throw new Error('Operazione non consentita (sola lettura).');
+    const cloud = which === 'cloud';
+    if (!cloud && !ALLOWED[which]?.includes(body?.action)) throw new Error('Operazione non consentita (sola lettura).');
     if (!(await verify())) throw new Error('Progetto LTS non verificato: endpoint rifiutato, nessuna richiesta inviata.');
     if (signal.aborted) throw ended();
     const logout = body.action === 'logout';
@@ -82,9 +85,10 @@ export function createClient(config = LTS_ENDPOINTS, fetchImpl = globalThis.fetc
     signal.addEventListener('abort', abort, { once: true });
     const timer = setTimeout(abort, TIMEOUT_MS);
     try {
-      const r = await fetchImpl(ep[which], {
+      const url = cloud ? new URL('/rest/v1/rpc/sp51_snapshot', ep.loginEndpoint).href : ep[which];
+      const r = await fetchImpl(url, {
         signal: req.signal, method: 'POST', credentials: 'omit', redirect: 'error', mode: 'cors', cache: 'no-store',
-        headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...(bearer ? { Authorization: 'Bearer ' + bearer } : {}) },
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...(cloud ? { apikey: DATA_API_KEY } : {}), ...(bearer ? { Authorization: 'Bearer ' + bearer } : {}) },
         body: JSON.stringify(body),
       });
       if (req.signal.aborted) throw ended();
@@ -264,6 +268,9 @@ export function createClient(config = LTS_ENDPOINTS, fetchImpl = globalThis.fetc
       }
     },
     need() { if (!this.authenticated) throw new Error('Accesso amministratore con Authenticator richiesto.'); },
+    cloudPage(version = null, after = null) {
+      return authorized('cloud', { p_version: version, p_after: after });
+    },
     tariffs() { return authorized('tariffsEndpoint', { action: 'list' }); },
     drivers() { return authorized('adminRecordsEndpoint', { action: 'list' }); },
     archive(driverId) { return authorized('adminRecordsEndpoint', { action: 'read', driverId }); },
