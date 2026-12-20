@@ -1,0 +1,64 @@
+import test, { after } from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { readFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { extname, join, normalize } from 'node:path';
+import { tmpdir } from 'node:os';
+/** Persistenza dei dati di lavoro dopo ricarica, chiusura, aggiornamento PWA, offline (Chromium in emulazione: PC, Android, iPhone). */
+let pw = null; try { pw = createRequire(import.meta.url)('playwright'); } catch {}
+const ROOT = new URL('..', import.meta.url).pathname, MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+let browser = null, srv = null, url = '', skip = false; const tmp = [];
+if (!pw) skip = 'playwright assente'; else {
+  try { browser = await pw.chromium.launch({ timeout: 15000 }); } catch { skip = 'Chromium assente'; }
+  if (!skip) { srv = http.createServer((q, r) => { const f = join(ROOT, normalize(q.url.split('?')[0]).replace(/^\/+$/, 'index.html')); const p = existsSync(f) && !f.endsWith('/') ? f : join(ROOT, 'index.html'); r.writeHead(200, { 'content-type': MIME[extname(p)] ?? 'text/plain' }); r.end(readFileSync(p)); }); await new Promise(r => srv.listen(0, '127.0.0.1', r)); url = `http://127.0.0.1:${srv.address().port}/`; }
+}
+after(async () => { await browser?.close(); srv?.close(); for (const d of tmp) rmSync(d, { recursive: true, force: true }); });
+const DEV = { desktop: { viewport: { width: 1366, height: 820 } }, android: pw?.devices['Pixel 7'], iphone: pw?.devices['iPhone 13'] };
+const st = p => p.evaluate(() => window.__lts.st());
+const boot = async (ctx, sw = false) => { const p = await ctx.newPage(); p.setDefaultTimeout(8000); p.errs = []; p.on('pageerror', e => p.errs.push(e.message)); await p.goto(url); await p.waitForSelector('#view h1'); await p.waitForFunction(() => window.__lts?.st().ready || window.__lts?.st().err); return p; };
+const click = (p, s) => p.evaluate(s => document.querySelector(s).click(), s);
+const go = async (p, t) => { await p.evaluate(t => [...document.querySelectorAll('#subtabs [data-t],#tabs [data-t],#more [data-t]')].find(x => x.dataset.t === t).click(), t); await p.waitForTimeout(150); };
+async function inserisci(p) {
+  await click(p, '#newbtn'); await p.waitForSelector('#tf'); await p.click('.dir.ex'); await p.click('[data-mode=diretto]'); await p.click('#vnext');
+  await p.click('#ns-open'); await p.fill('#ns-c', 'Cliente Prova'); await p.fill('#ns-t', 'Nola'); await p.fill('#ns-a', 'Via Roma 1'); await p.click('#ns-save'); await p.waitForTimeout(200); await p.click('#vnext');
+  await p.fill('#tf [name=dataIt]', '5/1/2027'); await p.fill('#tf [name=ora]', '14:30'); await p.dispatchEvent('#tf [name=ora]', 'change'); await p.click('#vnext');
+  await p.fill('#tf [name=compagnia]', 'MSC'); await p.selectOption('#tf [name=formato]', '40'); await p.fill('#tf [name=booking]', 'BK123'); await p.fill('#tf [name=sigillo]', 'SL123456'); await p.click('#vnext');
+  for (const n of ['ritiro', 'riconsegna']) { const v = await p.$$eval(`#tf [name=${n}] option`, os => os.filter(o => o.value).map(o => o.value)); await p.selectOption(`#tf [name=${n}]`, v[0]); }
+  await p.click('#vnext'); await p.click('#add'); await p.waitForTimeout(300);
+  await go(p, 'imp'); await p.fill('#df [name=nome]', 'Verdi Paolo'); await p.fill('#df [name=formati]', '20,40'); await click(p, '#d-add'); await p.waitForTimeout(200);
+  assert.deepEqual(await st(p), { trips: 1, drivers: (await st(p)).drivers, ready: true, err: '' }); assert.ok((await st(p)).drivers >= 1);
+  await p.evaluate(() => window.__lts.flush());
+}
+async function verifica(p) {
+  const s = await st(p); assert.equal(s.trips, 1, 'viaggio dopo ricarica'); assert.equal(s.ready, true);
+  await go(p, 'viaggi'); await p.waitForTimeout(150); const t = await p.locator('main').innerText(); const m = /Mostra tutti|Tutti/.test(t); if (m) await p.evaluate(() => [...document.querySelectorAll('button,a,label')].find(x => /^(Mostra tutti|Tutti)$/i.test(x.textContent.trim()))?.click()); await p.waitForTimeout(200);
+  assert.match(await p.locator('main').innerText(), /Cliente Prova/);
+  await go(p, 'imp'); assert.match(await p.locator('main').innerHTML(), /Verdi Paolo/);
+  assert.deepEqual(p.errs, []);
+}
+for (const dev of ['desktop', 'android', 'iphone']) {
+  test(`UI persistenza [${dev}]: ricarica, riavvio con contesto persistente, aggiornamento PWA, offline`, { skip }, async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'lts-sp-')); tmp.push(dir);
+    const opz = { ...DEV[dev], locale: 'it-IT', serviceWorkers: 'allow' };
+    let ctx = await pw.chromium.launchPersistentContext(dir, { ...opz, timeout: 15000 });
+    let p = await boot(ctx); await inserisci(p);
+    await p.reload(); await p.waitForSelector('#view h1'); await p.waitForFunction(() => window.__lts?.st().ready); await verifica(p);
+    await p.evaluate(() => navigator.serviceWorker.ready); await p.reload(); await p.waitForSelector('#view h1'); await p.waitForFunction(() => window.__lts?.st().ready);
+    await ctx.setOffline(true); await p.reload(); await p.waitForSelector('#view h1'); await p.waitForFunction(() => window.__lts?.st().ready); await verifica(p); await ctx.setOffline(false);
+    await p.evaluate(async () => { for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); for (const k of await caches.keys()) await caches.delete(k); });
+    await p.reload(); await p.waitForSelector('#view h1'); await p.waitForFunction(() => window.__lts?.st().ready); await verifica(p);
+    await ctx.close();
+    ctx = await pw.chromium.launchPersistentContext(dir, { ...opz, timeout: 15000 }); p = await boot(ctx); await verifica(p);
+    await ctx.close();
+  });
+}
+test('UI persistenza: se la lettura fallisce non sovrascrive; recupero salvataggio precedente', { skip }, async () => {
+  const ctx = await browser.newContext({ ...DEV.desktop, locale: 'it-IT', serviceWorkers: 'block' }); let p = await boot(ctx); await inserisci(p);
+  await p.evaluate(async () => { const d = await new Promise(r => { const q = indexedDB.open('lts-sp-work', 1); q.onsuccess = () => r(q.result); }); const t = d.transaction('kv', 'readwrite'); t.objectStore('kv').put({ v: 1, salvato: '', cfg: {}, locations: [], tt: {}, drivers: [], trips: [], sospesi: [], seq: 1, locks: {} }, 'state'); await new Promise(r => t.oncomplete = r); d.close(); });
+  await p.reload(); await p.waitForSelector('#view h1'); await p.waitForFunction(() => window.__lts?.st().ready);
+  assert.equal((await st(p)).trips, 0);
+  await go(p, 'bk'); await click(p, '#wk-ne'); await p.waitForTimeout(400); assert.equal((await st(p)).trips, 1);
+  await p.evaluate(() => window.__lts.flush()); await p.reload(); await p.waitForSelector('#view h1'); await p.waitForFunction(() => window.__lts?.st().ready); assert.equal((await st(p)).trips, 1);
+  await ctx.close();
+});
