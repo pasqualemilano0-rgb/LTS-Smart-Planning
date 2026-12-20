@@ -67,3 +67,16 @@ test('UI Ultimate: ricerca universale trova viaggi e clienti inseriti', { skip }
     assert.deepEqual(p.errs, []);
   } finally { await ctx.close(); }
 });
+test('UI compagnie: nessun pulsante, campo unico con riconoscimento di nomi e sigle, ordine per frequenza, nuove compagnie ammesse', { skip }, async () => {
+  const { ctx, p } = await open('desktop'); try {
+    await click(p, '#newbtn'); await p.waitForSelector('#tf');
+    assert.equal(await p.locator('[data-cc], [aria-label="Compagnie rapide"]').count(), 0, 'nessun pulsante compagnia'); assert.equal(await p.locator('#tf [name=compagnia]').count(), 1);
+    const set = async v => { await p.fill('#tf [name=compagnia]', v); await p.dispatchEvent('#tf [name=compagnia]', 'change'); return p.inputValue('#tf [name=compagnia]'); };
+    assert.equal(await set('maersk'), 'Maersk'); assert.equal(await set('MSCU'), 'MSC Mediterranean Shipping Company'); assert.equal(await set('cma'), 'CMA CGM'); assert.match(await set('cosc'), /^COSCO/);
+    assert.equal(await set('Zeta Line'), 'Zeta Line'); assert.equal(await p.locator('#cmp-new').isHidden(), false); assert.equal(await set('Maersk'), 'Maersk'); assert.equal(await p.locator('#cmp-new').isHidden(), true);
+    await p.click('.dir.ex'); await sede(p, 'Cliente Cinque'); const d = new Date(); await p.fill('#tf [name=dataIt]', `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`); await p.fill('#tf [name=ora]', '08:00'); await set('COSCO'); await p.selectOption('#tf [name=formato]', '40'); await p.fill('#tf [name=booking]', 'BK5');
+    for (const k of ['ritiro', 'riconsegna']) { const v = await p.$$eval(`#tf [name=${k}] option`, os => os.filter(o => o.value).map(o => o.value)); await p.selectOption(`#tf [name=${k}]`, v[0]); }
+    await p.click('#add'); await p.waitForTimeout(300); await click(p, '#newbtn'); await p.waitForSelector('#tf');
+    assert.match(await p.$$eval('#comp option', o => o[0].value), /^COSCO/, 'la più usata è la prima'); assert.deepEqual(p.errs, []);
+  } finally { await ctx.close(); }
+});

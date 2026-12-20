@@ -60,3 +60,10 @@
 body[data-tab=turni] #view{display:flex;flex-direction:column}
 body[data-tab=turni] #view>.flash,body[data-tab=turni] #view>.fl{order:-3}body[data-tab=turni] #view>.pg{order:-2}body[data-tab=turni] #wk53{order:-1}
 @media(min-width:1200px){body[data-tab=turni] #view{display:flex}body[data-tab=turni] #view>*{min-width:0}}
+
+/* modulo viaggio più compatto */
+.wz.one .vs{padding:10px 0}.wz.one .vs h2{margin:0 0 6px;font-size:13px}
+.wz.one .grid{gap:8px 12px}.wz.one .modes{gap:8px}.wz.one .mode{padding:8px 12px}.wz.one .mode small{display:none}
+.wz.one .row{margin-top:6px}.wz.one .note{margin:4px 0}
+.wz.one .dirsel button small{display:none}
+@media(min-width:900px){.wz.one .grid{grid-template-columns:repeat(4,minmax(0,1fr))}.wz.one [data-s=cliente] .grid,.wz.one [data-s=quando] .grid,.wz.one [data-s=terminal] .grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
