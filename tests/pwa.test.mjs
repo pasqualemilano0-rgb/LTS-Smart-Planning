@@ -46,7 +46,7 @@ test('UI: stato dal vivo, nessun flag persistente, dati locali conservati', { sk
   const ctx = await browser.newContext({ viewport: { width: 1000, height: 800 }, serviceWorkers: 'block' }), page = await ctx.newPage(); page.setDefaultTimeout(8000);
   const errs = []; page.on('pageerror', e => errs.push(e.message));
   await page.goto(url); await page.waitForSelector('#view h1');
-  const gotoBk = () => page.evaluate(() => [...document.querySelectorAll('button[data-t]')].find(x => x.dataset.t === 'bk').click());
+  const gotoBk = () => page.evaluate(() => (window.__ltsGo ? window.__ltsGo('bk') : [...document.querySelectorAll('button[data-t]')].find(x => x.dataset.t === 'bk').click()));
   await gotoBk(); await page.waitForSelector('#pwa-st');
   assert.equal(await page.getAttribute('#pwa-st', 'data-state'), 'non-determinabile');
   await page.evaluate(() => { const e = new Event('beforeinstallprompt'); e.prompt = () => {}; e.userChoice = Promise.resolve({ outcome: 'dismissed' }); window.dispatchEvent(e); });
@@ -67,6 +67,6 @@ test('UI: standalone rilevato da display-mode', { skip }, async () => {
   const ctx = await browser.newContext({ serviceWorkers: 'block' }), page = await ctx.newPage(); page.setDefaultTimeout(8000);
   await page.addInitScript(() => { const o = window.matchMedia.bind(window); window.matchMedia = q => /display-mode: standalone/.test(q) ? { matches: true, media: q, addEventListener() {}, removeEventListener() {} } : o(q); });
   await page.goto(url); await page.waitForSelector('#view h1');
-  await page.evaluate(() => [...document.querySelectorAll('button[data-t]')].find(x => x.dataset.t === 'bk').click());
+  await page.evaluate(() => (window.__ltsGo ? window.__ltsGo('bk') : [...document.querySelectorAll('button[data-t]')].find(x => x.dataset.t === 'bk').click()));
   await page.waitForSelector('#pwa-st'); assert.equal(await page.getAttribute('#pwa-st', 'data-state'), 'in-esecuzione'); await ctx.close();
 });
