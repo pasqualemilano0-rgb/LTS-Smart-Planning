@@ -36,7 +36,7 @@ const flow = async (T, { dir = 'carico', mode = 'diretto', cliente = 'Cliente Pr
   if (fill) { await T.pick('ritiro'); if (mode !== 'sgancio') await T.pick('riconsegna'); }
   if (!stop) await T.next();
 };
-const addDrv = async (T, nome) => { const p = T.page; await T.go('imp'); await p.fill('#df [name=nome]', nome); await p.fill('#df [name=formati]', '20,40,40HC'); const b = await p.$$eval('#df [name=base] option', os => os.filter(o => o.value).map(o => o.value)); if (b.length) await p.selectOption('#df [name=base]', b[0]); await p.click('#d-add'); await p.waitForTimeout(200); };
+let _n = 0; const addDrv = async (T, nome) => { const p = T.page; await T.go('imp'); await p.fill('#df [name=nome]', nome); await p.fill('#df [name=cognome]', 'Test'); await p.fill('#df [name=targa]', 'TT' + (100 + ++_n) + 'XX'); await p.selectOption('#df [name=semirimorchio]', 'no'); await p.click('#d-add'); await p.waitForTimeout(250); };
 for (const dev of ['desktop', 'android', 'iphone']) test(`UI V5.3 [${dev}]: suggerimento autisti, economia per autista, obiettivi modificabili, ricalcolo e conferma`, { skip }, async () => {
   const T = await open(dev, dev === 'iphone' ? 'dark' : 'light'); try {
     const p = T.page; await addDrv(T, 'Autista Uno'); await addDrv(T, 'Autista Due');
