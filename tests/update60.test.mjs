@@ -55,6 +55,11 @@ T('aggiornamento valido: integrità verificata, una sola cache, dati intatti, of
   const h = await apri(); mod = {}; rev++; const app = nuovoApp(1); mod['app.js'] = app; mod['integrity.json'] = integrDi(app);
   assert.equal(await h.upd(), 'activated'); assert.equal((await h.chiavi()).length, 1); assert.equal(await h.appCache(), '1'); assert.deepEqual(await h.dato(), { ok: 1 }); await h.offline(); assert.deepEqual(h.errs, []); mod = {}; await h.ctx.close();
 });
+T('reinstallazione (service worker annullato e cache eliminate): l’app riparte, i dati di lavoro in IndexedDB sono intatti', async () => {
+  const h = await apri(); mod = {}; await h.page.evaluate(async () => { for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); for (const k of await caches.keys()) await caches.delete(k); });
+  assert.deepEqual(await h.chiavi(), []); await h.page.reload(); await h.page.waitForSelector('#view h1'); await h.page.evaluate(() => navigator.serviceWorker.ready); await h.page.reload(); await h.page.waitForSelector('#view h1');
+  assert.equal((await h.chiavi()).length, 1, 'cache reinstallata'); assert.deepEqual(await h.dato(), { ok: 1 }); await h.offline(); assert.deepEqual(h.errs, []); await h.ctx.close();
+});
 T('file manomesso (SHA-256 diverso): installazione rifiutata, cache e versione precedenti intatte', async () => {
   const h = await apri(); const prima = await h.chiavi(); mod = {}; rev++; mod['app.js'] = nuovoApp(7); // integrity.json resta quello originale
   assert.equal(await h.upd(), 'redundant'); assert.deepEqual(await h.chiavi(), prima); assert.equal(await h.appCache(), '0'); await h.offline(); mod = {}; await h.ctx.close();
