@@ -40,7 +40,7 @@ async function rig(opts = {}) {
   });
   await ctx.route('https://pasqualemilano0-rgb.github.io/**', r => r.fulfill({ status: 404, headers: cors, body: '' }));
   try { await page.goto('http://localhost:' + srv.address().port + '/'); await page.waitForTimeout(800); } catch (e) { await browser.close(); srv.close(); throw e; }
-  const go = async t => { await page.evaluate(t => [...document.querySelectorAll('#subtabs [data-t],#tabs [data-t],#more [data-t]')].find(x => x.dataset.t === t).click(), t); await page.waitForTimeout(200); };
+  const go = async t => { await page.evaluate(t => window.__ltsGo(t), t); await page.waitForTimeout(200); };
   const text = () => page.evaluate(() => document.body.textContent + ' ' + [...document.querySelectorAll('input,textarea')].map(e => e.value).join(' '));
   const login = async (ph, pw2 = 'x') => { await go('lts'); if (await page.locator('#l-out').count()) await page.click('#l-out'); await page.fill('#ph', ph); await page.fill('#pw', pw2); await page.click('#l-login'); };
   const needOtp = () => page.waitForFunction(() => /Inserisci il codice/.test(document.querySelector('#lmsg')?.textContent || ''), null, { timeout: 5000 }).catch(async e => { throw new Error('login non completato: ' + (await page.locator('#lmsg').textContent()) + ' ' + JSON.stringify(log)); });

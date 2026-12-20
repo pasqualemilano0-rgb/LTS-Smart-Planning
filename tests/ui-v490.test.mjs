@@ -20,7 +20,7 @@ async function open(dev, scheme = 'light') {
   const T = { page, errs, close: () => ctx.close(),
     click: sel => page.evaluate(s => document.querySelector(s).click(), sel),
     nuovo: async () => { await T.click('#newbtn'); await page.waitForSelector('#tf'); },
-    go: async t => { await page.evaluate(t => [...document.querySelectorAll('#subtabs [data-t],#tabs [data-t],#more [data-t]')].find(x => x.dataset.t === t).click(), t); await page.waitForTimeout(150); },
+    go: async t => { await page.evaluate(t => window.__ltsGo(t), t); await page.waitForTimeout(150); },
     next: async () => { await page.click('#vnext'); },
     step: async s => { await page.click(`.stp [data-go=${s}]`); },
     text: () => page.locator('main').innerText(),

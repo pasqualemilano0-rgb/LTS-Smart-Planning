@@ -12,6 +12,8 @@ import { searchCustomers, siteTariff } from './customer-search.mjs';
 import { applyCalibration } from './calibration.js';
 import { buildDriver, parts, profilo, ripristina, vincoliSemirimorchio, completaPiano, violazioni, collegaStorico, haSemirimorchio } from './autisti.js';
 import { REFERENCE_PORT, seedPorts, portsOf, portPredicate, hoursOf, setHours, sideKinds, portFilterActive, sectionOf, buildStructure, usageOf, purgeDeleted, hoursText, restoreHomonyms } from './ports.js';
+import { valida as validaSost, effettivi, parziali, riferimenti, nomeAut, dismessi, compensi } from './sostituzioni53.mjs';
+import { RUOLI, RUOLO_LAB, registra, annulla, classifica, suggerimenti, stat as statR } from './apprendimento53.mjs';
 import { suggerisci, economia, bloccaConfermati, firmeConfermate, scostamenti, combinazioniEfficienti, targets } from './assign53.mjs';
 import { UUID, canApply, scrubForm, collect, plan as impPlan, apply as impApply, wipe as impWipe } from './lts-import.mjs';
 import { isOpen, carrierProblems, parseIntervals, fmtIntervals, hhmm, pt, normLoc } from './terminals.js';
@@ -43,6 +45,23 @@ const kpi = (b, s) => `<div class="kpi"><b>${b}</b><span>${s}</span></div>`;
 let S = realState(); applyCalibration(S.cfg); seedPorts(S.locations);
 const autCat = () => MEM.catalog('profilo', 'did').filter(e => e.aut).map(e => ({ ...e, id: e.did }));
 const saveAut = e => MEM.setCatalog('profilo', 'did', { ...e, id: 'AUT:' + e.id, k: 'AUT:' + e.id, did: e.id, aut: true }, 'reale');
+const sostCat = () => MEM.catalog('profilo', 'did').filter(e => e.sos && !e.eliminato);
+const saveSost = e => MEM.setCatalog('profilo', 'did', { ...e, k: 'SOS:' + e.id, did: 'SOS:' + e.id, sos: true }, 'reale');
+const refDate = () => S.trips.filter(t => t.esec !== 'completato').map(t => t.data).filter(Boolean).sort()[0] || today();
+const DR = () => effettivi(S.drivers, sostCat(), refDate());
+const cmpCat = () => MEM.catalog('profilo', 'did').filter(e => e.cmp && !e.eliminato);
+const saveCmp = e => MEM.setCatalog('profilo', 'did', { ...e, id: e.k, k: e.k, did: e.k, cmp: true }, 'reale');
+async function imparaViaggio(t) {
+  if (t.esec !== 'completato' || !t.compagnia) return;
+  const r = roles(t); for (const lato of ['ritiro', 'riconsegna']) { const op = r[lato]?.op, st = t[lato]; if (!op || !RUOLI.includes(op) || !st) continue; const k = `CMP:${String(t.compagnia).trim().toUpperCase().replace(/\s+/g, ' ')}|${op}|${st}`, n = registra(cmpCat().find(e => e.k === k), { azienda: t.compagnia, ruolo: op, struttura: st, data: t.data || today(), opId: t.id + ':' + op }); if (n) await saveCmp(n); }
+}
+async function dimenticaViaggio(ids) { for (const e of cmpCat()) { let n = e; for (const id of ids) for (const o of RUOLI) n = annulla(n, id + ':' + o); if (n !== e) await saveCmp(n); } }
+const cmpHint = (comp, ex) => {
+  if (!comp) return '';
+  const sg = suggerimenti(cmpCat(), comp, Date.now()), ruoli = ex ? ['ritiro_vuoto', 'consegna_pieno'] : ['ritiro_pieno', 'riconsegna_vuoto'], campo = { ritiro_vuoto: 'ritiro', consegna_pieno: 'riconsegna', ritiro_pieno: 'ritiro', riconsegna_vuoto: 'riconsegna' };
+  const rows = ruoli.flatMap(r => sg[r].filter(x => S.locations.some(l => l.id === x.struttura)).map(x => `<button type="button" class="chip" data-hint="${campo[r]}" data-v="${esc(x.struttura)}">${esc(RUOLO_LAB[r])}: ${esc(locName(x.struttura))} · ${Math.round(x.quota * 100)}% · ${x.affidabilita}</button>`));
+  return rows.length ? `<p class="note">Strutture più probabili per ${esc(comp)} (statistica sulle operazioni confermate, non disponibilità reale del container). Scelta manuale sempre possibile.</p><div class="chips">${rows.join('')}</div>` : '';
+};
 function applyMem() { const before = structuredClone(S.locations); applyMemory(S, MEM); restoreHomonyms(S.locations, MEM.catalog('anagrafica', 'lid'), before); S.gone = purgeDeleted(S.locations); seedPorts(S.locations, S.gone); S.drivers = ripristina(S.drivers, autCat()); collegaStorico(S, today()); }
 try { localStorage.removeItem('lts-smart-planning-v1'); } catch {}
 let legacy = 0, client = null, MEM = null, ltsState = 'non connesso';
@@ -66,8 +85,8 @@ const generate = (locks = S.locks) => runGen(locks);
 let advOpen = false, tab = 'dash', selDay = null, form = {}, flash = '';
 const PRIM = ['Home', 'Viaggi', 'Programmazione', 'Archivio'];
 const TABS = [['truck', 'Truck Intelligence'], ['torre', 'Torre di controllo'], ['inv', 'Inventario container'], ['risorse', 'Semirimorchi e Drop & Hook'], ['cont', 'Container'], ['recup', 'Recupero e scadenze'], ['cal', 'Calendario'], ['mappa', 'Mappa operativa'], ['opt', 'Ottimizzatore'], ['dash', 'Home'], ['viaggi', 'Viaggi'], ['nuovo', 'Nuovo viaggio'], ['comp', 'Compagnie'], ['term', 'Terminal e porti'], ['genera', 'Genera e imprevisti'], ['abbin', 'Abbinamenti'], ['turni', 'Programmazione autisti'], ['econ', 'Monitoraggio economico'], ['norm', 'Monitoraggio normativo'], ['reg', 'Arrivo e partenza'], ['arch', 'Archivio viaggi'], ['clienti', 'Anagrafica clienti'], ['intel', 'Customer Intelligence'], ['memv', 'Memoria logistica'], ['appr', 'Apprendimento e strategie'], ['stat', 'Statistiche'], ['ind', 'Indicatori avanzati'], ['imp', 'Autisti e impostazioni'], ['bk', 'Backup e ripristino'], ['lts', 'Collegamento LTS']];
-const GROUPS = [['house', 'Home', ['dash']], ['truck', 'Viaggi', ['viaggi', 'nuovo']], ['calendar-days', 'Programmazione', ['turni']], ['archive', 'Archivio', ['arch']]];
-const ALTRO = [['radio-tower', 'Torre di controllo', ['torre']], ['calendar', 'Programmazione avanzata', ['cal', 'mappa', 'opt', 'abbin', 'genera', 'econ', 'norm']], ['container', 'Container e mezzi', ['cont', 'inv', 'recup', 'risorse', 'truck']], ['users', 'Anagrafiche', ['comp', 'term', 'clienti', 'intel', 'imp']], ['layers', 'Memoria e statistiche', ['memv', 'appr', 'stat', 'ind', 'reg']], ['settings', 'Sistema', ['bk', 'lts']]];
+const GROUPS = [['house', 'Home', ['dash', 'torre']], ['truck', 'Viaggi', ['viaggi', 'nuovo']], ['calendar-days', 'Programmazione', ['turni', 'cal', 'mappa', 'opt', 'abbin', 'genera']], ['archive', 'Archivio', ['arch']]];
+const ALTRO = [['users', 'Autisti', ['aut']], ['anchor', 'Porti', ['term'], 'p'], ['container', 'Terminal', ['term'], 'v'], ['building-2', 'Clienti e tariffe', ['clitar', 'clienti', 'intel', 'comp']], ['gauge', 'Compensi autisti', ['compensi', 'econ']], ['sparkles', 'Apprendimento', ['appren', 'appr', 'memv', 'stat', 'ind']], ['settings', 'Impostazioni', ['sett', 'imp', 'bk', 'lts', 'norm', 'reg', 'cont', 'inv', 'recup', 'risorse', 'truck']]];
 const companies = () => [...new Set([...(S.live?.ports?.compagnie ?? []), ...CARR().map(c => c.nome)])];
 const locOpts = (sel, blank, pred = () => true) => (blank ? '<option value="">—</option>' : '') + S.locations.filter(pred).map(l => `<option value="${esc(l.id)}"${l.id === sel ? ' selected' : ''}>${esc(l.nome)}</option>`).join('');
 const locName = id => S.locations.find(l => l.id === id)?.nome || id || '—';
@@ -78,8 +97,8 @@ const invalidatePlan = () => {
 };
 const doneTrips = () => S.trips.filter(t => t.esec === 'completato');
 function runAssist(prev = S.assign) {
-  const P = PT(), locks = { ...S.locks, ...bloccaConfermati(P, prev ?? {}, S.conf53 ?? {}) };
-  const r = suggerisci({ trips: P, drivers: S.drivers, env: env(), cfg: cfgEff(), assign: {}, locks, oggi: today(), tuttiViaggi: doneTrips() });
+  const DRV = DR(), lk = { ...S.locks, ...bloccaConfermati(PT(), prev ?? {}, S.conf53 ?? {}) }, vin = vincoliSemirimorchio(PT(), DRV, env(), cfgEff(), lk), P = vin.trips, locks = vin.locks;
+  const r = suggerisci({ trips: P, drivers: DRV, env: env(), cfg: cfgEff(), assign: {}, locks, oggi: today(), tuttiViaggi: doneTrips() }); completaPiano(r.plan, vin);
   S.opt = null; S.derived = Object.fromEntries(P.filter(t => t.accettazione).map(t => [t.id, t])); S.plan = r.plan; S.assign = Object.fromEntries(r.plan.byDriver.flatMap(b => b.trips.map(t => [t.id, b.driver.id]))); S.approval = null; S.a53 = r; S.assist53 = true; extraBlock();
 }
 function assist53() {
@@ -96,18 +115,16 @@ function assist53() {
 }
 
 function tabs() {
-  const name = k => TABS.find(t => t[0] === k)[1], cur = k => (k === tab || (k === 'viaggi' && tab === 'nuovo') ? ' aria-current="page"' : ''), ag = ALTRO.find(x => x[2].includes(tab));
+  const name = k => TABS.find(t => t[0] === k)?.[1] ?? k, par = [...GROUPS, ...ALTRO].find(g => g[2].includes(tab) && g[2][0] !== tab && !(g[2][0] === 'term')), ag = ALTRO.find(x => x[2].includes(tab));
   const pb = ([i, n, ks]) => `<button data-t="${ks[0]}"${ks.includes(tab) ? ' aria-current="page"' : ''}>${ico(i, 20)}<span>${n}</span></button>`;
-  const nb = ([i, n, ks], sec) => `<button${sec ? ' class="sec"' : ''} data-t="${ks[0]}"${ks.includes(tab) ? ' aria-current="page"' : ''}>${ico(i, sec ? 18 : 20)}<span>${n}</span></button>`;
-  $('#tabs').innerHTML = GROUPS.map(pb).join('') + `<details class="alt"${ag ? ' open' : ''}><summary>${ico('layers', 18)}<span>Altro</span></summary>${ALTRO.map(x => nb(x, 1)).join('')}</details>`;
-  $('#more').innerHTML = `<div class="mq"><label class="sr-only" for="q2" style="position:absolute;left:-999px">Ricerca</label><input id="q2" type="search" placeholder="Cerca cliente, compagnia, terminal…" autocomplete="off"><div id="sr2" hidden></div></div>` + ALTRO.map(([, n, ks]) => ks.length > 1 ? `<details${ks.includes(tab) ? ' open' : ''}><summary>${n}</summary>${ks.map(k => `<button data-t="${k}"${k === tab ? ' aria-current="page"' : ''}>${name(k)}</button>`).join('')}</details>` : `<button data-t="${ks[0]}"${ks[0] === tab ? ' aria-current="page"' : ''}>${n}</button>`).join('');
+  const nb = ([i, n, ks, sec]) => `<button class="sec" data-t="${ks[0]}"${sec ? ` data-sec="${sec}"` : ''}${ks.includes(tab) ? ' aria-current="page"' : ''}>${ico(i, 18)}<span>${n}</span></button>`;
+  $('#tabs').innerHTML = GROUPS.map(pb).join('') + `<details class="alt"${ag ? ' open' : ''}><summary>${ico('layers', 18)}<span>Altro</span></summary>${ALTRO.map(nb).join('')}</details>`;
+  $('#more').innerHTML = ALTRO.map(nb).join('');
   $('#more').hidden = true; $('#morebtn').setAttribute('aria-expanded', 'false');
   $('#subtabs')?.remove();
-  const sub = ag && ag[2].length > 1 ? `<nav id="subtabs" class="subt" aria-label="${esc(ag[1])}">${ag[2].map(k => `<button data-t="${k}"${k === tab ? ' aria-current="page"' : ''}>${name(k)}</button>`).join('')}</nav>` : '';
-  $('#view').insertAdjacentHTML('beforebegin', sub);
-  const go = e => { const b = e.target.closest('button[data-t]'); if (b) { tab = b.dataset.t; flash = ''; scrollTo(0, 0); render(); } };
+  if (par) $('#view').insertAdjacentHTML('beforebegin', `<nav id="subtabs" class="subt" aria-label="Indietro"><button data-t="${par[2][0]}">← ${esc(par[1])}</button><span class="note">${esc(name(tab))}</span></nav>`);
+  const go = e => { const b = e.target.closest('button[data-t]'); if (b) { tab = b.dataset.t; flash = ''; scrollTo(0, 0); render(); if (b.dataset.sec) document.getElementById('sec-' + b.dataset.sec)?.scrollIntoView(); } };
   $('#tabs').onclick = go; $('#more').onclick = go; const st = $('#subtabs'); if (st) st.onclick = go;
-  const q2 = $('#q2'); if (q2) q2.oninput = e => globalSearch(e.target.value, 'sr2');
 }
 const approva = () => { if (blockers(S).length) { flash = 'Conferma bloccata: ' + blockers(S)[0]; return render(); } if (confirm('Approvare la programmazione? Resta una proposta di lavoro: nessun dato viene inviato ad altri sistemi.')) { S.approval = { hash: inHash(), at: new Date().toISOString() }; S.conf53 = firmeConfermate(PT(), S.assign ?? {}); save(); render(); } };
 const flashMsg = () => (flash ? `<div class="flash" role="status">${ico('info', 16)}<span>${esc(flash)}</span></div>` : '');
@@ -176,7 +193,7 @@ function viaggi() {
     <div><label>Sigillo (facoltativo)<input name="sigillo" value="${esc(f.sigillo || '')}" autocomplete="off"></label></div></div><div class="chips" aria-label="Compagnie rapide">${chips}</div>`);
   for (const k of ['ritiro', 'riconsegna']) if (R0[k] && !R0[k].k.includes('cliente') && !f[k] && mode !== 'aggancio') { const c = S.locations.filter(l => sideKinds(R0[k].k, S.locations).includes(l.tipo)); if (c.length === 1) f[k] = form[k] = c[0].id; }
   const pfa = portFilterActive(S.locations), portSel = f.portoSel || REFERENCE_PORT, pp = pfa ? portPredicate(portSel) : () => true, S5 = mode === 'aggancio' ? '' : sec('terminal', 'Terminal di ritiro e riconsegna', `<div class="grid">${pfa ? `<div><label>Porto<select name="portoSel">${portsOf(S.locations).map(l => `<option value="${esc(l.porto)}"${l.porto === portSel ? ' selected' : ''}>${esc(l.nome)}${l.porto === REFERENCE_PORT ? ' · riferimento' : ''}</option>`).join('')}</select></label></div>` : ''}<div><label${P('ritiro')}>${R0.ritiro.lab[0].toUpperCase() + R0.ritiro.lab.slice(1)}<select name="ritiro">${opts(f.ritiro, sideKinds(R0.ritiro.k, S.locations), pp)}</select></label></div>
-    ${R0.riconsegna ? `<div><label${P('riconsegna')}>${ex ? 'Consegna pieno al terminal' : 'Riconsegna vuoto'}${mode === 'sgancio' ? ' (facoltativa)' : ''}<select name="riconsegna">${opts(f.riconsegna, sideKinds(R0.riconsegna.k, S.locations), pp)}</select></label></div>` : ''}</div><p class="note">Nessun terminal è preimpostato. ✓ compatibile con la compagnia · ✕ incompatibile · ? non verificato.</p>`);
+    ${R0.riconsegna ? `<div><label${P('riconsegna')}>${ex ? 'Consegna pieno al terminal' : 'Riconsegna vuoto'}${mode === 'sgancio' ? ' (facoltativa)' : ''}<select name="riconsegna">${opts(f.riconsegna, sideKinds(R0.riconsegna.k, S.locations), pp)}</select></label></div>` : ''}</div><p class="note">Nessun terminal è preimpostato. ✓ compatibile con la compagnia · ✕ incompatibile · ? non verificato.</p><div id="cmp-hint">${cmpHint(f.compagnia, ex)}</div>`);
   const v = num(f.valore), E0 = makeEnv(S.locations, S.tt, {}), cc = mode === 'aggancio' ? byNum()[f.cs] : null, pa = cc ? (cc.sganciatoPresso || cc.posizione) : f.ritiro, pb2 = cc ? (cc.riconsegnaA || f.riconsegna) : f.destinazione;
   const tar = v ?? (C.complete ? autoValue({ ritiro: pa, destinazione: pb2 }) : null), nv = f.booking ? NAVI()[f.booking] : null;
   const ids = { ritiro: pa, destinazione: pb2, riconsegna: cc ? pb2 : f.riconsegna }, LB = { ritiro: 'ritiro', destinazione: 'cliente', riconsegna: 'riconsegna' };
@@ -214,11 +231,12 @@ function bindViaggi() {
   const siteFilter = () => { const d = f.querySelector('[name=destinazione]'), c = f.cliente?.value; if (!d) return; [...d.options].forEach(o => { const l = S.locations.find(x => x.id === o.value), bad = o.value && siteMismatch(c, l); o.hidden = o.disabled = !!bad; if (bad && o.selected) { d.value = ''; delete form.prov.destinazione; } }); };
   siteFilter();
   const free = k => !form[k] || form.prov?.[k] === 'suggerito';
+  f.addEventListener('click', e => { const b = e.target.closest('[data-hint]'); if (!b) return; const sel = f.querySelector(`[name=${b.dataset.hint}]`); if (sel && !sel.disabled) { sel.value = b.dataset.v; sel.dispatchEvent(new Event('change', { bubbles: true })); } });
   f.onchange = e => {
     const n = e.target.name; form = read(); const pr = form.prov;
     if (n === 'dataIt') { const i = itToIso(form.dataIt); if (i) e.target.value = form.dataIt = isoToIt(i); $('#qerr').textContent = i || !form.dataIt ? '' : 'Data non valida: usa gg/mm/aaaa.'; }
     if (n === 'ora') { const h = parseHm(form.ora); if (h) e.target.value = form.ora = h; $('#qerr').textContent = h || !form.ora ? '' : 'Orario non valido: usa HH:MM (24 ore).'; }
-    if (n === 'compagnia') { const m = compMarks(form.compagnia); document.querySelectorAll('#tf select[name=ritiro] option, #tf select[name=riconsegna] option').forEach(o => { if (o.value) o.textContent = (MK[m[o.value]] || '') + locName(o.value); }); document.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', nz(c.dataset.cc) === nz(form.compagnia))); }
+    if (n === 'compagnia') { const hh = $('#cmp-hint'); if (hh) hh.innerHTML = cmpHint(form.compagnia, form.operazione === 'carico'); const m = compMarks(form.compagnia); document.querySelectorAll('#tf select[name=ritiro] option, #tf select[name=riconsegna] option').forEach(o => { if (o.value) o.textContent = (MK[m[o.value]] || '') + locName(o.value); }); document.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', nz(c.dataset.cc) === nz(form.compagnia))); }
     if (n && n !== 'cliente') { pr[n === 'dataIt' ? 'data' : n] = 'confermato'; const lb = e.target.closest('label'); if (lb) lb.dataset.p = 'confermato'; }
     if (n === 'cliente') {
       siteFilter();
@@ -474,8 +492,9 @@ function bindAutisti() {
     const d = S.drivers.find(i => i.id === b.dataset.del); if (!d) return;
     if (d.fonte === 'lts') return ($('#dmsg').textContent = 'Autista importato da LTS: non eliminabile (verrebbe reimportato).');
     if (!confirm('Eliminare ' + d.nome + '?')) return;
-    await saveAut({ id: d.id, eliminato: true }); S.drivers = S.drivers.filter(i => i.id !== d.id); for (const k of Object.keys(S.locks ?? {})) if (S.locks[k] === d.id) delete S.locks[k];
-    if (form.drvEdit === d.id) form.drvEdit = null; invalidatePlan(); flash = 'Autista eliminato.'; render();
+    const rif = riferimenti(d.id, S.trips, S.assign ?? {}); const msg = rif ? 'Autista rimosso dalla programmazione; ' + rif + ' viaggi storici mantengono il riferimento.' : 'Autista eliminato.';
+    await saveAut({ id: d.id, eliminato: true, nome: d.nome }); S.drivers = S.drivers.filter(i => i.id !== d.id); for (const k of Object.keys(S.locks ?? {})) if (S.locks[k] === d.id) delete S.locks[k];
+    if (form.drvEdit === d.id) form.drvEdit = null; invalidatePlan(); flash = msg; render();
   });
   const adv = $('#adv-drv'); if (adv) adv.ontoggle = () => { form.advDrv = adv.open; };
   $('#view').onchange = e => {
@@ -1142,9 +1161,9 @@ const dt = v => (v ? esc(String(v).replace('T', ' ')) : '—');
 const lvTag = r => `<span class="tag ${r.level === 'ok' ? 'ok' : r.level === 'warn' ? 'warn' : 'bad'}">${r.level === 'ok' ? 'in regola' : r.level === 'warn' ? 'scadenza < 48 h' : 'scaduto / a rischio'}</span>`;
 const applyRes = r => { S.plan = r.plan; S.derived = Object.fromEntries(r.trips.filter(t => t.merged || t.spostatoDa || t.accettazione).map(t => [t.id, t])); S.assign = Object.fromEntries(r.plan.byDriver.flatMap(b => b.trips.map(t => [t.id, b.driver.id]))); S.approval = null; };
 function runGen(locks = S.locks) {
-  const vin = vincoliSemirimorchio(PT(), S.drivers, env(), cfgEff(), locks), P = vin.trips; locks = vin.locks;
-  if (S.adv === false) { S.opt = null; S.derived = Object.fromEntries(P.filter(t => t.accettazione).map(t => [t.id, t])); S.plan = completaPiano(planTrips(P, S.drivers, env(), cfgEff(), { locks }), vin); S.assign = Object.fromEntries(S.plan.byDriver.flatMap(b => b.trips.map(t => [t.id, b.driver.id]))); S.approval = null; extraBlock(); return; }
-  const R = runStrategies(P, S.drivers, env(), cfgEff(), ctx24(), { locks }); S.opt = R; applyRes(R.best); completaPiano(S.plan, vin); extraBlock();
+  const DRV = DR(), vin = vincoliSemirimorchio(PT(), DRV, env(), cfgEff(), locks), P = vin.trips; locks = vin.locks;
+  if (S.adv === false) { S.opt = null; S.derived = Object.fromEntries(P.filter(t => t.accettazione).map(t => [t.id, t])); S.plan = completaPiano(planTrips(P, DRV, env(), cfgEff(), { locks }), vin); S.assign = Object.fromEntries(S.plan.byDriver.flatMap(b => b.trips.map(t => [t.id, b.driver.id]))); S.approval = null; extraBlock(); return; }
+  const R = runStrategies(P, DRV, env(), cfgEff(), ctx24(), { locks }); S.opt = R; applyRes(R.best); completaPiano(S.plan, vin); extraBlock();
 }
 function extraBlock() {
   const P = S.plan, out = [], T = TRL();
@@ -1403,8 +1422,8 @@ function bindViaggi34() {
     if (a === 'edit') vw.edit = vw.edit === t.id ? null : t.id;
     else if (a === 'dup') { dup(t); invalidatePlan(); flash = 'Viaggio duplicato (senza container collegato).'; }
     else if (a === 'shift') { t.data = shiftDate(t.data, 1); invalidatePlan(); }
-    else if (a === 'del') { if (!confirm('Eliminare il viaggio ' + t.id + '?')) return; S.trips = S.trips.filter(x => x.id !== t.id); delete S.locks[t.id]; vw.sel.delete(t.id); invalidatePlan(); }
-    else if (a === 'next') { const nx = nextExec(t), gate = numberGate(t, nx); if (gate) { flash = gate; R(); return; } t.esec = nx; if (nx === 'completato' && S.assign?.[t.id]) t.autista = S.assign[t.id]; flash = t.id + ': ' + stateOf(t.esec).t + '.'; if (t.esec === 'completato') invalidatePlan(); }
+    else if (a === 'del') { if (!confirm('Eliminare il viaggio ' + t.id + '?')) return; dimenticaViaggio([t.id]); S.trips = S.trips.filter(x => x.id !== t.id); delete S.locks[t.id]; vw.sel.delete(t.id); invalidatePlan(); }
+    else if (a === 'next') { const nx = nextExec(t), gate = numberGate(t, nx); if (gate) { flash = gate; R(); return; } t.esec = nx; if (nx === 'completato' && S.assign?.[t.id]) t.autista = S.assign[t.id]; flash = t.id + ': ' + stateOf(t.esec).t + '.'; if (t.esec === 'completato') { imparaViaggio(t); invalidatePlan(); } }
     else if (a === 'undo') { delete t.esec; invalidatePlan(); }
     R();
   });
@@ -1423,7 +1442,7 @@ function bindViaggi34() {
   });
   document.querySelectorAll('[data-b]').forEach(b => b.onclick = () => {
     const ids = [...vw.sel], T = S.trips.filter(t => ids.includes(t.id)), k = b.dataset.b;
-    if (k === 'none') vw.sel.clear(); else if (k === 'del') { if (!confirm('Eliminare ' + T.length + ' viaggi?')) return; S.trips = S.trips.filter(t => !ids.includes(t.id)); ids.forEach(i => delete S.locks[i]); vw.sel.clear(); invalidatePlan(); }
+    if (k === 'none') vw.sel.clear(); else if (k === 'del') { if (!confirm('Eliminare ' + T.length + ' viaggi?')) return; dimenticaViaggio(ids); S.trips = S.trips.filter(t => !ids.includes(t.id)); ids.forEach(i => delete S.locks[i]); vw.sel.clear(); invalidatePlan(); }
     else if (k === 'dup') { T.forEach(dup); invalidatePlan(); vw.sel.clear(); flash = T.length + ' viaggi duplicati.'; }
     else { const d = k === 'date' ? $('#bdate').value : null; if (k === 'date' && !d) return; T.forEach(t => { t.data = d || shiftDate(t.data, +k); }); invalidatePlan(); flash = T.length + ' viaggi spostati.'; }
     R();
@@ -1546,8 +1565,59 @@ function bindReplan() {
   const ap = $('#rpap'); if (ap) ap.onclick = () => { if (confirm('Applicare la proposta di ricalcolo? Le assegnazioni approvate coinvolte vengono modificate e la programmazione torna in bozza.')) { applyRes(S.replan.best); S.opt = S.replan; S.replan = null; flash = 'Proposta applicata: la programmazione è in bozza e va riapprovata.'; render(); } };
 }
 
-const VIEWS = { arch, ind, nuovo, truck, viaggi: viaggi34, inv, risorse, torre, cont, recup, cal, mappa, opt,  dash, comp, term, genera, abbin, turni, econ, norm, reg, clienti, intel, memv, appr, stat, imp: () => autisti() + config(), bk, lts };
-const BIND = { arch: bindArch, ind: bindDash, nuovo() { bindViaggi(); bindViaggi30(); }, truck: bindTruck, inv: bindDash, viaggi: bindViaggi34, risorse: bindRisorse, torre: bindTorre, cont: bindCont, recup: bindRecup, cal: bindCal, mappa() {}, opt: bindOpt,  dash: bindDash, comp: bindComp, term: bindTerm, genera: bindGenera, abbin: bindAbbin, turni: bindTurni, econ: bindEcon, norm: bindNorm, reg: bindReg, clienti: bindClienti, intel: bindIntel, memv() { $('#pf-go').onclick = async () => { const v = $('#pf').value.replace(/[^a-z0-9_-]/gi, '').slice(0, 40); await idbStore('lts-sp-meta').set('profile', v); PROFILE = v; await openMem(); applyMem(); invalidatePlan(); flash = 'Profilo memoria: ' + (v || 'predefinito'); render(); }; const b = $('#leg-del'); if (b) b.onclick = async () => { if (confirm('Eliminare definitivamente la memoria dimostrativa simulata? La memoria reale non viene toccata.')) { await idbStore('lts-sp-memory-demo').del('obs'); legacy = 0; render(); } }; }, stat() {}, appr: bindAppr, imp: bindImp, bk: bindBk, lts: bindLts };
+const navBtn = (k, n) => `<button class="btn alt" data-nav="${k}">${esc(n)}</button>`;
+const navBox = (t, items, nota = '') => `<section class="card"><h2>${t}</h2>${nota ? `<p class="note">${nota}</p>` : ''}<div class="row">${items.map(([k, n]) => navBtn(k, n)).join('')}</div></section>`;
+const avanzataProg = () => `<details class="card" id="adv-prog"><summary><b>Programmazione avanzata</b> <small class="note">calendario, mappa, ottimizzatore, abbinamenti, imprevisti</small></summary><div class="row">${[['cal', 'Calendario'], ['mappa', 'Mappa operativa'], ['opt', 'Ottimizzatore'], ['abbin', 'Abbinamenti'], ['genera', 'Genera e imprevisti']].map(([k, n]) => navBtn(k, n)).join('')}</div></details>`;
+function sett53() {
+  return `${flashMsg()}<h1>Impostazioni</h1><p class="note">Configurazioni tecniche e diagnostica: nessuna funzione è stata rimossa, solo spostata qui.</p>
+  ${navBox('Dati e collegamenti', [['bk', 'Backup e ripristino'], ['lts', 'Collegamento LTS'], ['imp', 'Configurazione tecnica']])}
+  ${navBox('Diagnostica e controlli', [['norm', 'Monitoraggio normativo'], ['reg', 'Arrivo e partenza'], ['stat', 'Statistiche'], ['ind', 'Indicatori avanzati']])}
+  ${navBox('Container e mezzi', [['cont', 'Container'], ['inv', 'Inventario container'], ['recup', 'Recupero e scadenze'], ['risorse', 'Semirimorchi e Drop & Hook'], ['truck', 'Truck Intelligence']])}`;
+}
+function sost53() {
+  const L = sostCat().sort((a, b) => a.dal.localeCompare(b.dal)), opt = S.drivers.map(d => `<option value="${esc(d.id)}">${esc(d.nome)}</option>`).join('');
+  return `<section class="card" id="sost"><h2>Sostituzioni temporanee</h2><p class="note">Cambio temporaneo di mezzo o semirimorchio, valido solo nel periodo indicato: l’anagrafica non cambia. Con semirimorchio “Sì” l’autista resta escluso da sgancio e aggancio.</p>
+  <form id="sf" class="grid"><div><label>Autista<select name="autista">${opt}</select></label></div><div><label>Cosa<select name="tipo"><option value="mezzo">Mezzo (targa)</option><option value="semirimorchio">Semirimorchio</option></select></label></div>
+  <div><label>Targa sostitutiva<input name="valore" placeholder="AB123CD" autocomplete="off"></label></div><div><label>Semirimorchio nel periodo<select name="sr"><option value="no">No</option><option value="si">Sì</option></select></label></div>
+  <div><label>Dal<input type="date" name="dal"></label></div><div><label>Al<input type="date" name="al"></label></div></form>
+  <div class="row"><button class="btn" id="s-add" type="button">Salva sostituzione</button></div><p class="err" id="smsg" role="status"></p>
+  ${L.length ? `<ul class="list" id="list-s">${L.map(x => `<li>${esc(nomeAut(x.autista, S.drivers, autCat()))} · ${x.tipo === 'mezzo' ? 'mezzo ' + esc(x.valore) : 'semirimorchio ' + (x.valore === 'si' ? 'Sì' : 'No')} · ${esc(x.dal)} → ${esc(x.al)} <button class="btn alt" data-sdel="${esc(x.id)}">Elimina</button></li>`).join('')}</ul>` : '<p class="note">Nessuna sostituzione.</p>'}</section>`;
+}
+function bindSost() {
+  const add = $('#s-add'); if (!add) return;
+  add.onclick = async () => {
+    const f = Object.fromEntries(new FormData($('#sf'))), r = validaSost({ autista: f.autista, tipo: f.tipo, valore: f.tipo === 'mezzo' ? f.valore : f.sr, dal: f.dal, al: f.al }, S.drivers, sostCat());
+    if (r.error) { $('#smsg').textContent = r.error; return; }
+    await saveSost(r.ok); invalidatePlan(); flash = 'Sostituzione salvata.'; render();
+  };
+  document.querySelectorAll('[data-sdel]').forEach(b => b.onclick = async () => { const x = sostCat().find(e => e.id === b.dataset.sdel); if (!x || !confirm('Eliminare la sostituzione?')) return; await saveSost({ ...x, eliminato: true }); invalidatePlan(); flash = 'Sostituzione eliminata.'; render(); });
+}
+function tariffe53() {
+  const sites = S.locations.filter(l => l.cliente), con = sites.filter(l => S.live?.idx && tripValue(S.live.idx, { client: l.cliente, city: l.citta }) != null).length;
+  return `<section class="card" id="tar"><h2>Tariffe e compensi</h2><p class="note">Fonte ufficiale: LTS Registro Viaggi, in sola lettura. Le tariffe non vengono inventate né modificate qui: se manca, il compenso resta “non stimato”.</p>
+  <p>${S.live?.idx ? `Sedi con tariffa LTS: <b>${con}</b> su <b>${sites.length}</b>.` : 'LTS non collegato: tariffe non disponibili (Impostazioni → Collegamento LTS).'}</p></section>`;
+}
+function compensi53() {
+  const c = cfgEff(), T = targets(c), eco = economia({ drivers: S.drivers, trips: doneTrips(), cfg: c, oggi: today() }), p = S.plan;
+  const rows = eco.map(e => { const b = p?.byDriver.find(x => x.driver.id === e.id), k = compensi(e, b?.ev.earn ?? 0, new Set((b?.trips ?? []).map(t => t.data)).size), base = k.stimato ?? e.maturato + k.programmato; return `<tr><td>${esc(k.nome)}</td><td>${k.maturato.toFixed(2)}</td><td>${k.programmato.toFixed(2)}</td><td>${k.stimato == null ? '—' : k.stimato.toFixed(2)}</td><td><span class="tag ${base >= T.mensile ? 'ok' : 'warn'}">${(base - T.mensile).toFixed(2)}</span></td><td>${esc(k.stimaStato)}</td><td>${k.senzaTariffa || ''}</td></tr>`; }).join('');
+  return `${flashMsg()}<h1>Compensi autisti</h1><p class="note">Maturato = viaggi completati · Programmato = piano corrente non ancora eseguito · Stimato = proiezione di fine mese solo se esiste una media reale. Obiettivo mensile ${T.mensile} € (feriale ${T.feriale} €, sabato ${T.sabato} €). Fonte storico: LTS Registro Viaggi, sola lettura.</p>
+  ${tbl(['Autista', 'Maturato €', 'Programmato €', 'Stimato fine mese €', 'Scostamento obiettivo €', 'Stato stima', 'Viaggi senza tariffa'], rows ? [rows] : [])}${eco.length ? '' : '<p class="note">Nessun autista.</p>'}
+  ${navBox('Dettaglio', [['econ', 'Monitoraggio economico']])}`;
+}
+function appren53() {
+  const cat = cmpCat(), az = [...new Set(cat.map(e => e.azienda))].sort(), now = Date.now();
+  const rows = az.flatMap(a => RUOLI.flatMap(r => classifica(cat, a, r, now).map(x => `<tr><td>${esc(a)}</td><td>${esc(RUOLO_LAB[r])}</td><td>${esc(locName(x.struttura))}</td><td>${Math.round(x.quota * 100)}%</td><td>${x.confermati}</td><td>${esc(String(x.ultima).slice(0, 10))}</td><td>${esc(x.affidabilita)}</td></tr>`)));
+  const dw = ['carico', 'scarico'].map(op => ({ op, st: statR(MEM.live('permanenza').filter(o => o.op === op).map(o => o.min)) })), sc = scostamenti(MEM);
+  return `${flashMsg()}<h1>Apprendimento</h1><p class="note">Impara solo da operazioni confermate (viaggi completati): i suggerimenti del sistema non diventano dati. Ogni azienda è appresa separatamente per ritiro vuoto, riconsegna vuoto, ritiro pieno e consegna pieno. È una probabilità statistica, non la disponibilità reale del container.</p>
+  <section class="card"><h2>Strutture per compagnia</h2>${rows.length ? tbl(['Compagnia', 'Ruolo', 'Struttura', 'Probabilità', 'Operazioni confermate', 'Ultima osservazione', 'Affidabilità'], rows) : '<p class="note">Nessuna operazione confermata: l’apprendimento parte dai viaggi completati.</p>'}</section>
+  <section class="card"><h2>Tempi di permanenza (reali)</h2>${tbl(['Operazione', 'Misure', 'Mediana min', 'P90 min', 'Margine ± min', 'Scartati (anomali)', 'Stato'], dw.map(x => x.st.n ? `<tr><td>${x.op}</td><td>${x.st.n}</td><td>${x.st.mediana.toFixed(0)}</td><td>${x.st.p90.toFixed(0)}</td><td>${x.st.margine}</td><td>${x.st.scartati}</td><td>${esc(x.st.stato)}</td></tr>` : `<tr><td>${x.op}</td><td colspan="6">mancante: nessuna misura reale</td></tr>`))}<p class="note">Le attese non sono mai classificate come riposo.</p></section>
+  ${sc.length ? `<section class="card"><h2>Errori delle previsioni</h2>${tbl(['Grandezza', 'Misure', 'Scostamento medio min', 'Errore medio %', 'Affidabilità'], sc.map(x => `<tr><td>${esc(x.grandezza)}</td><td>${x.n}</td><td>${x.bias}</td><td>${x.mape}</td><td>${esc(x.affidabilita)}</td></tr>`))}</section>` : ''}
+  ${navBox('Strumenti avanzati', [['appr', 'Apprendimento e strategie'], ['memv', 'Memoria logistica'], ['stat', 'Statistiche'], ['ind', 'Indicatori avanzati']])}`;
+}
+window.__ltsGo = k => { tab = k; flash = ''; scrollTo(0, 0); render(); };
+$('#view').addEventListener('click', e => { const b = e.target.closest('[data-nav]'); if (b) { tab = b.dataset.nav; flash = ''; scrollTo(0, 0); render(); } });
+const VIEWS = { aut: () => autisti() + sost53(), clitar: () => clienti() + tariffe53(), compensi: compensi53, appren: appren53, sett: sett53, arch, ind, nuovo, truck, viaggi: viaggi34, inv, risorse, torre, cont, recup, cal, mappa, opt,  dash: () => dash() + `<details class="card" id="torre-home" open><summary><b>Torre di controllo</b></summary>${torre()}</details>`, comp, term, genera, abbin, turni: () => turni() + avanzataProg(), econ, norm, reg, clienti, intel, memv, appr, stat, imp: () => autisti() + config(), bk, lts };
+const BIND = { aut() { bindAutisti(); bindSost(); }, clitar: bindClienti, compensi() {}, appren() {}, sett() {}, arch: bindArch, ind: bindDash, nuovo() { bindViaggi(); bindViaggi30(); }, truck: bindTruck, inv: bindDash, viaggi: bindViaggi34, risorse: bindRisorse, torre: bindTorre, cont: bindCont, recup: bindRecup, cal: bindCal, mappa() {}, opt: bindOpt,  dash() { bindDash(); bindTorre(); }, comp: bindComp, term: bindTerm, genera: bindGenera, abbin: bindAbbin, turni() { bindTurni(); },  econ: bindEcon, norm: bindNorm, reg: bindReg, clienti: bindClienti, intel: bindIntel, memv() { $('#pf-go').onclick = async () => { const v = $('#pf').value.replace(/[^a-z0-9_-]/gi, '').slice(0, 40); await idbStore('lts-sp-meta').set('profile', v); PROFILE = v; await openMem(); applyMem(); invalidatePlan(); flash = 'Profilo memoria: ' + (v || 'predefinito'); render(); }; const b = $('#leg-del'); if (b) b.onclick = async () => { if (confirm('Eliminare definitivamente la memoria dimostrativa simulata? La memoria reale non viene toccata.')) { await idbStore('lts-sp-memory-demo').del('obs'); legacy = 0; render(); } }; }, stat() {}, appr: bindAppr, imp: bindImp, bk: bindBk, lts: bindLts };
 function render() {
   queueMicrotask(per.wake);
   tabs(); document.body.dataset.tab = tab;
@@ -1559,7 +1629,7 @@ function render() {
 }
 $('#genbtn').innerHTML = ico('zap', 16) + ' Genera programmazione'; $('#newbtn').innerHTML = ico('plus', 16) + ' Nuovo viaggio'; $('#newbtn').setAttribute('aria-label', 'Nuovo viaggio'); $('#fab').innerHTML = ico('plus', 24); $('#morebtn').innerHTML = ico('ellipsis', 20);
 const goNew = () => { tab = 'nuovo'; scrollTo(0, 0); render(); }; $('#newbtn').onclick = goNew; $('#fab').onclick = goNew;
-$('#morebtn').onclick = () => { const m = $('#more'); m.hidden = !m.hidden; $('#morebtn').setAttribute('aria-expanded', String(!m.hidden)); if (!m.hidden) $('#q2')?.focus(); };
+$('#morebtn').onclick = () => { const m = $('#more'); m.hidden = !m.hidden; $('#morebtn').setAttribute('aria-expanded', String(!m.hidden)); if (!m.hidden) $('#more button')?.focus(); };
 addEventListener('pointerdown', e => { const m = $('#more'); if (!m.hidden && !m.contains(e.target) && !e.target.closest('#morebtn')) { m.hidden = true; $('#morebtn').setAttribute('aria-expanded', 'false'); } });
 addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#more').hidden) { $('#more').hidden = true; $('#morebtn').setAttribute('aria-expanded', 'false'); $('#morebtn').focus(); } });
 $('#genbtn').onclick = () => { if (!S.trips.length) { flash = 'Nessun viaggio: inseriscili a mano.'; tab = 'viaggi'; return render(); } generate(); flash = 'Programmazione generata.'; tab = 'turni'; render(); };
