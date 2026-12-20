@@ -15,10 +15,10 @@ test('PWA: ritorno in primo piano rivaluta lo stato (installata → rimossa e vi
   w.navigator.apps = []; w.l.pageshow.forEach(f => f()); await new Promise(r => setTimeout(r, 5)); assert.equal(p.state(), 'non-determinabile');
   w.l.appinstalled.forEach(f => f()); assert.equal(p.state(), 'installata-sessione'); w.l.pageshow.forEach(f => f()); await new Promise(r => setTimeout(r, 5)); assert.equal(p.state(), 'non-determinabile');
 });
-let browser = null, srv = null, url = '', skip = false, modo = 'ok', swSuf = '';
+let browser = null, srv = null, url = '', skip = false, modo = 'ok', swSuf = '', swNota = '';
 if (!pw) skip = 'playwright assente'; else {
   try { browser = await pw.chromium.launch({ timeout: 15000 }); } catch { skip = 'Chromium assente'; }
-  if (!skip) { srv = http.createServer((q, r) => { const u = q.url.split('?')[0]; if (u.endsWith('/manifest.json') && modo !== 'ok') { if (modo === '404') { r.writeHead(404, { 'content-type': 'text/html' }); return r.end('<h1>non trovato</h1>'); } if (modo === '500') { r.writeHead(500); return r.end('err'); } if (modo.startsWith('{')) { r.writeHead(200, { 'content-type': 'application/manifest+json' }); return r.end(modo); } if (modo === 'tipo') { r.writeHead(200, { 'content-type': 'text/html' }); return r.end(readFileSync(ROOT + 'manifest.json')); } if (modo === 'id') { const j = JSON.parse(readFileSync(ROOT + 'manifest.json', 'utf8')); j.id = '/altra-app'; r.writeHead(200, { 'content-type': 'application/manifest+json' }); return r.end(JSON.stringify(j)); } r.writeHead(200, { 'content-type': 'application/json' }); return r.end('{rotto'); } if (u.endsWith('/sw.js') && swSuf) { r.writeHead(200, { 'content-type': 'text/javascript' }); return r.end(readFileSync(ROOT + 'sw.js', 'utf8').replace(/(const V = 'lts-sp-[^']*)'/, `$1${swSuf}'`)); } const f = join(ROOT, normalize(u).replace(/^\/+$/, 'index.html')); const p = existsSync(f) && !f.endsWith('/') ? f : join(ROOT, 'index.html'); r.writeHead(200, { 'content-type': MIME[extname(p)] || 'application/octet-stream' }); r.end(readFileSync(p)); }).listen(0); url = `http://127.0.0.1:${srv.address().port}/`; }
+  if (!skip) { srv = http.createServer((q, r) => { const u = q.url.split('?')[0]; if (u.endsWith('/manifest.json') && modo !== 'ok') { if (modo === '404') { r.writeHead(404, { 'content-type': 'text/html' }); return r.end('<h1>non trovato</h1>'); } if (modo === '500') { r.writeHead(500); return r.end('err'); } if (modo.startsWith('{')) { r.writeHead(200, { 'content-type': 'application/manifest+json' }); return r.end(modo); } if (modo === 'tipo') { r.writeHead(200, { 'content-type': 'text/html' }); return r.end(readFileSync(ROOT + 'manifest.json')); } if (modo === 'id') { const j = JSON.parse(readFileSync(ROOT + 'manifest.json', 'utf8')); j.id = '/altra-app'; r.writeHead(200, { 'content-type': 'application/manifest+json' }); return r.end(JSON.stringify(j)); } r.writeHead(200, { 'content-type': 'application/json' }); return r.end('{rotto'); } if (u.endsWith('/sw.js') && (swSuf || swNota)) { r.writeHead(200, { 'content-type': 'text/javascript' }); return r.end(readFileSync(ROOT + 'sw.js', 'utf8').replace(/(const V = 'lts-sp-[^']*)'/, `$1${swSuf}'`) + swNota); } const f = join(ROOT, normalize(u).replace(/^\/+$/, 'index.html')); const p = existsSync(f) && !f.endsWith('/') ? f : join(ROOT, 'index.html'); r.writeHead(200, { 'content-type': MIME[extname(p)] || 'application/octet-stream' }); r.end(readFileSync(p)); }).listen(0); url = `http://127.0.0.1:${srv.address().port}/`; }
 }
 after(async () => { await browser?.close(); srv?.close(); });
 test('PWA: senza API di rilevamento lo stato non resta «installata» dopo il rientro (non determinabile)', async () => {
@@ -38,27 +38,41 @@ test('PWA: il service worker non memorizza un manifest errato e conserva l\'ulti
   assert.equal(await page.evaluate(() => localStorage.getItem('prova-dati')), '1'); await ctx.close();
 });
 test('aggiornamento/rollback: il service worker tocca solo le proprie cache (lts-sp-*), mai IndexedDB né localStorage', () => {
-  const sw = readFileSync(ROOT + 'sw.js', 'utf8'); assert.doesNotMatch(sw, /indexedDB|localStorage|sessionStorage/); assert.match(sw, /startsWith\('lts-sp-'\)/); assert.match(sw, /const V = 'lts-sp-/);
+  const sw = readFileSync(ROOT + 'sw.js', 'utf8'); assert.doesNotMatch(sw, /indexedDB|localStorage|sessionStorage/); assert.match(sw, /PFX = 'lts-sp-'/); assert.match(sw, /const V = 'lts-sp-/);
 });
 
-test('aggiornamento/offline/rollback con manifest HTTP 200 semanticamente invalido: la nuova cache non si installa, l\'ultima valida resta attiva', { skip }, async () => {
+const harness = async () => {
   const ctx = await browser.newContext({ locale: 'it-IT' }), page = await ctx.newPage(); page.setDefaultTimeout(10000); modo = 'ok'; swSuf = '';
   await page.goto(url); await page.waitForSelector('#view h1'); await page.evaluate(() => navigator.serviceWorker.ready); await page.reload(); await page.waitForSelector('#view h1');
   await page.evaluate(() => localStorage.setItem('prova-dati', '1'));
   const chiavi = () => page.evaluate(async () => (await caches.keys()).sort());
-  const upd = async () => { await page.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); await r.update().catch(() => {}); }); await page.waitForTimeout(1500); };
+  /** Attende l'esito dell'aggiornamento dagli eventi del service worker (nessuna attesa temporizzata). */
+  const upd = () => page.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); await r.update().catch(() => {}); const w = r.installing || r.waiting; if (!w) return 'nessun-cambio'; return new Promise(res => { const f = () => { if (w.state === 'activated' || w.state === 'redundant') res(w.state); }; w.addEventListener('statechange', f); f(); }); });
   const man = () => page.evaluate(async () => { const c = await caches.match('manifest.json'); return c ? !!(await c.clone().json()).start_url : null; });
-  const v1 = await chiavi(); assert.equal(v1.length, 1);
-  const invalidi = ['{"name":"x"}', JSON.stringify({ ...JSON.parse(readFileSync(ROOT + 'manifest.json', 'utf8')), icons: [] }), JSON.stringify({ ...JSON.parse(readFileSync(ROOT + 'manifest.json', 'utf8')), id: '/altra-app' }), 'tipo'];
-  for (const [i, m] of invalidi.entries()) {
-    modo = m; swSuf = '-nuova' + i; await upd();
-    assert.deepEqual(await chiavi(), v1, 'nessuna nuova cache con manifest invalido: ' + m.slice(0, 30)); assert.equal(await man(), true);
-    await ctx.setOffline(true); await page.reload(); await page.waitForSelector('#view h1'); await ctx.setOffline(false);
-    assert.equal(await page.evaluate(() => localStorage.getItem('prova-dati')), '1');
+  const offline = async () => { await ctx.setOffline(true); await page.reload(); await page.waitForSelector('#view h1'); await ctx.setOffline(false); assert.equal(await page.evaluate(() => localStorage.getItem('prova-dati')), '1'); };
+  return { ctx, page, chiavi, upd, man, offline };
+};
+const man0 = JSON.parse(readFileSync(ROOT + 'manifest.json', 'utf8'));
+const INVALIDI = ['{"name":"x"}', JSON.stringify({ ...man0, icons: [] }), JSON.stringify({ ...man0, id: '/altra-app' }), 'tipo'];
+test('aggiornamento/offline/rollback con manifest HTTP 200 semanticamente invalido: la nuova cache non si installa, l\'ultima valida resta attiva', { skip }, async () => {
+  const { ctx, chiavi, upd, man, offline } = await harness(); const v1 = await chiavi(); assert.equal(v1.length, 1);
+  for (const [i, m] of INVALIDI.entries()) { modo = m; swSuf = '-nuova' + i; assert.equal(await upd(), 'redundant'); assert.deepEqual(await chiavi(), v1, 'nessuna nuova cache con manifest invalido: ' + m.slice(0, 30)); assert.equal(await man(), true); await offline(); }
+  modo = 'ok'; swSuf = '-valida'; assert.equal(await upd(), 'activated'); const v2 = await chiavi(); assert.equal(v2.length, 1); assert.ok(v2[0].includes('-valida@'), 'versione valida: vecchia cache sostituita'); assert.equal(await man(), true);
+  modo = '{"name":"x"}'; swSuf = '-rotta'; assert.equal(await upd(), 'redundant'); assert.deepEqual(await chiavi(), v2, 'rollback: resta l\'ultima cache valida'); await offline(); await ctx.close();
+});
+test('20 cicli completi (aggiornamento valido, manifest invalido, aggiornamenti consecutivi, offline, rollback): sempre una sola cache valida, nessun errore intermittente', { skip, timeout: 300000 }, async () => {
+  const { ctx, page, chiavi, upd, man, offline } = await harness(); const errs = []; page.on('pageerror', e => errs.push(e.message));
+  for (let c = 0; c < 20; c++) {
+    modo = 'ok'; swSuf = '-c' + c + 'a'; assert.equal(await upd(), 'activated', 'ciclo ' + c); let k = await chiavi(); assert.equal(k.length, 1, 'ciclo ' + c + ': ' + k); const ultima = k[0];
+    modo = INVALIDI[c % INVALIDI.length]; swSuf = '-c' + c + 'x'; assert.equal(await upd(), 'redundant', 'ciclo ' + c); assert.deepEqual(await chiavi(), [ultima], 'ciclo ' + c + ': ultima valida conservata'); assert.equal(await man(), true);
+    modo = 'ok'; swSuf = '-c' + c + 'b'; assert.equal(await upd(), 'activated'); const b = await Promise.all([upd(), upd()]); k = await chiavi(); assert.equal(k.length, 1, 'ciclo ' + c + ' consecutivi: ' + k); assert.equal(await man(), true);
+    await offline();
   }
-  modo = 'ok'; swSuf = '-valida'; await upd(); await page.waitForFunction(async () => { const k = await caches.keys(); return k.length === 1 && k[0].endsWith('-valida'); });
-  await page.waitForTimeout(800); const v2 = await chiavi(); assert.equal(v2.length, 1); assert.ok(v2[0].endsWith('-valida'), 'versione valida: vecchia cache sostituita'); assert.equal(await man(), true);
-  modo = '{"name":"x"}'; swSuf = '-rotta'; await upd(); assert.deepEqual(await chiavi(), v2, 'rollback: resta l\'ultima cache valida');
-  await ctx.setOffline(true); await page.reload(); await page.waitForSelector('#view h1'); await ctx.setOffline(false);
-  assert.equal(await page.evaluate(() => localStorage.getItem('prova-dati')), '1'); modo = 'ok'; swSuf = ''; await ctx.close();
+  assert.deepEqual(errs, []); await ctx.close();
+});
+
+test('stessa versione del service worker con manifest invalido (byte diversi, V uguale): l\'installazione fallita non tocca la cache attiva', { skip }, async () => {
+  const { ctx, chiavi, upd, man, offline } = await harness(); const v1 = await chiavi();
+  for (let i = 0; i < 3; i++) { modo = INVALIDI[i]; swNota = '\n// rev ' + i; assert.equal(await upd(), 'redundant'); assert.deepEqual(await chiavi(), v1, 'la cache attiva non è eliminata'); assert.equal(await man(), true); await offline(); }
+  swNota = ''; await ctx.close();
 });
