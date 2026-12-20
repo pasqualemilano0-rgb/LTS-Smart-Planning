@@ -63,3 +63,33 @@ test('una sola trasferta per sgancio + aggancio dello stesso cliente, stesso aut
   const s = { id: 'V1', tipo: 'sgancio', cliente: 'Uno', data: '2027-01-12' }, h = { ...nuovoAggancio(2, { sito: 'C1', cliente: 'Uno', data: '2027-01-12', ora: '15:00' }) };
   assert.equal(trasferte([s, h], { V1: 'D1', A0002: 'D1' }), 1); assert.equal(trasferte([s, h], { V1: 'D1', A0002: 'D2' }), 2); assert.equal(trasferte([s, { ...h, data: '2027-01-13' }], { V1: 'D1', A0002: 'D1' }), 2);
 });
+import { statoSemirimorchio } from '../aggancio53.mjs';
+/** Audit V5.3 Critical Stabilization */
+test('audit: dopo il completamento del viaggio precedente lo stesso semirimorchio non è più offerto né confermabile (doppio ritiro)', () => {
+  const P = pool(3, { pronti: 3 }), t1 = nuovoAggancio(1, { sito: 'C1', cliente: 'Uno', data: '2027-01-12', ora: '09:00' }); segnaArrivo(t1, NOW); assert.ok(confermaAggancio([t1], 'A0001', num(0), { containers: P, now: NOW }).ok);
+  t1.esec = 'completato'; t1.tsFine = NOW + 3600e3; const t2 = nuovoAggancio(2, { sito: 'C1', cliente: 'Uno', data: '2027-01-13', ora: '09:00' }); segnaArrivo(t2, NOW + 864e5);
+  const d = disponibili(P, [t1, t2], 'C1', NOW + 864e5, t2.id); assert.ok(![...d.pronti, ...d.stimati, ...d.sconosciuti].some(c => c.numero === num(0))); assert.match(confermaAggancio([t1, t2], 'A0002', num(0), { containers: P }).error, /già stato agganciato e riconsegnato/);
+  const nuovoSgancio = P.map(c => c.numero === num(0) ? { ...c, ultimoSgancioTs: NOW + 7200e3 } : c); assert.ok(disponibili(nuovoSgancio, [t1, t2], 'C1', NOW + 864e5, t2.id).pronti.some(c => c.numero === num(0)), 'un nuovo sgancio registrato lo rende di nuovo disponibile');
+});
+test('audit: ciclo di vita del semirimorchio sganciato → da verificare → pronto → impegnato → agganciato → in viaggio → riconsegnato', () => {
+  const c = { numero: num(0), stato: 'sganciato_cliente', sganciatoPresso: 'C1', direzione: 'import', compagnia: 'MSC', formato: '40', riconsegnaA: 'TM' }; assert.equal(statoSemirimorchio(c, []), 'sganciato');
+  assert.equal(statoSemirimorchio({ ...c, disponibilePerAggancio: '2027-01-12T15:00' }, []), 'da_verificare'); assert.equal(statoSemirimorchio({ ...c, prontoConfermato: true }, []), 'pronto');
+  const t = { id: 'A1', container: num(0), recupero: true, agg53: { stato: 'da_confermare' }, data: '2027-01-12' }; assert.equal(statoSemirimorchio(c, [t]), 'impegnato');
+  t.agg53.stato = 'confermato'; assert.equal(statoSemirimorchio(c, [t]), 'agganciato'); t.esec = 'in_viaggio'; assert.equal(statoSemirimorchio(c, [t]), 'in_viaggio'); t.esec = 'completato'; assert.equal(statoSemirimorchio(c, [t]), 'riconsegnato');
+});
+test('audit: «nessuno pronto» invalida la disponibilità dichiarata e produce sempre alternative', () => {
+  const P = pool(2, { pronti: 2 }), t = nuovoAggancio(1, { sito: 'C1', cliente: 'Uno', data: '2027-01-12', ora: '09:00' }); segnaArrivo(t, NOW);
+  const r = nessunPronto(t, { containers: P, trips: [t], now: NOW }); assert.ok(r.ok); assert.deepEqual(r.invalida.sort(), [num(0), num(1)]); assert.ok(r.containers.every(c => c.prontoConfermato === false)); assert.equal(bilancio(r.containers, [t], 'C1', NOW).pronti, 0); assert.ok(r.alternative.length > 0);
+});
+test('audit: le alternative non propongono stabilimenti con soli semirimorchi già impegnati', () => {
+  const P = [...pool(1, { pronti: 1 }), { ...pool(1, { pronti: 1 })[0], numero: num(7), sganciatoPresso: 'NA' }], t = nuovoAggancio(1, { sito: 'C1', cliente: 'Uno', data: '2027-01-12', ora: '09:00' }), occ = { id: 'X1', container: num(7), esec: undefined, data: '2027-01-12' };
+  P[0] = { ...P[0], prontoConfermato: false, disponibilePerAggancio: undefined }; const alt = alternative(P, [t, occ], 'C1', NOW); assert.ok(!alt.some(a => a.tipo === 'altro_stabilimento'), 'NA ha un solo semirimorchio ed è impegnato'); assert.ok(alternative(P, [t], 'C1', NOW).some(a => a.tipo === 'altro_stabilimento' && a.sito === 'NA'));
+});
+test('audit: riconsegna mancante nel catalogo indicata durante la conferma', () => {
+  const P = pool(1, { pronti: 1 }).map(c => ({ ...c, riconsegnaA: undefined })), t = nuovoAggancio(1, { sito: 'C1', cliente: 'Uno', data: '2027-01-12', ora: '09:00' }); segnaArrivo(t, NOW);
+  assert.match(confermaAggancio([t], 'A0001', num(0), { containers: P }).error, /riconsegna/); assert.ok(confermaAggancio([t], 'A0001', num(0), { containers: P, riconsegna: 'TM' }).ok); assert.equal(t.destinazione, 'TM');
+});
+test('audit: nessun semirimorchio specifico è preassegnato; la vista motore non contiene numero né targa', () => {
+  const P = pool(5, { pronti: 2 }), t = nuovoAggancio(1, { sito: 'C1', cliente: 'Uno', data: '2027-01-12', ora: '09:00' }), v = vistaMotore(t, { containers: P, trips: [t], env });
+  assert.ok(!v.container && !v.targa && !v.agg53.numero); assert.ok(!t.container);
+});

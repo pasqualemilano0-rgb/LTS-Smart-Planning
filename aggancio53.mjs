@@ -14,10 +14,12 @@ export const statoAgg = t => !isAgg(t) ? null : t.agg53.stato === 'da_confermare
 /** Aggancio presso uno stabilimento cliente: nessun container, nessuna targa, nessuna compagnia/formato/destinazione obbligatori. */
 export const nuovoAggancio = (n, { sito, cliente, data, ora, note, priorita }) => ({ id: 'A' + String(n).padStart(4, '0'), cliente: cliente ?? '', data, ora, tipo: 'diretto', priorita: priorita || 'normale', ritiro: sito, destinazione: '', riconsegna: '', valore: null, recupero: true, agg53: { stato: 'da_confermare', sito }, ...(note ? { note } : {}) });
 
+/** Container già agganciati e riconsegnati da un viaggio completato: il catalogo può ancora indicarli presso il cliente, ma non sono più disponibili (nessun doppio ritiro) salvo un nuovo sgancio registrato dopo il completamento. */
+const consumati = (containers, trips) => { const m = new Map(); for (const t of trips) if (t.esec === 'completato' && t.container && (t.recupero || t.agg53)) m.set(t.container, Math.max(m.get(t.container) ?? 0, t.tsFine ?? Date.parse(t.data + 'T' + (t.ora || '00:00') + ':00Z') ?? 0)); return new Set(containers.filter(c => m.has(c.numero) && !((c.ultimoSgancioTs ?? 0) > m.get(c.numero))).map(c => c.numero)); };
 const rivendicati = (trips, escludi) => new Set(trips.filter(t => t.id !== escludi && t.esec !== 'completato' && t.container).map(t => t.container));
 /** Semirimorchi/container sganciati presso lo stabilimento. `pronto` solo se confermato esplicitamente (prontoConfermato); date passate o future = `stimato`; mai presunto. Gli già impegnati in altri viaggi sono esclusi (`occupati`). */
 export function disponibili(containers, trips, sito, now = Date.now(), escludi = null) {
-  const claimed = rivendicati(trips, escludi), all = containers.filter(c => RECUPERABILI.includes(c.stato) && (c.sganciatoPresso || c.posizione) === sito), out = { pronti: [], stimati: [], sconosciuti: [], occupati: [] };
+  const claimed = rivendicati(trips, escludi), usati = consumati(containers, trips), all = containers.filter(c => RECUPERABILI.includes(c.stato) && (c.sganciatoPresso || c.posizione) === sito && !usati.has(c.numero)), out = { pronti: [], stimati: [], sconosciuti: [], occupati: [] };
   for (const c of all) { if (claimed.has(c.numero)) { out.occupati.push(c); continue; } const d = c.disponibilePerAggancio ? Date.parse(String(c.disponibilePerAggancio).length === 16 ? c.disponibilePerAggancio + ':00Z' : c.disponibilePerAggancio) : null; (c.prontoConfermato === true ? out.pronti : d != null && !Number.isNaN(d) ? out.stimati : out.sconosciuti).push({ ...c, _stima: d }); }
   return out;
 }
@@ -32,7 +34,7 @@ export function alternative(containers, trips, sito, now = Date.now(), { nomeSit
   if (b.scoperti === 0) return out;
   const prossimo = b.disponibili.stimati.map(c => c._stima).filter(Number.isFinite).sort((a, c) => a - c)[0];
   if (prossimo != null) out.push({ tipo: 'attendi', quando: new Date(prossimo).toISOString().slice(0, 16), conferma: false, msg: 'Disponibilità stimata (non confermata): ripetere il controllo prima della partenza.' });
-  const altri = [...new Set(containers.filter(c => RECUPERABILI.includes(c.stato) && c.prontoConfermato === true).map(c => c.sganciatoPresso || c.posizione))].filter(s => s && s !== sito); for (const s of altri) out.push({ tipo: 'altro_stabilimento', sito: s, msg: 'Semirimorchio pronto presso ' + nomeSito(s) + '.' });
+  const altri = [...new Set(containers.filter(c => RECUPERABILI.includes(c.stato)).map(c => c.sganciatoPresso || c.posizione))].filter(x => x && x !== sito && disponibili(containers, trips, x, now).pronti.length > 0); for (const s of altri) out.push({ tipo: 'altro_stabilimento', sito: s, msg: 'Semirimorchio pronto presso ' + nomeSito(s) + '.' });
   out.push({ tipo: 'riprogramma', msg: 'Nessun semirimorchio pronto: spostare l\'aggancio o chiedere conferma al cliente.' });
   if (b.oltreDisponibili) out.push({ tipo: 'sovrapprenotazione', msg: b.oltreDisponibili + ' richieste in più dei semirimorchi presenti: ritiri duplicati da evitare.' });
   return out;
@@ -47,17 +49,30 @@ export function confermaAggancio(trips, id, numero, { containers, now = Date.now
   const c = containers.find(x => x.numero === numero); if (!c) return { error: 'Container non trovato tra quelli sganciati.' };
   if (!RECUPERABILI.includes(c.stato) || (c.sganciatoPresso || c.posizione) !== t.agg53.sito) return { error: 'Il container non risulta sganciato presso questo stabilimento.' };
   const dup = trips.find(x => x.id !== id && x.container === numero && x.esec !== 'completato'); if (dup) return { error: 'Il container ' + numero + ' è già nel viaggio ' + dup.id + ': doppia assegnazione evitata.' };
+  if (consumati(containers, trips).has(numero)) return { error: 'Il container ' + numero + ' è già stato agganciato e riconsegnato: doppio ritiro evitato.' };
   const dest = c.riconsegnaA || riconsegna; if (!dest) return { error: 'Indica la riconsegna: non è presente nel container.' };
   const pool = disponibili(containers, trips, t.agg53.sito, now, id), tot = pool.pronti.length + pool.stimati.length + pool.sconosciuti.length;
   Object.assign(t, { container: numero, compagnia: c.compagnia, formato: c.formato, operazione: c.direzione === 'import' ? 'scarico' : 'carico', destinazione: dest, riconsegna: dest, valore: null }); delete t.vlts;
   t.agg53 = { ...t.agg53, stato: 'confermato', numero, confermatoTs: now, pronti: Math.max(1, pool.pronti.length), totali: Math.max(1, tot) };
   return { ok: true, trip: t, daAggiornare: ['valore', 'percorrenza'] };
 }
-/** All'arrivo nessun semirimorchio è pronto: l'aggancio torna da riprogrammare (esito appreso con pronti = 0). */
+/** All'arrivo nessun semirimorchio è pronto: la disponibilità dichiarata presso lo stabilimento viene invalidata (`invalida` = numeri da aggiornare nel catalogo: prontoConfermato false), l'aggancio torna da riprogrammare, esito appreso con pronti = 0. Le alternative sono calcolate dopo l'invalidazione e non sono mai vuote. */
 export function nessunPronto(t, { containers = [], trips = [], now = Date.now() } = {}) {
   if (!inAttesa(t) || !t.agg53.arrivato) return { error: 'Segna prima l\'arrivo presso il cliente.' };
-  const pool = disponibili(containers, trips, t.agg53.sito, now, t.id); t.agg53 = { ...t.agg53, stato: 'da_confermare', nessunPronto: true, pronti: 0, totali: pool.pronti.length + pool.stimati.length + pool.sconosciuti.length, arrivato: false };
-  return { ok: true, trip: t, alternative: alternative(containers, trips, t.agg53.sito, now) };
+  const sito = t.agg53.sito, pool = disponibili(containers, trips, sito, now, t.id), invalida = pool.pronti.map(c => c.numero), agg = containers.map(c => invalida.includes(c.numero) ? { ...c, prontoConfermato: false, verificaTs: now } : c);
+  t.agg53 = { ...t.agg53, stato: 'da_confermare', nessunPronto: true, pronti: 0, totali: pool.pronti.length + pool.stimati.length + pool.sconosciuti.length, arrivato: false, verificaTs: now };
+  const alt = alternative(agg, trips, sito, now); if (!alt.length) alt.push({ tipo: 'riprogramma', msg: 'Nessun semirimorchio pronto: spostare l\'aggancio o chiedere conferma al cliente.' });
+  return { ok: true, trip: t, invalida, containers: agg, alternative: alt };
+}
+/** Ciclo di vita del semirimorchio: sganciato → disponibilità da verificare → pronto → impegnato → agganciato → in viaggio → riconsegnato. */
+export function statoSemirimorchio(c, trips = [], now = Date.now()) {
+  const own = trips.filter(t => t.container === c.numero && (t.recupero || t.agg53)).sort((a, b) => String(a.data).localeCompare(String(b.data))), ult = own.at(-1);
+  if (c.stato === 'riconsegnato' || (ult?.esec === 'completato' && !((c.ultimoSgancioTs ?? 0) > (ult.tsFine ?? 0)))) return 'riconsegnato';
+  if (ult && ult.esec && ult.esec !== 'completato') return 'in_viaggio';
+  if (ult && ult.agg53?.stato === 'confermato') return 'agganciato';
+  if (ult) return 'impegnato';
+  if (!RECUPERABILI.includes(c.stato)) return 'altro';
+  return c.prontoConfermato === true ? 'pronto' : c.disponibilePerAggancio || c.verificaTs ? 'da_verificare' : 'sganciato';
 }
 /** Duplicati: più aggancio da confermare identici (stesso stabilimento, data e ora) o container già in un altro viaggio. */
 export const duplicati = trips => { const seen = new Map(), out = []; for (const t of trips.filter(x => inAttesa(x) && x.esec !== 'completato')) { const k = [t.agg53.sito, t.data, t.ora].join('|'); if (seen.has(k)) out.push([seen.get(k), t.id]); else seen.set(k, t.id); } return out; };

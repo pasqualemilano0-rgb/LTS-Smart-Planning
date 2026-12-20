@@ -1,6 +1,7 @@
 /** Anagrafica autisti semplificata: nome, cognome, targa, semirimorchio. Regola sgancio/aggancio e collegamento dello storico compensi LTS senza duplicazioni. Motore invariato. */
 import { planTrips } from './engine.js';
 import { faseOf } from './flow.js';
+import { effettivi } from './sostituzioni53.mjs';
 import { FORMATI } from './engine.js';
 
 const norm = s => String(s ?? '').normalize('NFC').trim().replace(/\s+/gu, ' ').toLocaleUpperCase('it-IT');
@@ -44,13 +45,15 @@ export function ripristina(drivers, catalog) {
   return out;
 }
 /** Regola semirimorchio: i viaggi di sgancio/aggancio vanno solo ad autisti senza semirimorchio. Pre-assegna (blocco) i viaggi ristretti agli autisti ammessi; quelli non assegnabili escono dal piano con codice SEMIRIMORCHIO. */
-export function vincoliSemirimorchio(trips, drivers, env, cfg, locks = {}) {
-  const ristretti = trips.filter(sganciaAggancia), liberi = drivers.filter(d => !haSemirimorchio(d)), bloccati = { ...locks }, esclusi = [], ids = new Set(ristretti.map(t => t.id));
+/** Autista con mezzo/semirimorchio effettivi alla data (sostituzioni temporanee valutate giorno per giorno; `sost` = { lista, anag }). */
+export const alla = (d, data, sost) => (sost?.lista?.length ? effettivi([sost.anag?.find(x => x.id === d.id) ?? d], sost.lista, data)[0] : d);
+export function vincoliSemirimorchio(trips, drivers, env, cfg, locks = {}, sost = null) {
+  const ristretti = trips.filter(sganciaAggancia), bloccati = { ...locks }, esclusi = [], ids = new Set(ristretti.map(t => t.id));
   if (!ristretti.length) return { trips, locks: bloccati, esclusi, ristretti: ids };
-  const byId = Object.fromEntries(drivers.map(d => [d.id, d])), lockR = {};
-  for (const t of ristretti) { const d = byId[locks[t.id]]; if (d && haSemirimorchio(d)) { delete bloccati[t.id]; esclusi.push({ id: t.id, code: 'SEMIRIMORCHIO', reason: 'sgancio/aggancio bloccato su ' + d.nome + ', che ha il semirimorchio in dotazione' }); } else if (d) lockR[t.id] = d.id; }
-  const out = new Set(esclusi.map(x => x.id)), da = ristretti.filter(t => !out.has(t.id));
-  const A = liberi.length && da.length ? planTrips(da, liberi, env, cfg, { locks: lockR }) : { byDriver: [], unassigned: da.map(t => ({ id: t.id, reason: 'nessun autista senza semirimorchio' })) };
+  const byId = Object.fromEntries(drivers.map(d => [d.id, d])), lockR = {}, perData = sost?.lista?.length > 0;
+  for (const t of ristretti) { const d = byId[locks[t.id]]; if (d && haSemirimorchio(alla(d, t.data, sost))) { delete bloccati[t.id]; esclusi.push({ id: t.id, code: 'SEMIRIMORCHIO', reason: 'sgancio/aggancio bloccato su ' + d.nome + ', che ha il semirimorchio in dotazione' + (perData ? ' il ' + t.data : '') }); } else if (d) lockR[t.id] = d.id; }
+  const out = new Set(esclusi.map(x => x.id)), da = ristretti.filter(t => !out.has(t.id)), gruppi = perData ? [...new Set(da.map(t => t.data))].map(g => [g, da.filter(t => t.data === g)]) : [[null, da]], A = { byDriver: [], unassigned: [] };
+  for (const [g, tr] of gruppi) { const liberi = (g ? drivers.map(d => alla(d, g, sost)) : drivers).filter(d => !haSemirimorchio(d)), r = liberi.length && tr.length ? planTrips(tr, liberi, env, cfg, { locks: Object.fromEntries(tr.filter(t => lockR[t.id]).map(t => [t.id, lockR[t.id]])) }) : { byDriver: [], unassigned: tr.map(t => ({ id: t.id, reason: 'nessun autista senza semirimorchio' })) }; A.byDriver.push(...r.byDriver); A.unassigned.push(...r.unassigned); }
   for (const b of A.byDriver) for (const t of b.trips) bloccati[t.id] = b.driver.id;
   for (const u of A.unassigned) { esclusi.push({ id: u.id, code: 'SEMIRIMORCHIO', reason: 'sgancio/aggancio: nessun autista senza semirimorchio assegnabile' + (u.reason ? ' (' + u.reason + ')' : '') }); delete bloccati[u.id]; }
   const ex = new Set(esclusi.map(x => x.id));
@@ -64,8 +67,8 @@ export function completaPiano(plan, vin) {
   return plan;
 }
 /** Violazioni residue (es. spostamento manuale): sgancio/aggancio su autista con semirimorchio. */
-export function violazioni(plan) {
-  return plan ? plan.byDriver.filter(b => haSemirimorchio(b.driver)).flatMap(b => b.trips.filter(sganciaAggancia).map(t => `${t.id}: sgancio/aggancio assegnato a ${b.driver.nome}, che ha il semirimorchio in dotazione.`)) : [];
+export function violazioni(plan, sost = null) {
+  return plan ? plan.byDriver.flatMap(b => b.trips.filter(t => sganciaAggancia(t) && haSemirimorchio(alla(b.driver, t.data, sost))).map(t => `${t.id}: sgancio/aggancio assegnato a ${b.driver.nome}, che ha il semirimorchio in dotazione.`)) : [];
 }
 /** Storico compensi LTS ↔ autista: per identificativo LTS; in assenza, per nome (anche invertito) solo se univoco su entrambi i lati; mai duplicati. Il maturato del mese corrente si imposta solo se non inserito a mano. */
 export function collegaStorico(S, oggi) {

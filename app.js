@@ -13,7 +13,7 @@ import { searchCustomers, siteTariff } from './customer-search.mjs';
 import { applyCalibration } from './calibration.js';
 import { buildDriver, parts, profilo, ripristina, vincoliSemirimorchio, completaPiano, violazioni, collegaStorico, haSemirimorchio } from './autisti.js';
 import { REFERENCE_PORT, seedPorts, portsOf, portPredicate, hoursOf, setHours, sideKinds, portFilterActive, sectionOf, buildStructure, usageOf, purgeDeleted, hoursText, restoreHomonyms } from './ports.js';
-import { analizzaPiano } from './predittivo53.mjs';
+import { analizzaPiano, registraEsito as prdRegistra, fattoreAppreso } from './predittivo53.mjs';
 import { nuovoAggancio, inAttesa as aggAttesa, statoAgg, segnaArrivo, confermaAggancio, nessunPronto, disponibili as aggDisp, alternative as aggAlt, bilancio as aggBil, vistaMotore, registraAgg, statAgg, dimenticaAgg, chiaveAgg } from './aggancio53.mjs';
 import { proposte as proposteMd, abbina, ordinaConApprendimento, registraCombo, statCombo, chiaveCombo, dimenticaCombo, pernottoEuro } from './multiday53.mjs';
 import { valida as validaSost, effettivi, parziali, riferimenti, nomeAut, dismessi, compensi } from './sostituzioni53.mjs';
@@ -52,6 +52,7 @@ const saveAut = e => MEM.setCatalog('profilo', 'did', { ...e, id: 'AUT:' + e.id,
 const sostCat = () => MEM.catalog('profilo', 'did').filter(e => e.sos && !e.eliminato);
 const saveSost = e => MEM.setCatalog('profilo', 'did', { ...e, k: 'SOS:' + e.id, did: 'SOS:' + e.id, sos: true }, 'reale');
 const refDate = () => S.trips.filter(t => t.esec !== 'completato').map(t => t.data).filter(Boolean).sort()[0] || today();
+const SOST = () => ({ lista: sostCat(), anag: S.drivers });
 const DR = () => effettivi(S.drivers, sostCat(), refDate());
 const cmpCat = () => MEM.catalog('profilo', 'did').filter(e => e.cmp && !e.eliminato);
 const saveCmp = e => MEM.setCatalog('profilo', 'did', { ...e, id: e.k, k: e.k, did: e.k, cmp: true }, 'reale');
@@ -62,6 +63,12 @@ async function imparaViaggio(t) {
 const aggCat = () => MEM.catalog('profilo', 'did').filter(e => e.agg && !e.eliminato);
 const saveAgg = e => MEM.setCatalog('profilo', 'did', { ...e, id: e.k, did: e.k, agg: true }, 'reale');
 const aggAppreso = t => { const s = statAgg(aggCat().find(e => e.k === chiaveAgg(t.cliente))); return s.n >= 3 ? { riconsegna: s.riconsegna, compagnia: s.compagnia, formato: s.formato } : null; };
+const prdCat = () => MEM.catalog('profilo', 'did').filter(e => e.prd && !e.eliminato);
+const savePrd = e => MEM.setCatalog('profilo', 'did', { ...e, id: e.k, did: e.k, prd: true }, 'reale');
+const fattoreUI = () => (S.learn ? fattoreAppreso(prdCat().find(e => e.k === 'PRD:tempi|*')) : 1);
+/** Durata reale confermata (avvio e conclusione registrati dall'utente) contro la durata prevista dal piano per lo stesso viaggio. */
+const previstoMin = t => { const b = S.plan?.byDriver.find(x => x.trips.some(y => y.id === t.id)); return b ? b.ev.seg.filter(g => g.trip === t.id && ['guida', 'guida-vuoto', 'servizio'].includes(g.k)).reduce((a, g) => a + g.to - g.from, 0) : 0; };
+const registraDurata = t => inCoda(async () => { if (!t.tsIn || !t.tsFine) return; const reale = (t.tsFine - t.tsIn) / 60000, prev = previstoMin(t); if (!(reale >= 10 && reale <= 1440) || !(prev > 0)) return; const n = prdRegistra(prdCat().find(e => e.k === 'PRD:tempi|*'), { id: t.id, previsto: prev, reale }); if (n) await savePrd(n); });
 const cmbCat = () => MEM.catalog('profilo', 'did').filter(e => e.cmb && !e.eliminato);
 const saveCmb = e => MEM.setCatalog('profilo', 'did', { ...e, id: e.k, did: e.k, cmb: true }, 'reale');
 async function imparaCombo(t) {
@@ -70,7 +77,7 @@ async function imparaCombo(t) {
 }
 const STATO_AGG_LAB = 'AGGANCIO DA CONFERMARE';
 let coda = Promise.resolve(); const inCoda = f => (coda = coda.then(f).catch(() => {}));
-const dimenticaRaw = async ids => { for (const e of cmpCat()) { let n = e; for (const id of ids) for (const o of RUOLI) n = annulla(n, id + ':' + o); if (n !== e) await saveCmp(n); } for (const e of cmbCat()) { const n = dimenticaCombo(e, ids); if (n !== e) await saveCmb(n); } for (const e of aggCat()) { const n = dimenticaAgg(e, ids); if (n !== e) await saveAgg(n); } };
+const dimenticaRaw = async ids => { for (const e of cmpCat()) { let n = e; for (const id of ids) for (const o of RUOLI) n = annulla(n, id + ':' + o); if (n !== e) await saveCmp(n); } for (const e of cmbCat()) { const n = dimenticaCombo(e, ids); if (n !== e) await saveCmb(n); } for (const e of aggCat()) { const n = dimenticaAgg(e, ids); if (n !== e) await saveAgg(n); } for (const e of prdCat()) { if (e.es?.some(x => ids.includes(x.id))) await savePrd({ ...e, es: e.es.filter(x => !ids.includes(x.id)) }); } };
 const dimenticaViaggio = ids => inCoda(() => dimenticaRaw(ids));
 const impara = t => inCoda(async () => { await imparaViaggio(t); await imparaCombo(t); for (const dep of S.trips.filter(x => x.md53?.a === t.id && x.esec === 'completato')) await imparaCombo(dep); });
 const riapprendi = t => inCoda(async () => { await dimenticaRaw([t.id]); if (t.esec === 'completato') { await imparaViaggio(t); await imparaCombo(t); for (const dep of S.trips.filter(x => x.md53?.a === t.id && x.esec === 'completato')) await imparaCombo(dep); } });
@@ -134,7 +141,7 @@ const invalidatePlan = () => {
 };
 const doneTrips = () => S.trips.filter(t => t.esec === 'completato');
 function runAssist(prev = S.assign) {
-  const DRV = DR(), lk = { ...S.locks, ...bloccaConfermati(PT(), prev ?? {}, S.conf53 ?? {}) }, vin = vincoliSemirimorchio(PT(), DRV, env(), cfgEff(), lk), P = vin.trips, locks = vin.locks;
+  const DRV = DR(), lk = { ...S.locks, ...bloccaConfermati(PT(), prev ?? {}, S.conf53 ?? {}) }, vin = vincoliSemirimorchio(PT(), DRV, env(), cfgEff(), lk, SOST()), P = vin.trips, locks = vin.locks;
   const r = suggerisci({ trips: P, drivers: DRV, env: env(), cfg: cfgEff(), assign: {}, locks, oggi: today(), tuttiViaggi: doneTrips() }); completaPiano(r.plan, vin);
   S.opt = null; S.derived = Object.fromEntries(P.filter(t => t.accettazione).map(t => [t.id, t])); S.plan = r.plan; S.assign = Object.fromEntries(r.plan.byDriver.flatMap(b => b.trips.map(t => [t.id, b.driver.id]))); S.approval = null; S.a53 = r; S.assist53 = true; extraBlock();
 }
@@ -1210,7 +1217,7 @@ const dt = v => (v ? esc(String(v).replace('T', ' ')) : '—');
 const lvTag = r => `<span class="tag ${r.level === 'ok' ? 'ok' : r.level === 'warn' ? 'warn' : 'bad'}">${r.level === 'ok' ? 'in regola' : r.level === 'warn' ? 'scadenza < 48 h' : 'scaduto / a rischio'}</span>`;
 const applyRes = r => { S.plan = r.plan; S.derived = Object.fromEntries(r.trips.filter(t => t.merged || t.spostatoDa || t.accettazione).map(t => [t.id, t])); S.assign = Object.fromEntries(r.plan.byDriver.flatMap(b => b.trips.map(t => [t.id, b.driver.id]))); S.approval = null; };
 function runGen(locks = S.locks) {
-  const DRV = DR(), vin = vincoliSemirimorchio(PT(), DRV, env(), cfgEff(), locks), P = vin.trips; locks = vin.locks;
+  const DRV = DR(), vin = vincoliSemirimorchio(PT(), DRV, env(), cfgEff(), locks, SOST()), P = vin.trips; locks = vin.locks;
   if (S.adv === false) { S.opt = null; S.derived = Object.fromEntries(P.filter(t => t.accettazione).map(t => [t.id, t])); S.plan = completaPiano(planTrips(P, DRV, env(), cfgEff(), { locks }), vin); S.assign = Object.fromEntries(S.plan.byDriver.flatMap(b => b.trips.map(t => [t.id, b.driver.id]))); S.approval = null; extraBlock(); return; }
   const R = runStrategies(P, DRV, env(), cfgEff(), ctx24(), { locks }); S.opt = R; applyRes(R.best); completaPiano(S.plan, vin); extraBlock();
 }
@@ -1225,7 +1232,7 @@ function extraBlock() {
   const live = new Set(S.locations.filter(l => MEM.termStats(l.id).tutte.n >= MEM.minN).map(l => l.id)), fg = facilityGaps(PT(), S.locations, Object.fromEntries([...live].map(i => [i, true])));
   if (fg.length) out.push(fg.length + ' strutture con informazioni indispensabili mancanti (' + fg.slice(0, 4).map(g => g.nome + ': ' + g.mancanti.join('/')).join('; ') + (fg.length > 4 ? '…' : '') + '): completa l’anagrafica prima dell’approvazione.');
   const tg = withoutPendingGaps(tripGaps(PT(), { byNum: byNum(), navi: NAVI(), locations: S.locations })); if (tg.length) out.push(tg.length + ' viaggi con dati indispensabili mancanti (' + tg.slice(0, 4).map(g => g.id + ': ' + g.motivo).join('; ') + (tg.length > 4 ? '…' : '') + ').');
-  out.push(...violazioni(P));
+  out.push(...violazioni(P, SOST()));
   S.extraBlock = out;
 }
 const contLoc = id => locName(id);
@@ -1380,7 +1387,7 @@ const aggBlock = t => {
   return `<div class="agg53"><p><span class="tag warn">${statoAgg(t)}</span> presso ${esc(locName(t.agg53.sito))} · pronti ${b.pronti}, stimati ${b.stimati}${b.sconosciuti ? ', senza data ' + b.sconosciuti : ''} · richieste ${b.richiesti}</p>
   ${st.n >= 3 ? `<p class="note">Appreso: pronto nel ${Math.round(st.probPronto * 100)}% dei casi (${st.n}), permanenza mediana ${st.permanenzaMediana ?? '—'} min.</p>` : ''}
   ${t.agg53.nessunPronto ? `<p class="hint warn">Nessun semirimorchio pronto all'ultimo arrivo.</p>` : ''}${b.scoperti ? `<ul class="slist">${aggAlt(CONT(), S.trips, t.agg53.sito, Date.now(), { nomeSito: locName }).map(a => `<li>${esc(a.msg)}</li>`).join('')}</ul>` : ''}
-  ${t.agg53.arrivato ? `<div class="row"><select data-agg-sel="${esc(t.id)}"><option value="">— semirimorchio presente —</option>${D.pronti.map(c => lab(c, true)).join('')}${D.stimati.concat(D.sconosciuti).map(c => lab(c, false)).join('')}</select><button class="btn sm" data-act="agg-ok" data-id="${esc(t.id)}">Conferma aggancio</button><button class="btn alt sm" data-act="agg-no" data-id="${esc(t.id)}">Nessuno pronto</button></div>` : `<div class="row"><button class="btn sm" data-act="agg-arr" data-id="${esc(t.id)}">Arrivato dal cliente</button></div>`}</div>`;
+  ${t.agg53.arrivato ? `<div class="row"><select data-agg-sel="${esc(t.id)}"><option value="">— semirimorchio presente —</option>${D.pronti.map(c => lab(c, true)).join('')}${D.stimati.concat(D.sconosciuti).map(c => lab(c, false)).join('')}</select><select data-agg-ric="${esc(t.id)}" aria-label="Riconsegna se mancante"><option value="">riconsegna: da container</option>${S.locations.filter(l => ['deposito', 'terminal', 'terminal_esterno', 'porto'].includes(l.tipo)).map(l => `<option value="${esc(l.id)}">${esc(l.nome)}</option>`).join('')}</select><button class="btn sm" data-act="agg-ok" data-id="${esc(t.id)}">Conferma aggancio</button><button class="btn alt sm" data-act="agg-no" data-id="${esc(t.id)}">Nessuno pronto</button></div>` : `<div class="row"><button class="btn sm" data-act="agg-arr" data-id="${esc(t.id)}">Arrivato dal cliente</button></div>`}</div>`;
 };
 const boundTrip = t => { const n = NAVI()[t.booking]; return n && (n.apertura || n.cutoff) ? { ...t, accettazione: { ...(n.apertura ? { apertura: n.apertura } : {}), ...(n.cutoff ? { cutoff: n.cutoff } : {}) } } : t; };
 // ---- V3.4: gestione viaggi ----
@@ -1482,10 +1489,10 @@ function bindViaggi34() {
     else if (a === 'shift') { t.data = shiftDate(t.data, 1); invalidatePlan(); }
     else if (a === 'del') { if (!confirm('Eliminare il viaggio ' + t.id + '?')) return; dimenticaViaggio([t.id]); S.trips = S.trips.filter(x => x.id !== t.id); delete S.locks[t.id]; vw.sel.delete(t.id); invalidatePlan(); }
     else if (a === 'agg-arr') { segnaArrivo(t); flash = t.id + ': arrivo registrato, identifica il semirimorchio.'; }
-    else if (a === 'agg-ok') { const n = document.querySelector(`[data-agg-sel="${t.id}"]`)?.value, r = n ? confermaAggancio(S.trips, t.id, n, { containers: CONT() }) : { error: 'Seleziona il semirimorchio presente.' }; if (r.error) flash = r.error; else { t.valore = autoValue(t); if (t.valore != null) t.vlts = true; inCoda(async () => { const a2 = t.agg53, n2 = registraAgg(aggCat().find(e => e.k === chiaveAgg(t.cliente)), { cliente: t.cliente, id: t.id, pronti: a2.pronti, totali: a2.totali, data: t.data, riconsegna: t.riconsegna, compagnia: t.compagnia, formato: t.formato }); if (n2) await saveAgg(n2); }); invalidatePlan(); flash = t.id + ': aggancio confermato (' + n + '); destinazione, compagnia, container e compenso aggiornati.'; } }
-    else if (a === 'agg-no') { const r = nessunPronto(t, { containers: CONT(), trips: S.trips }); if (r.error) flash = r.error; else { inCoda(async () => { const n2 = registraAgg(aggCat().find(e => e.k === chiaveAgg(t.cliente)), { cliente: t.cliente, id: t.id, pronti: 0, totali: t.agg53.totali, data: t.data }); if (n2) await saveAgg(n2); }); flash = t.id + ': nessun semirimorchio pronto; vedi le alternative.'; } }
-    else if (a === 'next') { const nx = nextExec(t), gate = aggAttesa(t) && nx !== 'in_viaggio' ? 'Aggancio da confermare: identifica il semirimorchio all\'arrivo prima di proseguire.' : numberGate(t, nx); if (gate) { flash = gate; R(); return; } t.esec = nx; if (nx === 'completato' && S.assign?.[t.id]) t.autista = S.assign[t.id]; flash = t.id + ': ' + stateOf(t.esec).t + '.'; if (t.esec === 'completato') { impara(t); invalidatePlan(); } }
-    else if (a === 'undo') { const era = t.esec === 'completato'; delete t.esec; if (era) dimenticaViaggio([t.id]); invalidatePlan(); }
+    else if (a === 'agg-ok') { const n = document.querySelector(`[data-agg-sel="${t.id}"]`)?.value, r = n ? confermaAggancio(S.trips, t.id, n, { containers: CONT(), riconsegna: document.querySelector(`[data-agg-ric="${t.id}"]`)?.value || null }) : { error: 'Seleziona il semirimorchio presente.' }; if (r.error) flash = r.error; else { t.valore = autoValue(t); if (t.valore != null) t.vlts = true; inCoda(async () => { const a2 = t.agg53, n2 = registraAgg(aggCat().find(e => e.k === chiaveAgg(t.cliente)), { cliente: t.cliente, id: t.id, pronti: a2.pronti, totali: a2.totali, data: t.data, riconsegna: t.riconsegna, compagnia: t.compagnia, formato: t.formato }); if (n2) await saveAgg(n2); }); invalidatePlan(); flash = t.id + ': aggancio confermato (' + n + '); destinazione, compagnia, container e compenso aggiornati.'; } }
+    else if (a === 'agg-no') { const r = nessunPronto(t, { containers: CONT(), trips: S.trips }); if (r.error) flash = r.error; else { r.invalida.forEach(n => { const c = byNum()[n]; if (c) saveCont({ ...c, prontoConfermato: false, verificaTs: Date.now() }); }); inCoda(async () => { const n2 = registraAgg(aggCat().find(e => e.k === chiaveAgg(t.cliente)), { cliente: t.cliente, id: t.id, pronti: 0, totali: t.agg53.totali, data: t.data }); if (n2) await saveAgg(n2); }); flash = t.id + ': nessun semirimorchio pronto; vedi le alternative.'; } }
+    else if (a === 'next') { const nx = nextExec(t), gate = aggAttesa(t) && nx !== 'in_viaggio' ? 'Aggancio da confermare: identifica il semirimorchio all\'arrivo prima di proseguire.' : numberGate(t, nx); if (gate) { flash = gate; R(); return; } t.esec = nx; if (nx === 'in_viaggio') t.tsIn = Date.now(); if (nx === 'completato') { t.tsFine = Date.now(); registraDurata(t); if (t.container && (t.recupero || t.agg53)) { const c = byNum()[t.container]; if (c) saveCont({ ...c, stato: 'riconsegnato', posizione: t.riconsegna || c.posizione }); } } if (nx === 'completato' && S.assign?.[t.id]) t.autista = S.assign[t.id]; flash = t.id + ': ' + stateOf(t.esec).t + '.'; if (t.esec === 'completato') { impara(t); invalidatePlan(); } }
+    else if (a === 'undo') { const era = t.esec === 'completato'; delete t.esec; delete t.tsFine; if (era && t.container && (t.recupero || t.agg53)) { const c = byNum()[t.container]; if (c?.stato === 'riconsegnato') saveCont({ ...c, stato: 'sganciato_cliente', posizione: t.ritiro }); } if (era) dimenticaViaggio([t.id]); invalidatePlan(); }
     R();
   });
   document.querySelectorAll('[data-assoc]').forEach(f => f.onsubmit = e => {
@@ -1656,7 +1663,7 @@ function settm53() {
 function bindSett53() { document.querySelectorAll('[data-wk]').forEach(b => b.onclick = () => { const d = planDays(S.plan, S.plan.unassigned.map(u => dayIndex(TF(y => y.id === u.id)?.data))), cur = form.wk != null ? +form.wk : weekKey(d[0]); form.wk = cur + +b.dataset.wk; render(); }); }
 function bindPd53() {
   const go = $('#pd-run'); if (!go) return;
-  go.onclick = () => { S.pdProp = analizzaPiano({ plan: S.plan, drivers: DR(), env: env(), cfg: cfgEff(), extras: S.live?.idx?.extras, da: refDate() }); render(); };
+  go.onclick = () => { S.pdProp = analizzaPiano({ plan: S.plan, drivers: DR(), env: env(), cfg: cfgEff(), extras: S.live?.idx?.extras, da: refDate(), fattore: fattoreUI() }); render(); };
   document.querySelectorAll('[data-pd]').forEach(b => b.onclick = () => {
     const p = S.pdProp[+b.dataset.pd], b0 = S.plan?.byDriver.find(x => x.driver.id === p.autista), g = p.scelta.sequenza[0]?.giorno, last = b0?.trips.filter(t => t.data === g).at(-1), tr = S.trips.find(t => t.id === last?.id); if (!tr) return;
     if (!confirm('Accettare il pernotto anticipato del ' + g + ' per ' + (p.nome ?? p.autista) + '?')) return;
@@ -1742,7 +1749,7 @@ const goNew = () => { tab = 'nuovo'; scrollTo(0, 0); render(); }; $('#newbtn').o
 $('#morebtn').onclick = () => { const m = $('#more'); m.hidden = !m.hidden; $('#morebtn').setAttribute('aria-expanded', String(!m.hidden)); if (!m.hidden) $('#more button')?.focus(); };
 addEventListener('pointerdown', e => { const m = $('#more'); if (!m.hidden && !m.contains(e.target) && !e.target.closest('#morebtn')) { m.hidden = true; $('#morebtn').setAttribute('aria-expanded', 'false'); } });
 addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#more').hidden) { $('#more').hidden = true; $('#morebtn').setAttribute('aria-expanded', 'false'); $('#morebtn').focus(); } });
-$('#genbtn').onclick = () => { if (!S.trips.length) { flash = 'Nessun viaggio: inseriscili a mano.'; tab = 'viaggi'; return render(); } generate(); flash = 'Programmazione generata.'; if (S.drivers.length) { try { runAssist(); flash = 'Programmazione generata e autisti suggeriti: bozza da approvare.'; try { S.pdProp = analizzaPiano({ plan: S.plan, drivers: DR(), env: env(), cfg: cfgEff(), extras: S.live?.idx?.extras, da: refDate() }); } catch { S.pdProp = null; } } catch {} } tab = 'turni'; render(); };
+$('#genbtn').onclick = () => { if (!S.trips.length) { flash = 'Nessun viaggio: inseriscili a mano.'; tab = 'viaggi'; return render(); } generate(); flash = 'Programmazione generata.'; if (S.drivers.length) { try { runAssist(); flash = 'Programmazione generata e autisti suggeriti: bozza da approvare.'; try { S.pdProp = analizzaPiano({ plan: S.plan, drivers: DR(), env: env(), cfg: cfgEff(), extras: S.live?.idx?.extras, da: refDate(), fattore: fattoreUI() }); } catch { S.pdProp = null; } } catch {} } tab = 'turni'; render(); };
 const setTheme = t => { document.documentElement.dataset.theme = t; document.querySelector('meta[name=theme-color]').content = t === 'dark' ? '#0d1626' : '#0b2a5b'; $('#theme').innerHTML = ico(t === 'dark' ? 'sun' : 'moon', 18); $('#theme').setAttribute('aria-pressed', String(t === 'dark')); };
 setTheme(matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
 $('#theme').onclick = async () => { const n = (document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'light' : 'dark'; setTheme(n); await idbStore('lts-sp-meta').set('theme', n); };
