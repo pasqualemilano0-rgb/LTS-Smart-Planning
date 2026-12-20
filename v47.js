@@ -32,7 +32,9 @@ export function check(f, { locations, containers = [], today = '', trips = [] })
   const prov = f.prov || {}, errors = [], warnings = [], rows = [], miss = new Set();
   const row = (k, sec, label, val, { req = true, shown = val } = {}) => { const has = val != null && String(val).trim() !== ''; const st = !has ? (req ? 'mancante' : 'non indicato') : prov[k] === 'suggerito' ? 'suggerito' : 'confermato'; if (!has && req) miss.add(sec); rows.push({ k, sec, label, val: has ? shown : '—', st }); return has; };
   const iso = itToIso(f.dataIt ?? isoToIt(f.data)) ?? (f.data && /^\d{4}-\d{2}-\d{2}$/.test(f.data) ? f.data : null), hm = parseHm(f.ora);
-  if (mode === 'aggancio') {
+  if (mode === 'aggancio' && !f.cs && f.aggsito) {
+    const sl = L(f.aggsito); row('ritiro', 'container', 'Aggancio presso (semirimorchio da identificare all\'arrivo)', f.aggsito, { shown: sl?.nome }); if (!sl || sl.tipo !== 'cliente') errors.push('L\'aggancio si programma presso uno stabilimento cliente.');
+  } else if (mode === 'aggancio') {
     const c = containers.find(x => x.numero === f.cs), Rr = recoveryRoles(c);
     row('cs', 'container', 'Container da agganciare', f.cs, { shown: c ? c.numero + ' · ' + c.compagnia + ' · ' + c.formato + ' · ' + (c.direzione === 'import' ? 'IMPORT' : 'EXPORT') : f.cs });
     if (f.cs && !c) errors.push('Container non trovato tra quelli sganciati.');

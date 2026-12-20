@@ -1,0 +1,20 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { makeEnv, DEFAULTS } from '../engine.js';
+import { applyCalibration } from '../calibration.js';
+import { vincoliSemirimorchio, violazioni, completaPiano } from '../autisti.js';
+import { planTrips } from '../engine.js';
+import { effettivi } from '../sostituzioni53.mjs';
+const cfg = applyCalibration({ ...DEFAULTS });
+const L = ['NA', 'T1', 'BASE', 'C1'].map(id => ({ id, nome: id, tipo: id === 'NA' ? 'porto' : id === 'C1' ? 'cliente' : 'deposito', porto: id === 'NA' ? 'NA' : null, orari: { '*': [[0, 1440]] } }));
+const env = makeEnv(L, { NA: { T1: 20, BASE: 30, C1: 60 }, T1: { BASE: 30, C1: 50, NA: 20 }, BASE: { NA: 30, T1: 30, C1: 50 }, C1: { NA: 60, T1: 50, BASE: 50 } }, {});
+const sg = (id, data) => ({ id, compagnia: 'MSC', formato: '40', tipo: 'sgancio', operazione: 'scarico', ritiro: 'NA', destinazione: 'C1', riconsegna: '', data, ora: '09:00', cliente: 'Uno' });
+const D = [{ id: 'D1', nome: 'Rossi', base: 'BASE', targa: 'AB123CD', formati: ['40'], compagnie: [], semirimorchio: false }, { id: 'D2', nome: 'Bianchi', base: 'BASE', targa: 'CD456EF', formati: ['40'], compagnie: [], semirimorchio: true }];
+const sost = [{ id: 'S1', autista: 'D1', tipo: 'semirimorchio', dal: '2027-01-12', al: '2027-01-13', valore: 'si' }, { id: 'S2', autista: 'D2', tipo: 'semirimorchio', dal: '2027-01-12', al: '2027-01-13', valore: 'no' }];
+test('audit: validità temporale delle sostituzioni del semirimorchio per ogni giornata programmata', () => {
+  const trips = [sg('S12', '2027-01-12'), sg('S14', '2027-01-14')], rif = effettivi(D, sost, '2027-01-12'), who = vin => Object.fromEntries(Object.entries(vin.locks));
+  const vin = vincoliSemirimorchio(trips, rif, env, cfg, {}, { lista: sost, anag: D }); assert.deepEqual(vin.esclusi, []); assert.equal(who(vin).S12, 'D2', 'il 12 solo D2 è libero (sostituzione)'); assert.equal(who(vin).S14, 'D1', 'il 14 la sostituzione è scaduta: D1 libero, D2 fisso');
+  const p = completaPiano(planTrips(vin.trips, rif, env, cfg, { locks: vin.locks }), vin); assert.deepEqual(violazioni(p, { lista: sost, anag: D }), []);
+  const lockD1 = vincoliSemirimorchio(trips, rif, env, cfg, { S12: 'D1' }, { lista: sost, anag: D }); assert.equal(lockD1.esclusi[0].id, 'S12', 'blocco manuale su D1 il 12 (semirimorchio sostituito) escluso');
+  const pErr = { byDriver: [{ driver: rif[1], trips: [trips[1]] }] }; assert.equal(violazioni(pErr, { lista: sost, anag: D }).length, 1, 'D2 il 14 ha di nuovo il semirimorchio fisso');
+});

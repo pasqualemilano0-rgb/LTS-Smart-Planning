@@ -12,11 +12,13 @@
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="v4.css">
 <link rel="stylesheet" href="v47.css">
+<link rel="stylesheet" href="v53ui.css">
 <title>LTS Smart Planning V5.1.0</title>
 </head>
 <body>
 <a class="skip" href="#view">Vai al contenuto</a>
 <header class="top">
+  <button id="navtoggle" class="ic" type="button" aria-expanded="true" aria-controls="tabs" aria-label="Comprimi menu" title="Comprimi menu"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
   <div class="ttl"><h1><img class="logo brand-logo" src="icons/smart-planning-logo.png" alt="LTS Smart Planning" width="480" height="169"></h1></div>
   <div class="srch"><input id="q" type="search" placeholder="Cerca cliente, compagnia, terminal…" aria-label="Ricerca globale" autocomplete="off"><div id="sr" hidden></div></div>
   <span class="sp"></span>
@@ -31,6 +33,7 @@
 <div id="more" hidden></div>
 <main id="view"></main>
 <button id="fab" class="fab" type="button" aria-label="Nuovo viaggio"></button>
+<script type="module" src="desk53.js"></script>
 <script type="module" src="app.js"></script>
 </body>
 </html>

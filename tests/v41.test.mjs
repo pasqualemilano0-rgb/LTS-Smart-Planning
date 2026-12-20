@@ -19,7 +19,7 @@ test('V4.1-3: il pulsante flottante non copre i comandi: Nuovo viaggio è nell�
   assert.match(app, /#newbtn'\)\.setAttribute\('aria-label', 'Nuovo viaggio'\)/);
 });
 test('V4.1-4: menu Altro: il focus entra nel menu all’apertura e il tocco esterno lo chiude', () => {
-  assert.match(app, /if \(!m\.hidden\) \$\('#q2'\)\?\.focus\(\)/);
+  assert.match(app, /if \(!m\.hidden\) \$\('#more button'\)\?\.focus\(\)/);
   assert.match(app, /addEventListener\('pointerdown'[\s\S]{0,200}m\.hidden = true/);
 });
 test('V4.1-5: nessuna emoji pittografica residua nell’interfaccia (solo icone Lucide)', () => {

@@ -219,3 +219,4 @@ p.hint{margin:4px 0;font-size:13px}p.hint.ok{color:var(--ok)}p.hint.warn{color:v
 .slist .sn{display:grid;min-width:0}.slist .sn b{overflow-wrap:anywhere}.slist .row{margin:0}
 details.adv>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px;padding:6px 4px}
 @media (max-width:420px){.ssec .g2{grid-template-columns:1fr}.ssec .row .btn{flex:1}}
+.dform{display:grid;gap:10px}.dform input,.dform select{width:100%;min-height:44px;font-size:16px}.dform .row .btn{flex:1}
