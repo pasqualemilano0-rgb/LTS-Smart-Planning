@@ -51,7 +51,7 @@ test('UI memoria condivisa: completamenti simultanei, annullamento e cancellazio
   for (const p of [A, B]) await p.evaluate(() => { window.__lts.t.S.assist53 = true; window.__lts.t.invalidatePlan(); window.__lts.t.vw.mode = 'tutti'; window.__lts.t.vw.date = null; });
   const avanza = (p, id, min) => p.evaluate(({ id, min }) => { window.__off += min * 60000; window.__lts.t.vw.open.add(id); window.__ltsGo('viaggi'); }, { id, min }).then(() => p.waitForTimeout(100)).then(() => p.evaluate(id => document.querySelector(`[data-act=next][data-id=${id}]`).click(), id));
   const completa = async (p, id) => { await avanza(p, id, 0); await p.waitForTimeout(150); await avanza(p, id, 90); await p.waitForTimeout(150); };
-  const prd = async p => p.evaluate(async () => { await window.__lts.t.attendi(); await window.__lts.t.sync(); return (window.__lts.t.prd().find(x => x.k === 'PRD:tempi|*')?.es ?? []).map(x => x.id).sort(); });
+  const prd = async p => p.evaluate(async () => { await window.__lts.t.attendi(); await window.__lts.t.sync(); return (window.__lts.t.prd().find(x => x.k === 'PRD:tempi|*')?.es ?? []).map(x => window.__lts.t.S.trips.find(t => t.uid === x.id)?.id ?? x.id).sort(); });
   await Promise.all([completa(A, 'T1'), completa(B, 'T2')]); await Promise.all([A, B].map(p => p.evaluate(() => window.__lts.t.attendi())));
   assert.deepEqual(await prd(A), ['T1', 'T2'], 'completamenti simultanei'); assert.deepEqual(await prd(B), ['T1', 'T2']);
   await Promise.all([completa(B, 'T3'), A.evaluate(() => { window.__lts.t.S.trips.find(x => x.id === 'T1').esec = 'completato'; window.__lts.t.vw.open.add('T1'); window.__ltsGo('viaggi'); })]); await A.waitForTimeout(150);

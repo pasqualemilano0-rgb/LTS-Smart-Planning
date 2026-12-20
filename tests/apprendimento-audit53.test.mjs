@@ -29,7 +29,7 @@ test('UI: annullare lo stato completato o eliminare il viaggio cancella ciò che
   await p.evaluate(() => { const { vw } = window.__lts.t; vw.date = '2027-01-12'; vw.open.add('T1'); window.__ltsGo('viaggi'); }); await p.waitForTimeout(300);
   await p.evaluate(() => { const b = document.querySelector('[data-act=undo][data-id=T1]'); if (!b) throw new Error('pulsante annulla assente'); b.click(); });
   i = await info(); assert.ok(i.cmb.every(n => n === 0), 'combinazione tolta dopo annullamento di T1'); assert.ok(i.cmp.every(e => !/T1/.test(JSON.stringify(e)) && true));
-  const ops = async () => p.evaluate(() => window.__lts.t.cmp().flatMap(e => e.ops.map(o => o.id)));
+  const ops = async () => p.evaluate(() => { const S = window.__lts.t.S; return window.__lts.t.cmp().flatMap(e => e.ops.map(o => { const [k, ...r] = o.id.split(':'); return [S.trips.find(t => t.uid === k)?.id ?? k, ...r].join(':'); })); });
   assert.ok(!(await ops()).some(id => id.startsWith('T1:')), 'nessuna osservazione di T1'); assert.ok((await ops()).some(id => id.startsWith('T2:')), 'T2 resta appreso');
   await p.evaluate(async () => { const { S, dimenticaViaggio } = window.__lts.t; S.trips = S.trips.filter(t => t.id !== 'T2'); await dimenticaViaggio(['T2']); });
   assert.ok(!(await ops()).some(id => id.startsWith('T2:')), 'eliminazione: nessuna osservazione di T2');
