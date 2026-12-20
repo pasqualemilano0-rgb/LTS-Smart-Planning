@@ -62,7 +62,7 @@ test('concorrenza: scheda con stato obsoleto non sovrascrive; conflitto → unio
   const st = mem(), A = { cur: null }, B = { cur: null };
   const sa = lavoro(); assert.equal(await salva(st, snapshot(sa), A), true); B.rev = A.rev; B.cur = A.cur;
   sa.trips.push({ id: 'V2', ritiro: 'M1', destinazione: 'NA', data: '2027-01-06' }); assert.equal(await salva(st, snapshot(sa), A), true);
-  const sb = lavoro(); sb.trips.push({ id: 'V3', ritiro: 'M1', destinazione: 'NA', data: '2027-01-07' });
+  const sb = fresh(); sb.locations.push({ id: 'M1', nome: 'Deposito Manuale', tipo: 'deposito' }); ripristina(sb, B.cur); sb.trips.push({ id: 'V3', ritiro: 'M1', destinazione: 'NA', data: '2027-01-07' });
   const r = await salva(st, snapshot(sb), B); assert.ok(r.conflitto); assert.ok(r.conflitto.trips.some(t => t.id === 'V2'));
   assert.deepEqual((await carica(st)).trips.map(t => t.id).sort(), ['V1', 'V2']);
   ripristina(sb, r.conflitto); B.rev = r.conflitto.rev; B.cur = null;
@@ -96,4 +96,32 @@ test('revoca: lo stato salvato subito dopo wipe non contiene dati, tariffe, comp
   wipe(S); await salva(st, snapshot(S), c);
   for (const k of [CHIAVI.stato, CHIAVI.prec]) { const j = JSON.stringify(st.m.get(k)) ?? ''; assert.ok(!/ACME|Rossi Mario|"id":"L1"|history|vlts/.test(j), k + ': ' + (/ACME|Rossi Mario|"id":"L1"|history|vlts/.exec(j) ?? [''])[0]); }
   const f = await carica(st); assert.ok(f.trips.some(t => t.id === 'V1')); assert.ok(f.drivers.some(d => d.nome === 'Verdi Paolo'));
+});
+import { unisci, ripulisci, tomba, marca } from '../lavoro.js';
+const base = () => { const S = fresh(); S.locations.push({ id: 'M1', nome: 'Deposito Manuale', tipo: 'deposito' }); return S; };
+test('audit #13: due bozze già aperte con la stessa numerazione (V0001) non si sovrascrivono: uid distinti, nessun viaggio perso', async () => {
+  const st = mem(), A = { cur: null }, B = { cur: null }, a = base(), b = base();
+  a.trips.push({ id: 'V0001', ritiro: 'M1', destinazione: 'NA', data: '2027-01-05', note: 'A' }); b.trips.push({ id: 'V0001', ritiro: 'M1', destinazione: 'NA', data: '2027-01-06', note: 'B' }); a.seq = b.seq = 2;
+  await salva(st, snapshot(a), A); let r = await salva(st, snapshot(b), B); assert.ok(r.conflitto); const rp = unisci(b, r.conflitto); B.rev = r.conflitto.rev; B.cur = r.conflitto;
+  assert.equal(rp.rinumerati.length, 1); await salva(st, snapshot(b), B); const f = await carica(st); assert.deepEqual(f.trips.map(t => t.note).sort(), ['A', 'B']); assert.equal(new Set(f.trips.map(t => t.id)).size, 2); assert.equal(new Set(f.trips.map(t => t.uid)).size, 2);
+  unisci(a, f); assert.deepEqual(a.trips.map(t => t.note).sort(), ['A', 'B'], 'la scheda A converge senza perdere nulla'); assert.equal(new Set(a.trips.map(t => t.id)).size, 2);
+});
+test('audit #13: cancellazione con scheda B obsoleta in background → il viaggio cancellato NON ricompare (tombstone)', async () => {
+  const st = mem(), A = { cur: null }, B = { cur: null }, a = base(); a.trips.push({ id: 'V0001', ritiro: 'M1', destinazione: 'NA', note: 'X' }); a.seq = 2;
+  await salva(st, snapshot(a), A); const b = base(); unisci(b, A.cur); B.rev = A.rev; B.cur = A.cur; assert.equal(b.trips.length, 1);
+  tomba(a, 't', a.trips[0].uid); a.trips = []; await salva(st, snapshot(a), A);
+  b.trips.push({ id: 'V0002', ritiro: 'M1', destinazione: 'NA', note: 'nuovo' }); const r = await salva(st, snapshot(b), B); assert.ok(r.conflitto); const rp = unisci(b, r.conflitto); assert.equal(rp.eliminati, 1); B.rev = r.conflitto.rev; B.cur = null; await salva(st, snapshot(b), B);
+  assert.deepEqual((await carica(st)).trips.map(t => t.note), ['nuovo']); const N = base(); unisci(N, await carica(st), 1); const bk = sanitize(st.m.get(CHIAVI.prec)); unisci(N, bk); assert.ok(!N.trips.some(t => t.note === 'X'), 'neppure dal backup precedente');
+});
+test('audit #13: conflitto sullo stesso viaggio risolto in modo esplicito (modifica più recente), con resoconto', () => {
+  const S = base(); S.trips.push({ id: 'V0001', ritiro: 'M1', destinazione: 'NA', note: 'locale' }); marca(S, '2027-01-01T10:00:00Z'); const snap = structuredClone(snapshot(S)); snap.trips[0].note = 'remoto'; snap.trips[0].mod = '2027-01-01T12:00:00Z'; snap.trips[0]._h = 'altro';
+  const rp = unisci(S, sanitize({ ...snap, sum: undefined })); assert.equal(rp.conflitti.length, 1); assert.equal(S.trips[0].note, 'remoto'); S.trips[0].mod = '2027-01-01T13:00:00Z'; const snap2 = sanitize({ ...snap, sum: undefined }); snap2.trips[0].note = 'vecchio'; unisci(S, snap2); assert.equal(S.trips[0].note, 'remoto', 'a parità o con locale più recente vince il locale');
+});
+test('audit #13: tariffa navetta LTS (€42), maturato e storico LTS non sopravvivono a snapshot, ripristino, revoca e backup', async () => {
+  const S = lavoro(); S.cfg.navettaValue = 42; S.cfg.navettaLts = true; S.drivers[0].storico = { mese: '2027-01', totale: 900 }; S.drivers[0].mtd = { earned: 800, giorni: 10, fonte: 'lts' }; S.drivers[0].ref = 'X1';
+  const sn = snapshot(S); assert.ok(!sn.cfg.navettaValue, 'navetta LTS non salvata'); assert.ok(!sn.cfg.navettaLts); assert.ok(!JSON.stringify(sn).includes('900') && !JSON.stringify(sn).includes('"earned"'));
+  const old = structuredClone(sn); old.v = 1; old.cfg.navettaValue = 42; old.drivers[0].storico = { totale: 900 }; old.drivers[0].mtd = { earned: 800, fonte: 'lts' }; delete old.sum; const N = fresh(); unisci(N, sanitize(old)); assert.ok(!N.cfg.navettaValue); assert.ok(!N.drivers[0].storico && !N.drivers[0].mtd);
+  wipe(S); assert.ok(!S.cfg.navettaValue && !S.drivers[0].storico && !S.drivers[0].mtd);
+  const st = mem(); st.m.set(CHIAVI.stato, { ...old, sum: undefined }); st.m.set(CHIAVI.prec, { ...old, sum: undefined }); await ripulisci(st); for (const k of [CHIAVI.stato, CHIAVI.prec]) { const j = JSON.stringify(st.m.get(k)); assert.ok(!/navettaValue":42|storico|"earned"/.test(j), k); }
+  const m = { ...sn }; m.drivers = [{ id: 'M2', nome: 'Manuale', mtd: { earned: 100, fonte: 'manuale' } }]; assert.equal(sanitize({ ...m, sum: undefined }).drivers[0].mtd.earned, 100, 'dato manuale preservato');
 });

@@ -153,7 +153,7 @@ export function wipe(S) {
   S.locations = S.locations.filter(l => !gone.has(l.id));
   const lg = new Set(S.drivers.filter(d => d.fonte === 'lts').map(d => d.id));
   S.drivers = S.drivers.filter(d => d.fonte !== 'lts'); S.inattivi = (S.inattivi ?? []).filter(d => d.fonte !== 'lts');
-  for (const d of [...S.drivers, ...S.inattivi]) delete d.ref;
+  for (const d of [...S.drivers, ...S.inattivi]) { delete d.ref; delete d.storico; if (d.mtd?.fonte === 'lts') delete d.mtd; }
   const red = t => { const r = { ...t }; if (r.vlts) { r.valore = null; delete r.vlts; } if (r.cliente) { r._ch = shash(normKey(r.cliente)); r.cliente = ''; } return r; };
   const keep = S.trips.filter(t => !touch(t)).map(t => { if (!t.vlts) return t; const r = { ...t, valore: null }; delete r.vlts; return r; });
   S.sospesi = [...(S.sospesi ?? []), ...S.trips.filter(touch).map(red)]; S.trips = keep;
