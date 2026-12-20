@@ -39,12 +39,15 @@ export class MemoriaAtomica extends Memory {
   async load() { await super.load(); this._ref = this.obs; this._base = clone(this.obs); return this; }
   save() { this.inval(); const p = this._cat.then(() => this._scrivi()); this._cat = p.catch(() => {}); return p; }
   sync() { return this.save(); }
-  async _scrivi() {
+  /** Trasformazione atomica dell'archivio AGGIORNATO: `fn(obs)` riceve le osservazioni correnti dell'archivio (dopo aver integrato le modifiche locali) e restituisce il nuovo elenco, in UNA transazione. Non dipende dal catalogo locale della scheda. */
+  trasforma(fn) { this.inval(); const p = this._cat.then(() => this._scrivi(fn)); this._cat = p.catch(() => {}); return p; }
+  async _scrivi(fn) {
     const rimpiazzo = this.obs !== this._ref, snap = clone(this.obs), base = this._base ?? [];
-    const out = await this.store.update('obs', rem => (rimpiazzo ? snap : unisciObs(base, snap, rem || [])));
+    const out = await this.store.update('obs', rem => { const m = rimpiazzo ? snap : unisciObs(base, snap, rem || []); return fn ? fn(m) : m; });
     const s0 = new Map(snap.map(o => [o.id, JSON.stringify(o)])), durante = this.obs.filter(o => !s0.has(o.id) || JSON.stringify(o) !== s0.get(o.id)), idD = new Set(durante.map(o => o.id));
     this._ref = this.obs; this.obs.splice(0, this.obs.length, ...out.filter(o => !idD.has(o.id)), ...durante); this._base = clone(out);
     this.seq = this.obs.reduce((m, o) => Math.max(m, parseInt(o.id.slice(1), 10) || 0), this.seq); this.inval();
     if (durante.length) await this._scrivi();
+    return out;
   }
 }
