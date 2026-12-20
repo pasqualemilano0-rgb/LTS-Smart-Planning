@@ -29,3 +29,15 @@ test('pacchetto Pages in Chromium: la Home si renderizza, nessuna risorsa 404 (s
   try { const ctx = await b.newContext({ serviceWorkers: 'block' }), p = await ctx.newPage(), bad = [], errs = []; p.on('response', r => { if (r.status() >= 400) bad.push(r.url()); }); p.on('pageerror', e => errs.push(e.message));
     await p.goto(`http://127.0.0.1:${srv.address().port}/`); await p.waitForSelector('#view h1', { timeout: 8000 }); assert.deepEqual(bad, []); assert.deepEqual(errs, []); } finally { await b.close(); srv.close(); rmSync(tmp, { recursive: true, force: true }); }
 });
+test('pacchetto Pages congiunto con service worker: installazione e precache completi, manifest valido, avvio offline', { skip: !pw && 'playwright assente' }, async () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'pg-')); cpSync(ROOT, tmp, { recursive: true, filter: s => !/node_modules|\.git(\/|$)/.test(s) }); execSync(pagesCmd(), { cwd: tmp, shell: '/bin/bash' });
+  const M = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png' }, site = join(tmp, '_site');
+  const srv = http.createServer((q, r) => { const u = q.url.split('?')[0], f = join(site, u === '/' ? 'index.html' : u); if (!existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': M[extname(f)] || 'application/octet-stream' }); r.end(readFileSync(f)); }).listen(0);
+  let b; try { b = await pw.chromium.launch({ timeout: 15000 }); } catch { srv.close(); return; }
+  try { const ctx = await b.newContext({ serviceWorkers: 'allow' }), p = await ctx.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message)); p.setDefaultTimeout(10000);
+    await p.goto(`http://127.0.0.1:${srv.address().port}/`); await p.waitForSelector('#view h1'); await p.evaluate(() => navigator.serviceWorker.ready); await p.reload(); await p.waitForSelector('#view h1');
+    const files = [...R('sw.js').match(/const FILES = \[([^\]]+)\]/)[1].matchAll(/'([^']+)'/g)].map(m => m[1]);
+    const r = await p.evaluate(async fl => { const k = await caches.keys(), c = await caches.open(k[0]), mancanti = []; for (const f of fl) if (!(await c.match(f))) mancanti.push(f); const m = await (await c.match('manifest.json')).json(); return { n: k.length, mancanti, ok: !!m.start_url && Array.isArray(m.icons) }; }, files);
+    assert.deepEqual(r, { n: 1, mancanti: [], ok: true });
+    await ctx.setOffline(true); await p.reload(); await p.waitForSelector('#view h1'); assert.deepEqual(errs, []); } finally { await b.close(); srv.close(); rmSync(tmp, { recursive: true, force: true }); }
+});
