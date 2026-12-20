@@ -14,7 +14,7 @@ import { applyCalibration } from './calibration.js';
 import { buildDriver, parts, profilo, ripristina, vincoliSemirimorchio, completaPiano, violazioni, collegaStorico, haSemirimorchio } from './autisti.js';
 import { REFERENCE_PORT, seedPorts, portsOf, portPredicate, hoursOf, setHours, sideKinds, portFilterActive, sectionOf, buildStructure, usageOf, purgeDeleted, hoursText, restoreHomonyms } from './ports.js';
 import { analizzaPiano } from './predittivo53.mjs';
-import { proposte as proposteMd, abbina, ordinaConApprendimento, registraCombo, statCombo, chiaveCombo, pernottoEuro } from './multiday53.mjs';
+import { proposte as proposteMd, abbina, ordinaConApprendimento, registraCombo, statCombo, chiaveCombo, dimenticaCombo, pernottoEuro } from './multiday53.mjs';
 import { valida as validaSost, effettivi, parziali, riferimenti, nomeAut, dismessi, compensi } from './sostituzioni53.mjs';
 import { RUOLI, RUOLO_LAB, registra, annulla, classifica, suggerimenti, stat as statR } from './apprendimento53.mjs';
 import { suggerisci, economia, bloccaConfermati, firmeConfermate, scostamenti, combinazioniEfficienti, targets } from './assign53.mjs';
@@ -64,7 +64,11 @@ async function imparaCombo(t) {
   const m = t.md53; if (!m || t.esec !== 'completato') return; const a = S.trips.find(x => x.id === m.a); if (!a || a.esec !== 'completato') return;
   const k = chiaveCombo(t.compagnia, m.tipo), n = registraCombo(cmbCat().find(e => e.k === k), { azienda: t.compagnia, tipo: m.tipo, id: m.a + '>' + t.id, risparmio: m.risparmio, data: t.data || today() }); if (n) await saveCmb(n);
 }
-async function dimenticaViaggio(ids) { for (const e of cmpCat()) { let n = e; for (const id of ids) for (const o of RUOLI) n = annulla(n, id + ':' + o); if (n !== e) await saveCmp(n); } }
+let coda = Promise.resolve(); const inCoda = f => (coda = coda.then(f).catch(() => {}));
+const dimenticaRaw = async ids => { for (const e of cmpCat()) { let n = e; for (const id of ids) for (const o of RUOLI) n = annulla(n, id + ':' + o); if (n !== e) await saveCmp(n); } for (const e of cmbCat()) { const n = dimenticaCombo(e, ids); if (n !== e) await saveCmb(n); } };
+const dimenticaViaggio = ids => inCoda(() => dimenticaRaw(ids));
+const impara = t => inCoda(async () => { await imparaViaggio(t); await imparaCombo(t); for (const dep of S.trips.filter(x => x.md53?.a === t.id && x.esec === 'completato')) await imparaCombo(dep); });
+const riapprendi = t => inCoda(async () => { await dimenticaRaw([t.id]); if (t.esec === 'completato') { await imparaViaggio(t); await imparaCombo(t); for (const dep of S.trips.filter(x => x.md53?.a === t.id && x.esec === 'completato')) await imparaCombo(dep); } });
 const cmpHint = (comp, ex) => {
   if (!comp) return '';
   const sg = suggerimenti(cmpCat(), comp, Date.now()), ruoli = ex ? ['ritiro_vuoto', 'consegna_pieno'] : ['ritiro_pieno', 'riconsegna_vuoto'], campo = { ritiro_vuoto: 'ritiro', consegna_pieno: 'riconsegna', ritiro_pieno: 'ritiro', riconsegna_vuoto: 'riconsegna' };
@@ -117,7 +121,7 @@ const locOpts = (sel, blank, pred = () => true) => (blank ? '<option value="">�
 const locName = id => S.locations.find(l => l.id === id)?.nome || id || '—';
 let inAssist = false;
 const invalidatePlan = () => {
-  const prev = S.assign; S.plan = null; S.assign = undefined; S.derived = {}; S.opt = null;
+  const prev = S.assign; S.plan = null; S.assign = undefined; S.derived = {}; S.opt = null; S.pdProp = null;
   if (S.assist53 && !inAssist && S.trips.some(t => t.esec !== 'completato')) { inAssist = true; try { runAssist(prev); } catch (e) { S.assist53 = false; flash = 'Ricalcolo automatico sospeso: ' + e.message; } finally { inAssist = false; } }
 };
 const doneTrips = () => S.trips.filter(t => t.esec === 'completato');
@@ -1458,8 +1462,8 @@ function bindViaggi34() {
     else if (a === 'dup') { dup(t); invalidatePlan(); flash = 'Viaggio duplicato (senza container collegato).'; }
     else if (a === 'shift') { t.data = shiftDate(t.data, 1); invalidatePlan(); }
     else if (a === 'del') { if (!confirm('Eliminare il viaggio ' + t.id + '?')) return; dimenticaViaggio([t.id]); S.trips = S.trips.filter(x => x.id !== t.id); delete S.locks[t.id]; vw.sel.delete(t.id); invalidatePlan(); }
-    else if (a === 'next') { const nx = nextExec(t), gate = numberGate(t, nx); if (gate) { flash = gate; R(); return; } t.esec = nx; if (nx === 'completato' && S.assign?.[t.id]) t.autista = S.assign[t.id]; flash = t.id + ': ' + stateOf(t.esec).t + '.'; if (t.esec === 'completato') { imparaViaggio(t); imparaCombo(t); const dep = S.trips.find(x => x.md53?.a === t.id && x.esec === 'completato'); if (dep) imparaCombo(dep); invalidatePlan(); } }
-    else if (a === 'undo') { delete t.esec; invalidatePlan(); }
+    else if (a === 'next') { const nx = nextExec(t), gate = numberGate(t, nx); if (gate) { flash = gate; R(); return; } t.esec = nx; if (nx === 'completato' && S.assign?.[t.id]) t.autista = S.assign[t.id]; flash = t.id + ': ' + stateOf(t.esec).t + '.'; if (t.esec === 'completato') { impara(t); invalidatePlan(); } }
+    else if (a === 'undo') { const era = t.esec === 'completato'; delete t.esec; if (era) dimenticaViaggio([t.id]); invalidatePlan(); }
     R();
   });
   document.querySelectorAll('[data-assoc]').forEach(f => f.onsubmit = e => {
@@ -1473,7 +1477,7 @@ function bindViaggi34() {
     if (!n.note) delete n.note; const cl = []; if (n.operazione !== 'carico' && n.booking) { delete n.booking; cl.push('Booking'); } if (n.tipo === 'sgancio' && n.riconsegna) { n.riconsegna = ''; cl.push('Riconsegna'); } n.sigillo = String(n.sigillo || '').trim(); if (!n.sigillo) delete n.sigillo; const dst = S.locations.find(l => l.id === n.destinazione);
     const bad = n.sigillo && !/^[A-Za-z0-9-]{4,20}$/.test(n.sigillo) ? 'Sigillo non valido (4-20 caratteri alfanumerici).' : siteMismatch(n.cliente, dst) ? 'Incongruenza: lo stabilimento appartiene a «' + dst.cliente + '».' : ''; if (bad) { f.querySelector('[data-qerr]').textContent = bad; return; }
     const er = validateTrip(normalizeTrip(n), env()); if (er.length) { f.querySelector('[data-qerr]').textContent = er.map(x => x[1]).join('; '); return; }
-    if (!n.sigillo) delete t.sigillo; if (n.operazione !== 'carico') delete t.booking; if (n.tipo === 'sgancio') delete t.riconsegna; Object.assign(t, n); if (n.tipo === 'sgancio') delete t.riconsegna; if (n.valore == null) t.valore = autoValue(t); vw.edit = null; invalidatePlan(); flash = 'Viaggio ' + t.id + ' modificato.' + (cl.length ? ' Campi azzerati perché non coerenti: ' + cl.join(', ') + '.' : ''); R();
+    if (!n.sigillo) delete t.sigillo; if (n.operazione !== 'carico') delete t.booking; if (n.tipo === 'sgancio') delete t.riconsegna; Object.assign(t, n); if (n.tipo === 'sgancio') delete t.riconsegna; if (n.valore == null) t.valore = autoValue(t); if (t.esec === 'completato') riapprendi(t); vw.edit = null; invalidatePlan(); flash = 'Viaggio ' + t.id + ' modificato.' + (cl.length ? ' Campi azzerati perché non coerenti: ' + cl.join(', ') + '.' : ''); R();
   });
   document.querySelectorAll('[data-b]').forEach(b => b.onclick = () => {
     const ids = [...vw.sel], T = S.trips.filter(t => ids.includes(t.id)), k = b.dataset.b;
@@ -1740,5 +1744,5 @@ await openMem();
 await openWork();
 applyMem();
 render();
-window.__lts = { flush: flushSave, st: () => ({ trips: S.trips.length, drivers: S.drivers.length, ready: workReady, err: workErr }) };
+window.__lts = { t: { get S() { return S; }, get vw() { return vw; }, R: () => render(), impara, riapprendi, dimenticaViaggio, cmp: cmpCat, cmb: cmbCat, attendi: () => coda }, flush: flushSave, st: () => ({ trips: S.trips.length, drivers: S.drivers.length, ready: workReady, err: workErr }) };
 if ('serviceWorker' in navigator) { const reg = () => navigator.serviceWorker.register('sw.js').catch(() => {}); document.readyState === 'complete' ? reg() : addEventListener('load', reg); }

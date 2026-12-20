@@ -1,6 +1,7 @@
 /** V5.3 — Predictive Overnight & Multi-Day Optimization. Orizzonte mobile ≥ 7 giorni per autista: enumera tutte le sequenze rientro/pernotto fattibili e propone; nulla è applicato senza conferma. Costi e velocità = parametri modificabili (ipotesi), compenso pernotto solo da LTS. */
 import { travel, evaluate, normalizeTrip, dayIndex, parseTime } from './engine.js';
 import { COSTI, costoPercorso, pernottoEuro } from './multiday53.mjs';
+import { verificaRientro } from './ritorno53.mjs';
 import { sganciaAggancia, haSemirimorchio } from './autisti.js';
 
 export const PARAM = { giorniMin: 7, giorniMax: 11, sogliaPernottoMin: 90, costoOraImproduttiva: 10 };
@@ -12,26 +13,26 @@ export const luogoRiposo = (env, id) => { const l = env.locations?.find(x => x.i
 
 function simula(vec, G, ctx) {
   const { driver, env, cfg, c, pern, fattore } = ctx, base = driver.base, rest = cfg.dailyRest ?? 660, restRid = cfg.dailyRestReduced ?? 540, maxExt = cfg.maxDriveExt ?? 600, maxD = cfg.maxDrive ?? 540;
-  const T = (a, b) => travel(envF(env, fattore), a, b), n = G.length; let start = base, ridotti = 0, notti = 0, drive = 0, wait = 0, empty = 0, pausa = 0, ext = 0, run = 1; const why = [], sched = [], luoghi = [], settimane = {}, prevDay = [];
+  const T = (a, b) => travel(envF(env, fattore), a, b), n = G.length; let start = base, ridotti = 0, extW = {}, redW = {}, notti = 0, drive = 0, wait = 0, empty = 0, pausa = 0, ext = 0, run = 1; const why = [], sched = [], luoghi = [], settimane = {}, prevDay = [];
   for (let i = 0; i < n; i++) {
     const day = G[i], ev = ctx.ev(i, start); if (!ev.ok) return { fattibile: false, motivi: [`giorno ${DAYN(day.d)}: ${ev.reason ?? 'non eseguibile'}`] };
     const end = ev.seg.at(-1).to, loc = ev.endLoc, last = i === n - 1, ret = T(loc, base); if (ret == null) return { fattibile: false, motivi: ['percorrenza verso la base non definita'] };
-    const act = last ? 'R' : vec[i], guidaGiorno = ev.drive + (act === 'R' ? ret : 0);
-    if (guidaGiorno > maxExt) return { fattibile: false, motivi: [`giorno ${DAYN(day.d)}: guida ${Math.round(guidaGiorno)} min oltre il massimo`] };
-    if (guidaGiorno > maxD) ext++;
-    drive += guidaGiorno; wait += ev.wait; empty += ev.empty; pausa += ev.seg.filter(s => s.k === 'pausa').length;
-    const w = wk(day.d); settimane[w] = (settimane[w] ?? 0) + guidaGiorno;
+    const act = last ? 'R' : vec[i], rv = verificaRientro(ev, act === 'R' ? ret : 0, cfg), guidaGiorno = ev.drive + (act === 'R' ? ret : 0), w = wk(day.d);
+    if (!rv.ok) return { fattibile: false, motivi: [`giorno ${DAYN(day.d)}: ${rv.motivi[0]}`] };
+    if (rv.esteso || ev.duties?.some(d => d.ext)) { ext++; extW[w] = (extW[w] ?? 0) + 1; if (extW[w] > (cfg.extPerWeek ?? 2)) return { fattibile: false, motivi: [`settimana del ${DAYN(day.d)}: guida estesa oltre ${cfg.extPerWeek ?? 2} volte`] }; }
+    if (rv.ridotto || ev.duties?.some(d => d.red)) { redW[w] = (redW[w] ?? 0) + 1; if (redW[w] > (cfg.reducedPerWeek ?? 3)) return { fattibile: false, motivi: [`settimana del ${DAYN(day.d)}: impegno/riposo ridotto oltre ${cfg.reducedPerWeek ?? 3} volte`] }; }
+    drive += guidaGiorno; wait += ev.wait; empty += ev.empty; pausa += ev.seg.filter(s => s.k === 'pausa').length + rv.pause;
+    settimane[w] = (settimane[w] ?? 0) + guidaGiorno;
     if (!last) {
-      const nx = G[i + 1], first = nx.trips[0], sNext = startOf(first), arrive = end + (act === 'R' ? ret : 0), from = act === 'R' ? base : loc, dh = T(from, first.ritiro ?? first.destinazione) ?? 0, avail = sNext - dh - arrive;
+      const nx = G[i + 1], first = nx.trips[0], sNext = startOf(first), arrive = rv.fine, from = act === 'R' ? base : loc, dh = T(from, first.ritiro ?? first.destinazione) ?? 0, avail = sNext - dh - arrive;
       if (act === 'P') { const luogo = luogoRiposo(env, loc); if (luogo === 'non-idoneo') return { fattibile: false, motivi: [`luogo di riposo non idoneo (${loc})`] }; luoghi.push({ giorno: DAYN(day.d), luogo: loc, idoneita: luogo }); notti++; }
-      if (avail < rest) { if (avail >= restRid && ridotti < (cfg.reducedPerWeek ?? 3)) ridotti++; else return { fattibile: false, motivi: [`riposo giornaliero insufficiente dopo il ${DAYN(day.d)} (${Math.max(0, Math.round(avail))} min su ${rest})`], riposoMancante: true }; }
+      if (avail < rest) { if (avail >= restRid && (redW[w] ?? 0) < (cfg.reducedPerWeek ?? 3)) { ridotti++; redW[w] = (redW[w] ?? 0) + 1; } else return { fattibile: false, motivi: [`riposo giornaliero insufficiente dopo il ${DAYN(day.d)} (${Math.max(0, Math.round(avail))} min su ${rest})`], riposoMancante: true }; }
       run = nx.d - day.d >= 2 ? 1 : run + 1; if (run >= 7) return { fattibile: false, motivi: ['riposo settimanale non garantito: 7 giorni consecutivi'] };
       start = act === 'R' ? base : loc; sched.push({ giorno: DAYN(day.d), azione: act === 'R' ? 'rientro' : 'pernotto', fineTurno: Math.round(end), da: loc });
     }
   }
   const prior = ctx.driver.ore ?? {}, ws = Object.keys(settimane).map(Number).sort((a, b) => a - b);
   for (const [k, w] of ws.entries()) { const tot = settimane[w] + (k === 0 ? prior.guidaSettimana ?? 0 : 0), bi = tot + (k > 0 ? settimane[ws[k - 1]] : prior.guidaSettimanaPrec ?? 0); if (tot > 3360) why.push('guida settimanale oltre 56 h'); if (bi > 5400) why.push('guida bisettimanale oltre 90 h'); }
-  if (ext > (cfg.extPerWeek ?? 2) * Math.max(1, ws.length)) why.push('troppe giornate con guida estesa');
   if (why.length) return { fattibile: false, motivi: why };
   const cp = costoPercorso(drive, c), idleMin = wait + empty, compenso = pern == null ? null : notti * pern, costo = cp.carburante + cp.pedaggi + (compenso ?? 0) + notti * (c.alloggio ?? 0) + idleMin / 60 * PARAM.costoOraImproduttiva;
   return { fattibile: true, motivi: [], notti, km: cp.km, guidaMin: Math.round(drive), attesaMin: Math.round(wait), vuotoMin: Math.round(empty), improduttivoMin: Math.round(idleMin), carburante: cp.carburante, pedaggi: cp.pedaggi, compensoPernotto: compenso, costo: r2(costo), ridotti, pauseDaAttesa: pausa, luoghi, sequenza: sched, compensoNonDisponibile: notti > 0 && pern == null };

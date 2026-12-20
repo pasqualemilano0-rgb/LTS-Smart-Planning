@@ -42,12 +42,38 @@ export function equita(eco, byDriver, cfg) {
   const gini = n && tot ? s.reduce((a, x, i) => a + (2 * (i + 1) - n - 1) * x, 0) / (n * tot) : 0;
   return { dev: r2(std(P)), gini: +gini.toFixed(4), min: r2(Math.min(...P)), max: r2(Math.max(...P)), mediaProiezione: r2(mean(P)), sottoObiettivo: P.filter(x => x < T - 1e-9).length, mancanteMedio: r2(mean(P.map(x => Math.max(0, T - x)))) };
 }
+const costoPiano = (E, base, tg) => { const P = Object.keys(E).map(i => (base[i] ?? 0) + E[i].earn); return std(P) + Math.sqrt(mean(P.map(x => Math.max(0, tg - x) ** 2))) + 0.5 * Object.values(E).reduce((s, e) => s + e.empty / 60, 0) / Object.keys(E).length; };
+/** Miglioramento a valle: (1) inserisce i viaggi non assegnati dove la sequenza resta valida con il minimo vuoto aggiunto (a parità, l'autista più lontano dall'obiettivo); (2) sposta viaggi tra autisti solo se riduce la guida a vuoto totale senza peggiorare equità/obiettivo. Ogni sequenza è riconvalidata da evaluate(); nessun dato inventato. */
+export function migliora(plan, trips, drivers, env, cfg, eco, { locks = {}, passi = 3 } = {}) {
+  const T = Object.fromEntries(trips.map(t => [t.id, normalizeTrip(t)])), D = Object.fromEntries(drivers.map(d => [d.id, d])), tg = targets(cfg).mensile, base = Object.fromEntries(eco.map(e => [e.id, e.proiezione]));
+  const by = (a, b) => a.start - b.start || String(a.id).localeCompare(String(b.id)), seq = {}, ev = {};
+  for (const d of drivers) { const b = plan.byDriver.find(x => x.driver.id === d.id); seq[d.id] = b ? b.trips.map(t => T[t.id] ?? t) : []; ev[d.id] = b ? b.ev : evaluate(d, [], env, cfg); }
+  const emp = E => Object.values(E).reduce((x, e) => x + e.empty, 0), avail = id => (eco.find(e => e.id === id)?.giornateDisponibili ?? 1) > 0; let inseriti = 0, spostati = 0;
+  for (const u of plan.unassigned) {
+    const t = T[u.id]; if (!t || locks[t.id] || t.merged || ['IMPOSSIBILE_DA_SOLO', 'NESSUN_MEZZO_COMPATIBILE', 'PERCORRENZA', 'PORTO_CHIUSO'].includes(u.code)) continue; let best = null;
+    for (const d of drivers) { if (!compat(d, t) || !avail(d.id)) continue; const b = [...seq[d.id], t].sort(by), e = evaluate(d, b, env, cfg); if (!e.ok) continue; const add = e.empty - ev[d.id].empty, far = (base[d.id] ?? 0) + ev[d.id].earn, sc = [add, far]; if (!best || sc[0] < best.sc[0] - 1e-9 || (Math.abs(sc[0] - best.sc[0]) <= 1e-9 && sc[1] < best.sc[1])) best = { d: d.id, b, e, sc }; }
+    if (best) { seq[best.d] = best.b; ev[best.d] = best.e; inseriti++; }
+  }
+  for (let it = 0; it < passi; it++) {
+    const c0 = costoPiano(ev, base, tg), e0 = emp(ev); let found = null;
+    for (const hi of Object.keys(seq)) for (const t of seq[hi]) {
+      if (locks[t.id] || t.merged) continue; const a = seq[hi].filter(x => x.id !== t.id), ea = evaluate(D[hi], a, env, cfg); if (!ea.ok) continue;
+      for (const lo of Object.keys(seq)) { if (lo === hi || !compat(D[lo], t) || !avail(lo)) continue; const b = [...seq[lo], t].sort(by), eb = evaluate(D[lo], b, env, cfg); if (!eb.ok) continue;
+        const E1 = { ...ev, [hi]: ea, [lo]: eb }, v = e0 - emp(E1), c = costoPiano(E1, base, tg); if (v >= 1 && c <= c0 + 1e-9 && (!found || v > found.v)) found = { hi, lo, a, b, ea, eb, v }; }
+    }
+    if (!found) break; seq[found.hi] = found.a; seq[found.lo] = found.b; ev[found.hi] = found.ea; ev[found.lo] = found.eb; spostati++;
+  }
+  if (!inseriti && !spostati) return { plan, inseriti: 0, spostati: 0 };
+  const asg = Object.fromEntries(Object.entries(seq).flatMap(([d, v]) => v.map(t => [t.id, d]))), p2 = planTrips(trips, drivers, env, cfg, { locks: { ...asg, ...locks } });
+  const meglio = p2.unassigned.length < plan.unassigned.length || (p2.unassigned.length === plan.unassigned.length && p2.kpi.emptyMin < plan.kpi.emptyMin - 1e-9);
+  return meglio ? { plan: p2, inseriti, spostati } : { plan, inseriti: 0, spostati: 0 };
+}
 /** Riequilibrio: sposta o scambia viaggi tra l'autista più avanti e il più indietro rispetto all'obiettivo; accettato solo se evaluate() convalida entrambe le sequenze, i non assegnati e la guida a vuoto totale non aumentano e il costo cala. */
 export function riequilibra(plan, trips, drivers, env, cfg, eco, { locks = {}, iters = 40 } = {}) {
   const T = Object.fromEntries(trips.map(t => [t.id, normalizeTrip(t)])), D = Object.fromEntries(drivers.map(d => [d.id, d])), tg = targets(cfg).mensile, base = Object.fromEntries(eco.map(e => [e.id, e.proiezione]));
   const seq = Object.fromEntries(plan.byDriver.map(b => [b.driver.id, b.trips.map(t => T[t.id] ?? t)])), ev = Object.fromEntries(plan.byDriver.map(b => [b.driver.id, b.ev]));
   const avail = id => (eco.find(e => e.id === id)?.giornateDisponibili ?? 1) > 0;
-  const cost = E => { const P = Object.keys(E).map(i => (base[i] ?? 0) + E[i].earn); return std(P) + Math.sqrt(mean(P.map(x => Math.max(0, tg - x) ** 2))) + 0.5 * Object.values(E).reduce((s, e) => s + e.empty / 60, 0) / Object.keys(E).length; };
+  const cost = E => costoPiano(E, base, tg);
   const emp = E => Object.values(E).reduce((x, e) => x + e.empty, 0), cap = emp(ev) + 1e-9; let best = cost(ev), moved = 0; const by = (a, b) => a.start - b.start || String(a.id).localeCompare(String(b.id));
   for (let it = 0; it < iters; it++) {
     const ids = Object.keys(ev).sort((x, y) => (base[y] ?? 0) + ev[y].earn - (base[x] ?? 0) - ev[x].earn), his = ids.slice(0, 5), los = ids.filter(avail).slice(-8).reverse();
@@ -83,8 +109,8 @@ export function avvisi(eco, plan, cfg) {
 /** Suggerisce autisti e combinazioni. Il piano resta una bozza: la conferma finale è dell'amministratore. */
 export function suggerisci({ trips, drivers, env, cfg, assign = {}, locks = {}, oggi, tuttiViaggi }) {
   const eco = economia({ drivers, trips: tuttiViaggi ?? trips, assign, cfg, oggi }), prep = preparaAutisti(drivers, eco, cfg);
-  const p0 = planTrips(trips, prep, env, cfg, { locks }), eq = riequilibra(p0, trips, prep, env, cfg, eco, { locks }), plan = eq.plan;
-  return { plan, eco, spostamenti: eq.moved, equita: equita(eco, plan.byDriver, cfg), avvisi: avvisi(eco, plan, cfg), bozza: true };
+  const p0 = planTrips(trips, prep, env, cfg, { locks }), eq = riequilibra(p0, trips, prep, env, cfg, eco, { locks }), mg = migliora(eq.plan, trips, prep, env, cfg, eco, { locks }), plan = mg.plan;
+  return { plan, eco, spostamenti: eq.moved, inseriti: mg.inseriti, riallocati: mg.spostati, equita: equita(eco, plan.byDriver, cfg), avvisi: avvisi(eco, plan, cfg), bozza: true };
 }
 /** Firma di un viaggio: ricalcolo mantiene i blocchi solo dei viaggi confermati e non modificati. */
 export const firma = t => [t.data, t.ora, t.ritiro, t.destinazione, t.riconsegna, t.formato, t.compagnia, t.tipo, t.operazione, t.valore ?? ''].join('|');

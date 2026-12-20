@@ -9,7 +9,7 @@ const mkEnv = riposoTF => { const L = ['NA', 'T1', 'BASE', 'F', 'G', 'TF'].map(i
 const cfg = applyCalibration({ ...DEFAULTS }), drv = (o = {}) => ({ id: 'D1', nome: 'Rossi', base: 'BASE', targa: 'AB123CD', formati: ['20', '40', '40HC', '45'], compagnie: [], ...o });
 const tr = (id, data, ora, dest, o = {}) => ({ id, compagnia: 'MSC', formato: '40', tipo: 'diretto', operazione: 'scarico', ritiro: 'NA', destinazione: dest, riconsegna: 'T1', data, ora, ...o });
 const ex = (id, data, ora, dest) => ({ ...tr(id, data, ora, dest), operazione: 'carico', ritiro: 'TF', riconsegna: 'NA' });
-const FAR = [tr('a', '2027-01-12', '06:00', 'F', { riconsegna: 'TF' }), ex('b', '2027-01-13', '07:00', 'F'), tr('c', '2027-01-14', '09:00', 'G')];
+const FAR = [tr('a', '2027-01-12', '06:00', 'F', { riconsegna: 'TF' }), ex('b', '2027-01-13', '09:00', 'F'), tr('c', '2027-01-14', '09:00', 'G')];
 const run = (o = {}) => analizzaAutista({ driver: drv(), trips: FAR, env: mkEnv(true), cfg, extras: { pernotto: 3500 }, da: '2027-01-12', ...o });
 test('orizzonte mobile ≥ 7 giorni e confronto rientro / pernotto anticipato / successivo', () => {
   const r = run(); assert.ok(r.orizzonte.giorniCalendario >= PARAM.giorniMin); assert.deepEqual(Object.keys(r.confronto), ['rientro', 'pernottoAnticipato', 'pernottoSuccessivo']); assert.equal(r.confermaAmministratore, true);

@@ -1,6 +1,7 @@
 /** V5.3 — Multi-Day Planning & Overnight Optimization. Proposte per l'amministratore: nulla viene applicato senza conferma. Parametri di costo = ipotesi modificabili (mai presentate come dati reali); tariffa pernotto solo da LTS Registro Viaggi (sola lettura), altrimenti "non stimabile". */
 import { travel, evaluate, normalizeTrip, dayIndex, parseTime } from './engine.js';
 import { reuseEval, dirOf } from './flow.js';
+import { verificaRientro } from './ritorno53.mjs';
 import { sganciaAggancia, haSemirimorchio } from './autisti.js';
 
 export const COSTI = { kmh: 45, consumoL100: 32, gasolio: 1.6, pedaggioKm: 0, alloggio: null, minRisparmio: 0, maxNottiSettimana: 2 };
@@ -31,7 +32,7 @@ export function valutaCoppia(a, b, { driver, env, cfg, byNum = {}, carrierAllows
   for (const [schema, g] of sch) {
     const conn = T(g.P, g.Q), ret = T(g.P, base), out2 = T(base, g.Q);
     if (conn == null || g.fisso == null || Number.isNaN(g.fisso)) { out.push({ schema, opzione: 'n/d', fattibile: false, motivi: ['percorrenza non definita'] }); continue; }
-    const mk = (opz, conn2, arrive, depart, guida, extra = {}) => { const why = [], need = gap === 0 ? 0 : rest; if (arrive + need > depart) why.push(`tempo insufficiente: servono ${Math.round(arrive + need - depart)} min in più`); if (g.dr + guida > maxDr) why.push('limite di guida giornaliero superato');
+    const mk = (opz, conn2, arrive0, depart, guida, extra = {}) => { const why = [], need = gap === 0 ? 0 : rest, rv = verificaRientro(ev, guida, cfg, { sottrai: schema === 'street-turn' ? s1 ?? 0 : 0 }), arrive = arrive0 + rv.pause * (cfg.breakMin ?? 45); if (arrive + need > depart) why.push(`tempo insufficiente: servono ${Math.round(arrive + need - depart)} min in più`); why.push(...rv.motivi);
       return { schema, opzione: opz, ...costoPercorso(g.fisso + conn2, c), attesa: Math.max(0, Math.round(depart - arrive - need)), fattibile: !why.length, motivi: why, ...extra }; };
     if (gap === 0) { out.push(mk('prosecuzione', conn, g.t0 + conn, g.dl, conn)); continue; }
     if (ret != null && out2 != null) { const o = mk('rientro-base', ret + out2, g.t0 + ret, g.dl - out2, ret); if (!o.fattibile && ridotti < (cfg.reducedPerWeek ?? 3) && g.dr + ret <= maxDr && g.t0 + ret + restRid <= g.dl - out2) { o.fattibile = true; o.motivi = []; o.riposoRidotto = true; } out.push(o); } else out.push({ schema, opzione: 'rientro-base', fattibile: false, motivi: ['base o percorrenza non definita'] });
@@ -77,6 +78,8 @@ export function registraCombo(e, { azienda, tipo, id, risparmio, data }) {
   if (cur.es.some(x => x.id === id)) return cur;
   return { ...cur, es: [...cur.es, { id, r: r2(risparmio), d: data }].slice(-120) };
 }
+/** Toglie da una combinazione appresa gli esiti che coinvolgono i viaggi indicati (annullamento/eliminazione/modifica). */
+export const dimenticaCombo = (e, ids) => e && e.es?.some(x => String(x.id).split('>').some(i => ids.includes(i))) ? { ...e, es: e.es.filter(x => !String(x.id).split('>').some(i => ids.includes(i))) } : e;
 export function statCombo(e) { if (!e?.es?.length) return { n: 0, stato: 'mancante' }; const v = e.es.map(x => x.r).sort((a, b) => a - b), n = v.length, med = n % 2 ? v[(n - 1) / 2] : (v[n / 2 - 1] + v[n / 2]) / 2; return { n, mediana: r2(med), totale: r2(v.reduce((a, b) => a + b, 0)), affidabilita: n >= 8 ? 'alta' : n >= 4 ? 'media' : n >= 3 ? 'bassa' : 'insufficiente', stato: n >= 3 ? 'confermato' : 'stimato' }; }
 /** Ordina le proposte: il risparmio appreso (mediana reale, n≥3) modula la priorità ma non rende mai fattibile ciò che non lo è. */
 export function ordinaConApprendimento(props, cat) { const m = Object.fromEntries((cat ?? []).map(e => [e.k, statCombo(e)])); return [...props].sort((x, y) => w(y) - w(x)); function w(p) { if (!p.fattibile) return -1e9; const s = m[chiaveCombo(p.compagnia, p.scelta?.opzione === 'pernotto' ? 'pernotto' : p.scelta?.schema === 'street-turn' ? 'street-turn' : p.scelta?.opzione)]; return (p.risparmio ?? 0) + (s?.n >= 3 ? s.mediana * 0.25 : 0); } }
