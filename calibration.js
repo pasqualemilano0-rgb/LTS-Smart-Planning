@@ -8,5 +8,5 @@ const C = CALIBRATION;
 export const monthFromTargets = (c = C) => Math.round((c.weekdays * c.weekdayTarget + c.saturdays * c.saturdayTarget) * 100) / 100;
 /** Applica gli obiettivi alla configurazione senza toccare il motore: obiettivo giornaliero feriale, mese di 24 giornate (22 feriali + 2 sabati). */
 export function applyCalibration(cfg) {
-  return Object.assign(cfg, { targetDay: C.weekdayTarget, targetMonth: C.monthTarget, monthDays: C.weekdays + C.saturdays, remainingDays: C.weekdays + C.saturdays, workSaturdays: true, saturdaysWorked: C.saturdays });
+  return Object.assign(cfg, { targetSaturday: C.saturdayTarget, targetDay: C.weekdayTarget, targetMonth: C.monthTarget, monthDays: C.weekdays + C.saturdays, remainingDays: C.weekdays + C.saturdays, workSaturdays: true, saturdaysWorked: C.saturdays });
 }

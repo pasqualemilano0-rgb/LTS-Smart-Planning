@@ -1,0 +1,6864 @@
+{
+ "summary": {
+  "scenari": 200,
+  "autisti": 25,
+  "obiettivoMensile": 980,
+  "dispersioneProiezione": {
+   "precedente": 168.927,
+   "nuovo": 118.833
+  },
+  "gini": {
+   "precedente": 0.145,
+   "nuovo": 0.102
+  },
+  "autistiSottoObiettivo": {
+   "precedente": 24.045,
+   "nuovo": 24.955
+  },
+  "mancanteMedio": {
+   "precedente": 312.315,
+   "nuovo": 310.128
+  },
+  "minProiezione": {
+   "precedente": 377.213,
+   "nuovo": 447.113
+  },
+  "assegnati": {
+   "precedente": 153.67,
+   "nuovo": 153.68
+  },
+  "nonAssegnati": {
+   "precedente": 10.115,
+   "nuovo": 10.105
+  },
+  "guidaVuotoMin": {
+   "precedente": 2777.515,
+   "nuovo": 2724.045
+  },
+  "guadagnoTotale": {
+   "precedente": 4128.267,
+   "nuovo": 4143.194
+  },
+  "scenariDispersioneMigliore": 200,
+  "scenariDispersionePeggiore": 0,
+  "scenariAssegnatiPeggiore": 8,
+  "avvisiVolume": 200,
+  "violazioni": 0,
+  "ipotesi": {
+   "oggi": "2027-01-11",
+   "maturatoQuota": [
+    0.15,
+    0.75
+   ],
+   "viaggiPrevistiMax": 6,
+   "feriePerc": 0.3,
+   "ferieGiorni": [
+    2,
+    8
+   ],
+   "prevMese": "2027-01"
+  }
+ },
+ "scenari": [
+  {
+   "s": 1,
+   "precedente": {
+    "assegnati": 101,
+    "nonAssegnati": 14,
+    "vuotoMin": 1297,
+    "guadagnoTotale": 2656.4500000000003,
+    "dev": 169.01,
+    "gini": 0.1666,
+    "min": 324.92,
+    "max": 951.8,
+    "mediaProiezione": 575.54,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 404.46
+   },
+   "nuovo": {
+    "assegnati": 101,
+    "nonAssegnati": 14,
+    "vuotoMin": 1208,
+    "guadagnoTotale": 2706.4499999999994,
+    "dev": 122.26,
+    "gini": 0.119,
+    "min": 365.62,
+    "max": 851.59,
+    "mediaProiezione": 577.54,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 402.46
+   },
+   "spostamenti": 17,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 2,
+   "precedente": {
+    "assegnati": 146,
+    "nonAssegnati": 7,
+    "vuotoMin": 4082,
+    "guadagnoTotale": 3690.2399999999993,
+    "dev": 173.64,
+    "gini": 0.1567,
+    "min": 370.77,
+    "max": 969.41,
+    "mediaProiezione": 629.9,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 350.1
+   },
+   "nuovo": {
+    "assegnati": 146,
+    "nonAssegnati": 7,
+    "vuotoMin": 3986,
+    "guadagnoTotale": 3720.2400000000002,
+    "dev": 132.8,
+    "gini": 0.1186,
+    "min": 398.72,
+    "max": 921.04,
+    "mediaProiezione": 631.1,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 348.9
+   },
+   "spostamenti": 16,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 3,
+   "precedente": {
+    "assegnati": 187,
+    "nonAssegnati": 5,
+    "vuotoMin": 3326,
+    "guadagnoTotale": 4556.78,
+    "dev": 148.57,
+    "gini": 0.1284,
+    "min": 428.47,
+    "max": 963.44,
+    "mediaProiezione": 652.72,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 327.28
+   },
+   "nuovo": {
+    "assegnati": 187,
+    "nonAssegnati": 5,
+    "vuotoMin": 3424,
+    "guadagnoTotale": 4596.78,
+    "dev": 110.38,
+    "gini": 0.0938,
+    "min": 463.98,
+    "max": 902.09,
+    "mediaProiezione": 654.32,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 325.68
+   },
+   "spostamenti": 13,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 4,
+   "precedente": {
+    "assegnati": 183,
+    "nonAssegnati": 11,
+    "vuotoMin": 4502,
+    "guadagnoTotale": 4526.970000000001,
+    "dev": 168.45,
+    "gini": 0.1434,
+    "min": 385.87,
+    "max": 960.82,
+    "mediaProiezione": 675.04,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 304.96
+   },
+   "nuovo": {
+    "assegnati": 183,
+    "nonAssegnati": 11,
+    "vuotoMin": 4241,
+    "guadagnoTotale": 4506.970000000001,
+    "dev": 121.66,
+    "gini": 0.1021,
+    "min": 419.48,
+    "max": 865.65,
+    "mediaProiezione": 674.24,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 305.76
+   },
+   "spostamenti": 18,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 5,
+   "precedente": {
+    "assegnati": 112,
+    "nonAssegnati": 8,
+    "vuotoMin": 1266,
+    "guadagnoTotale": 2947.74,
+    "dev": 188.58,
+    "gini": 0.1757,
+    "min": 291.69,
+    "max": 871.56,
+    "mediaProiezione": 611.72,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 368.28
+   },
+   "nuovo": {
+    "assegnati": 111,
+    "nonAssegnati": 9,
+    "vuotoMin": 1209,
+    "guadagnoTotale": 2917.3999999999996,
+    "dev": 157.1,
+    "gini": 0.1456,
+    "min": 322.4,
+    "max": 825.87,
+    "mediaProiezione": 610.5,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 369.5
+   },
+   "spostamenti": 12,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 6,
+   "precedente": {
+    "assegnati": 94,
+    "nonAssegnati": 9,
+    "vuotoMin": 1381,
+    "guadagnoTotale": 2278.0800000000004,
+    "dev": 165.47,
+    "gini": 0.1682,
+    "min": 291.59,
+    "max": 857.39,
+    "mediaProiezione": 562.68,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 417.32
+   },
+   "nuovo": {
+    "assegnati": 94,
+    "nonAssegnati": 9,
+    "vuotoMin": 1382,
+    "guadagnoTotale": 2308.0800000000004,
+    "dev": 133.16,
+    "gini": 0.1351,
+    "min": 349.03,
+    "max": 796.5,
+    "mediaProiezione": 563.88,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 416.12
+   },
+   "spostamenti": 12,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 7,
+   "precedente": {
+    "assegnati": 129,
+    "nonAssegnati": 13,
+    "vuotoMin": 2403,
+    "guadagnoTotale": 3333.11,
+    "dev": 200.72,
+    "gini": 0.1801,
+    "min": 326.63,
+    "max": 914.16,
+    "mediaProiezione": 633.66,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 346.34
+   },
+   "nuovo": {
+    "assegnati": 129,
+    "nonAssegnati": 13,
+    "vuotoMin": 2063,
+    "guadagnoTotale": 3293.1100000000006,
+    "dev": 162.43,
+    "gini": 0.146,
+    "min": 341.72,
+    "max": 930.84,
+    "mediaProiezione": 632.06,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 347.94
+   },
+   "spostamenti": 11,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 8,
+   "precedente": {
+    "assegnati": 181,
+    "nonAssegnati": 14,
+    "vuotoMin": 2286,
+    "guadagnoTotale": 4690,
+    "dev": 157.96,
+    "gini": 0.1221,
+    "min": 389.66,
+    "max": 1031.35,
+    "mediaProiezione": 730.46,
+    "sottoObiettivo": 23,
+    "mancanteMedio": 252.81
+   },
+   "nuovo": {
+    "assegnati": 180,
+    "nonAssegnati": 15,
+    "vuotoMin": 2438,
+    "guadagnoTotale": 4642.07,
+    "dev": 130.73,
+    "gini": 0.1017,
+    "min": 508.26,
+    "max": 989.72,
+    "mediaProiezione": 728.55,
+    "sottoObiettivo": 24,
+    "mancanteMedio": 251.84
+   },
+   "spostamenti": 9,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 9,
+   "precedente": {
+    "assegnati": 97,
+    "nonAssegnati": 7,
+    "vuotoMin": 1067,
+    "guadagnoTotale": 2330.67,
+    "dev": 188.8,
+    "gini": 0.1792,
+    "min": 325.41,
+    "max": 857.77,
+    "mediaProiezione": 599.68,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 380.32
+   },
+   "nuovo": {
+    "assegnati": 97,
+    "nonAssegnati": 7,
+    "vuotoMin": 1019,
+    "guadagnoTotale": 2330.6700000000005,
+    "dev": 151.06,
+    "gini": 0.1419,
+    "min": 386.84,
+    "max": 804.14,
+    "mediaProiezione": 599.68,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 380.32
+   },
+   "spostamenti": 18,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 10,
+   "precedente": {
+    "assegnati": 214,
+    "nonAssegnati": 16,
+    "vuotoMin": 4322,
+    "guadagnoTotale": 6431.81,
+    "dev": 178.16,
+    "gini": 0.1374,
+    "min": 428.39,
+    "max": 1033.25,
+    "mediaProiezione": 731.76,
+    "sottoObiettivo": 21,
+    "mancanteMedio": 251.46
+   },
+   "nuovo": {
+    "assegnati": 214,
+    "nonAssegnati": 16,
+    "vuotoMin": 4222,
+    "guadagnoTotale": 6461.809999999998,
+    "dev": 92.77,
+    "gini": 0.0711,
+    "min": 539.45,
+    "max": 923.4,
+    "mediaProiezione": 732.96,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 247.04
+   },
+   "spostamenti": 22,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 11,
+   "precedente": {
+    "assegnati": 210,
+    "nonAssegnati": 11,
+    "vuotoMin": 4177,
+    "guadagnoTotale": 6488.0199999999995,
+    "dev": 190.38,
+    "gini": 0.154,
+    "min": 406.98,
+    "max": 1041.37,
+    "mediaProiezione": 707.39,
+    "sottoObiettivo": 23,
+    "mancanteMedio": 275.25
+   },
+   "nuovo": {
+    "assegnati": 210,
+    "nonAssegnati": 11,
+    "vuotoMin": 3966,
+    "guadagnoTotale": 6498.019999999999,
+    "dev": 114.51,
+    "gini": 0.0914,
+    "min": 502.11,
+    "max": 976.71,
+    "mediaProiezione": 707.79,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 272.21
+   },
+   "spostamenti": 21,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 12,
+   "precedente": {
+    "assegnati": 96,
+    "nonAssegnati": 12,
+    "vuotoMin": 2115,
+    "guadagnoTotale": 2535.4399999999996,
+    "dev": 189.26,
+    "gini": 0.183,
+    "min": 287.48,
+    "max": 886.8,
+    "mediaProiezione": 581.82,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 398.18
+   },
+   "nuovo": {
+    "assegnati": 96,
+    "nonAssegnati": 12,
+    "vuotoMin": 2114,
+    "guadagnoTotale": 2535.4400000000005,
+    "dev": 161.47,
+    "gini": 0.1545,
+    "min": 355.51,
+    "max": 816.66,
+    "mediaProiezione": 581.82,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 398.18
+   },
+   "spostamenti": 13,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 13,
+   "precedente": {
+    "assegnati": 143,
+    "nonAssegnati": 10,
+    "vuotoMin": 2199,
+    "guadagnoTotale": 3567.9399999999996,
+    "dev": 177.4,
+    "gini": 0.1546,
+    "min": 339.5,
+    "max": 936.66,
+    "mediaProiezione": 659.3,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 320.7
+   },
+   "nuovo": {
+    "assegnati": 143,
+    "nonAssegnati": 10,
+    "vuotoMin": 2219,
+    "guadagnoTotale": 3547.94,
+    "dev": 121.24,
+    "gini": 0.1026,
+    "min": 371.51,
+    "max": 819.28,
+    "mediaProiezione": 658.5,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 321.5
+   },
+   "spostamenti": 22,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 14,
+   "precedente": {
+    "assegnati": 138,
+    "nonAssegnati": 9,
+    "vuotoMin": 2105,
+    "guadagnoTotale": 3591.7799999999997,
+    "dev": 169.46,
+    "gini": 0.1522,
+    "min": 324.59,
+    "max": 1022.46,
+    "mediaProiezione": 630.24,
+    "sottoObiettivo": 24,
+    "mancanteMedio": 351.46
+   },
+   "nuovo": {
+    "assegnati": 138,
+    "nonAssegnati": 9,
+    "vuotoMin": 2000,
+    "guadagnoTotale": 3511.78,
+    "dev": 112.03,
+    "gini": 0.0998,
+    "min": 422.76,
+    "max": 903.48,
+    "mediaProiezione": 627.04,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 352.96
+   },
+   "spostamenti": 26,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 15,
+   "precedente": {
+    "assegnati": 206,
+    "nonAssegnati": 8,
+    "vuotoMin": 5068,
+    "guadagnoTotale": 6338.580000000002,
+    "dev": 175.35,
+    "gini": 0.1394,
+    "min": 463.22,
+    "max": 1029.79,
+    "mediaProiezione": 718.56,
+    "sottoObiettivo": 22,
+    "mancanteMedio": 265.67
+   },
+   "nuovo": {
+    "assegnati": 206,
+    "nonAssegnati": 8,
+    "vuotoMin": 4331,
+    "guadagnoTotale": 6318.579999999999,
+    "dev": 86.18,
+    "gini": 0.0664,
+    "min": 546.94,
+    "max": 932.3,
+    "mediaProiezione": 717.76,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 262.24
+   },
+   "spostamenti": 23,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 16,
+   "precedente": {
+    "assegnati": 215,
+    "nonAssegnati": 13,
+    "vuotoMin": 4953,
+    "guadagnoTotale": 6120.150000000001,
+    "dev": 165.77,
+    "gini": 0.1273,
+    "min": 410.05,
+    "max": 976.93,
+    "mediaProiezione": 733.47,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 246.53
+   },
+   "nuovo": {
+    "assegnati": 216,
+    "nonAssegnati": 12,
+    "vuotoMin": 4993,
+    "guadagnoTotale": 6190.439999999998,
+    "dev": 96.03,
+    "gini": 0.0716,
+    "min": 598.25,
+    "max": 956.04,
+    "mediaProiezione": 736.29,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 243.71
+   },
+   "spostamenti": 25,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 17,
+   "precedente": {
+    "assegnati": 91,
+    "nonAssegnati": 14,
+    "vuotoMin": 2450,
+    "guadagnoTotale": 2303.8199999999997,
+    "dev": 192.03,
+    "gini": 0.1834,
+    "min": 311.99,
+    "max": 908.54,
+    "mediaProiezione": 600.09,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 379.91
+   },
+   "nuovo": {
+    "assegnati": 91,
+    "nonAssegnati": 14,
+    "vuotoMin": 2352,
+    "guadagnoTotale": 2263.82,
+    "dev": 178.12,
+    "gini": 0.1704,
+    "min": 323.05,
+    "max": 896.26,
+    "mediaProiezione": 598.49,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 381.51
+   },
+   "spostamenti": 7,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 18,
+   "precedente": {
+    "assegnati": 155,
+    "nonAssegnati": 10,
+    "vuotoMin": 3479,
+    "guadagnoTotale": 3769.38,
+    "dev": 180.15,
+    "gini": 0.1691,
+    "min": 282.66,
+    "max": 994.53,
+    "mediaProiezione": 602.13,
+    "sottoObiettivo": 24,
+    "mancanteMedio": 378.45
+   },
+   "nuovo": {
+    "assegnati": 155,
+    "nonAssegnati": 10,
+    "vuotoMin": 3306,
+    "guadagnoTotale": 3739.3799999999997,
+    "dev": 150.47,
+    "gini": 0.1407,
+    "min": 303.14,
+    "max": 939.74,
+    "mediaProiezione": 600.93,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 379.07
+   },
+   "spostamenti": 12,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 19,
+   "precedente": {
+    "assegnati": 93,
+    "nonAssegnati": 10,
+    "vuotoMin": 1186,
+    "guadagnoTotale": 2346.78,
+    "dev": 152.9,
+    "gini": 0.1398,
+    "min": 350.7,
+    "max": 879.2,
+    "mediaProiezione": 625.56,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 354.44
+   },
+   "nuovo": {
+    "assegnati": 93,
+    "nonAssegnati": 10,
+    "vuotoMin": 1105,
+    "guadagnoTotale": 2376.7799999999997,
+    "dev": 127.03,
+    "gini": 0.1154,
+    "min": 365.28,
+    "max": 833.65,
+    "mediaProiezione": 626.76,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 353.24
+   },
+   "spostamenti": 10,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 20,
+   "precedente": {
+    "assegnati": 136,
+    "nonAssegnati": 9,
+    "vuotoMin": 3242,
+    "guadagnoTotale": 3445.3300000000004,
+    "dev": 155.58,
+    "gini": 0.1294,
+    "min": 408.88,
+    "max": 948.2,
+    "mediaProiezione": 685.64,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 294.36
+   },
+   "nuovo": {
+    "assegnati": 136,
+    "nonAssegnati": 9,
+    "vuotoMin": 2974,
+    "guadagnoTotale": 3425.33,
+    "dev": 134.06,
+    "gini": 0.1107,
+    "min": 399.4,
+    "max": 916.96,
+    "mediaProiezione": 684.84,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 295.16
+   },
+   "spostamenti": 11,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 21,
+   "precedente": {
+    "assegnati": 124,
+    "nonAssegnati": 12,
+    "vuotoMin": 2322,
+    "guadagnoTotale": 3174.5199999999995,
+    "dev": 160.92,
+    "gini": 0.1509,
+    "min": 310.91,
+    "max": 917.49,
+    "mediaProiezione": 610.62,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 369.38
+   },
+   "nuovo": {
+    "assegnati": 124,
+    "nonAssegnati": 12,
+    "vuotoMin": 2263,
+    "guadagnoTotale": 3144.519999999999,
+    "dev": 117.68,
+    "gini": 0.1092,
+    "min": 360.94,
+    "max": 840.51,
+    "mediaProiezione": 609.42,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 370.58
+   },
+   "spostamenti": 20,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 22,
+   "precedente": {
+    "assegnati": 219,
+    "nonAssegnati": 10,
+    "vuotoMin": 3698,
+    "guadagnoTotale": 6339.710000000001,
+    "dev": 208.11,
+    "gini": 0.1631,
+    "min": 439.59,
+    "max": 1102.65,
+    "mediaProiezione": 721.09,
+    "sottoObiettivo": 21,
+    "mancanteMedio": 273.86
+   },
+   "nuovo": {
+    "assegnati": 219,
+    "nonAssegnati": 10,
+    "vuotoMin": 4005,
+    "guadagnoTotale": 6489.71,
+    "dev": 103.56,
+    "gini": 0.0803,
+    "min": 525.09,
+    "max": 918.53,
+    "mediaProiezione": 727.09,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 252.91
+   },
+   "spostamenti": 23,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 23,
+   "precedente": {
+    "assegnati": 100,
+    "nonAssegnati": 6,
+    "vuotoMin": 1702,
+    "guadagnoTotale": 2534.68,
+    "dev": 187.71,
+    "gini": 0.1844,
+    "min": 241.77,
+    "max": 904.94,
+    "mediaProiezione": 581.42,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 398.58
+   },
+   "nuovo": {
+    "assegnati": 100,
+    "nonAssegnati": 6,
+    "vuotoMin": 1621,
+    "guadagnoTotale": 2524.68,
+    "dev": 146.23,
+    "gini": 0.1434,
+    "min": 324.02,
+    "max": 813.84,
+    "mediaProiezione": 581.02,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 398.98
+   },
+   "spostamenti": 17,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 24,
+   "precedente": {
+    "assegnati": 207,
+    "nonAssegnati": 8,
+    "vuotoMin": 2870,
+    "guadagnoTotale": 6251.459999999999,
+    "dev": 178.08,
+    "gini": 0.1364,
+    "min": 418.52,
+    "max": 1060.66,
+    "mediaProiezione": 737.79,
+    "sottoObiettivo": 23,
+    "mancanteMedio": 245.58
+   },
+   "nuovo": {
+    "assegnati": 207,
+    "nonAssegnati": 8,
+    "vuotoMin": 2870,
+    "guadagnoTotale": 6381.459999999999,
+    "dev": 71.85,
+    "gini": 0.0491,
+    "min": 526.05,
+    "max": 847.64,
+    "mediaProiezione": 742.99,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 237.01
+   },
+   "spostamenti": 37,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 25,
+   "precedente": {
+    "assegnati": 170,
+    "nonAssegnati": 9,
+    "vuotoMin": 2528,
+    "guadagnoTotale": 4409.56,
+    "dev": 151.23,
+    "gini": 0.1261,
+    "min": 386.97,
+    "max": 1010.11,
+    "mediaProiezione": 669.07,
+    "sottoObiettivo": 24,
+    "mancanteMedio": 312.14
+   },
+   "nuovo": {
+    "assegnati": 170,
+    "nonAssegnati": 9,
+    "vuotoMin": 2551,
+    "guadagnoTotale": 4379.56,
+    "dev": 101.82,
+    "gini": 0.0763,
+    "min": 378.71,
+    "max": 931.72,
+    "mediaProiezione": 667.87,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 312.13
+   },
+   "spostamenti": 26,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 26,
+   "precedente": {
+    "assegnati": 140,
+    "nonAssegnati": 12,
+    "vuotoMin": 2783,
+    "guadagnoTotale": 3603.46,
+    "dev": 168.54,
+    "gini": 0.1414,
+    "min": 331.67,
+    "max": 970.74,
+    "mediaProiezione": 680.13,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 299.87
+   },
+   "nuovo": {
+    "assegnati": 140,
+    "nonAssegnati": 12,
+    "vuotoMin": 2623,
+    "guadagnoTotale": 3633.4599999999996,
+    "dev": 144.34,
+    "gini": 0.1193,
+    "min": 372.43,
+    "max": 855.19,
+    "mediaProiezione": 681.33,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 298.67
+   },
+   "spostamenti": 8,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 27,
+   "precedente": {
+    "assegnati": 100,
+    "nonAssegnati": 12,
+    "vuotoMin": 1837,
+    "guadagnoTotale": 2616.5899999999997,
+    "dev": 179.96,
+    "gini": 0.181,
+    "min": 301.6,
+    "max": 920.55,
+    "mediaProiezione": 562.78,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 417.22
+   },
+   "nuovo": {
+    "assegnati": 100,
+    "nonAssegnati": 12,
+    "vuotoMin": 1883,
+    "guadagnoTotale": 2636.5899999999997,
+    "dev": 153.65,
+    "gini": 0.154,
+    "min": 319.51,
+    "max": 879.56,
+    "mediaProiezione": 563.58,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 416.42
+   },
+   "spostamenti": 10,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 28,
+   "precedente": {
+    "assegnati": 139,
+    "nonAssegnati": 7,
+    "vuotoMin": 1959,
+    "guadagnoTotale": 3593.1099999999988,
+    "dev": 165.92,
+    "gini": 0.1537,
+    "min": 334.51,
+    "max": 972.76,
+    "mediaProiezione": 616.33,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 363.67
+   },
+   "nuovo": {
+    "assegnati": 139,
+    "nonAssegnati": 7,
+    "vuotoMin": 1984,
+    "guadagnoTotale": 3613.1100000000006,
+    "dev": 123.21,
+    "gini": 0.113,
+    "min": 422.5,
+    "max": 891.48,
+    "mediaProiezione": 617.13,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 362.87
+   },
+   "spostamenti": 15,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 29,
+   "precedente": {
+    "assegnati": 218,
+    "nonAssegnati": 8,
+    "vuotoMin": 3967,
+    "guadagnoTotale": 6444.390000000001,
+    "dev": 185.28,
+    "gini": 0.1417,
+    "min": 441.1,
+    "max": 1028.12,
+    "mediaProiezione": 749.27,
+    "sottoObiettivo": 22,
+    "mancanteMedio": 234.65
+   },
+   "nuovo": {
+    "assegnati": 218,
+    "nonAssegnati": 8,
+    "vuotoMin": 3673,
+    "guadagnoTotale": 6470.340000000001,
+    "dev": 138.99,
+    "gini": 0.104,
+    "min": 465.01,
+    "max": 928.57,
+    "mediaProiezione": 750.31,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 229.69
+   },
+   "spostamenti": 17,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 30,
+   "precedente": {
+    "assegnati": 98,
+    "nonAssegnati": 10,
+    "vuotoMin": 1642,
+    "guadagnoTotale": 2575.25,
+    "dev": 168.73,
+    "gini": 0.1648,
+    "min": 306.67,
+    "max": 899.67,
+    "mediaProiezione": 585.32,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 394.68
+   },
+   "nuovo": {
+    "assegnati": 98,
+    "nonAssegnati": 10,
+    "vuotoMin": 1437,
+    "guadagnoTotale": 2575.2500000000005,
+    "dev": 138.24,
+    "gini": 0.1353,
+    "min": 356.05,
+    "max": 847.17,
+    "mediaProiezione": 585.32,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 394.68
+   },
+   "spostamenti": 9,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 31,
+   "precedente": {
+    "assegnati": 137,
+    "nonAssegnati": 12,
+    "vuotoMin": 2971,
+    "guadagnoTotale": 3797.4400000000005,
+    "dev": 138.58,
+    "gini": 0.1236,
+    "min": 405.97,
+    "max": 912.96,
+    "mediaProiezione": 640.39,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 339.61
+   },
+   "nuovo": {
+    "assegnati": 137,
+    "nonAssegnati": 12,
+    "vuotoMin": 2776,
+    "guadagnoTotale": 3837.4400000000005,
+    "dev": 85.26,
+    "gini": 0.0746,
+    "min": 475.91,
+    "max": 826.49,
+    "mediaProiezione": 641.99,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 338.01
+   },
+   "spostamenti": 12,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 32,
+   "precedente": {
+    "assegnati": 157,
+    "nonAssegnati": 12,
+    "vuotoMin": 3357,
+    "guadagnoTotale": 3753.2799999999997,
+    "dev": 154.17,
+    "gini": 0.138,
+    "min": 336.15,
+    "max": 847.19,
+    "mediaProiezione": 637.01,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 342.99
+   },
+   "nuovo": {
+    "assegnati": 157,
+    "nonAssegnati": 12,
+    "vuotoMin": 3403,
+    "guadagnoTotale": 3803.2800000000007,
+    "dev": 109.24,
+    "gini": 0.0959,
+    "min": 419.8,
+    "max": 816.43,
+    "mediaProiezione": 639.01,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 340.99
+   },
+   "spostamenti": 22,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 33,
+   "precedente": {
+    "assegnati": 136,
+    "nonAssegnati": 3,
+    "vuotoMin": 2590,
+    "guadagnoTotale": 3447.0699999999993,
+    "dev": 181.08,
+    "gini": 0.1688,
+    "min": 336.35,
+    "max": 925.88,
+    "mediaProiezione": 615.97,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 364.03
+   },
+   "nuovo": {
+    "assegnati": 136,
+    "nonAssegnati": 3,
+    "vuotoMin": 2687,
+    "guadagnoTotale": 3467.0699999999993,
+    "dev": 131.3,
+    "gini": 0.1212,
+    "min": 427.46,
+    "max": 829.06,
+    "mediaProiezione": 616.77,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 363.23
+   },
+   "spostamenti": 18,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 34,
+   "precedente": {
+    "assegnati": 161,
+    "nonAssegnati": 12,
+    "vuotoMin": 2281,
+    "guadagnoTotale": 4123.14,
+    "dev": 183.28,
+    "gini": 0.1623,
+    "min": 409.77,
+    "max": 963.11,
+    "mediaProiezione": 634.09,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 345.91
+   },
+   "nuovo": {
+    "assegnati": 161,
+    "nonAssegnati": 12,
+    "vuotoMin": 2230,
+    "guadagnoTotale": 4153.14,
+    "dev": 99.68,
+    "gini": 0.087,
+    "min": 495.53,
+    "max": 834.06,
+    "mediaProiezione": 635.29,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 344.71
+   },
+   "spostamenti": 36,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 35,
+   "precedente": {
+    "assegnati": 101,
+    "nonAssegnati": 11,
+    "vuotoMin": 2165,
+    "guadagnoTotale": 2509.1700000000005,
+    "dev": 152.58,
+    "gini": 0.1382,
+    "min": 388.99,
+    "max": 890.57,
+    "mediaProiezione": 632.11,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 347.89
+   },
+   "nuovo": {
+    "assegnati": 101,
+    "nonAssegnati": 11,
+    "vuotoMin": 2076,
+    "guadagnoTotale": 2499.17,
+    "dev": 124.81,
+    "gini": 0.1131,
+    "min": 454.48,
+    "max": 835.22,
+    "mediaProiezione": 631.71,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 348.29
+   },
+   "spostamenti": 10,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 36,
+   "precedente": {
+    "assegnati": 169,
+    "nonAssegnati": 6,
+    "vuotoMin": 2599,
+    "guadagnoTotale": 4215.700000000001,
+    "dev": 149.49,
+    "gini": 0.1227,
+    "min": 437.59,
+    "max": 927.61,
+    "mediaProiezione": 699.28,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 280.72
+   },
+   "nuovo": {
+    "assegnati": 169,
+    "nonAssegnati": 6,
+    "vuotoMin": 2346,
+    "guadagnoTotale": 4225.700000000002,
+    "dev": 60.55,
+    "gini": 0.0468,
+    "min": 564.63,
+    "max": 813.08,
+    "mediaProiezione": 699.68,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 280.32
+   },
+   "spostamenti": 33,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 37,
+   "precedente": {
+    "assegnati": 183,
+    "nonAssegnati": 10,
+    "vuotoMin": 2983,
+    "guadagnoTotale": 4572.32,
+    "dev": 166.24,
+    "gini": 0.1426,
+    "min": 396.23,
+    "max": 991.78,
+    "mediaProiezione": 655.78,
+    "sottoObiettivo": 24,
+    "mancanteMedio": 324.69
+   },
+   "nuovo": {
+    "assegnati": 183,
+    "nonAssegnati": 10,
+    "vuotoMin": 3110,
+    "guadagnoTotale": 4542.320000000001,
+    "dev": 121.07,
+    "gini": 0.1042,
+    "min": 487.36,
+    "max": 927.33,
+    "mediaProiezione": 654.58,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 325.42
+   },
+   "spostamenti": 13,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 38,
+   "precedente": {
+    "assegnati": 84,
+    "nonAssegnati": 16,
+    "vuotoMin": 946,
+    "guadagnoTotale": 2098.95,
+    "dev": 185.4,
+    "gini": 0.1829,
+    "min": 238.17,
+    "max": 853.78,
+    "mediaProiezione": 577.45,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 402.55
+   },
+   "nuovo": {
+    "assegnati": 84,
+    "nonAssegnati": 16,
+    "vuotoMin": 789,
+    "guadagnoTotale": 2108.9500000000003,
+    "dev": 156.56,
+    "gini": 0.1539,
+    "min": 283.36,
+    "max": 843.5,
+    "mediaProiezione": 577.85,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 402.15
+   },
+   "spostamenti": 9,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 39,
+   "precedente": {
+    "assegnati": 194,
+    "nonAssegnati": 11,
+    "vuotoMin": 3773,
+    "guadagnoTotale": 5622.330000000001,
+    "dev": 188.41,
+    "gini": 0.1422,
+    "min": 436.75,
+    "max": 1052.84,
+    "mediaProiezione": 760.64,
+    "sottoObiettivo": 21,
+    "mancanteMedio": 225.84
+   },
+   "nuovo": {
+    "assegnati": 194,
+    "nonAssegnati": 11,
+    "vuotoMin": 3821,
+    "guadagnoTotale": 5692.329999999999,
+    "dev": 103.69,
+    "gini": 0.0763,
+    "min": 546.19,
+    "max": 947.38,
+    "mediaProiezione": 763.44,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 216.56
+   },
+   "spostamenti": 24,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 40,
+   "precedente": {
+    "assegnati": 95,
+    "nonAssegnati": 11,
+    "vuotoMin": 1890,
+    "guadagnoTotale": 2446.2200000000003,
+    "dev": 181.32,
+    "gini": 0.1728,
+    "min": 279.05,
+    "max": 884.84,
+    "mediaProiezione": 601.37,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 378.63
+   },
+   "nuovo": {
+    "assegnati": 95,
+    "nonAssegnati": 11,
+    "vuotoMin": 1699,
+    "guadagnoTotale": 2426.2200000000003,
+    "dev": 158.04,
+    "gini": 0.15,
+    "min": 300.57,
+    "max": 896.32,
+    "mediaProiezione": 600.57,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 379.43
+   },
+   "spostamenti": 11,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 41,
+   "precedente": {
+    "assegnati": 167,
+    "nonAssegnati": 14,
+    "vuotoMin": 2179,
+    "guadagnoTotale": 4205.429999999999,
+    "dev": 182.95,
+    "gini": 0.1543,
+    "min": 379.72,
+    "max": 989.91,
+    "mediaProiezione": 681.22,
+    "sottoObiettivo": 24,
+    "mancanteMedio": 299.18
+   },
+   "nuovo": {
+    "assegnati": 167,
+    "nonAssegnati": 14,
+    "vuotoMin": 1945,
+    "guadagnoTotale": 4255.429999999999,
+    "dev": 98.37,
+    "gini": 0.0818,
+    "min": 466.19,
+    "max": 837.02,
+    "mediaProiezione": 683.22,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 296.78
+   },
+   "spostamenti": 26,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 42,
+   "precedente": {
+    "assegnati": 205,
+    "nonAssegnati": 9,
+    "vuotoMin": 4257,
+    "guadagnoTotale": 6252.580000000001,
+    "dev": 152.76,
+    "gini": 0.1197,
+    "min": 422.64,
+    "max": 1058.27,
+    "mediaProiezione": 727.47,
+    "sottoObiettivo": 24,
+    "mancanteMedio": 255.66
+   },
+   "nuovo": {
+    "assegnati": 205,
+    "nonAssegnati": 9,
+    "vuotoMin": 4164,
+    "guadagnoTotale": 6232.579999999999,
+    "dev": 109.88,
+    "gini": 0.0861,
+    "min": 545.44,
+    "max": 967.92,
+    "mediaProiezione": 726.67,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 253.33
+   },
+   "spostamenti": 14,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 43,
+   "precedente": {
+    "assegnati": 164,
+    "nonAssegnati": 13,
+    "vuotoMin": 3582,
+    "guadagnoTotale": 3956.6100000000006,
+    "dev": 143.25,
+    "gini": 0.1288,
+    "min": 362.96,
+    "max": 853.36,
+    "mediaProiezione": 636.61,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 343.39
+   },
+   "nuovo": {
+    "assegnati": 163,
+    "nonAssegnati": 14,
+    "vuotoMin": 3606,
+    "guadagnoTotale": 3932.2599999999998,
+    "dev": 110.83,
+    "gini": 0.0998,
+    "min": 436.44,
+    "max": 805.37,
+    "mediaProiezione": 635.64,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 344.36
+   },
+   "spostamenti": 16,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 44,
+   "precedente": {
+    "assegnati": 116,
+    "nonAssegnati": 10,
+    "vuotoMin": 1929,
+    "guadagnoTotale": 3017.5000000000005,
+    "dev": 144.01,
+    "gini": 0.1293,
+    "min": 372.53,
+    "max": 862.26,
+    "mediaProiezione": 637.7,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 342.3
+   },
+   "nuovo": {
+    "assegnati": 116,
+    "nonAssegnati": 10,
+    "vuotoMin": 1953,
+    "guadagnoTotale": 2987.5,
+    "dev": 101.7,
+    "gini": 0.0903,
+    "min": 446.45,
+    "max": 772.33,
+    "mediaProiezione": 636.5,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 343.5
+   },
+   "spostamenti": 13,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 45,
+   "precedente": {
+    "assegnati": 209,
+    "nonAssegnati": 6,
+    "vuotoMin": 4176,
+    "guadagnoTotale": 5713.070000000001,
+    "dev": 174.34,
+    "gini": 0.1339,
+    "min": 474.7,
+    "max": 1030.56,
+    "mediaProiezione": 743.5,
+    "sottoObiettivo": 24,
+    "mancanteMedio": 238.52
+   },
+   "nuovo": {
+    "assegnati": 209,
+    "nonAssegnati": 6,
+    "vuotoMin": 4203,
+    "guadagnoTotale": 5723.070000000001,
+    "dev": 107.8,
+    "gini": 0.0827,
+    "min": 549.81,
+    "max": 935.96,
+    "mediaProiezione": 743.9,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 236.1
+   },
+   "spostamenti": 16,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 46,
+   "precedente": {
+    "assegnati": 96,
+    "nonAssegnati": 11,
+    "vuotoMin": 1236,
+    "guadagnoTotale": 2490.7100000000005,
+    "dev": 151.56,
+    "gini": 0.1287,
+    "min": 385.96,
+    "max": 970.5,
+    "mediaProiezione": 652.97,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 327.03
+   },
+   "nuovo": {
+    "assegnati": 96,
+    "nonAssegnati": 11,
+    "vuotoMin": 1362,
+    "guadagnoTotale": 2510.71,
+    "dev": 108.17,
+    "gini": 0.0904,
+    "min": 472.41,
+    "max": 894.62,
+    "mediaProiezione": 653.77,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 326.23
+   },
+   "spostamenti": 15,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 47,
+   "precedente": {
+    "assegnati": 150,
+    "nonAssegnati": 10,
+    "vuotoMin": 2817,
+    "guadagnoTotale": 3850.0899999999997,
+    "dev": 142.25,
+    "gini": 0.1249,
+    "min": 410.76,
+    "max": 891.18,
+    "mediaProiezione": 652.29,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 327.71
+   },
+   "nuovo": {
+    "assegnati": 150,
+    "nonAssegnati": 10,
+    "vuotoMin": 2680,
+    "guadagnoTotale": 3890.0900000000006,
+    "dev": 108.37,
+    "gini": 0.0947,
+    "min": 446.13,
+    "max": 829.02,
+    "mediaProiezione": 653.89,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 326.11
+   },
+   "spostamenti": 12,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 48,
+   "precedente": {
+    "assegnati": 105,
+    "nonAssegnati": 11,
+    "vuotoMin": 1926,
+    "guadagnoTotale": 2566.2200000000007,
+    "dev": 168.58,
+    "gini": 0.1533,
+    "min": 344.7,
+    "max": 897.33,
+    "mediaProiezione": 631.48,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 348.52
+   },
+   "nuovo": {
+    "assegnati": 105,
+    "nonAssegnati": 11,
+    "vuotoMin": 1843,
+    "guadagnoTotale": 2596.2200000000003,
+    "dev": 162.48,
+    "gini": 0.1473,
+    "min": 388.21,
+    "max": 928.69,
+    "mediaProiezione": 632.68,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 347.32
+   },
+   "spostamenti": 2,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 49,
+   "precedente": {
+    "assegnati": 218,
+    "nonAssegnati": 11,
+    "vuotoMin": 4651,
+    "guadagnoTotale": 6799.349999999999,
+    "dev": 178.11,
+    "gini": 0.1363,
+    "min": 466.85,
+    "max": 1151.91,
+    "mediaProiezione": 737.22,
+    "sottoObiettivo": 23,
+    "mancanteMedio": 252.35
+   },
+   "nuovo": {
+    "assegnati": 218,
+    "nonAssegnati": 11,
+    "vuotoMin": 4751,
+    "guadagnoTotale": 6839.350000000001,
+    "dev": 109.32,
+    "gini": 0.0823,
+    "min": 492.71,
+    "max": 1008.63,
+    "mediaProiezione": 738.82,
+    "sottoObiettivo": 24,
+    "mancanteMedio": 242.32
+   },
+   "spostamenti": 18,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 50,
+   "precedente": {
+    "assegnati": 96,
+    "nonAssegnati": 6,
+    "vuotoMin": 1272,
+    "guadagnoTotale": 2330.46,
+    "dev": 160.83,
+    "gini": 0.156,
+    "min": 352.58,
+    "max": 917.59,
+    "mediaProiezione": 583.33,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 396.67
+   },
+   "nuovo": {
+    "assegnati": 96,
+    "nonAssegnati": 6,
+    "vuotoMin": 1308,
+    "guadagnoTotale": 2370.4599999999996,
+    "dev": 125.93,
+    "gini": 0.121,
+    "min": 374.49,
+    "max": 864.61,
+    "mediaProiezione": 584.93,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 395.07
+   },
+   "spostamenti": 12,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 51,
+   "precedente": {
+    "assegnati": 174,
+    "nonAssegnati": 16,
+    "vuotoMin": 2683,
+    "guadagnoTotale": 4419.249999999999,
+    "dev": 202.43,
+    "gini": 0.1593,
+    "min": 329.21,
+    "max": 1030.11,
+    "mediaProiezione": 725.84,
+    "sottoObiettivo": 21,
+    "mancanteMedio": 258.69
+   },
+   "nuovo": {
+    "assegnati": 174,
+    "nonAssegnati": 16,
+    "vuotoMin": 2881,
+    "guadagnoTotale": 4439.249999999999,
+    "dev": 153.21,
+    "gini": 0.1142,
+    "min": 315.96,
+    "max": 930.33,
+    "mediaProiezione": 726.64,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 253.36
+   },
+   "spostamenti": 17,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 52,
+   "precedente": {
+    "assegnati": 188,
+    "nonAssegnati": 7,
+    "vuotoMin": 3482,
+    "guadagnoTotale": 4605.61,
+    "dev": 175.77,
+    "gini": 0.1437,
+    "min": 451.21,
+    "max": 1050.55,
+    "mediaProiezione": 698.71,
+    "sottoObiettivo": 23,
+    "mancanteMedio": 285.23
+   },
+   "nuovo": {
+    "assegnati": 190,
+    "nonAssegnati": 5,
+    "vuotoMin": 3478,
+    "guadagnoTotale": 4692.4800000000005,
+    "dev": 127.44,
+    "gini": 0.1033,
+    "min": 462.87,
+    "max": 932.62,
+    "mediaProiezione": 702.19,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 277.81
+   },
+   "spostamenti": 17,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 53,
+   "precedente": {
+    "assegnati": 162,
+    "nonAssegnati": 11,
+    "vuotoMin": 2264,
+    "guadagnoTotale": 4459.329999999999,
+    "dev": 157.57,
+    "gini": 0.1321,
+    "min": 380.52,
+    "max": 978.69,
+    "mediaProiezione": 680.18,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 299.82
+   },
+   "nuovo": {
+    "assegnati": 162,
+    "nonAssegnati": 11,
+    "vuotoMin": 2118,
+    "guadagnoTotale": 4439.330000000002,
+    "dev": 62.76,
+    "gini": 0.0517,
+    "min": 576.19,
+    "max": 834.52,
+    "mediaProiezione": 679.38,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 300.62
+   },
+   "spostamenti": 36,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 54,
+   "precedente": {
+    "assegnati": 79,
+    "nonAssegnati": 11,
+    "vuotoMin": 1061,
+    "guadagnoTotale": 2001.9400000000003,
+    "dev": 136.33,
+    "gini": 0.1182,
+    "min": 430.93,
+    "max": 863.04,
+    "mediaProiezione": 662.22,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 317.78
+   },
+   "nuovo": {
+    "assegnati": 79,
+    "nonAssegnati": 11,
+    "vuotoMin": 1098,
+    "guadagnoTotale": 1991.94,
+    "dev": 114.02,
+    "gini": 0.0986,
+    "min": 446.38,
+    "max": 823.31,
+    "mediaProiezione": 661.82,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 318.18
+   },
+   "spostamenti": 10,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 55,
+   "precedente": {
+    "assegnati": 105,
+    "nonAssegnati": 10,
+    "vuotoMin": 1784,
+    "guadagnoTotale": 2597.2999999999997,
+    "dev": 207.25,
+    "gini": 0.1963,
+    "min": 259.05,
+    "max": 957.87,
+    "mediaProiezione": 601.47,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 378.53
+   },
+   "nuovo": {
+    "assegnati": 105,
+    "nonAssegnati": 10,
+    "vuotoMin": 1506,
+    "guadagnoTotale": 2587.2999999999993,
+    "dev": 175.1,
+    "gini": 0.1646,
+    "min": 340.1,
+    "max": 869.97,
+    "mediaProiezione": 601.07,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 378.93
+   },
+   "spostamenti": 9,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 56,
+   "precedente": {
+    "assegnati": 209,
+    "nonAssegnati": 14,
+    "vuotoMin": 2906,
+    "guadagnoTotale": 5904.989999999999,
+    "dev": 149.35,
+    "gini": 0.1153,
+    "min": 477.24,
+    "max": 997.53,
+    "mediaProiezione": 739.54,
+    "sottoObiettivo": 24,
+    "mancanteMedio": 241.16
+   },
+   "nuovo": {
+    "assegnati": 209,
+    "nonAssegnati": 14,
+    "vuotoMin": 2933,
+    "guadagnoTotale": 5944.99,
+    "dev": 52.56,
+    "gini": 0.0355,
+    "min": 552.47,
+    "max": 825.92,
+    "mediaProiezione": 741.14,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 238.86
+   },
+   "spostamenti": 40,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 57,
+   "precedente": {
+    "assegnati": 199,
+    "nonAssegnati": 9,
+    "vuotoMin": 3549,
+    "guadagnoTotale": 5630.55,
+    "dev": 190.21,
+    "gini": 0.139,
+    "min": 398.66,
+    "max": 1043.15,
+    "mediaProiezione": 773.4,
+    "sottoObiettivo": 20,
+    "mancanteMedio": 212.46
+   },
+   "nuovo": {
+    "assegnati": 199,
+    "nonAssegnati": 9,
+    "vuotoMin": 3592,
+    "guadagnoTotale": 5630.55,
+    "dev": 125.94,
+    "gini": 0.0852,
+    "min": 456.8,
+    "max": 964.45,
+    "mediaProiezione": 773.4,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 206.6
+   },
+   "spostamenti": 29,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 58,
+   "precedente": {
+    "assegnati": 121,
+    "nonAssegnati": 7,
+    "vuotoMin": 1485,
+    "guadagnoTotale": 2911.9400000000005,
+    "dev": 136.99,
+    "gini": 0.1364,
+    "min": 352.46,
+    "max": 882.6,
+    "mediaProiezione": 568.13,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 411.87
+   },
+   "nuovo": {
+    "assegnati": 121,
+    "nonAssegnati": 7,
+    "vuotoMin": 1478,
+    "guadagnoTotale": 2901.94,
+    "dev": 88.98,
+    "gini": 0.0851,
+    "min": 352.46,
+    "max": 787.06,
+    "mediaProiezione": 567.73,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 412.27
+   },
+   "spostamenti": 22,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 59,
+   "precedente": {
+    "assegnati": 127,
+    "nonAssegnati": 9,
+    "vuotoMin": 1855,
+    "guadagnoTotale": 3139.3499999999995,
+    "dev": 179.49,
+    "gini": 0.1614,
+    "min": 328.42,
+    "max": 951.06,
+    "mediaProiezione": 639.53,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 340.47
+   },
+   "nuovo": {
+    "assegnati": 127,
+    "nonAssegnati": 9,
+    "vuotoMin": 2222,
+    "guadagnoTotale": 3199.35,
+    "dev": 123.65,
+    "gini": 0.1094,
+    "min": 444.47,
+    "max": 839.82,
+    "mediaProiezione": 641.93,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 338.07
+   },
+   "spostamenti": 16,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 60,
+   "precedente": {
+    "assegnati": 229,
+    "nonAssegnati": 7,
+    "vuotoMin": 2814,
+    "guadagnoTotale": 6732.73,
+    "dev": 158.62,
+    "gini": 0.114,
+    "min": 437.82,
+    "max": 1110.63,
+    "mediaProiezione": 783.27,
+    "sottoObiettivo": 23,
+    "mancanteMedio": 204.76
+   },
+   "nuovo": {
+    "assegnati": 228,
+    "nonAssegnati": 8,
+    "vuotoMin": 2631,
+    "guadagnoTotale": 6689.12,
+    "dev": 115.32,
+    "gini": 0.0838,
+    "min": 542.77,
+    "max": 957.55,
+    "mediaProiezione": 781.53,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 198.47
+   },
+   "spostamenti": 18,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 61,
+   "precedente": {
+    "assegnati": 219,
+    "nonAssegnati": 8,
+    "vuotoMin": 3593,
+    "guadagnoTotale": 6281.99,
+    "dev": 173.39,
+    "gini": 0.1335,
+    "min": 475.81,
+    "max": 1034.02,
+    "mediaProiezione": 744.23,
+    "sottoObiettivo": 22,
+    "mancanteMedio": 239.74
+   },
+   "nuovo": {
+    "assegnati": 219,
+    "nonAssegnati": 8,
+    "vuotoMin": 3568,
+    "guadagnoTotale": 6271.989999999998,
+    "dev": 67.49,
+    "gini": 0.0495,
+    "min": 572.6,
+    "max": 880.57,
+    "mediaProiezione": 743.83,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 236.17
+   },
+   "spostamenti": 33,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 62,
+   "precedente": {
+    "assegnati": 140,
+    "nonAssegnati": 7,
+    "vuotoMin": 2398,
+    "guadagnoTotale": 3352.4999999999995,
+    "dev": 161.25,
+    "gini": 0.1375,
+    "min": 438.26,
+    "max": 924.8,
+    "mediaProiezione": 664.17,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 315.83
+   },
+   "nuovo": {
+    "assegnati": 140,
+    "nonAssegnati": 7,
+    "vuotoMin": 2422,
+    "guadagnoTotale": 3415.16,
+    "dev": 119.91,
+    "gini": 0.1012,
+    "min": 510.55,
+    "max": 892.86,
+    "mediaProiezione": 666.68,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 313.32
+   },
+   "spostamenti": 18,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 63,
+   "precedente": {
+    "assegnati": 140,
+    "nonAssegnati": 7,
+    "vuotoMin": 2354,
+    "guadagnoTotale": 3448.57,
+    "dev": 140.87,
+    "gini": 0.1194,
+    "min": 431.73,
+    "max": 980.75,
+    "mediaProiezione": 668.89,
+    "sottoObiettivo": 24,
+    "mancanteMedio": 311.14
+   },
+   "nuovo": {
+    "assegnati": 140,
+    "nonAssegnati": 7,
+    "vuotoMin": 2235,
+    "guadagnoTotale": 3468.5700000000006,
+    "dev": 77.95,
+    "gini": 0.066,
+    "min": 535.11,
+    "max": 833.26,
+    "mediaProiezione": 669.69,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 310.31
+   },
+   "spostamenti": 20,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 64,
+   "precedente": {
+    "assegnati": 230,
+    "nonAssegnati": 9,
+    "vuotoMin": 4235,
+    "guadagnoTotale": 6934.870000000001,
+    "dev": 158.2,
+    "gini": 0.1161,
+    "min": 469.48,
+    "max": 1072.39,
+    "mediaProiezione": 769.44,
+    "sottoObiettivo": 23,
+    "mancanteMedio": 214.42
+   },
+   "nuovo": {
+    "assegnati": 231,
+    "nonAssegnati": 8,
+    "vuotoMin": 4286,
+    "guadagnoTotale": 6942.98,
+    "dev": 97.96,
+    "gini": 0.0683,
+    "min": 542.59,
+    "max": 903.43,
+    "mediaProiezione": 769.77,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 210.23
+   },
+   "spostamenti": 17,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 65,
+   "precedente": {
+    "assegnati": 140,
+    "nonAssegnati": 7,
+    "vuotoMin": 2369,
+    "guadagnoTotale": 3574.1900000000005,
+    "dev": 141.16,
+    "gini": 0.1265,
+    "min": 400.9,
+    "max": 966.89,
+    "mediaProiezione": 630.41,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 349.59
+   },
+   "nuovo": {
+    "assegnati": 140,
+    "nonAssegnati": 7,
+    "vuotoMin": 2207,
+    "guadagnoTotale": 3614.19,
+    "dev": 97.41,
+    "gini": 0.0851,
+    "min": 484.75,
+    "max": 884.33,
+    "mediaProiezione": 632.01,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 347.99
+   },
+   "spostamenti": 16,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 66,
+   "precedente": {
+    "assegnati": 132,
+    "nonAssegnati": 12,
+    "vuotoMin": 2151,
+    "guadagnoTotale": 3309.459999999999,
+    "dev": 163.5,
+    "gini": 0.1394,
+    "min": 333.74,
+    "max": 988.21,
+    "mediaProiezione": 658.36,
+    "sottoObiettivo": 24,
+    "mancanteMedio": 321.97
+   },
+   "nuovo": {
+    "assegnati": 132,
+    "nonAssegnati": 12,
+    "vuotoMin": 1967,
+    "guadagnoTotale": 3349.460000000001,
+    "dev": 93.94,
+    "gini": 0.0751,
+    "min": 398.6,
+    "max": 857.36,
+    "mediaProiezione": 659.96,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 320.04
+   },
+   "spostamenti": 29,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 67,
+   "precedente": {
+    "assegnati": 213,
+    "nonAssegnati": 6,
+    "vuotoMin": 4988,
+    "guadagnoTotale": 6628.15,
+    "dev": 162.95,
+    "gini": 0.1139,
+    "min": 504.72,
+    "max": 1022.7,
+    "mediaProiezione": 812.05,
+    "sottoObiettivo": 19,
+    "mancanteMedio": 174.05
+   },
+   "nuovo": {
+    "assegnati": 213,
+    "nonAssegnati": 6,
+    "vuotoMin": 4640,
+    "guadagnoTotale": 6598.15,
+    "dev": 74.9,
+    "gini": 0.0512,
+    "min": 666.07,
+    "max": 986.3,
+    "mediaProiezione": 810.85,
+    "sottoObiettivo": 24,
+    "mancanteMedio": 169.4
+   },
+   "spostamenti": 26,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 68,
+   "precedente": {
+    "assegnati": 204,
+    "nonAssegnati": 10,
+    "vuotoMin": 3266,
+    "guadagnoTotale": 6053.260000000001,
+    "dev": 184.35,
+    "gini": 0.1409,
+    "min": 465.46,
+    "max": 1069.21,
+    "mediaProiezione": 740.89,
+    "sottoObiettivo": 21,
+    "mancanteMedio": 250.32
+   },
+   "nuovo": {
+    "assegnati": 204,
+    "nonAssegnati": 10,
+    "vuotoMin": 3559,
+    "guadagnoTotale": 6073.259999999999,
+    "dev": 61.52,
+    "gini": 0.0472,
+    "min": 650.97,
+    "max": 855.67,
+    "mediaProiezione": 741.69,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 238.31
+   },
+   "spostamenti": 38,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 69,
+   "precedente": {
+    "assegnati": 109,
+    "nonAssegnati": 11,
+    "vuotoMin": 2564,
+    "guadagnoTotale": 2640.5299999999993,
+    "dev": 180.88,
+    "gini": 0.1735,
+    "min": 320.67,
+    "max": 950.34,
+    "mediaProiezione": 592.97,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 387.03
+   },
+   "nuovo": {
+    "assegnati": 109,
+    "nonAssegnati": 11,
+    "vuotoMin": 2483,
+    "guadagnoTotale": 2650.53,
+    "dev": 152.18,
+    "gini": 0.1462,
+    "min": 366.01,
+    "max": 876.67,
+    "mediaProiezione": 593.37,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 386.63
+   },
+   "spostamenti": 7,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 70,
+   "precedente": {
+    "assegnati": 122,
+    "nonAssegnati": 6,
+    "vuotoMin": 1542,
+    "guadagnoTotale": 3280.7400000000007,
+    "dev": 156.14,
+    "gini": 0.1348,
+    "min": 340.97,
+    "max": 928.32,
+    "mediaProiezione": 647.49,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 332.51
+   },
+   "nuovo": {
+    "assegnati": 122,
+    "nonAssegnati": 6,
+    "vuotoMin": 1384,
+    "guadagnoTotale": 3340.74,
+    "dev": 104.36,
+    "gini": 0.088,
+    "min": 486.65,
+    "max": 927.22,
+    "mediaProiezione": 649.89,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 330.11
+   },
+   "spostamenti": 15,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 71,
+   "precedente": {
+    "assegnati": 172,
+    "nonAssegnati": 8,
+    "vuotoMin": 3644,
+    "guadagnoTotale": 4285.090000000001,
+    "dev": 171.81,
+    "gini": 0.139,
+    "min": 348.61,
+    "max": 1004.95,
+    "mediaProiezione": 705.58,
+    "sottoObiettivo": 24,
+    "mancanteMedio": 275.42
+   },
+   "nuovo": {
+    "assegnati": 172,
+    "nonAssegnati": 8,
+    "vuotoMin": 3501,
+    "guadagnoTotale": 4295.09,
+    "dev": 127.78,
+    "gini": 0.1027,
+    "min": 441.52,
+    "max": 928.72,
+    "mediaProiezione": 705.98,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 274.02
+   },
+   "spostamenti": 13,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 72,
+   "precedente": {
+    "assegnati": 212,
+    "nonAssegnati": 17,
+    "vuotoMin": 3750,
+    "guadagnoTotale": 6555.5199999999995,
+    "dev": 205.69,
+    "gini": 0.1543,
+    "min": 423.54,
+    "max": 1082.2,
+    "mediaProiezione": 765.9,
+    "sottoObiettivo": 20,
+    "mancanteMedio": 228.37
+   },
+   "nuovo": {
+    "assegnati": 212,
+    "nonAssegnati": 17,
+    "vuotoMin": 3705,
+    "guadagnoTotale": 6545.52,
+    "dev": 111.02,
+    "gini": 0.0823,
+    "min": 600.35,
+    "max": 985.87,
+    "mediaProiezione": 765.5,
+    "sottoObiettivo": 24,
+    "mancanteMedio": 214.74
+   },
+   "spostamenti": 24,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 73,
+   "precedente": {
+    "assegnati": 189,
+    "nonAssegnati": 8,
+    "vuotoMin": 3599,
+    "guadagnoTotale": 5096.94,
+    "dev": 164.48,
+    "gini": 0.1372,
+    "min": 387.08,
+    "max": 999.62,
+    "mediaProiezione": 687.36,
+    "sottoObiettivo": 24,
+    "mancanteMedio": 293.42
+   },
+   "nuovo": {
+    "assegnati": 189,
+    "nonAssegnati": 8,
+    "vuotoMin": 3465,
+    "guadagnoTotale": 5106.94,
+    "dev": 107.75,
+    "gini": 0.0892,
+    "min": 499.74,
+    "max": 910.35,
+    "mediaProiezione": 687.76,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 292.24
+   },
+   "spostamenti": 18,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 74,
+   "precedente": {
+    "assegnati": 132,
+    "nonAssegnati": 11,
+    "vuotoMin": 2420,
+    "guadagnoTotale": 3249.32,
+    "dev": 206.89,
+    "gini": 0.1831,
+    "min": 284.09,
+    "max": 987.48,
+    "mediaProiezione": 643.17,
+    "sottoObiettivo": 24,
+    "mancanteMedio": 337.12
+   },
+   "nuovo": {
+    "assegnati": 132,
+    "nonAssegnati": 11,
+    "vuotoMin": 2001,
+    "guadagnoTotale": 3269.3200000000006,
+    "dev": 162.14,
+    "gini": 0.1417,
+    "min": 346.55,
+    "max": 888.66,
+    "mediaProiezione": 643.97,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 336.03
+   },
+   "spostamenti": 16,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 75,
+   "precedente": {
+    "assegnati": 116,
+    "nonAssegnati": 8,
+    "vuotoMin": 1489,
+    "guadagnoTotale": 2895.08,
+    "dev": 147.32,
+    "gini": 0.1389,
+    "min": 337.93,
+    "max": 818.69,
+    "mediaProiezione": 607.46,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 372.54
+   },
+   "nuovo": {
+    "assegnati": 116,
+    "nonAssegnati": 8,
+    "vuotoMin": 1539,
+    "guadagnoTotale": 2935.0800000000004,
+    "dev": 112.6,
+    "gini": 0.1052,
+    "min": 406.42,
+    "max": 776.06,
+    "mediaProiezione": 609.06,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 370.94
+   },
+   "spostamenti": 13,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 76,
+   "precedente": {
+    "assegnati": 182,
+    "nonAssegnati": 11,
+    "vuotoMin": 2653,
+    "guadagnoTotale": 4326.010000000001,
+    "dev": 152.36,
+    "gini": 0.113,
+    "min": 452.73,
+    "max": 950.58,
+    "mediaProiezione": 758.82,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 221.18
+   },
+   "nuovo": {
+    "assegnati": 182,
+    "nonAssegnati": 11,
+    "vuotoMin": 3140,
+    "guadagnoTotale": 4386.01,
+    "dev": 116.45,
+    "gini": 0.0859,
+    "min": 509.59,
+    "max": 937.52,
+    "mediaProiezione": 761.22,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 218.78
+   },
+   "spostamenti": 16,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 77,
+   "precedente": {
+    "assegnati": 158,
+    "nonAssegnati": 11,
+    "vuotoMin": 3183,
+    "guadagnoTotale": 4058.81,
+    "dev": 146.44,
+    "gini": 0.1214,
+    "min": 433.02,
+    "max": 977.03,
+    "mediaProiezione": 690.24,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 289.76
+   },
+   "nuovo": {
+    "assegnati": 158,
+    "nonAssegnati": 11,
+    "vuotoMin": 3071,
+    "guadagnoTotale": 4088.81,
+    "dev": 99.14,
+    "gini": 0.0801,
+    "min": 497.92,
+    "max": 898.43,
+    "mediaProiezione": 691.44,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 288.56
+   },
+   "spostamenti": 14,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 78,
+   "precedente": {
+    "assegnati": 108,
+    "nonAssegnati": 3,
+    "vuotoMin": 1258,
+    "guadagnoTotale": 2751.75,
+    "dev": 165.72,
+    "gini": 0.1509,
+    "min": 314.2,
+    "max": 894.69,
+    "mediaProiezione": 625.76,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 354.24
+   },
+   "nuovo": {
+    "assegnati": 108,
+    "nonAssegnati": 3,
+    "vuotoMin": 1558,
+    "guadagnoTotale": 2791.749999999999,
+    "dev": 121.85,
+    "gini": 0.1106,
+    "min": 391.59,
+    "max": 811.74,
+    "mediaProiezione": 627.36,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 352.64
+   },
+   "spostamenti": 14,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 79,
+   "precedente": {
+    "assegnati": 105,
+    "nonAssegnati": 11,
+    "vuotoMin": 2317,
+    "guadagnoTotale": 2627.3199999999997,
+    "dev": 161.87,
+    "gini": 0.1492,
+    "min": 303.22,
+    "max": 918.42,
+    "mediaProiezione": 612.33,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 367.67
+   },
+   "nuovo": {
+    "assegnati": 105,
+    "nonAssegnati": 11,
+    "vuotoMin": 2012,
+    "guadagnoTotale": 2637.320000000001,
+    "dev": 132.7,
+    "gini": 0.1207,
+    "min": 313.33,
+    "max": 880.8,
+    "mediaProiezione": 612.73,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 367.27
+   },
+   "spostamenti": 9,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 80,
+   "precedente": {
+    "assegnati": 208,
+    "nonAssegnati": 12,
+    "vuotoMin": 3826,
+    "guadagnoTotale": 5975.580000000002,
+    "dev": 219.42,
+    "gini": 0.1707,
+    "min": 419.68,
+    "max": 1105.04,
+    "mediaProiezione": 733.02,
+    "sottoObiettivo": 20,
+    "mancanteMedio": 260.42
+   },
+   "nuovo": {
+    "assegnati": 209,
+    "nonAssegnati": 11,
+    "vuotoMin": 3839,
+    "guadagnoTotale": 6044.630000000001,
+    "dev": 142.55,
+    "gini": 0.1079,
+    "min": 556.98,
+    "max": 995.83,
+    "mediaProiezione": 735.78,
+    "sottoObiettivo": 24,
+    "mancanteMedio": 244.85
+   },
+   "spostamenti": 26,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 81,
+   "precedente": {
+    "assegnati": 99,
+    "nonAssegnati": 9,
+    "vuotoMin": 1523,
+    "guadagnoTotale": 2353.17,
+    "dev": 197.32,
+    "gini": 0.1817,
+    "min": 334.25,
+    "max": 947.9,
+    "mediaProiezione": 614.75,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 365.25
+   },
+   "nuovo": {
+    "assegnati": 99,
+    "nonAssegnati": 9,
+    "vuotoMin": 1540,
+    "guadagnoTotale": 2383.1699999999996,
+    "dev": 162.66,
+    "gini": 0.1487,
+    "min": 395.55,
+    "max": 904.61,
+    "mediaProiezione": 615.95,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 364.05
+   },
+   "spostamenti": 13,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 82,
+   "precedente": {
+    "assegnati": 97,
+    "nonAssegnati": 10,
+    "vuotoMin": 1687,
+    "guadagnoTotale": 2533.47,
+    "dev": 162.7,
+    "gini": 0.1532,
+    "min": 303.11,
+    "max": 900.18,
+    "mediaProiezione": 606.21,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 373.79
+   },
+   "nuovo": {
+    "assegnati": 97,
+    "nonAssegnati": 10,
+    "vuotoMin": 1622,
+    "guadagnoTotale": 2543.47,
+    "dev": 125.92,
+    "gini": 0.1171,
+    "min": 352.37,
+    "max": 821.08,
+    "mediaProiezione": 606.61,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 373.39
+   },
+   "spostamenti": 14,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 83,
+   "precedente": {
+    "assegnati": 208,
+    "nonAssegnati": 16,
+    "vuotoMin": 5034,
+    "guadagnoTotale": 6171.169999999999,
+    "dev": 150.08,
+    "gini": 0.1105,
+    "min": 459.76,
+    "max": 1090.82,
+    "mediaProiezione": 768.43,
+    "sottoObiettivo": 23,
+    "mancanteMedio": 218.59
+   },
+   "nuovo": {
+    "assegnati": 208,
+    "nonAssegnati": 16,
+    "vuotoMin": 4946,
+    "guadagnoTotale": 6151.169999999998,
+    "dev": 75.26,
+    "gini": 0.0547,
+    "min": 622.76,
+    "max": 923.67,
+    "mediaProiezione": 767.63,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 212.37
+   },
+   "spostamenti": 30,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 84,
+   "precedente": {
+    "assegnati": 109,
+    "nonAssegnati": 7,
+    "vuotoMin": 1578,
+    "guadagnoTotale": 2747.91,
+    "dev": 178.27,
+    "gini": 0.1528,
+    "min": 277.93,
+    "max": 894.19,
+    "mediaProiezione": 659,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 321
+   },
+   "nuovo": {
+    "assegnati": 109,
+    "nonAssegnati": 7,
+    "vuotoMin": 1788,
+    "guadagnoTotale": 2757.91,
+    "dev": 143.54,
+    "gini": 0.1207,
+    "min": 290.45,
+    "max": 839.43,
+    "mediaProiezione": 659.4,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 320.6
+   },
+   "spostamenti": 11,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 85,
+   "precedente": {
+    "assegnati": 118,
+    "nonAssegnati": 9,
+    "vuotoMin": 1602,
+    "guadagnoTotale": 3245.21,
+    "dev": 138.57,
+    "gini": 0.119,
+    "min": 419.5,
+    "max": 879.08,
+    "mediaProiezione": 666.39,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 313.61
+   },
+   "nuovo": {
+    "assegnati": 118,
+    "nonAssegnati": 9,
+    "vuotoMin": 1491,
+    "guadagnoTotale": 3235.2100000000005,
+    "dev": 85.96,
+    "gini": 0.0735,
+    "min": 524.32,
+    "max": 815.1,
+    "mediaProiezione": 665.99,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 314.01
+   },
+   "spostamenti": 20,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 86,
+   "precedente": {
+    "assegnati": 155,
+    "nonAssegnati": 11,
+    "vuotoMin": 3220,
+    "guadagnoTotale": 4017.4500000000003,
+    "dev": 196.76,
+    "gini": 0.1673,
+    "min": 355.89,
+    "max": 972.11,
+    "mediaProiezione": 673.63,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 306.37
+   },
+   "nuovo": {
+    "assegnati": 155,
+    "nonAssegnati": 11,
+    "vuotoMin": 2754,
+    "guadagnoTotale": 3997.4500000000003,
+    "dev": 177.37,
+    "gini": 0.15,
+    "min": 354.16,
+    "max": 941.02,
+    "mediaProiezione": 672.83,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 307.17
+   },
+   "spostamenti": 9,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 87,
+   "precedente": {
+    "assegnati": 147,
+    "nonAssegnati": 12,
+    "vuotoMin": 2951,
+    "guadagnoTotale": 3676.7699999999995,
+    "dev": 169.1,
+    "gini": 0.1441,
+    "min": 331.23,
+    "max": 958.71,
+    "mediaProiezione": 662.41,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 317.59
+   },
+   "nuovo": {
+    "assegnati": 146,
+    "nonAssegnati": 13,
+    "vuotoMin": 3144,
+    "guadagnoTotale": 3639.2999999999997,
+    "dev": 138.87,
+    "gini": 0.1169,
+    "min": 384.6,
+    "max": 924.31,
+    "mediaProiezione": 660.91,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 319.09
+   },
+   "spostamenti": 9,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 88,
+   "precedente": {
+    "assegnati": 94,
+    "nonAssegnati": 11,
+    "vuotoMin": 1776,
+    "guadagnoTotale": 2317.27,
+    "dev": 184.14,
+    "gini": 0.1671,
+    "min": 295.35,
+    "max": 920.78,
+    "mediaProiezione": 629.66,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 350.34
+   },
+   "nuovo": {
+    "assegnati": 94,
+    "nonAssegnati": 11,
+    "vuotoMin": 1766,
+    "guadagnoTotale": 2307.2699999999995,
+    "dev": 148.25,
+    "gini": 0.1343,
+    "min": 375.81,
+    "max": 897.22,
+    "mediaProiezione": 629.26,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 350.74
+   },
+   "spostamenti": 10,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 89,
+   "precedente": {
+    "assegnati": 167,
+    "nonAssegnati": 13,
+    "vuotoMin": 3331,
+    "guadagnoTotale": 4166.599999999999,
+    "dev": 155.9,
+    "gini": 0.1396,
+    "min": 394.93,
+    "max": 984.18,
+    "mediaProiezione": 621.38,
+    "sottoObiettivo": 24,
+    "mancanteMedio": 358.79
+   },
+   "nuovo": {
+    "assegnati": 167,
+    "nonAssegnati": 13,
+    "vuotoMin": 3134,
+    "guadagnoTotale": 4176.599999999999,
+    "dev": 110.4,
+    "gini": 0.0993,
+    "min": 422.34,
+    "max": 899.71,
+    "mediaProiezione": 621.78,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 358.22
+   },
+   "spostamenti": 18,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 90,
+   "precedente": {
+    "assegnati": 140,
+    "nonAssegnati": 10,
+    "vuotoMin": 2852,
+    "guadagnoTotale": 3288.7799999999997,
+    "dev": 123.88,
+    "gini": 0.0948,
+    "min": 411.89,
+    "max": 917.17,
+    "mediaProiezione": 712.07,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 267.93
+   },
+   "nuovo": {
+    "assegnati": 140,
+    "nonAssegnati": 10,
+    "vuotoMin": 3007,
+    "guadagnoTotale": 3348.7799999999997,
+    "dev": 91.15,
+    "gini": 0.0661,
+    "min": 473.66,
+    "max": 897.09,
+    "mediaProiezione": 714.47,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 265.53
+   },
+   "spostamenti": 9,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 91,
+   "precedente": {
+    "assegnati": 159,
+    "nonAssegnati": 16,
+    "vuotoMin": 3944,
+    "guadagnoTotale": 4565.89,
+    "dev": 135.9,
+    "gini": 0.1157,
+    "min": 373.92,
+    "max": 919.93,
+    "mediaProiezione": 667.32,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 312.68
+   },
+   "nuovo": {
+    "assegnati": 159,
+    "nonAssegnati": 16,
+    "vuotoMin": 4092,
+    "guadagnoTotale": 4652.02,
+    "dev": 83.33,
+    "gini": 0.0705,
+    "min": 535.19,
+    "max": 838.69,
+    "mediaProiezione": 670.76,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 309.24
+   },
+   "spostamenti": 18,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 92,
+   "precedente": {
+    "assegnati": 203,
+    "nonAssegnati": 9,
+    "vuotoMin": 3570,
+    "guadagnoTotale": 6110.06,
+    "dev": 189.08,
+    "gini": 0.1341,
+    "min": 464.28,
+    "max": 1124.8,
+    "mediaProiezione": 799.16,
+    "sottoObiettivo": 20,
+    "mancanteMedio": 189.4
+   },
+   "nuovo": {
+    "assegnati": 201,
+    "nonAssegnati": 11,
+    "vuotoMin": 3264,
+    "guadagnoTotale": 6069.83,
+    "dev": 74.99,
+    "gini": 0.0519,
+    "min": 634.03,
+    "max": 926.54,
+    "mediaProiezione": 797.55,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 182.45
+   },
+   "spostamenti": 40,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 93,
+   "precedente": {
+    "assegnati": 105,
+    "nonAssegnati": 7,
+    "vuotoMin": 1925,
+    "guadagnoTotale": 2422.71,
+    "dev": 167.47,
+    "gini": 0.1594,
+    "min": 265.54,
+    "max": 900.43,
+    "mediaProiezione": 597.88,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 382.12
+   },
+   "nuovo": {
+    "assegnati": 105,
+    "nonAssegnati": 7,
+    "vuotoMin": 1782,
+    "guadagnoTotale": 2412.7099999999996,
+    "dev": 154.79,
+    "gini": 0.1471,
+    "min": 288.61,
+    "max": 870.86,
+    "mediaProiezione": 597.48,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 382.52
+   },
+   "spostamenti": 8,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 94,
+   "precedente": {
+    "assegnati": 221,
+    "nonAssegnati": 8,
+    "vuotoMin": 4911,
+    "guadagnoTotale": 6599.9800000000005,
+    "dev": 194.71,
+    "gini": 0.1609,
+    "min": 405.23,
+    "max": 1034.16,
+    "mediaProiezione": 687.67,
+    "sottoObiettivo": 21,
+    "mancanteMedio": 297.03
+   },
+   "nuovo": {
+    "assegnati": 221,
+    "nonAssegnati": 8,
+    "vuotoMin": 4802,
+    "guadagnoTotale": 6669.98,
+    "dev": 130.05,
+    "gini": 0.1059,
+    "min": 464.41,
+    "max": 920.41,
+    "mediaProiezione": 690.47,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 289.53
+   },
+   "spostamenti": 15,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 95,
+   "precedente": {
+    "assegnati": 176,
+    "nonAssegnati": 8,
+    "vuotoMin": 2775,
+    "guadagnoTotale": 4237.900000000001,
+    "dev": 158.19,
+    "gini": 0.1486,
+    "min": 371.7,
+    "max": 996.44,
+    "mediaProiezione": 597.49,
+    "sottoObiettivo": 24,
+    "mancanteMedio": 383.16
+   },
+   "nuovo": {
+    "assegnati": 176,
+    "nonAssegnati": 8,
+    "vuotoMin": 2846,
+    "guadagnoTotale": 4317.900000000001,
+    "dev": 75.41,
+    "gini": 0.0681,
+    "min": 469.59,
+    "max": 814.34,
+    "mediaProiezione": 600.69,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 379.31
+   },
+   "spostamenti": 27,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 96,
+   "precedente": {
+    "assegnati": 131,
+    "nonAssegnati": 9,
+    "vuotoMin": 3277,
+    "guadagnoTotale": 3216.94,
+    "dev": 159.36,
+    "gini": 0.1383,
+    "min": 311.91,
+    "max": 980.89,
+    "mediaProiezione": 647.67,
+    "sottoObiettivo": 24,
+    "mancanteMedio": 332.36
+   },
+   "nuovo": {
+    "assegnati": 131,
+    "nonAssegnati": 9,
+    "vuotoMin": 2833,
+    "guadagnoTotale": 3206.9399999999996,
+    "dev": 124.59,
+    "gini": 0.1065,
+    "min": 367.16,
+    "max": 882.61,
+    "mediaProiezione": 647.27,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 332.73
+   },
+   "spostamenti": 10,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 97,
+   "precedente": {
+    "assegnati": 93,
+    "nonAssegnati": 13,
+    "vuotoMin": 1271,
+    "guadagnoTotale": 2529.1700000000005,
+    "dev": 169.91,
+    "gini": 0.1659,
+    "min": 267.47,
+    "max": 908.06,
+    "mediaProiezione": 584.33,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 395.67
+   },
+   "nuovo": {
+    "assegnati": 93,
+    "nonAssegnati": 13,
+    "vuotoMin": 1111,
+    "guadagnoTotale": 2519.1699999999996,
+    "dev": 157.28,
+    "gini": 0.1536,
+    "min": 325.62,
+    "max": 893.69,
+    "mediaProiezione": 583.93,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 396.07
+   },
+   "spostamenti": 3,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 98,
+   "precedente": {
+    "assegnati": 178,
+    "nonAssegnati": 10,
+    "vuotoMin": 2325,
+    "guadagnoTotale": 4418.11,
+    "dev": 158.06,
+    "gini": 0.1268,
+    "min": 414.59,
+    "max": 973.96,
+    "mediaProiezione": 710.32,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 269.68
+   },
+   "nuovo": {
+    "assegnati": 178,
+    "nonAssegnati": 10,
+    "vuotoMin": 2081,
+    "guadagnoTotale": 4388.11,
+    "dev": 116.7,
+    "gini": 0.0824,
+    "min": 419.99,
+    "max": 891.07,
+    "mediaProiezione": 709.12,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 270.88
+   },
+   "spostamenti": 26,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 99,
+   "precedente": {
+    "assegnati": 181,
+    "nonAssegnati": 9,
+    "vuotoMin": 3056,
+    "guadagnoTotale": 4437.07,
+    "dev": 174.76,
+    "gini": 0.1479,
+    "min": 409.44,
+    "max": 999.41,
+    "mediaProiezione": 678.41,
+    "sottoObiettivo": 24,
+    "mancanteMedio": 302.37
+   },
+   "nuovo": {
+    "assegnati": 183,
+    "nonAssegnati": 7,
+    "vuotoMin": 3292,
+    "guadagnoTotale": 4506.57,
+    "dev": 142.23,
+    "gini": 0.1199,
+    "min": 446.06,
+    "max": 923.13,
+    "mediaProiezione": 681.19,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 298.81
+   },
+   "spostamenti": 11,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 100,
+   "precedente": {
+    "assegnati": 210,
+    "nonAssegnati": 5,
+    "vuotoMin": 4500,
+    "guadagnoTotale": 5849.250000000001,
+    "dev": 171.15,
+    "gini": 0.1323,
+    "min": 435.98,
+    "max": 1028.03,
+    "mediaProiezione": 743.1,
+    "sottoObiettivo": 23,
+    "mancanteMedio": 239.62
+   },
+   "nuovo": {
+    "assegnati": 210,
+    "nonAssegnati": 5,
+    "vuotoMin": 4327,
+    "guadagnoTotale": 5829.25,
+    "dev": 106.61,
+    "gini": 0.0817,
+    "min": 575.79,
+    "max": 932.43,
+    "mediaProiezione": 742.3,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 237.7
+   },
+   "spostamenti": 22,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 101,
+   "precedente": {
+    "assegnati": 108,
+    "nonAssegnati": 8,
+    "vuotoMin": 2648,
+    "guadagnoTotale": 2863.83,
+    "dev": 171.95,
+    "gini": 0.1603,
+    "min": 272.36,
+    "max": 960.17,
+    "mediaProiezione": 606.64,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 373.36
+   },
+   "nuovo": {
+    "assegnati": 108,
+    "nonAssegnati": 8,
+    "vuotoMin": 2463,
+    "guadagnoTotale": 2863.83,
+    "dev": 130.11,
+    "gini": 0.1192,
+    "min": 311.7,
+    "max": 871.41,
+    "mediaProiezione": 606.64,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 373.36
+   },
+   "spostamenti": 12,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 102,
+   "precedente": {
+    "assegnati": 104,
+    "nonAssegnati": 11,
+    "vuotoMin": 1494,
+    "guadagnoTotale": 2490.9900000000007,
+    "dev": 163.65,
+    "gini": 0.1538,
+    "min": 358.78,
+    "max": 919.84,
+    "mediaProiezione": 605.5,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 374.5
+   },
+   "nuovo": {
+    "assegnati": 104,
+    "nonAssegnati": 11,
+    "vuotoMin": 1439,
+    "guadagnoTotale": 2490.9900000000002,
+    "dev": 114.3,
+    "gini": 0.1072,
+    "min": 388.65,
+    "max": 826.93,
+    "mediaProiezione": 605.5,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 374.5
+   },
+   "spostamenti": 18,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 103,
+   "precedente": {
+    "assegnati": 101,
+    "nonAssegnati": 10,
+    "vuotoMin": 1465,
+    "guadagnoTotale": 2729.7499999999995,
+    "dev": 148.7,
+    "gini": 0.1514,
+    "min": 264.64,
+    "max": 787.54,
+    "mediaProiezione": 561.69,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 418.31
+   },
+   "nuovo": {
+    "assegnati": 101,
+    "nonAssegnati": 10,
+    "vuotoMin": 1486,
+    "guadagnoTotale": 2739.75,
+    "dev": 129.86,
+    "gini": 0.1319,
+    "min": 360.87,
+    "max": 763.57,
+    "mediaProiezione": 562.09,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 417.91
+   },
+   "spostamenti": 8,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 104,
+   "precedente": {
+    "assegnati": 225,
+    "nonAssegnati": 17,
+    "vuotoMin": 5044,
+    "guadagnoTotale": 6209.889999999999,
+    "dev": 178.89,
+    "gini": 0.1374,
+    "min": 461.68,
+    "max": 1044.1,
+    "mediaProiezione": 745.38,
+    "sottoObiettivo": 23,
+    "mancanteMedio": 239.48
+   },
+   "nuovo": {
+    "assegnati": 225,
+    "nonAssegnati": 17,
+    "vuotoMin": 4654,
+    "guadagnoTotale": 6219.890000000001,
+    "dev": 115.83,
+    "gini": 0.0884,
+    "min": 534.69,
+    "max": 930.42,
+    "mediaProiezione": 745.78,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 234.22
+   },
+   "spostamenti": 15,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 105,
+   "precedente": {
+    "assegnati": 142,
+    "nonAssegnati": 11,
+    "vuotoMin": 2472,
+    "guadagnoTotale": 3662.46,
+    "dev": 147.49,
+    "gini": 0.1457,
+    "min": 366.71,
+    "max": 858.67,
+    "mediaProiezione": 571.43,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 408.57
+   },
+   "nuovo": {
+    "assegnati": 142,
+    "nonAssegnati": 11,
+    "vuotoMin": 1953,
+    "guadagnoTotale": 3662.459999999999,
+    "dev": 115.82,
+    "gini": 0.1136,
+    "min": 430.69,
+    "max": 797.81,
+    "mediaProiezione": 571.43,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 408.57
+   },
+   "spostamenti": 12,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 106,
+   "precedente": {
+    "assegnati": 128,
+    "nonAssegnati": 11,
+    "vuotoMin": 2146,
+    "guadagnoTotale": 3007.370000000001,
+    "dev": 153.94,
+    "gini": 0.1349,
+    "min": 415.26,
+    "max": 923.8,
+    "mediaProiezione": 646.5,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 333.5
+   },
+   "nuovo": {
+    "assegnati": 128,
+    "nonAssegnati": 11,
+    "vuotoMin": 2241,
+    "guadagnoTotale": 3057.3699999999994,
+    "dev": 101.52,
+    "gini": 0.0881,
+    "min": 486.45,
+    "max": 864.21,
+    "mediaProiezione": 648.5,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 331.5
+   },
+   "spostamenti": 18,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 107,
+   "precedente": {
+    "assegnati": 205,
+    "nonAssegnati": 15,
+    "vuotoMin": 3882,
+    "guadagnoTotale": 6348.37,
+    "dev": 184.43,
+    "gini": 0.1433,
+    "min": 467.19,
+    "max": 1037.82,
+    "mediaProiezione": 738.26,
+    "sottoObiettivo": 21,
+    "mancanteMedio": 245.69
+   },
+   "nuovo": {
+    "assegnati": 205,
+    "nonAssegnati": 15,
+    "vuotoMin": 3842,
+    "guadagnoTotale": 6328.37,
+    "dev": 132.2,
+    "gini": 0.1022,
+    "min": 519.34,
+    "max": 922.7,
+    "mediaProiezione": 737.46,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 242.54
+   },
+   "spostamenti": 18,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 108,
+   "precedente": {
+    "assegnati": 183,
+    "nonAssegnati": 6,
+    "vuotoMin": 3352,
+    "guadagnoTotale": 5686.9400000000005,
+    "dev": 166.39,
+    "gini": 0.1346,
+    "min": 426.66,
+    "max": 944.51,
+    "mediaProiezione": 706.94,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 273.06
+   },
+   "nuovo": {
+    "assegnati": 183,
+    "nonAssegnati": 6,
+    "vuotoMin": 3183,
+    "guadagnoTotale": 5736.94,
+    "dev": 70.05,
+    "gini": 0.054,
+    "min": 557.23,
+    "max": 871.51,
+    "mediaProiezione": 708.94,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 271.06
+   },
+   "spostamenti": 40,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 109,
+   "precedente": {
+    "assegnati": 208,
+    "nonAssegnati": 12,
+    "vuotoMin": 4897,
+    "guadagnoTotale": 5982.39,
+    "dev": 177.79,
+    "gini": 0.1404,
+    "min": 400.82,
+    "max": 1012.19,
+    "mediaProiezione": 724.18,
+    "sottoObiettivo": 23,
+    "mancanteMedio": 258.13
+   },
+   "nuovo": {
+    "assegnati": 208,
+    "nonAssegnati": 12,
+    "vuotoMin": 4967,
+    "guadagnoTotale": 5932.389999999999,
+    "dev": 107.77,
+    "gini": 0.0848,
+    "min": 535.94,
+    "max": 904.87,
+    "mediaProiezione": 722.18,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 257.82
+   },
+   "spostamenti": 19,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 110,
+   "precedente": {
+    "assegnati": 97,
+    "nonAssegnati": 9,
+    "vuotoMin": 854,
+    "guadagnoTotale": 2638.88,
+    "dev": 188.76,
+    "gini": 0.1754,
+    "min": 323.29,
+    "max": 966.93,
+    "mediaProiezione": 609.68,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 370.32
+   },
+   "nuovo": {
+    "assegnati": 97,
+    "nonAssegnati": 9,
+    "vuotoMin": 822,
+    "guadagnoTotale": 2658.88,
+    "dev": 147.88,
+    "gini": 0.1375,
+    "min": 355.98,
+    "max": 901.28,
+    "mediaProiezione": 610.48,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 369.52
+   },
+   "spostamenti": 15,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 111,
+   "precedente": {
+    "assegnati": 141,
+    "nonAssegnati": 5,
+    "vuotoMin": 3247,
+    "guadagnoTotale": 3797.0899999999997,
+    "dev": 156.73,
+    "gini": 0.1319,
+    "min": 411.73,
+    "max": 1001.77,
+    "mediaProiezione": 676.97,
+    "sottoObiettivo": 24,
+    "mancanteMedio": 303.9
+   },
+   "nuovo": {
+    "assegnati": 141,
+    "nonAssegnati": 5,
+    "vuotoMin": 3511,
+    "guadagnoTotale": 3797.089999999999,
+    "dev": 117.69,
+    "gini": 0.0963,
+    "min": 420.05,
+    "max": 939.52,
+    "mediaProiezione": 676.97,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 303.03
+   },
+   "spostamenti": 20,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 112,
+   "precedente": {
+    "assegnati": 182,
+    "nonAssegnati": 9,
+    "vuotoMin": 3062,
+    "guadagnoTotale": 4564.17,
+    "dev": 192.63,
+    "gini": 0.1556,
+    "min": 414.56,
+    "max": 1031.82,
+    "mediaProiezione": 704.89,
+    "sottoObiettivo": 23,
+    "mancanteMedio": 277.81
+   },
+   "nuovo": {
+    "assegnati": 182,
+    "nonAssegnati": 9,
+    "vuotoMin": 2966,
+    "guadagnoTotale": 4574.169999999999,
+    "dev": 138.11,
+    "gini": 0.111,
+    "min": 415.42,
+    "max": 937.83,
+    "mediaProiezione": 705.29,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 274.71
+   },
+   "spostamenti": 16,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 113,
+   "precedente": {
+    "assegnati": 98,
+    "nonAssegnati": 7,
+    "vuotoMin": 1918,
+    "guadagnoTotale": 2395.58,
+    "dev": 151.28,
+    "gini": 0.1364,
+    "min": 375.88,
+    "max": 897.34,
+    "mediaProiezione": 637.11,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 342.89
+   },
+   "nuovo": {
+    "assegnati": 98,
+    "nonAssegnati": 7,
+    "vuotoMin": 1811,
+    "guadagnoTotale": 2395.5800000000004,
+    "dev": 145.06,
+    "gini": 0.1302,
+    "min": 388.74,
+    "max": 897.34,
+    "mediaProiezione": 637.11,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 342.89
+   },
+   "spostamenti": 7,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 114,
+   "precedente": {
+    "assegnati": 214,
+    "nonAssegnati": 9,
+    "vuotoMin": 4155,
+    "guadagnoTotale": 6261.099999999999,
+    "dev": 156.95,
+    "gini": 0.1215,
+    "min": 448.14,
+    "max": 984.41,
+    "mediaProiezione": 738.74,
+    "sottoObiettivo": 24,
+    "mancanteMedio": 241.44
+   },
+   "nuovo": {
+    "assegnati": 214,
+    "nonAssegnati": 9,
+    "vuotoMin": 3823,
+    "guadagnoTotale": 6201.1,
+    "dev": 118.68,
+    "gini": 0.0924,
+    "min": 567,
+    "max": 935.09,
+    "mediaProiezione": 736.34,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 243.66
+   },
+   "spostamenti": 18,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 115,
+   "precedente": {
+    "assegnati": 176,
+    "nonAssegnati": 10,
+    "vuotoMin": 2523,
+    "guadagnoTotale": 4485.65,
+    "dev": 172.51,
+    "gini": 0.1488,
+    "min": 378.38,
+    "max": 941.76,
+    "mediaProiezione": 665.07,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 314.93
+   },
+   "nuovo": {
+    "assegnati": 176,
+    "nonAssegnati": 10,
+    "vuotoMin": 2359,
+    "guadagnoTotale": 4505.6500000000015,
+    "dev": 131.24,
+    "gini": 0.1117,
+    "min": 387.61,
+    "max": 890.58,
+    "mediaProiezione": 665.87,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 314.13
+   },
+   "spostamenti": 16,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 116,
+   "precedente": {
+    "assegnati": 113,
+    "nonAssegnati": 4,
+    "vuotoMin": 1702,
+    "guadagnoTotale": 2903.3200000000006,
+    "dev": 192.7,
+    "gini": 0.1716,
+    "min": 286.75,
+    "max": 894.12,
+    "mediaProiezione": 633.97,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 346.03
+   },
+   "nuovo": {
+    "assegnati": 113,
+    "nonAssegnati": 4,
+    "vuotoMin": 1695,
+    "guadagnoTotale": 2893.3199999999997,
+    "dev": 155.54,
+    "gini": 0.1372,
+    "min": 303.2,
+    "max": 832.37,
+    "mediaProiezione": 633.57,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 346.43
+   },
+   "spostamenti": 13,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 117,
+   "precedente": {
+    "assegnati": 133,
+    "nonAssegnati": 13,
+    "vuotoMin": 1402,
+    "guadagnoTotale": 3257.0399999999995,
+    "dev": 158.3,
+    "gini": 0.1586,
+    "min": 330.98,
+    "max": 883.64,
+    "mediaProiezione": 569.52,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 410.48
+   },
+   "nuovo": {
+    "assegnati": 133,
+    "nonAssegnati": 13,
+    "vuotoMin": 1433,
+    "guadagnoTotale": 3257.04,
+    "dev": 127.03,
+    "gini": 0.1236,
+    "min": 362.11,
+    "max": 865.02,
+    "mediaProiezione": 569.52,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 410.48
+   },
+   "spostamenti": 14,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 118,
+   "precedente": {
+    "assegnati": 103,
+    "nonAssegnati": 11,
+    "vuotoMin": 1476,
+    "guadagnoTotale": 2706.75,
+    "dev": 173.48,
+    "gini": 0.1502,
+    "min": 376.79,
+    "max": 940.81,
+    "mediaProiezione": 656.28,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 323.72
+   },
+   "nuovo": {
+    "assegnati": 103,
+    "nonAssegnati": 11,
+    "vuotoMin": 1508,
+    "guadagnoTotale": 2676.75,
+    "dev": 133.91,
+    "gini": 0.1155,
+    "min": 404.9,
+    "max": 890.89,
+    "mediaProiezione": 655.08,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 324.92
+   },
+   "spostamenti": 16,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 119,
+   "precedente": {
+    "assegnati": 98,
+    "nonAssegnati": 12,
+    "vuotoMin": 2165,
+    "guadagnoTotale": 2653.5099999999998,
+    "dev": 193.79,
+    "gini": 0.1582,
+    "min": 327.91,
+    "max": 934.48,
+    "mediaProiezione": 692.57,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 287.43
+   },
+   "nuovo": {
+    "assegnati": 98,
+    "nonAssegnati": 12,
+    "vuotoMin": 2115,
+    "guadagnoTotale": 2643.5099999999998,
+    "dev": 166.09,
+    "gini": 0.1328,
+    "min": 387.81,
+    "max": 907.64,
+    "mediaProiezione": 692.17,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 287.83
+   },
+   "spostamenti": 9,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 120,
+   "precedente": {
+    "assegnati": 213,
+    "nonAssegnati": 5,
+    "vuotoMin": 2910,
+    "guadagnoTotale": 6136.040000000001,
+    "dev": 192.68,
+    "gini": 0.149,
+    "min": 432.15,
+    "max": 1018.17,
+    "mediaProiezione": 740.24,
+    "sottoObiettivo": 21,
+    "mancanteMedio": 244.47
+   },
+   "nuovo": {
+    "assegnati": 213,
+    "nonAssegnati": 5,
+    "vuotoMin": 3115,
+    "guadagnoTotale": 6146.039999999999,
+    "dev": 90.62,
+    "gini": 0.0683,
+    "min": 599.61,
+    "max": 946.64,
+    "mediaProiezione": 740.64,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 239.36
+   },
+   "spostamenti": 37,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 121,
+   "precedente": {
+    "assegnati": 91,
+    "nonAssegnati": 13,
+    "vuotoMin": 1806,
+    "guadagnoTotale": 2354.69,
+    "dev": 168.01,
+    "gini": 0.1454,
+    "min": 306.41,
+    "max": 955.48,
+    "mediaProiezione": 659.57,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 320.43
+   },
+   "nuovo": {
+    "assegnati": 92,
+    "nonAssegnati": 12,
+    "vuotoMin": 1656,
+    "guadagnoTotale": 2360.08,
+    "dev": 155.08,
+    "gini": 0.1341,
+    "min": 332.42,
+    "max": 915.69,
+    "mediaProiezione": 659.79,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 320.21
+   },
+   "spostamenti": 5,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 122,
+   "precedente": {
+    "assegnati": 175,
+    "nonAssegnati": 17,
+    "vuotoMin": 3233,
+    "guadagnoTotale": 4731.4400000000005,
+    "dev": 153.41,
+    "gini": 0.1303,
+    "min": 361.24,
+    "max": 922.15,
+    "mediaProiezione": 668.96,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 311.04
+   },
+   "nuovo": {
+    "assegnati": 175,
+    "nonAssegnati": 17,
+    "vuotoMin": 3342,
+    "guadagnoTotale": 4731.44,
+    "dev": 100.47,
+    "gini": 0.0852,
+    "min": 464.72,
+    "max": 829.6,
+    "mediaProiezione": 668.96,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 311.04
+   },
+   "spostamenti": 17,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 123,
+   "precedente": {
+    "assegnati": 173,
+    "nonAssegnati": 11,
+    "vuotoMin": 3677,
+    "guadagnoTotale": 4074.700000000001,
+    "dev": 178.37,
+    "gini": 0.1453,
+    "min": 340.68,
+    "max": 961.61,
+    "mediaProiezione": 699.79,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 280.21
+   },
+   "nuovo": {
+    "assegnati": 173,
+    "nonAssegnati": 11,
+    "vuotoMin": 3617,
+    "guadagnoTotale": 4124.7,
+    "dev": 135.9,
+    "gini": 0.1087,
+    "min": 415.21,
+    "max": 883.7,
+    "mediaProiezione": 701.79,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 278.21
+   },
+   "spostamenti": 14,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 124,
+   "precedente": {
+    "assegnati": 204,
+    "nonAssegnati": 12,
+    "vuotoMin": 4202,
+    "guadagnoTotale": 6075.599999999999,
+    "dev": 166.82,
+    "gini": 0.116,
+    "min": 518.54,
+    "max": 1104.07,
+    "mediaProiezione": 825.72,
+    "sottoObiettivo": 19,
+    "mancanteMedio": 169.16
+   },
+   "nuovo": {
+    "assegnati": 204,
+    "nonAssegnati": 12,
+    "vuotoMin": 4398,
+    "guadagnoTotale": 6065.6,
+    "dev": 113.62,
+    "gini": 0.0765,
+    "min": 614.72,
+    "max": 1048.61,
+    "mediaProiezione": 825.32,
+    "sottoObiettivo": 24,
+    "mancanteMedio": 157.43
+   },
+   "spostamenti": 22,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 125,
+   "precedente": {
+    "assegnati": 202,
+    "nonAssegnati": 9,
+    "vuotoMin": 4305,
+    "guadagnoTotale": 5893.84,
+    "dev": 173.17,
+    "gini": 0.1377,
+    "min": 430.6,
+    "max": 996.1,
+    "mediaProiezione": 721.62,
+    "sottoObiettivo": 23,
+    "mancanteMedio": 259.41
+   },
+   "nuovo": {
+    "assegnati": 202,
+    "nonAssegnati": 9,
+    "vuotoMin": 4438,
+    "guadagnoTotale": 5973.839999999999,
+    "dev": 113.52,
+    "gini": 0.0896,
+    "min": 533.58,
+    "max": 938.83,
+    "mediaProiezione": 724.82,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 255.18
+   },
+   "spostamenti": 22,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 126,
+   "precedente": {
+    "assegnati": 183,
+    "nonAssegnati": 15,
+    "vuotoMin": 4139,
+    "guadagnoTotale": 4423.58,
+    "dev": 163.2,
+    "gini": 0.146,
+    "min": 359.67,
+    "max": 992.47,
+    "mediaProiezione": 637.6,
+    "sottoObiettivo": 24,
+    "mancanteMedio": 342.9
+   },
+   "nuovo": {
+    "assegnati": 183,
+    "nonAssegnati": 15,
+    "vuotoMin": 3781,
+    "guadagnoTotale": 4383.58,
+    "dev": 126.31,
+    "gini": 0.1122,
+    "min": 424.71,
+    "max": 907.01,
+    "mediaProiezione": 636,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 344
+   },
+   "spostamenti": 11,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 127,
+   "precedente": {
+    "assegnati": 218,
+    "nonAssegnati": 5,
+    "vuotoMin": 4000,
+    "guadagnoTotale": 6200.2699999999995,
+    "dev": 186.95,
+    "gini": 0.1359,
+    "min": 390.26,
+    "max": 1058.36,
+    "mediaProiezione": 780.59,
+    "sottoObiettivo": 20,
+    "mancanteMedio": 207.15
+   },
+   "nuovo": {
+    "assegnati": 218,
+    "nonAssegnati": 5,
+    "vuotoMin": 3731,
+    "guadagnoTotale": 6200.2699999999995,
+    "dev": 110.75,
+    "gini": 0.0788,
+    "min": 555.35,
+    "max": 947.91,
+    "mediaProiezione": 780.59,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 199.41
+   },
+   "spostamenti": 21,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 128,
+   "precedente": {
+    "assegnati": 206,
+    "nonAssegnati": 5,
+    "vuotoMin": 3439,
+    "guadagnoTotale": 5954.95,
+    "dev": 176.48,
+    "gini": 0.1347,
+    "min": 475.96,
+    "max": 1077.15,
+    "mediaProiezione": 750.66,
+    "sottoObiettivo": 23,
+    "mancanteMedio": 233.93
+   },
+   "nuovo": {
+    "assegnati": 206,
+    "nonAssegnati": 5,
+    "vuotoMin": 3348,
+    "guadagnoTotale": 6034.949999999999,
+    "dev": 63.22,
+    "gini": 0.0466,
+    "min": 657.39,
+    "max": 916.23,
+    "mediaProiezione": 753.86,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 226.14
+   },
+   "spostamenti": 35,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 129,
+   "precedente": {
+    "assegnati": 166,
+    "nonAssegnati": 4,
+    "vuotoMin": 2929,
+    "guadagnoTotale": 4147.44,
+    "dev": 148.02,
+    "gini": 0.1242,
+    "min": 443.73,
+    "max": 935.92,
+    "mediaProiezione": 678.05,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 301.95
+   },
+   "nuovo": {
+    "assegnati": 166,
+    "nonAssegnati": 4,
+    "vuotoMin": 3072,
+    "guadagnoTotale": 4157.44,
+    "dev": 77.6,
+    "gini": 0.0637,
+    "min": 536.27,
+    "max": 844.23,
+    "mediaProiezione": 678.45,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 301.55
+   },
+   "spostamenti": 25,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 130,
+   "precedente": {
+    "assegnati": 175,
+    "nonAssegnati": 9,
+    "vuotoMin": 3029,
+    "guadagnoTotale": 4441.1900000000005,
+    "dev": 175.64,
+    "gini": 0.1483,
+    "min": 331.95,
+    "max": 986.06,
+    "mediaProiezione": 667.81,
+    "sottoObiettivo": 24,
+    "mancanteMedio": 312.44
+   },
+   "nuovo": {
+    "assegnati": 175,
+    "nonAssegnati": 9,
+    "vuotoMin": 3097,
+    "guadagnoTotale": 4571.19,
+    "dev": 128.65,
+    "gini": 0.1048,
+    "min": 374.53,
+    "max": 907.39,
+    "mediaProiezione": 673.01,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 306.99
+   },
+   "spostamenti": 16,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 131,
+   "precedente": {
+    "assegnati": 218,
+    "nonAssegnati": 20,
+    "vuotoMin": 5197,
+    "guadagnoTotale": 6250.3099999999995,
+    "dev": 146.42,
+    "gini": 0.0995,
+    "min": 453.73,
+    "max": 1073.37,
+    "mediaProiezione": 818.22,
+    "sottoObiettivo": 21,
+    "mancanteMedio": 170.44
+   },
+   "nuovo": {
+    "assegnati": 218,
+    "nonAssegnati": 20,
+    "vuotoMin": 5285,
+    "guadagnoTotale": 6280.310000000001,
+    "dev": 27.12,
+    "gini": 0.0174,
+    "min": 741.19,
+    "max": 864.24,
+    "mediaProiezione": 819.42,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 160.58
+   },
+   "spostamenti": 37,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 132,
+   "precedente": {
+    "assegnati": 138,
+    "nonAssegnati": 9,
+    "vuotoMin": 2491,
+    "guadagnoTotale": 3697.9,
+    "dev": 173.95,
+    "gini": 0.14,
+    "min": 348.6,
+    "max": 953.38,
+    "mediaProiezione": 703.61,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 276.39
+   },
+   "nuovo": {
+    "assegnati": 138,
+    "nonAssegnati": 9,
+    "vuotoMin": 2784,
+    "guadagnoTotale": 3697.9,
+    "dev": 155.79,
+    "gini": 0.1248,
+    "min": 360.03,
+    "max": 948.81,
+    "mediaProiezione": 703.61,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 276.39
+   },
+   "spostamenti": 4,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 133,
+   "precedente": {
+    "assegnati": 98,
+    "nonAssegnati": 10,
+    "vuotoMin": 1223,
+    "guadagnoTotale": 2459.5800000000004,
+    "dev": 175.71,
+    "gini": 0.1847,
+    "min": 263.57,
+    "max": 863.72,
+    "mediaProiezione": 538.79,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 441.21
+   },
+   "nuovo": {
+    "assegnati": 98,
+    "nonAssegnati": 10,
+    "vuotoMin": 955,
+    "guadagnoTotale": 2489.5800000000004,
+    "dev": 143.34,
+    "gini": 0.1512,
+    "min": 293.19,
+    "max": 809.08,
+    "mediaProiezione": 539.99,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 440.01
+   },
+   "spostamenti": 12,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 134,
+   "precedente": {
+    "assegnati": 136,
+    "nonAssegnati": 12,
+    "vuotoMin": 2766,
+    "guadagnoTotale": 3701.7499999999995,
+    "dev": 171.88,
+    "gini": 0.1443,
+    "min": 368.02,
+    "max": 978.03,
+    "mediaProiezione": 682.91,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 297.09
+   },
+   "nuovo": {
+    "assegnati": 136,
+    "nonAssegnati": 12,
+    "vuotoMin": 2649,
+    "guadagnoTotale": 3761.749999999999,
+    "dev": 141.32,
+    "gini": 0.1176,
+    "min": 397.74,
+    "max": 877.17,
+    "mediaProiezione": 685.31,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 294.69
+   },
+   "spostamenti": 9,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 135,
+   "precedente": {
+    "assegnati": 225,
+    "nonAssegnati": 13,
+    "vuotoMin": 3673,
+    "guadagnoTotale": 6487.6399999999985,
+    "dev": 182.74,
+    "gini": 0.1254,
+    "min": 451.59,
+    "max": 1085.41,
+    "mediaProiezione": 823.47,
+    "sottoObiettivo": 18,
+    "mancanteMedio": 169.67
+   },
+   "nuovo": {
+    "assegnati": 225,
+    "nonAssegnati": 13,
+    "vuotoMin": 3931,
+    "guadagnoTotale": 6557.64,
+    "dev": 99.33,
+    "gini": 0.065,
+    "min": 550.51,
+    "max": 990.47,
+    "mediaProiezione": 826.27,
+    "sottoObiettivo": 24,
+    "mancanteMedio": 154.15
+   },
+   "spostamenti": 24,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 136,
+   "precedente": {
+    "assegnati": 90,
+    "nonAssegnati": 15,
+    "vuotoMin": 1093,
+    "guadagnoTotale": 2243.0900000000006,
+    "dev": 166.81,
+    "gini": 0.1564,
+    "min": 320.4,
+    "max": 885.84,
+    "mediaProiezione": 610.39,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 369.61
+   },
+   "nuovo": {
+    "assegnati": 90,
+    "nonAssegnati": 15,
+    "vuotoMin": 1088,
+    "guadagnoTotale": 2253.0899999999997,
+    "dev": 142.1,
+    "gini": 0.1324,
+    "min": 352.35,
+    "max": 820.77,
+    "mediaProiezione": 610.79,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 369.21
+   },
+   "spostamenti": 7,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 137,
+   "precedente": {
+    "assegnati": 213,
+    "nonAssegnati": 10,
+    "vuotoMin": 4521,
+    "guadagnoTotale": 6298.380000000001,
+    "dev": 158.76,
+    "gini": 0.1182,
+    "min": 483.06,
+    "max": 985.84,
+    "mediaProiezione": 764.05,
+    "sottoObiettivo": 24,
+    "mancanteMedio": 216.18
+   },
+   "nuovo": {
+    "assegnati": 213,
+    "nonAssegnati": 10,
+    "vuotoMin": 4356,
+    "guadagnoTotale": 6328.379999999998,
+    "dev": 76.83,
+    "gini": 0.0524,
+    "min": 564.43,
+    "max": 865.55,
+    "mediaProiezione": 765.25,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 214.75
+   },
+   "spostamenti": 25,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 138,
+   "precedente": {
+    "assegnati": 91,
+    "nonAssegnati": 12,
+    "vuotoMin": 1579,
+    "guadagnoTotale": 2251.76,
+    "dev": 164.33,
+    "gini": 0.1669,
+    "min": 267.82,
+    "max": 859.3,
+    "mediaProiezione": 560.31,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 419.69
+   },
+   "nuovo": {
+    "assegnati": 91,
+    "nonAssegnati": 12,
+    "vuotoMin": 1579,
+    "guadagnoTotale": 2271.76,
+    "dev": 122.72,
+    "gini": 0.125,
+    "min": 343.19,
+    "max": 767.02,
+    "mediaProiezione": 561.11,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 418.89
+   },
+   "spostamenti": 11,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 139,
+   "precedente": {
+    "assegnati": 194,
+    "nonAssegnati": 10,
+    "vuotoMin": 4209,
+    "guadagnoTotale": 5565.48,
+    "dev": 157.13,
+    "gini": 0.1272,
+    "min": 407.62,
+    "max": 992.11,
+    "mediaProiezione": 703.29,
+    "sottoObiettivo": 24,
+    "mancanteMedio": 277.19
+   },
+   "nuovo": {
+    "assegnati": 194,
+    "nonAssegnati": 10,
+    "vuotoMin": 3865,
+    "guadagnoTotale": 5525.48,
+    "dev": 69.22,
+    "gini": 0.0534,
+    "min": 592.4,
+    "max": 893.12,
+    "mediaProiezione": 701.69,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 278.31
+   },
+   "spostamenti": 24,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 140,
+   "precedente": {
+    "assegnati": 98,
+    "nonAssegnati": 14,
+    "vuotoMin": 2455,
+    "guadagnoTotale": 2665.850000000001,
+    "dev": 176.17,
+    "gini": 0.1522,
+    "min": 324.12,
+    "max": 959.31,
+    "mediaProiezione": 658.73,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 321.27
+   },
+   "nuovo": {
+    "assegnati": 99,
+    "nonAssegnati": 13,
+    "vuotoMin": 2080,
+    "guadagnoTotale": 2661.86,
+    "dev": 163.67,
+    "gini": 0.1415,
+    "min": 347.98,
+    "max": 931.41,
+    "mediaProiezione": 658.57,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 321.43
+   },
+   "spostamenti": 3,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 141,
+   "precedente": {
+    "assegnati": 98,
+    "nonAssegnati": 10,
+    "vuotoMin": 1992,
+    "guadagnoTotale": 2545.73,
+    "dev": 142.93,
+    "gini": 0.1327,
+    "min": 428.82,
+    "max": 885.81,
+    "mediaProiezione": 587.76,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 392.24
+   },
+   "nuovo": {
+    "assegnati": 98,
+    "nonAssegnati": 10,
+    "vuotoMin": 1991,
+    "guadagnoTotale": 2595.73,
+    "dev": 110.7,
+    "gini": 0.1025,
+    "min": 455.13,
+    "max": 813.42,
+    "mediaProiezione": 589.76,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 390.24
+   },
+   "spostamenti": 9,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 142,
+   "precedente": {
+    "assegnati": 210,
+    "nonAssegnati": 8,
+    "vuotoMin": 3417,
+    "guadagnoTotale": 6286.429999999999,
+    "dev": 171.54,
+    "gini": 0.1212,
+    "min": 509.36,
+    "max": 1018.46,
+    "mediaProiezione": 800.27,
+    "sottoObiettivo": 20,
+    "mancanteMedio": 183.75
+   },
+   "nuovo": {
+    "assegnati": 210,
+    "nonAssegnati": 8,
+    "vuotoMin": 3481,
+    "guadagnoTotale": 6356.43,
+    "dev": 65.93,
+    "gini": 0.0437,
+    "min": 622.39,
+    "max": 898.54,
+    "mediaProiezione": 803.07,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 176.93
+   },
+   "spostamenti": 38,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 143,
+   "precedente": {
+    "assegnati": 139,
+    "nonAssegnati": 12,
+    "vuotoMin": 1858,
+    "guadagnoTotale": 3512.98,
+    "dev": 165.59,
+    "gini": 0.1478,
+    "min": 382.03,
+    "max": 918.17,
+    "mediaProiezione": 644.35,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 335.65
+   },
+   "nuovo": {
+    "assegnati": 139,
+    "nonAssegnati": 12,
+    "vuotoMin": 1928,
+    "guadagnoTotale": 3495.58,
+    "dev": 138.07,
+    "gini": 0.1227,
+    "min": 407.56,
+    "max": 887.86,
+    "mediaProiezione": 643.65,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 336.35
+   },
+   "spostamenti": 11,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 144,
+   "precedente": {
+    "assegnati": 135,
+    "nonAssegnati": 8,
+    "vuotoMin": 2280,
+    "guadagnoTotale": 3497.9599999999987,
+    "dev": 171.79,
+    "gini": 0.1517,
+    "min": 438.52,
+    "max": 986.17,
+    "mediaProiezione": 635.72,
+    "sottoObiettivo": 24,
+    "mancanteMedio": 344.53
+   },
+   "nuovo": {
+    "assegnati": 135,
+    "nonAssegnati": 8,
+    "vuotoMin": 2392,
+    "guadagnoTotale": 3567.96,
+    "dev": 115.79,
+    "gini": 0.1022,
+    "min": 472.39,
+    "max": 865.62,
+    "mediaProiezione": 638.52,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 341.48
+   },
+   "spostamenti": 17,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 145,
+   "precedente": {
+    "assegnati": 195,
+    "nonAssegnati": 13,
+    "vuotoMin": 3341,
+    "guadagnoTotale": 5141.1,
+    "dev": 174.16,
+    "gini": 0.1309,
+    "min": 407.08,
+    "max": 997.28,
+    "mediaProiezione": 756.04,
+    "sottoObiettivo": 23,
+    "mancanteMedio": 225.31
+   },
+   "nuovo": {
+    "assegnati": 195,
+    "nonAssegnati": 13,
+    "vuotoMin": 3371,
+    "guadagnoTotale": 5141.100000000001,
+    "dev": 138.09,
+    "gini": 0.1001,
+    "min": 432.3,
+    "max": 934.82,
+    "mediaProiezione": 756.04,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 223.96
+   },
+   "spostamenti": 12,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 146,
+   "precedente": {
+    "assegnati": 166,
+    "nonAssegnati": 12,
+    "vuotoMin": 3203,
+    "guadagnoTotale": 3976.769999999999,
+    "dev": 175.93,
+    "gini": 0.1512,
+    "min": 376.17,
+    "max": 929.2,
+    "mediaProiezione": 667.09,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 312.91
+   },
+   "nuovo": {
+    "assegnati": 166,
+    "nonAssegnati": 12,
+    "vuotoMin": 3325,
+    "guadagnoTotale": 3986.77,
+    "dev": 155.97,
+    "gini": 0.1331,
+    "min": 420.08,
+    "max": 912.6,
+    "mediaProiezione": 667.49,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 312.51
+   },
+   "spostamenti": 10,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 147,
+   "precedente": {
+    "assegnati": 146,
+    "nonAssegnati": 9,
+    "vuotoMin": 2480,
+    "guadagnoTotale": 3798.3599999999997,
+    "dev": 184.15,
+    "gini": 0.1646,
+    "min": 329.56,
+    "max": 972.16,
+    "mediaProiezione": 636.27,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 343.73
+   },
+   "nuovo": {
+    "assegnati": 146,
+    "nonAssegnati": 9,
+    "vuotoMin": 2586,
+    "guadagnoTotale": 3798.3600000000006,
+    "dev": 143.94,
+    "gini": 0.1284,
+    "min": 409.78,
+    "max": 932.58,
+    "mediaProiezione": 636.27,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 343.73
+   },
+   "spostamenti": 13,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 148,
+   "precedente": {
+    "assegnati": 214,
+    "nonAssegnati": 24,
+    "vuotoMin": 3376,
+    "guadagnoTotale": 6417.569999999999,
+    "dev": 218.51,
+    "gini": 0.1655,
+    "min": 429.19,
+    "max": 1147.65,
+    "mediaProiezione": 755.08,
+    "sottoObiettivo": 19,
+    "mancanteMedio": 243.36
+   },
+   "nuovo": {
+    "assegnati": 215,
+    "nonAssegnati": 23,
+    "vuotoMin": 3359,
+    "guadagnoTotale": 6443.63,
+    "dev": 149.16,
+    "gini": 0.1124,
+    "min": 483.18,
+    "max": 953.96,
+    "mediaProiezione": 756.12,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 223.88
+   },
+   "spostamenti": 15,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 149,
+   "precedente": {
+    "assegnati": 204,
+    "nonAssegnati": 9,
+    "vuotoMin": 3070,
+    "guadagnoTotale": 6335.44,
+    "dev": 160.17,
+    "gini": 0.1281,
+    "min": 452.58,
+    "max": 986.58,
+    "mediaProiezione": 713.67,
+    "sottoObiettivo": 24,
+    "mancanteMedio": 266.6
+   },
+   "nuovo": {
+    "assegnati": 204,
+    "nonAssegnati": 9,
+    "vuotoMin": 3404,
+    "guadagnoTotale": 6395.44,
+    "dev": 49.11,
+    "gini": 0.038,
+    "min": 605.12,
+    "max": 819.66,
+    "mediaProiezione": 716.07,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 263.93
+   },
+   "spostamenti": 36,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 150,
+   "precedente": {
+    "assegnati": 101,
+    "nonAssegnati": 8,
+    "vuotoMin": 1885,
+    "guadagnoTotale": 2548.8100000000004,
+    "dev": 148.6,
+    "gini": 0.143,
+    "min": 319.76,
+    "max": 867.65,
+    "mediaProiezione": 594.43,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 385.57
+   },
+   "nuovo": {
+    "assegnati": 101,
+    "nonAssegnati": 8,
+    "vuotoMin": 1774,
+    "guadagnoTotale": 2568.8100000000004,
+    "dev": 110.4,
+    "gini": 0.1053,
+    "min": 387.66,
+    "max": 795.08,
+    "mediaProiezione": 595.23,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 384.77
+   },
+   "spostamenti": 13,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 151,
+   "precedente": {
+    "assegnati": 214,
+    "nonAssegnati": 5,
+    "vuotoMin": 4191,
+    "guadagnoTotale": 6017.6100000000015,
+    "dev": 150.41,
+    "gini": 0.1137,
+    "min": 459.28,
+    "max": 1018.99,
+    "mediaProiezione": 755.25,
+    "sottoObiettivo": 24,
+    "mancanteMedio": 226.31
+   },
+   "nuovo": {
+    "assegnati": 214,
+    "nonAssegnati": 5,
+    "vuotoMin": 4123,
+    "guadagnoTotale": 6057.610000000001,
+    "dev": 100.65,
+    "gini": 0.0733,
+    "min": 514.78,
+    "max": 906.22,
+    "mediaProiezione": 756.85,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 223.15
+   },
+   "spostamenti": 17,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 152,
+   "precedente": {
+    "assegnati": 213,
+    "nonAssegnati": 7,
+    "vuotoMin": 5238,
+    "guadagnoTotale": 6294.779999999999,
+    "dev": 158.4,
+    "gini": 0.1233,
+    "min": 461.15,
+    "max": 982.28,
+    "mediaProiezione": 735.42,
+    "sottoObiettivo": 24,
+    "mancanteMedio": 244.67
+   },
+   "nuovo": {
+    "assegnati": 213,
+    "nonAssegnati": 7,
+    "vuotoMin": 5069,
+    "guadagnoTotale": 6384.78,
+    "dev": 102.41,
+    "gini": 0.0786,
+    "min": 515.43,
+    "max": 940.38,
+    "mediaProiezione": 739.02,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 240.98
+   },
+   "spostamenti": 11,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 153,
+   "precedente": {
+    "assegnati": 132,
+    "nonAssegnati": 16,
+    "vuotoMin": 2591,
+    "guadagnoTotale": 3451.57,
+    "dev": 173.13,
+    "gini": 0.1457,
+    "min": 431.38,
+    "max": 1000.63,
+    "mediaProiezione": 661.72,
+    "sottoObiettivo": 24,
+    "mancanteMedio": 319.11
+   },
+   "nuovo": {
+    "assegnati": 132,
+    "nonAssegnati": 16,
+    "vuotoMin": 2467,
+    "guadagnoTotale": 3491.5700000000006,
+    "dev": 134.12,
+    "gini": 0.1132,
+    "min": 442.65,
+    "max": 946.16,
+    "mediaProiezione": 663.32,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 316.68
+   },
+   "spostamenti": 11,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 154,
+   "precedente": {
+    "assegnati": 138,
+    "nonAssegnati": 14,
+    "vuotoMin": 2622,
+    "guadagnoTotale": 3571.3099999999995,
+    "dev": 192.36,
+    "gini": 0.1587,
+    "min": 363.05,
+    "max": 978.95,
+    "mediaProiezione": 687.25,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 292.75
+   },
+   "nuovo": {
+    "assegnati": 138,
+    "nonAssegnati": 14,
+    "vuotoMin": 2498,
+    "guadagnoTotale": 3591.31,
+    "dev": 161.9,
+    "gini": 0.1333,
+    "min": 407.42,
+    "max": 924.6,
+    "mediaProiezione": 688.05,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 291.95
+   },
+   "spostamenti": 12,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 155,
+   "precedente": {
+    "assegnati": 104,
+    "nonAssegnati": 4,
+    "vuotoMin": 1476,
+    "guadagnoTotale": 2632.8500000000004,
+    "dev": 170.23,
+    "gini": 0.1871,
+    "min": 255.51,
+    "max": 865.36,
+    "mediaProiezione": 518.54,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 461.46
+   },
+   "nuovo": {
+    "assegnati": 104,
+    "nonAssegnati": 4,
+    "vuotoMin": 1448,
+    "guadagnoTotale": 2612.85,
+    "dev": 137.69,
+    "gini": 0.1513,
+    "min": 243.13,
+    "max": 783.34,
+    "mediaProiezione": 517.74,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 462.26
+   },
+   "spostamenti": 13,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 156,
+   "precedente": {
+    "assegnati": 224,
+    "nonAssegnati": 6,
+    "vuotoMin": 4054,
+    "guadagnoTotale": 6599.7300000000005,
+    "dev": 170.62,
+    "gini": 0.1328,
+    "min": 464.78,
+    "max": 1065.57,
+    "mediaProiezione": 732.91,
+    "sottoObiettivo": 23,
+    "mancanteMedio": 250.57
+   },
+   "nuovo": {
+    "assegnati": 224,
+    "nonAssegnati": 6,
+    "vuotoMin": 3782,
+    "guadagnoTotale": 6599.73,
+    "dev": 102.4,
+    "gini": 0.0783,
+    "min": 542.24,
+    "max": 883.61,
+    "mediaProiezione": 732.91,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 247.09
+   },
+   "spostamenti": 18,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 157,
+   "precedente": {
+    "assegnati": 205,
+    "nonAssegnati": 12,
+    "vuotoMin": 3695,
+    "guadagnoTotale": 6097.450000000001,
+    "dev": 141.72,
+    "gini": 0.1099,
+    "min": 505.62,
+    "max": 978.83,
+    "mediaProiezione": 739.42,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 240.58
+   },
+   "nuovo": {
+    "assegnati": 206,
+    "nonAssegnati": 11,
+    "vuotoMin": 3827,
+    "guadagnoTotale": 6170.169999999999,
+    "dev": 89.17,
+    "gini": 0.0681,
+    "min": 586.61,
+    "max": 931.14,
+    "mediaProiezione": 742.33,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 237.67
+   },
+   "spostamenti": 18,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 158,
+   "precedente": {
+    "assegnati": 131,
+    "nonAssegnati": 9,
+    "vuotoMin": 1954,
+    "guadagnoTotale": 3372.16,
+    "dev": 172.72,
+    "gini": 0.1593,
+    "min": 336.68,
+    "max": 964.5,
+    "mediaProiezione": 616.52,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 363.48
+   },
+   "nuovo": {
+    "assegnati": 131,
+    "nonAssegnati": 9,
+    "vuotoMin": 1933,
+    "guadagnoTotale": 3372.160000000001,
+    "dev": 111.55,
+    "gini": 0.1018,
+    "min": 437.07,
+    "max": 839.28,
+    "mediaProiezione": 616.52,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 363.48
+   },
+   "spostamenti": 19,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 159,
+   "precedente": {
+    "assegnati": 140,
+    "nonAssegnati": 9,
+    "vuotoMin": 2360,
+    "guadagnoTotale": 3438.73,
+    "dev": 183.23,
+    "gini": 0.1779,
+    "min": 333.14,
+    "max": 940.22,
+    "mediaProiezione": 585.49,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 394.51
+   },
+   "nuovo": {
+    "assegnati": 139,
+    "nonAssegnati": 10,
+    "vuotoMin": 2151,
+    "guadagnoTotale": 3421.6900000000005,
+    "dev": 141.77,
+    "gini": 0.138,
+    "min": 358.75,
+    "max": 829.48,
+    "mediaProiezione": 584.81,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 395.19
+   },
+   "spostamenti": 14,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 160,
+   "precedente": {
+    "assegnati": 103,
+    "nonAssegnati": 5,
+    "vuotoMin": 2085,
+    "guadagnoTotale": 2713.46,
+    "dev": 171.96,
+    "gini": 0.1396,
+    "min": 317.9,
+    "max": 971.33,
+    "mediaProiezione": 687.67,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 292.33
+   },
+   "nuovo": {
+    "assegnati": 103,
+    "nonAssegnati": 5,
+    "vuotoMin": 1947,
+    "guadagnoTotale": 2743.4600000000005,
+    "dev": 139.55,
+    "gini": 0.1145,
+    "min": 404.89,
+    "max": 901.18,
+    "mediaProiezione": 688.87,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 291.13
+   },
+   "spostamenti": 7,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 161,
+   "precedente": {
+    "assegnati": 143,
+    "nonAssegnati": 8,
+    "vuotoMin": 2686,
+    "guadagnoTotale": 3274.91,
+    "dev": 158.27,
+    "gini": 0.1348,
+    "min": 350.1,
+    "max": 911.18,
+    "mediaProiezione": 664.84,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 315.16
+   },
+   "nuovo": {
+    "assegnati": 143,
+    "nonAssegnati": 8,
+    "vuotoMin": 2348,
+    "guadagnoTotale": 3304.9100000000003,
+    "dev": 120.57,
+    "gini": 0.1002,
+    "min": 384.74,
+    "max": 888.45,
+    "mediaProiezione": 666.04,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 313.96
+   },
+   "spostamenti": 11,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 162,
+   "precedente": {
+    "assegnati": 173,
+    "nonAssegnati": 8,
+    "vuotoMin": 3310,
+    "guadagnoTotale": 4438.7,
+    "dev": 192.12,
+    "gini": 0.157,
+    "min": 381.41,
+    "max": 984.97,
+    "mediaProiezione": 697.98,
+    "sottoObiettivo": 24,
+    "mancanteMedio": 282.22
+   },
+   "nuovo": {
+    "assegnati": 173,
+    "nonAssegnati": 8,
+    "vuotoMin": 3053,
+    "guadagnoTotale": 4448.7,
+    "dev": 140.53,
+    "gini": 0.1145,
+    "min": 436.59,
+    "max": 899.07,
+    "mediaProiezione": 698.38,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 281.62
+   },
+   "spostamenti": 22,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 163,
+   "precedente": {
+    "assegnati": 95,
+    "nonAssegnati": 11,
+    "vuotoMin": 2061,
+    "guadagnoTotale": 2816.9599999999996,
+    "dev": 195.91,
+    "gini": 0.1791,
+    "min": 293.78,
+    "max": 963,
+    "mediaProiezione": 621.37,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 358.63
+   },
+   "nuovo": {
+    "assegnati": 95,
+    "nonAssegnati": 11,
+    "vuotoMin": 2007,
+    "guadagnoTotale": 2836.96,
+    "dev": 156.14,
+    "gini": 0.1433,
+    "min": 373.66,
+    "max": 931.97,
+    "mediaProiezione": 622.17,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 357.83
+   },
+   "spostamenti": 9,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 164,
+   "precedente": {
+    "assegnati": 102,
+    "nonAssegnati": 6,
+    "vuotoMin": 1757,
+    "guadagnoTotale": 2615.0300000000007,
+    "dev": 156.05,
+    "gini": 0.1582,
+    "min": 304.75,
+    "max": 848.77,
+    "mediaProiezione": 566.84,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 413.16
+   },
+   "nuovo": {
+    "assegnati": 102,
+    "nonAssegnati": 6,
+    "vuotoMin": 1757,
+    "guadagnoTotale": 2615.0299999999997,
+    "dev": 118.63,
+    "gini": 0.1201,
+    "min": 348.32,
+    "max": 780,
+    "mediaProiezione": 566.84,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 413.16
+   },
+   "spostamenti": 12,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 165,
+   "precedente": {
+    "assegnati": 169,
+    "nonAssegnati": 17,
+    "vuotoMin": 2831,
+    "guadagnoTotale": 4125.04,
+    "dev": 144.11,
+    "gini": 0.1155,
+    "min": 481.42,
+    "max": 1019.75,
+    "mediaProiezione": 707.92,
+    "sottoObiettivo": 24,
+    "mancanteMedio": 273.67
+   },
+   "nuovo": {
+    "assegnati": 169,
+    "nonAssegnati": 17,
+    "vuotoMin": 2673,
+    "guadagnoTotale": 4155.04,
+    "dev": 81.93,
+    "gini": 0.0623,
+    "min": 486.92,
+    "max": 866.34,
+    "mediaProiezione": 709.12,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 270.88
+   },
+   "spostamenti": 30,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 166,
+   "precedente": {
+    "assegnati": 228,
+    "nonAssegnati": 10,
+    "vuotoMin": 4596,
+    "guadagnoTotale": 6875.289999999999,
+    "dev": 121.06,
+    "gini": 0.0957,
+    "min": 486.35,
+    "max": 961.21,
+    "mediaProiezione": 720.5,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 259.5
+   },
+   "nuovo": {
+    "assegnati": 228,
+    "nonAssegnati": 10,
+    "vuotoMin": 4507,
+    "guadagnoTotale": 6935.29,
+    "dev": 54.33,
+    "gini": 0.0348,
+    "min": 537.78,
+    "max": 792.31,
+    "mediaProiezione": 722.9,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 257.1
+   },
+   "spostamenti": 28,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 167,
+   "precedente": {
+    "assegnati": 167,
+    "nonAssegnati": 9,
+    "vuotoMin": 2346,
+    "guadagnoTotale": 4190.02,
+    "dev": 163.64,
+    "gini": 0.1468,
+    "min": 323.11,
+    "max": 959.3,
+    "mediaProiezione": 633.53,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 346.47
+   },
+   "nuovo": {
+    "assegnati": 167,
+    "nonAssegnati": 9,
+    "vuotoMin": 2309,
+    "guadagnoTotale": 4240.0199999999995,
+    "dev": 116.13,
+    "gini": 0.1029,
+    "min": 398.04,
+    "max": 835.07,
+    "mediaProiezione": 635.53,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 344.47
+   },
+   "spostamenti": 15,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 168,
+   "precedente": {
+    "assegnati": 177,
+    "nonAssegnati": 14,
+    "vuotoMin": 2653,
+    "guadagnoTotale": 4509.8,
+    "dev": 145.62,
+    "gini": 0.1246,
+    "min": 425.08,
+    "max": 944.3,
+    "mediaProiezione": 669.32,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 310.68
+   },
+   "nuovo": {
+    "assegnati": 177,
+    "nonAssegnati": 14,
+    "vuotoMin": 2569,
+    "guadagnoTotale": 4489.799999999999,
+    "dev": 110.91,
+    "gini": 0.0943,
+    "min": 476.43,
+    "max": 894.1,
+    "mediaProiezione": 668.52,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 311.48
+   },
+   "spostamenti": 11,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 169,
+   "precedente": {
+    "assegnati": 142,
+    "nonAssegnati": 10,
+    "vuotoMin": 2240,
+    "guadagnoTotale": 3773.3900000000003,
+    "dev": 155.79,
+    "gini": 0.1255,
+    "min": 378.91,
+    "max": 945.69,
+    "mediaProiezione": 707.32,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 272.68
+   },
+   "nuovo": {
+    "assegnati": 142,
+    "nonAssegnati": 10,
+    "vuotoMin": 2391,
+    "guadagnoTotale": 3793.3900000000003,
+    "dev": 105.2,
+    "gini": 0.0836,
+    "min": 460.27,
+    "max": 886.69,
+    "mediaProiezione": 708.12,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 271.88
+   },
+   "spostamenti": 19,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 170,
+   "precedente": {
+    "assegnati": 109,
+    "nonAssegnati": 7,
+    "vuotoMin": 2194,
+    "guadagnoTotale": 2623.52,
+    "dev": 141.84,
+    "gini": 0.1378,
+    "min": 396.79,
+    "max": 849.96,
+    "mediaProiezione": 586.55,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 393.45
+   },
+   "nuovo": {
+    "assegnati": 109,
+    "nonAssegnati": 7,
+    "vuotoMin": 1983,
+    "guadagnoTotale": 2613.52,
+    "dev": 89.9,
+    "gini": 0.0869,
+    "min": 452.34,
+    "max": 772.18,
+    "mediaProiezione": 586.15,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 393.85
+   },
+   "spostamenti": 18,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 171,
+   "precedente": {
+    "assegnati": 180,
+    "nonAssegnati": 16,
+    "vuotoMin": 3227,
+    "guadagnoTotale": 4636.920000000001,
+    "dev": 177.2,
+    "gini": 0.1357,
+    "min": 382.45,
+    "max": 1000.72,
+    "mediaProiezione": 744.58,
+    "sottoObiettivo": 23,
+    "mancanteMedio": 236.94
+   },
+   "nuovo": {
+    "assegnati": 180,
+    "nonAssegnati": 16,
+    "vuotoMin": 3128,
+    "guadagnoTotale": 4636.92,
+    "dev": 121.44,
+    "gini": 0.092,
+    "min": 447.52,
+    "max": 934.11,
+    "mediaProiezione": 744.58,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 235.42
+   },
+   "spostamenti": 24,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 172,
+   "precedente": {
+    "assegnati": 223,
+    "nonAssegnati": 4,
+    "vuotoMin": 4580,
+    "guadagnoTotale": 7127.040000000002,
+    "dev": 185.45,
+    "gini": 0.1268,
+    "min": 519.35,
+    "max": 1135.48,
+    "mediaProiezione": 837.38,
+    "sottoObiettivo": 17,
+    "mancanteMedio": 164.98
+   },
+   "nuovo": {
+    "assegnati": 223,
+    "nonAssegnati": 4,
+    "vuotoMin": 4428,
+    "guadagnoTotale": 7127.04,
+    "dev": 102.38,
+    "gini": 0.0682,
+    "min": 647.34,
+    "max": 1070.61,
+    "mediaProiezione": 837.38,
+    "sottoObiettivo": 23,
+    "mancanteMedio": 147.94
+   },
+   "spostamenti": 24,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 173,
+   "precedente": {
+    "assegnati": 209,
+    "nonAssegnati": 9,
+    "vuotoMin": 3383,
+    "guadagnoTotale": 5608.399999999999,
+    "dev": 178.18,
+    "gini": 0.1356,
+    "min": 440.48,
+    "max": 1031.17,
+    "mediaProiezione": 752.63,
+    "sottoObiettivo": 23,
+    "mancanteMedio": 230.64
+   },
+   "nuovo": {
+    "assegnati": 209,
+    "nonAssegnati": 9,
+    "vuotoMin": 3440,
+    "guadagnoTotale": 5678.4000000000015,
+    "dev": 134.55,
+    "gini": 0.1012,
+    "min": 461.96,
+    "max": 958.03,
+    "mediaProiezione": 755.43,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 224.57
+   },
+   "spostamenti": 14,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 174,
+   "precedente": {
+    "assegnati": 202,
+    "nonAssegnati": 8,
+    "vuotoMin": 2396,
+    "guadagnoTotale": 6049.76,
+    "dev": 211.41,
+    "gini": 0.1717,
+    "min": 396.51,
+    "max": 1095.72,
+    "mediaProiezione": 700.03,
+    "sottoObiettivo": 22,
+    "mancanteMedio": 288.63
+   },
+   "nuovo": {
+    "assegnati": 202,
+    "nonAssegnati": 8,
+    "vuotoMin": 2222,
+    "guadagnoTotale": 6089.759999999998,
+    "dev": 77.3,
+    "gini": 0.0589,
+    "min": 597.21,
+    "max": 921.88,
+    "mediaProiezione": 701.63,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 278.37
+   },
+   "spostamenti": 40,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 175,
+   "precedente": {
+    "assegnati": 169,
+    "nonAssegnati": 10,
+    "vuotoMin": 2946,
+    "guadagnoTotale": 4189.56,
+    "dev": 186.86,
+    "gini": 0.1599,
+    "min": 391.53,
+    "max": 972.72,
+    "mediaProiezione": 668.61,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 311.39
+   },
+   "nuovo": {
+    "assegnati": 169,
+    "nonAssegnati": 10,
+    "vuotoMin": 3109,
+    "guadagnoTotale": 4229.56,
+    "dev": 153.64,
+    "gini": 0.1306,
+    "min": 429.05,
+    "max": 943.23,
+    "mediaProiezione": 670.21,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 309.79
+   },
+   "spostamenti": 15,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 176,
+   "precedente": {
+    "assegnati": 105,
+    "nonAssegnati": 8,
+    "vuotoMin": 1971,
+    "guadagnoTotale": 2538.83,
+    "dev": 139.38,
+    "gini": 0.1396,
+    "min": 284.18,
+    "max": 871.83,
+    "mediaProiezione": 565.59,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 414.41
+   },
+   "nuovo": {
+    "assegnati": 105,
+    "nonAssegnati": 8,
+    "vuotoMin": 1903,
+    "guadagnoTotale": 2518.8300000000004,
+    "dev": 125.83,
+    "gini": 0.1259,
+    "min": 280.85,
+    "max": 832.63,
+    "mediaProiezione": 564.79,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 415.21
+   },
+   "spostamenti": 9,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 177,
+   "precedente": {
+    "assegnati": 175,
+    "nonAssegnati": 8,
+    "vuotoMin": 2380,
+    "guadagnoTotale": 4264.400000000001,
+    "dev": 176.24,
+    "gini": 0.1403,
+    "min": 350.76,
+    "max": 1021.15,
+    "mediaProiezione": 707.13,
+    "sottoObiettivo": 24,
+    "mancanteMedio": 274.52
+   },
+   "nuovo": {
+    "assegnati": 175,
+    "nonAssegnati": 8,
+    "vuotoMin": 2744,
+    "guadagnoTotale": 4274.4,
+    "dev": 99.15,
+    "gini": 0.078,
+    "min": 492.27,
+    "max": 910.07,
+    "mediaProiezione": 707.53,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 272.47
+   },
+   "spostamenti": 28,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 178,
+   "precedente": {
+    "assegnati": 139,
+    "nonAssegnati": 11,
+    "vuotoMin": 2459,
+    "guadagnoTotale": 3372.9800000000014,
+    "dev": 144.75,
+    "gini": 0.1345,
+    "min": 366.19,
+    "max": 923.78,
+    "mediaProiezione": 604.49,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 375.51
+   },
+   "nuovo": {
+    "assegnati": 139,
+    "nonAssegnati": 11,
+    "vuotoMin": 2436,
+    "guadagnoTotale": 3392.98,
+    "dev": 103.76,
+    "gini": 0.097,
+    "min": 417.86,
+    "max": 839.66,
+    "mediaProiezione": 605.29,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 374.71
+   },
+   "spostamenti": 17,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 179,
+   "precedente": {
+    "assegnati": 86,
+    "nonAssegnati": 10,
+    "vuotoMin": 994,
+    "guadagnoTotale": 2192.8100000000004,
+    "dev": 167.2,
+    "gini": 0.1511,
+    "min": 286.76,
+    "max": 832.46,
+    "mediaProiezione": 620.1,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 359.9
+   },
+   "nuovo": {
+    "assegnati": 86,
+    "nonAssegnati": 10,
+    "vuotoMin": 906,
+    "guadagnoTotale": 2182.81,
+    "dev": 138.03,
+    "gini": 0.125,
+    "min": 345.28,
+    "max": 837.85,
+    "mediaProiezione": 619.7,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 360.3
+   },
+   "spostamenti": 10,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 180,
+   "precedente": {
+    "assegnati": 129,
+    "nonAssegnati": 12,
+    "vuotoMin": 1893,
+    "guadagnoTotale": 3148.5399999999995,
+    "dev": 158.48,
+    "gini": 0.1621,
+    "min": 331.15,
+    "max": 952.42,
+    "mediaProiezione": 544.57,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 435.43
+   },
+   "nuovo": {
+    "assegnati": 129,
+    "nonAssegnati": 12,
+    "vuotoMin": 1908,
+    "guadagnoTotale": 3148.54,
+    "dev": 112.33,
+    "gini": 0.1122,
+    "min": 399.76,
+    "max": 866.19,
+    "mediaProiezione": 544.57,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 435.43
+   },
+   "spostamenti": 20,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 181,
+   "precedente": {
+    "assegnati": 206,
+    "nonAssegnati": 17,
+    "vuotoMin": 3895,
+    "guadagnoTotale": 5749.670000000001,
+    "dev": 205.24,
+    "gini": 0.1663,
+    "min": 381.17,
+    "max": 1068.09,
+    "mediaProiezione": 709.11,
+    "sottoObiettivo": 23,
+    "mancanteMedio": 276.34
+   },
+   "nuovo": {
+    "assegnati": 206,
+    "nonAssegnati": 17,
+    "vuotoMin": 4009,
+    "guadagnoTotale": 5789.669999999999,
+    "dev": 122.88,
+    "gini": 0.0991,
+    "min": 514.36,
+    "max": 928.88,
+    "mediaProiezione": 710.71,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 269.29
+   },
+   "spostamenti": 23,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 182,
+   "precedente": {
+    "assegnati": 166,
+    "nonAssegnati": 23,
+    "vuotoMin": 4221,
+    "guadagnoTotale": 3866.38,
+    "dev": 173.37,
+    "gini": 0.1524,
+    "min": 363.27,
+    "max": 933.56,
+    "mediaProiezione": 652.99,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 327.01
+   },
+   "nuovo": {
+    "assegnati": 166,
+    "nonAssegnati": 23,
+    "vuotoMin": 4324,
+    "guadagnoTotale": 3886.3799999999997,
+    "dev": 125.8,
+    "gini": 0.1087,
+    "min": 405.98,
+    "max": 857.59,
+    "mediaProiezione": 653.79,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 326.21
+   },
+   "spostamenti": 20,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 183,
+   "precedente": {
+    "assegnati": 105,
+    "nonAssegnati": 11,
+    "vuotoMin": 1744,
+    "guadagnoTotale": 2673.8700000000003,
+    "dev": 149.49,
+    "gini": 0.1396,
+    "min": 350.13,
+    "max": 853.46,
+    "mediaProiezione": 612.67,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 367.33
+   },
+   "nuovo": {
+    "assegnati": 105,
+    "nonAssegnati": 11,
+    "vuotoMin": 1624,
+    "guadagnoTotale": 2713.87,
+    "dev": 122.37,
+    "gini": 0.113,
+    "min": 402.25,
+    "max": 798.32,
+    "mediaProiezione": 614.27,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 365.73
+   },
+   "spostamenti": 11,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 184,
+   "precedente": {
+    "assegnati": 109,
+    "nonAssegnati": 13,
+    "vuotoMin": 1970,
+    "guadagnoTotale": 2923.3300000000004,
+    "dev": 195.86,
+    "gini": 0.1819,
+    "min": 276.89,
+    "max": 946.42,
+    "mediaProiezione": 614.44,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 365.56
+   },
+   "nuovo": {
+    "assegnati": 109,
+    "nonAssegnati": 13,
+    "vuotoMin": 1652,
+    "guadagnoTotale": 2873.3299999999995,
+    "dev": 161.8,
+    "gini": 0.1504,
+    "min": 317.05,
+    "max": 892.24,
+    "mediaProiezione": 612.44,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 367.56
+   },
+   "spostamenti": 12,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 185,
+   "precedente": {
+    "assegnati": 168,
+    "nonAssegnati": 7,
+    "vuotoMin": 2881,
+    "guadagnoTotale": 4329.66,
+    "dev": 148.82,
+    "gini": 0.1279,
+    "min": 387.52,
+    "max": 924.87,
+    "mediaProiezione": 665.61,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 314.39
+   },
+   "nuovo": {
+    "assegnati": 168,
+    "nonAssegnati": 7,
+    "vuotoMin": 2837,
+    "guadagnoTotale": 4359.66,
+    "dev": 102.4,
+    "gini": 0.0873,
+    "min": 510.03,
+    "max": 864.41,
+    "mediaProiezione": 666.81,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 313.19
+   },
+   "spostamenti": 14,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 186,
+   "precedente": {
+    "assegnati": 201,
+    "nonAssegnati": 9,
+    "vuotoMin": 3760,
+    "guadagnoTotale": 6338.539999999999,
+    "dev": 192.25,
+    "gini": 0.1448,
+    "min": 483.65,
+    "max": 1070.22,
+    "mediaProiezione": 755.61,
+    "sottoObiettivo": 20,
+    "mancanteMedio": 232.55
+   },
+   "nuovo": {
+    "assegnati": 201,
+    "nonAssegnati": 9,
+    "vuotoMin": 3620,
+    "guadagnoTotale": 6378.539999999999,
+    "dev": 126.98,
+    "gini": 0.094,
+    "min": 585.91,
+    "max": 961.63,
+    "mediaProiezione": 757.21,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 222.79
+   },
+   "spostamenti": 21,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 187,
+   "precedente": {
+    "assegnati": 218,
+    "nonAssegnati": 9,
+    "vuotoMin": 5458,
+    "guadagnoTotale": 6333.8600000000015,
+    "dev": 150.94,
+    "gini": 0.1057,
+    "min": 427.73,
+    "max": 1064.39,
+    "mediaProiezione": 798.02,
+    "sottoObiettivo": 23,
+    "mancanteMedio": 185.6
+   },
+   "nuovo": {
+    "assegnati": 217,
+    "nonAssegnati": 10,
+    "vuotoMin": 5275,
+    "guadagnoTotale": 6328.9,
+    "dev": 109.88,
+    "gini": 0.0744,
+    "min": 507.16,
+    "max": 942.65,
+    "mediaProiezione": 797.82,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 182.18
+   },
+   "spostamenti": 15,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 188,
+   "precedente": {
+    "assegnati": 106,
+    "nonAssegnati": 7,
+    "vuotoMin": 1812,
+    "guadagnoTotale": 2779.9700000000003,
+    "dev": 196.36,
+    "gini": 0.1895,
+    "min": 308.47,
+    "max": 924.19,
+    "mediaProiezione": 594.63,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 385.37
+   },
+   "nuovo": {
+    "assegnati": 106,
+    "nonAssegnati": 7,
+    "vuotoMin": 2003,
+    "guadagnoTotale": 2749.9700000000003,
+    "dev": 161.41,
+    "gini": 0.156,
+    "min": 320.85,
+    "max": 846.61,
+    "mediaProiezione": 593.43,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 386.57
+   },
+   "spostamenti": 11,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 189,
+   "precedente": {
+    "assegnati": 102,
+    "nonAssegnati": 11,
+    "vuotoMin": 1737,
+    "guadagnoTotale": 2735.6099999999997,
+    "dev": 173.22,
+    "gini": 0.1576,
+    "min": 321.62,
+    "max": 875.16,
+    "mediaProiezione": 627.97,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 352.03
+   },
+   "nuovo": {
+    "assegnati": 102,
+    "nonAssegnati": 11,
+    "vuotoMin": 1721,
+    "guadagnoTotale": 2715.6099999999997,
+    "dev": 128.4,
+    "gini": 0.1163,
+    "min": 400.21,
+    "max": 819.04,
+    "mediaProiezione": 627.17,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 352.83
+   },
+   "spostamenti": 11,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 190,
+   "precedente": {
+    "assegnati": 145,
+    "nonAssegnati": 9,
+    "vuotoMin": 2974,
+    "guadagnoTotale": 3761.0299999999997,
+    "dev": 173.11,
+    "gini": 0.1535,
+    "min": 354.55,
+    "max": 967.37,
+    "mediaProiezione": 646.96,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 333.04
+   },
+   "nuovo": {
+    "assegnati": 145,
+    "nonAssegnati": 9,
+    "vuotoMin": 2814,
+    "guadagnoTotale": 3731.0300000000007,
+    "dev": 155.86,
+    "gini": 0.1377,
+    "min": 419.21,
+    "max": 909.54,
+    "mediaProiezione": 645.76,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 334.24
+   },
+   "spostamenti": 9,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 191,
+   "precedente": {
+    "assegnati": 168,
+    "nonAssegnati": 11,
+    "vuotoMin": 3945,
+    "guadagnoTotale": 4418.410000000001,
+    "dev": 183.79,
+    "gini": 0.1394,
+    "min": 357.85,
+    "max": 1019.01,
+    "mediaProiezione": 742.86,
+    "sottoObiettivo": 24,
+    "mancanteMedio": 238.7
+   },
+   "nuovo": {
+    "assegnati": 168,
+    "nonAssegnati": 11,
+    "vuotoMin": 3952,
+    "guadagnoTotale": 4438.41,
+    "dev": 118.72,
+    "gini": 0.0873,
+    "min": 489.45,
+    "max": 882.65,
+    "mediaProiezione": 743.66,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 236.34
+   },
+   "spostamenti": 23,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 192,
+   "precedente": {
+    "assegnati": 208,
+    "nonAssegnati": 7,
+    "vuotoMin": 2609,
+    "guadagnoTotale": 6064.5199999999995,
+    "dev": 182.55,
+    "gini": 0.1525,
+    "min": 394.94,
+    "max": 985.12,
+    "mediaProiezione": 680.38,
+    "sottoObiettivo": 24,
+    "mancanteMedio": 299.82
+   },
+   "nuovo": {
+    "assegnati": 208,
+    "nonAssegnati": 7,
+    "vuotoMin": 2434,
+    "guadagnoTotale": 6084.52,
+    "dev": 116.33,
+    "gini": 0.0961,
+    "min": 493.67,
+    "max": 914.21,
+    "mediaProiezione": 681.18,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 298.82
+   },
+   "spostamenti": 23,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 193,
+   "precedente": {
+    "assegnati": 142,
+    "nonAssegnati": 11,
+    "vuotoMin": 2239,
+    "guadagnoTotale": 3515.06,
+    "dev": 152.89,
+    "gini": 0.1482,
+    "min": 375.95,
+    "max": 909.1,
+    "mediaProiezione": 582.56,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 397.44
+   },
+   "nuovo": {
+    "assegnati": 142,
+    "nonAssegnati": 11,
+    "vuotoMin": 2079,
+    "guadagnoTotale": 3575.06,
+    "dev": 109.5,
+    "gini": 0.1044,
+    "min": 423.65,
+    "max": 793.32,
+    "mediaProiezione": 584.96,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 395.04
+   },
+   "spostamenti": 21,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 194,
+   "precedente": {
+    "assegnati": 94,
+    "nonAssegnati": 6,
+    "vuotoMin": 1181,
+    "guadagnoTotale": 2325.2599999999998,
+    "dev": 152.88,
+    "gini": 0.126,
+    "min": 294.92,
+    "max": 846.95,
+    "mediaProiezione": 659.1,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 320.9
+   },
+   "nuovo": {
+    "assegnati": 94,
+    "nonAssegnati": 6,
+    "vuotoMin": 1085,
+    "guadagnoTotale": 2345.2599999999998,
+    "dev": 123.91,
+    "gini": 0.1028,
+    "min": 400.27,
+    "max": 863.71,
+    "mediaProiezione": 659.9,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 320.1
+   },
+   "spostamenti": 9,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 195,
+   "precedente": {
+    "assegnati": 175,
+    "nonAssegnati": 8,
+    "vuotoMin": 3332,
+    "guadagnoTotale": 4729.96,
+    "dev": 183.25,
+    "gini": 0.1456,
+    "min": 459.22,
+    "max": 1054.05,
+    "mediaProiezione": 719.99,
+    "sottoObiettivo": 23,
+    "mancanteMedio": 265.37
+   },
+   "nuovo": {
+    "assegnati": 175,
+    "nonAssegnati": 8,
+    "vuotoMin": 3559,
+    "guadagnoTotale": 4729.96,
+    "dev": 125.97,
+    "gini": 0.0985,
+    "min": 496.22,
+    "max": 979.5,
+    "mediaProiezione": 719.99,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 260.01
+   },
+   "spostamenti": 22,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 196,
+   "precedente": {
+    "assegnati": 148,
+    "nonAssegnati": 14,
+    "vuotoMin": 1972,
+    "guadagnoTotale": 3864.4700000000007,
+    "dev": 148.84,
+    "gini": 0.1368,
+    "min": 398.55,
+    "max": 880.66,
+    "mediaProiezione": 607.65,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 372.35
+   },
+   "nuovo": {
+    "assegnati": 148,
+    "nonAssegnati": 14,
+    "vuotoMin": 1662,
+    "guadagnoTotale": 3844.4699999999993,
+    "dev": 136.49,
+    "gini": 0.1241,
+    "min": 395.7,
+    "max": 902.28,
+    "mediaProiezione": 606.85,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 373.15
+   },
+   "spostamenti": 8,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 197,
+   "precedente": {
+    "assegnati": 168,
+    "nonAssegnati": 9,
+    "vuotoMin": 3250,
+    "guadagnoTotale": 4278.530000000002,
+    "dev": 158.81,
+    "gini": 0.1218,
+    "min": 389.89,
+    "max": 966.95,
+    "mediaProiezione": 726.51,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 253.49
+   },
+   "nuovo": {
+    "assegnati": 168,
+    "nonAssegnati": 9,
+    "vuotoMin": 3418,
+    "guadagnoTotale": 4318.530000000001,
+    "dev": 53.98,
+    "gini": 0.0396,
+    "min": 608.43,
+    "max": 805.75,
+    "mediaProiezione": 728.11,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 251.89
+   },
+   "spostamenti": 38,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 198,
+   "precedente": {
+    "assegnati": 98,
+    "nonAssegnati": 10,
+    "vuotoMin": 1875,
+    "guadagnoTotale": 2653.1199999999994,
+    "dev": 138.59,
+    "gini": 0.1345,
+    "min": 359.55,
+    "max": 850.44,
+    "mediaProiezione": 590.91,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 389.09
+   },
+   "nuovo": {
+    "assegnati": 98,
+    "nonAssegnati": 10,
+    "vuotoMin": 1874,
+    "guadagnoTotale": 2643.12,
+    "dev": 132.43,
+    "gini": 0.1287,
+    "min": 361.88,
+    "max": 804.98,
+    "mediaProiezione": 590.51,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 389.49
+   },
+   "spostamenti": 3,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 199,
+   "precedente": {
+    "assegnati": 108,
+    "nonAssegnati": 7,
+    "vuotoMin": 2189,
+    "guadagnoTotale": 2676.8399999999997,
+    "dev": 160.22,
+    "gini": 0.1462,
+    "min": 327.67,
+    "max": 889.79,
+    "mediaProiezione": 621.93,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 358.07
+   },
+   "nuovo": {
+    "assegnati": 108,
+    "nonAssegnati": 7,
+    "vuotoMin": 2045,
+    "guadagnoTotale": 2676.8399999999997,
+    "dev": 113.48,
+    "gini": 0.1035,
+    "min": 386.27,
+    "max": 801.55,
+    "mediaProiezione": 621.93,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 358.07
+   },
+   "spostamenti": 18,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  },
+  {
+   "s": 200,
+   "precedente": {
+    "assegnati": 99,
+    "nonAssegnati": 13,
+    "vuotoMin": 1224,
+    "guadagnoTotale": 2419.14,
+    "dev": 164.94,
+    "gini": 0.1352,
+    "min": 331.68,
+    "max": 927.54,
+    "mediaProiezione": 681.27,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 298.73
+   },
+   "nuovo": {
+    "assegnati": 99,
+    "nonAssegnati": 13,
+    "vuotoMin": 1352,
+    "guadagnoTotale": 2449.1400000000003,
+    "dev": 127.09,
+    "gini": 0.1019,
+    "min": 393.25,
+    "max": 884.73,
+    "mediaProiezione": 682.47,
+    "sottoObiettivo": 25,
+    "mancanteMedio": 297.53
+   },
+   "spostamenti": 15,
+   "avvisi": [
+    "VOLUME_INSUFFICIENTE",
+    "SOTTO_OBIETTIVO"
+   ]
+  }
+ ]
+}
