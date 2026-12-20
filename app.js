@@ -8,6 +8,7 @@ import { createSync, createPeriodic, stateSig, previewFresh, suspendReason } fro
 import { tripValue, navettaCandidate, portsInfo } from './lts-adapter.mjs';
 import { searchCustomers, siteTariff } from './customer-search.mjs';
 import { applyCalibration } from './calibration.js';
+import { suggerisci, economia, bloccaConfermati, firmeConfermate, scostamenti, combinazioniEfficienti, targets } from './assign53.mjs';
 import { REFERENCE_PORT, seedPorts, portsOf, portPredicate, hoursOf, setHours, sideKinds, portFilterActive, sectionOf, buildStructure, usageOf, purgeDeleted, hoursText } from './ports.js';
 import { UUID, canApply, scrubForm, collect, plan as impPlan, apply as impApply, wipe as impWipe } from './lts-import.mjs';
 import { isOpen, carrierProblems, parseIntervals, fmtIntervals, hhmm, pt, normLoc } from './terminals.js';
@@ -65,7 +66,29 @@ const ALTRO = [['radio-tower', 'Torre di controllo', ['torre']], ['calendar', 'P
 const companies = () => [...new Set([...(S.live?.ports?.compagnie ?? []), ...CARR().map(c => c.nome)])];
 const locOpts = (sel, blank, pred = () => true) => (blank ? '<option value="">—</option>' : '') + S.locations.filter(pred).map(l => `<option value="${esc(l.id)}"${l.id === sel ? ' selected' : ''}>${esc(l.nome)}</option>`).join('');
 const locName = id => S.locations.find(l => l.id === id)?.nome || id || '—';
-const invalidatePlan = () => { S.plan = null; S.assign = undefined; S.derived = {}; S.opt = null; };
+let inAssist = false;
+const invalidatePlan = () => {
+  const prev = S.assign; S.plan = null; S.assign = undefined; S.derived = {}; S.opt = null;
+  if (S.assist53 && !inAssist && S.trips.some(t => t.esec !== 'completato')) { inAssist = true; try { runAssist(prev); } catch (e) { S.assist53 = false; flash = 'Ricalcolo automatico sospeso: ' + e.message; } finally { inAssist = false; } }
+};
+const doneTrips = () => S.trips.filter(t => t.esec === 'completato');
+function runAssist(prev = S.assign) {
+  const P = PT(), locks = { ...S.locks, ...bloccaConfermati(P, prev ?? {}, S.conf53 ?? {}) };
+  const r = suggerisci({ trips: P, drivers: S.drivers, env: env(), cfg: cfgEff(), assign: {}, locks, oggi: today(), tuttiViaggi: doneTrips() });
+  S.opt = null; S.derived = Object.fromEntries(P.filter(t => t.accettazione).map(t => [t.id, t])); S.plan = r.plan; S.assign = Object.fromEntries(r.plan.byDriver.flatMap(b => b.trips.map(t => [t.id, b.driver.id]))); S.approval = null; S.a53 = r; S.assist53 = true; extraBlock();
+}
+function assist53() {
+  const p = S.plan, c = cfgEff(), eco = economia({ drivers: S.drivers, trips: doneTrips(), cfg: c, oggi: today() }), T = targets(c), a = S.a53;
+  const rows = eco.map(e => { const pe = p?.byDriver.find(b => b.driver.id === e.id)?.ev.earn ?? 0, pr = e.maturato + pe; return [esc(e.nome), e.maturato.toFixed(2), pe.toFixed(2), pr.toFixed(2), `<span class="tag ${pr >= T.mensile ? 'ok' : 'warn'}">${(pr - T.mensile).toFixed(2)}</span>`, e.giornateDisponibili, e.mediaGiornaliera ?? 'n.d.', e.mediaSettimanale ?? 'n.d.']; });
+  const eq = a?.equita, sc = scostamenti(MEM);
+  return `<section class="card" id="as53"><h2>${ico('zap', 18)} Assegnazione intelligente</h2><p class="note">Suggerisce autisti e combinazioni partendo da chi è più distante dall’obiettivo, tenendo conto di maturato, viaggi programmati e giornate disponibili. È una bozza: la conferma finale resta all’amministratore (Approva).</p>
+  <div class="row"><button class="btn" id="as-run"${S.trips.some(t => t.esec !== 'completato') ? '' : ' disabled'}>Suggerisci autisti</button><label class="ck"><input type="checkbox" id="as-auto"${S.assist53 ? ' checked' : ''}> Ricalcola a ogni viaggio aggiunto, modificato o annullato</label></div>
+  ${(a?.avvisi ?? []).map(v => `<p class="err" role="status">⚠ ${esc(v.msg)}</p>`).join('')}
+  ${eq ? `<p class="note">Proiezione mensile: dispersione ${eq.dev.toFixed(2)} € · Gini ${eq.gini} · minimo ${eq.min.toFixed(2)} € · massimo ${eq.max.toFixed(2)} € · ${eq.sottoObiettivo} autisti sotto obiettivo.</p>` : ''}
+  ${tbl(['Autista', 'Maturato €', 'Previsto (programmato) €', 'Proiezione €', 'Scostamento da ' + T.mensile + ' €', 'Giornate disponibili', 'Media giornaliera €', 'Media settimanale €'], rows.map(r => '<tr>' + r.map(x => `<td>${x}</td>`).join('') + '</tr>'))}
+  <p class="note">Maturato = compensi dei viaggi completati; previsto = compensi dei viaggi programmati non ancora completati. Tariffe dall’anagrafica LTS: se mancano il compenso resta non stimato.</p>
+  ${sc.length ? tbl(['Apprendimento (reale)', 'Misure', 'Scostamento medio min', 'Errore medio %', 'Affidabilità'], sc.map(x => `<tr><td>${esc(x.grandezza)}</td><td>${x.n}</td><td>${x.bias}</td><td>${x.mape}</td><td>${esc(x.affidabilita)}${x.stimaAggiornabile ? '' : ' · stima non ancora aggiornata'}</td></tr>`)) : '<p class="note">Nessun risultato effettivo registrato: le stime non vengono modificate.</p>'}</section>`;
+}
 
 function tabs() {
   const name = k => TABS.find(t => t[0] === k)[1], cur = k => (k === tab || (k === 'viaggi' && tab === 'nuovo') ? ' aria-current="page"' : ''), ag = ALTRO.find(x => x[2].includes(tab));
@@ -81,7 +104,7 @@ function tabs() {
   $('#tabs').onclick = go; $('#more').onclick = go; const st = $('#subtabs'); if (st) st.onclick = go;
   const q2 = $('#q2'); if (q2) q2.oninput = e => globalSearch(e.target.value, 'sr2');
 }
-const approva = () => { if (blockers(S).length) { flash = 'Conferma bloccata: ' + blockers(S)[0]; return render(); } if (confirm('Approvare la programmazione? Resta una proposta di lavoro: nessun dato viene inviato ad altri sistemi.')) { S.approval = { hash: inHash(), at: new Date().toISOString() }; save(); render(); } };
+const approva = () => { if (blockers(S).length) { flash = 'Conferma bloccata: ' + blockers(S)[0]; return render(); } if (confirm('Approvare la programmazione? Resta una proposta di lavoro: nessun dato viene inviato ad altri sistemi.')) { S.approval = { hash: inHash(), at: new Date().toISOString() }; S.conf53 = firmeConfermate(PT(), S.assign ?? {}); save(); render(); } };
 const flashMsg = () => (flash ? `<div class="flash" role="status">${ico('info', 16)}<span>${esc(flash)}</span></div>` : '');
 
 function autoValue(t) {
@@ -275,7 +298,7 @@ function bindAbbin() {
 }
 function econ() {
   const p = S.plan, c = S.cfg, now = new Date(), wd = workingDays(now.getFullYear(), now.getMonth() + 1, c.workSaturdays ? (c.saturdaysWorked ?? true) : 0, now.getDate());
-  return `<section class="card"><h2>Obiettivi e fabbisogno</h2><div class="grid"><div><label>Giorni lavorativi rimanenti nel mese<input type="number" min="1" data-c="remainingDays" value="${c.remainingDays}"></label></div><div><label><input type="checkbox" data-c="workSaturdays"${c.workSaturdays ? ' checked' : ''}> Sabati lavorativi</label></div><div><label>Sabati lavorati nel mese<input type="number" min="0" max="5" data-c="saturdaysWorked" value="${c.saturdaysWorked ?? 2}"></label></div></div>
+  return `<section class="card"><h2>Obiettivi e fabbisogno</h2><div class="grid"><div><label>Giorni lavorativi rimanenti nel mese<input type="number" min="1" data-c="remainingDays" value="${c.remainingDays}"></label></div><div><label><input type="checkbox" data-c="workSaturdays"${c.workSaturdays ? ' checked' : ''}> Sabati lavorativi</label></div><div><label>Obiettivo feriale per autista €<input type="number" min="0" step="0.01" data-c="targetDay" value="${targets(c).feriale}"></label></div><div><label>Obiettivo sabato di riferimento €<input type="number" min="0" step="0.01" data-c="targetSaturday" value="${targets(c).sabato}"></label></div><div><label>Obiettivo mensile per autista €<input type="number" min="0" step="0.01" data-c="targetMonth" value="${targets(c).mensile}"></label></div><div><label>Sabati lavorati nel mese<input type="number" min="0" max="5" data-c="saturdaysWorked" value="${c.saturdaysWorked ?? 2}"></label></div></div>
   <div class="row"><button class="btn alt" id="wd">Calcola dal calendario (${wd} giorni da oggi a fine mese)</button></div>
   <p class="note">Fabbisogno giornaliero per autista = (obiettivo mensile − già maturato) / giorni rimanenti. Il già maturato si inserisce qui sotto (o dal report LTS nella modalità LTS).</p>
   ${tbl(['Autista', 'Già maturato mese €', 'Fabbisogno €/giorno', 'Piano €', 'Piano €/giorno', 'Scostamento'], S.drivers.map((d, i) => { const need = needDaily(c, d), e = p?.byDriver[i]?.ev, g = e ? e.earn / Math.max(1, p.kpi.days) : null; return `<tr><td>${esc(d.nome)}</td><td><input type="number" min="0" step="0.01" data-mtd="${i}" value="${d.mtd?.earned ?? 0}"></td><td>${need.toFixed(2)}</td><td>${e ? e.earn.toFixed(2) : '—'}</td><td>${g === null ? '—' : g.toFixed(2)}</td><td>${g === null ? '—' : `<span class="tag ${g >= need ? 'ok' : 'warn'}">${(g - need).toFixed(2)}</span>`}</td></tr>`; }))}
@@ -919,7 +942,7 @@ const dcOpen = new Set();
 const hd = v => hm(((Math.round(v) % 1440) + 1440) % 1440);
 const SI = { da_ritirare: 'package', pronto: 'circle-check', attesa_disp: 'clock', da_verificare: 'triangle-alert', programmato: 'calendar', in_viaggio: 'truck', sganciato: 'link', pronto_agganciare: 'link', da_riconsegnare: 'refresh-cw', completato: 'check' }, sIco = k => ico(SI[k] || 'info', 14);
 function turni() {
-  const p = S.plan, head = (extra = '') => `<div class="pg"><h1>Programmazione</h1><button class="btn alt" id="aprT"${p && status() !== 'approvata' ? '' : ' disabled'}>${ico('circle-check', 16)} Approva</button><button class="btn ok" id="genT"${S.trips.length ? '' : ' disabled'}>${ico('zap', 16)} Genera</button></div>${extra}`;
+  const p = S.plan, head = (extra = '') => `<div class="pg"><h1>Programmazione</h1><button class="btn alt" id="aprT"${p && status() !== 'approvata' ? '' : ' disabled'}>${ico('circle-check', 16)} Approva</button><button class="btn ok" id="genT"${S.trips.length ? '' : ' disabled'}>${ico('zap', 16)} Genera</button></div>${assist53()}${extra}`;
   if (!p) return `${flashMsg()}${head()}<p class="empty">Nessuna programmazione. Inserisci i viaggi e premi <b>Genera</b>: l’applicazione cerca le combinazioni migliori e verifica disponibilità, orari e normativa.</p>`;
   const days = planDays(p, p.unassigned.map(u => dayIndex(TF(t => t.id === u.id)?.data)));
   if (selDay == null || !days.includes(selDay)) selDay = days[0];
@@ -956,6 +979,8 @@ function unPanel(p) {
 }
 function bindTurni() {
   const gb = $('#genT'); if (gb) gb.onclick = () => $('#genbtn').click(); const ab = $('#aprT'); if (ab) ab.onclick = approva;
+  const ar = $('#as-run'); if (ar) ar.onclick = () => { try { runAssist(); flash = 'Assegnazioni suggerite: bozza da approvare.'; } catch (e) { flash = 'Suggerimento non disponibile: ' + e.message; } render(); };
+  const au = $('#as-auto'); if (au) au.onchange = () => { S.assist53 = au.checked; render(); };
   document.querySelectorAll('[data-t2]').forEach(b => b.onclick = () => { tab = b.dataset.t2; render(); });
   document.querySelectorAll('[data-dc]').forEach(c => c.querySelector('.dh2').onclick = e => { const o = c.classList.toggle('open'); o ? dcOpen.add(c.dataset.dc) : dcOpen.delete(c.dataset.dc); e.currentTarget.setAttribute('aria-expanded', o); });
   const d = $('#day'); if (!d) return; d.onchange = () => { selDay = +d.value; render(); };
@@ -1262,7 +1287,7 @@ function bindViaggi34() {
     else if (a === 'dup') { dup(t); invalidatePlan(); flash = 'Viaggio duplicato (senza container collegato).'; }
     else if (a === 'shift') { t.data = shiftDate(t.data, 1); invalidatePlan(); }
     else if (a === 'del') { if (!confirm('Eliminare il viaggio ' + t.id + '?')) return; S.trips = S.trips.filter(x => x.id !== t.id); delete S.locks[t.id]; vw.sel.delete(t.id); invalidatePlan(); }
-    else if (a === 'next') { const nx = nextExec(t), gate = numberGate(t, nx); if (gate) { flash = gate; R(); return; } t.esec = nx; flash = t.id + ': ' + stateOf(t.esec).t + '.'; if (t.esec === 'completato') invalidatePlan(); }
+    else if (a === 'next') { const nx = nextExec(t), gate = numberGate(t, nx); if (gate) { flash = gate; R(); return; } t.esec = nx; if (nx === 'completato' && S.assign?.[t.id]) t.autista = S.assign[t.id]; flash = t.id + ': ' + stateOf(t.esec).t + '.'; if (t.esec === 'completato') invalidatePlan(); }
     else if (a === 'undo') { delete t.esec; invalidatePlan(); }
     R();
   });
