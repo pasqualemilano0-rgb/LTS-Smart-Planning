@@ -61,7 +61,7 @@ const modDi = t => String(t?.mod ?? '');
 /** Copia di un viaggio con NUOVO uid e nuova numerazione; l'originale resta invariato. */
 export const clona = (t, id) => { const { uid, uv, lu, mod, _h, ...r } = t; return { ...r, id, uid: uuid(), uv: 2 }; };
 /** Rinomina la numerazione visualizzata di un viaggio aggiornando i riferimenti (blocchi, assegnazioni, collegamenti). L'uid non cambia. */
-function rinomina(S, t, nuovo) { const v = t.id; t.id = nuovo; if (S.locks && v in S.locks) { S.locks[nuovo] = S.locks[v]; delete S.locks[v]; } if (S.assign && v in S.assign) { S.assign[nuovo] = S.assign[v]; delete S.assign[v]; } for (const x of S.trips) if (x.md53?.a === v) x.md53.a = nuovo; }
+function rinomina(S, t, nuovo) { const v = t.id, puliti = S.trips.filter(x => x._h === hashTrip(x)); t.id = nuovo; if (S.locks && v in S.locks) { S.locks[nuovo] = S.locks[v]; delete S.locks[v]; } if (S.assign && v in S.assign) { S.assign[nuovo] = S.assign[v]; delete S.assign[v]; } for (const x of S.trips) if (x.md53?.a === v) x.md53.a = nuovo; for (const x of puliti) x._h = hashTrip(x); }
 const prossimoId = S => { let n = Math.max(+S.seq || 1, 1); while (S.trips.some(t => t.id === 'V' + String(n).padStart(4, '0')) || (S.sospesi ?? []).some(t => t.id === 'V' + String(n).padStart(4, '0'))) n++; S.seq = n + 1; return 'V' + String(n).padStart(4, '0'); };
 /** Unione dell'istantanea nello stato, con regole esplicite: (1) le lapidi (tombstone) vincono: ciò che è cancellato non ricompare e viene tolto anche qui; (2) stesso uid: la numerazione dello store è autorevole, il contenuto più recente (`mod`) vince, a parità vince il locale; (3) uid diversi con stessa numerazione: il viaggio locale non ancora salvato riceve un nuovo numero, nessuno è perso. Restituisce il resoconto dei conflitti. */
 export function unisci(S, snap) {
@@ -80,7 +80,7 @@ export function unisci(S, snap) {
     if (l) {
       if ((!l.uid || (l.lu === '' && t.lu !== '')) && t.uid) { l.uid = t.uid; l.uv = t.uv; if (t.lu !== undefined) l.lu = t.lu; }
       const diverso = (l._h ?? hashTrip(l)) !== (t._h ?? hashTrip(t)); let scelta = 'locale';
-      const sporco = l._h !== hashTrip(l); if (diverso && !sporco && modDi(l) && (modDi(t) > modDi(l) || (modDi(t) === modDi(l) && String(t._h) > String(l._h)))) { const idx = S.trips.indexOf(l); S.trips[idx] = { ...t, id: l.id }; scelta = 'remoto'; l = S.trips[idx]; }
+      const sporco = l._h !== hashTrip(l); if (diverso && !sporco && modDi(l) && (modDi(t) > modDi(l) || (modDi(t) === modDi(l) && String(t._h) > String(l._h)))) { const idx = S.trips.indexOf(l); S.trips[idx] = { ...t, id: l.id }; scelta = 'remoto'; l = S.trips[idx]; l._h = hashTrip(l); }
       if (diverso) rep.conflitti.push({ uid: t.uid, id: t.id, scelta: scelta === 'remoto' ? 'modifica più recente (altra scheda)' : 'modifica più recente (questa scheda)' });
       if (l.id !== t.id) { const clash = S.trips.find(x => x !== l && x.id === t.id); if (clash && !remUid.has(clash.uid)) { const nid = prossimoId(S); rep.rinumerati.push([clash.id, nid]); rinomina(S, clash, nid); } if (!S.trips.some(x => x !== l && x.id === t.id)) { const v = l.id; rinomina(S, l, t.id); mapId[v] = t.id; } }
       continue;

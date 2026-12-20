@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { snapshot, sanitize, ripristina, unisci, salva, carica, tomba, clona, CHIAVI } from '../lavoro.js';
+import { snapshot, sanitize, ripristina, unisci, salva, carica, tomba, clona, CHIAVI, marca } from '../lavoro.js';
 /** Verifica SISTEMATICA delle invarianti di integrità dei dati di lavoro (identità, cancellazioni, importazioni, ripristini, concorrenza), non singoli casi. */
 const lavoro = () => { const S = fresh(); S.locations.push({ id: 'M1', nome: 'Deposito Manuale', tipo: 'deposito' }); S.drivers.push({ id: 'D1', nome: 'Verdi Paolo', base: 'NA', formati: ['40'], compagnie: [] }); S.trips.push({ id: 'V1', ritiro: 'M1', destinazione: 'NA', riconsegna: 'NA' }); S.locks.V1 = { autista: 'D1' }; S.seq = 2; return S; };
 const mem = () => { const m = new Map(); return { m, async get(k) { return m.get(k); }, async put(v) { for (const [k, x] of v) m.set(k, structuredClone(x)); }, async tx(ch, fn) { const cur = {}; for (const k of ch) cur[k] = structuredClone(m.get(k)); const o = fn(cur); if (o) for (const [k, x] of o) m.set(k, structuredClone(x)); return o ?? null; } }; };
@@ -95,4 +95,14 @@ test('modifica locale non ancora salvata: un\'unione con una copia remota più r
   const st = mem(), A = scheda(st), B = scheda(st); A.S.trips.push({ id: 'V1', uid: U(1), uv: 2, cliente: 'X', data: '2027-01-01' }); await flush(A); await aggiorna(B);
   B.S.trips[0].cliente = 'Y'; await flush(B); A.S.trips[0].esec = 'completato'; await aggiorna(A);
   assert.equal(A.S.trips[0].esec, 'completato', 'completamento non salvato conservato'); await flush(A); await aggiorna(B); assert.equal(B.S.trips[0].esec, 'completato');
+});
+
+test('rinumerazione per conflitto di numero: i viaggi non modificati restano puliti (nessuna falsa modifica locale più recente)', () => {
+  const A = fresh(), B = fresh();
+  A.trips.push({ id: 'V0002', uid: U(1), uv: 2, cliente: 'X' }, { id: 'V0001', uid: U(2), uv: 2, cliente: 'Z' }); marca(A, '2026-01-01T00:00:00.000Z');
+  B.trips.push({ id: 'V0001', uid: U(1), uv: 2, cliente: 'Y' }); marca(B, '2026-01-02T00:00:00.000Z');
+  unisci(A, snapshot(B));
+  marca(A, '2030-01-01T00:00:00.000Z');
+  for (const t of A.trips) assert.ok(t.mod < '2030', `${t.uid}: mod aggiornato senza modifica`);
+  assert.equal(A.trips.find(t => t.uid === U(1)).cliente, 'Y');
 });
