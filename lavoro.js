@@ -5,7 +5,20 @@ const arr = v => (Array.isArray(v) ? v : []), obj = v => (v && typeof v === 'obj
 const SALVA_CFG = c => structuredClone(obj(c));
 const uuid = () => crypto.randomUUID?.() ?? 'u-' + Date.now().toString(36) + Math.random().toString(36).slice(2);
 const hashObj = o => { const j = JSON.stringify(o); let h = 0x811c9dc5; for (let i = 0; i < j.length; i++) { h ^= j.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16); };
-const hashTrip = t => { const { uid, mod, _h, ...r } = t; return hashObj(r); };
+const hashTrip = t => { const { uid, uv, lu, mod, _h, ...r } = t; return hashObj(r); };
+/** Identità canonica dei viaggi LEGACY (senza marcatore `uv`): uid = f(uid grezzo, numerazione), dipende SOLO da quei due valori, mai dall'ordine o dalla composizione dello snapshot; l'uid grezzo resta in `lu` per tradurre le vecchie lapidi. Idempotente (il marcatore evita una seconda derivazione). */
+const canonUid = (raw, id) => uuidDa('L|' + (raw ?? '') + '|' + id);
+const tombE = v => { try { const o = JSON.parse(v); return { d: String(o.d ?? ''), e: arr(o.e).map(String) }; } catch { return { d: String(v), e: [] }; } };
+const unisciTomba = (T, k, v) => { if (!(k in T)) { T[k] = v; return; } if (k[0] !== 'x') return; const a = tombE(T[k]), b = tombE(v); T[k] = JSON.stringify({ d: a.d > b.d ? a.d : b.d, e: [...new Set([...a.e, ...b.e])].sort() }); };
+/** Migra viaggi e lapidi legacy. Una vecchia lapide `t:U` diventa `x:U` con le eccezioni (numerazioni dei viaggi con lo stesso uid grezzo ancora presenti nella stessa lista: sono i sopravvissuti di una duplicazione). */
+export function migraViaggi(trips, tomb, anche = false) {
+  const da = trips.filter(t => !t.uv && (t.uid || anche)), gruppi = {};
+  for (const t of da) if (t.uid) (gruppi[t.uid] ||= []).push(t.id);
+  if (tomb) for (const [k, v] of Object.entries(tomb)) if (k.startsWith('t:')) { const U = k.slice(2); delete tomb[k]; unisciTomba(tomb, 'x:' + U, JSON.stringify({ d: typeof v === 'string' ? v : '', e: gruppi[U] ?? [] })); }
+  for (const t of da) { t.lu = t.uid || ''; t.uid = canonUid(t.uid, t.id); t.uv = 2; }
+  return da.length;
+}
+const mortoT = (tomb, t) => !!t && (('u:' + t.uid) in tomb || (t.lu && ('x:' + t.lu) in tomb && !tombE(tomb['x:' + t.lu]).e.includes(t.id)) || (t.lu === '' && ('i:' + t.id) in tomb));
 /** Identificativo interno immutabile (uid) assegnato alla creazione; `id` (V0001…) è solo la numerazione visualizzata. `mod` = ultima modifica (per risolvere i conflitti), `_h` = impronta dell'ultimo contenuto salvato. */
 const uuidDa = seme => { const h = n => hashObj(n + '|' + seme).padStart(8, '0').slice(-8); const x = h('a') + h('b') + h('c') + h('d'); return `${x.slice(0, 8)}-${x.slice(8, 12)}-4${x.slice(13, 16)}-8${x.slice(17, 20)}-${x.slice(20, 32)}`; };
 const numId = id => (/^V(\d+)$/.exec(id) ? +RegExp.$1 : Infinity);
@@ -15,8 +28,8 @@ export function normalizzaUid(trips, tomb) {
   let n = 0; for (const [uid, g] of per) { if (g.length < 2) continue; g.sort((a, b) => numId(a.id) - numId(b.id) || String(a.id).localeCompare(String(b.id))); if (tomb) delete tomb['t:' + uid]; g.slice(1).forEach((t, i) => { t.uid = uuidDa(uid + '|' + t.id + '|' + i); delete t._h; n++; }); }
   return n;
 }
-export function marca(S, ora = new Date().toISOString()) { const tutti = [...S.trips, ...(S.sospesi ?? [])]; normalizzaUid(tutti, S.tomb); for (const t of tutti) { t.uid ??= uuid(); const h = hashTrip(t); if (t._h !== h) { t._h = h; t.mod = ora; } } }
-export const tomba = (S, tipo, chiave) => { if (chiave != null) (S.tomb ||= {})[tipo + ':' + chiave] = new Date().toISOString(); };
+export function marca(S, ora = new Date().toISOString()) { const tutti = [...S.trips, ...(S.sospesi ?? [])]; migraViaggi(tutti, S.tomb ||= {}); for (const t of tutti) { if (!t.uid) { t.uid = uuid(); t.uv = 2; } } normalizzaUid(tutti, S.tomb); for (const t of tutti) { const h = hashTrip(t); if (t._h !== h) { t._h = h; t.mod = ora; } } }
+export const tomba = (S, tipo, chiave, id) => { const ora = new Date().toISOString(); if (chiave != null) (S.tomb ||= {})[(tipo === 't' ? 'u' : tipo) + ':' + chiave] = ora; if (tipo === 't' && id != null) (S.tomb ||= {})['i:' + id] = ora; };
 
 /** Istantanea dei soli dati locali: i dati LTS vengono tolti (viaggi che li toccano → `sospesi`, senza nomi dei clienti LTS). */
 export function snapshot(S) {
@@ -39,30 +52,33 @@ export function sanitize(raw) {
   if (raw.v === 1) delete lite.cfg.navettaValue;
   wipe(lite);
   for (const t of lite.sospesi) delete t.vlts;
-  normalizzaUid([...lite.trips, ...lite.sospesi], lite.tomb);
+  migraViaggi([...lite.trips, ...lite.sospesi], lite.tomb, true); normalizzaUid([...lite.trips, ...lite.sospesi], lite.tomb);
   return { v: VERSIONE, salvato: String(raw.salvato ?? ''), tomb: lite.tomb, id: raw.id, rev: Number.isFinite(+raw.rev) ? +raw.rev : 0, writer: raw.writer, cfg: lite.cfg, locations: lite.locations, tt: lite.tt, drivers: lite.drivers, trips: lite.trips, sospesi: lite.sospesi, seq: Number.isFinite(+raw.seq) ? +raw.seq : 1, locks: lite.locks, learn: raw.learn, adv: raw.adv, etaQ: raw.etaQ };
 }
 export const conteggi = s => ({ viaggi: s.trips.length + s.sospesi.length, autisti: s.drivers.length, strutture: s.locations.length });
 export const haContenuto = s => !!s && (s.trips.length + s.sospesi.length + s.drivers.length > 0);
 const modDi = t => String(t?.mod ?? '');
 /** Copia di un viaggio con NUOVO uid e nuova numerazione; l'originale resta invariato. */
-export const clona = (t, id) => { const { uid, mod, _h, ...r } = t; return { ...r, id, uid: uuid() }; };
+export const clona = (t, id) => { const { uid, uv, lu, mod, _h, ...r } = t; return { ...r, id, uid: uuid(), uv: 2 }; };
 /** Rinomina la numerazione visualizzata di un viaggio aggiornando i riferimenti (blocchi, assegnazioni, collegamenti). L'uid non cambia. */
 function rinomina(S, t, nuovo) { const v = t.id; t.id = nuovo; if (S.locks && v in S.locks) { S.locks[nuovo] = S.locks[v]; delete S.locks[v]; } if (S.assign && v in S.assign) { S.assign[nuovo] = S.assign[v]; delete S.assign[v]; } for (const x of S.trips) if (x.md53?.a === v) x.md53.a = nuovo; }
 const prossimoId = S => { let n = Math.max(+S.seq || 1, 1); while (S.trips.some(t => t.id === 'V' + String(n).padStart(4, '0')) || (S.sospesi ?? []).some(t => t.id === 'V' + String(n).padStart(4, '0'))) n++; S.seq = n + 1; return 'V' + String(n).padStart(4, '0'); };
 /** Unione dell'istantanea nello stato, con regole esplicite: (1) le lapidi (tombstone) vincono: ciò che è cancellato non ricompare e viene tolto anche qui; (2) stesso uid: la numerazione dello store è autorevole, il contenuto più recente (`mod`) vince, a parità vince il locale; (3) uid diversi con stessa numerazione: il viaggio locale non ancora salvato riceve un nuovo numero, nessuno è perso. Restituisce il resoconto dei conflitti. */
 export function unisci(S, snap) {
-  const rep = { aggiunti: 0, eliminati: 0, rinumerati: [], conflitti: [] }; if (!snap) return rep; snap = { ...snap, tomb: { ...snap.tomb }, trips: structuredClone(arr(snap.trips)), sospesi: structuredClone(arr(snap.sospesi)) }; normalizzaUid([...snap.trips, ...snap.sospesi], snap.tomb);
-  S.tomb ||= {}; S.sospesi ??= []; normalizzaUid([...S.trips, ...S.sospesi], S.tomb); for (const [k, v] of Object.entries(snap.tomb ?? {})) if (!(k in S.tomb)) S.tomb[k] = v;
-  const morto = (tipo, k) => k != null && (tipo + ':' + k) in S.tomb;
-  const n0 = S.trips.length; S.trips = S.trips.filter(t => !morto('t', t.uid)); S.sospesi = (S.sospesi ?? []).filter(t => !morto('t', t.uid)); rep.eliminati += n0 - S.trips.length;
+  const rep = { aggiunti: 0, eliminati: 0, rinumerati: [], conflitti: [] }; if (!snap) return rep; snap = { ...snap, tomb: { ...snap.tomb }, trips: structuredClone(arr(snap.trips)), sospesi: structuredClone(arr(snap.sospesi)) };
+  S.tomb ||= {}; S.sospesi ??= []; migraViaggi([...S.trips, ...S.sospesi], S.tomb); migraViaggi([...snap.trips, ...snap.sospesi], snap.tomb, true); normalizzaUid([...S.trips, ...S.sospesi], S.tomb); normalizzaUid([...snap.trips, ...snap.sospesi], snap.tomb);
+  for (const [k, v] of Object.entries(snap.tomb)) unisciTomba(S.tomb, k, v);
+  const morto = (tipo, k) => k != null && (tipo + ':' + k) in S.tomb, mortoV = t => mortoT(S.tomb, t);
+  const n0 = S.trips.length, vivi0 = new Set(S.trips.map(t => t.id)), registraMorti = ts => { for (const t of ts) if (t.lu) S.tomb['i:' + t.id] ??= new Date().toISOString(); };
+  registraMorti([...S.trips, ...S.sospesi].filter(mortoV)); S.trips = S.trips.filter(t => !mortoV(t)); S.sospesi = (S.sospesi ?? []).filter(t => !mortoV(t)); rep.eliminati += n0 - S.trips.length;
+  registraMorti(snap.trips.filter(mortoV)); S.trips = S.trips.filter(t => !mortoV(t)); S.sospesi = S.sospesi.filter(t => !mortoV(t)); const pulisciRif = () => { for (const id of vivi0) if (!S.trips.some(t => t.id === id)) { delete S.locks?.[id]; delete S.assign?.[id]; for (const x of S.trips) if (x.md53?.a === id) delete x.md53; } };
   S.seq = Math.max(+S.seq || 1, snap.seq, ...S.trips.map(t => (/^V(\d+)$/.exec(t.id) ? +RegExp.$1 + 1 : 0)), ...snap.trips.map(t => (/^V(\d+)$/.exec(t.id) ? +RegExp.$1 + 1 : 0)));
   const remUid = new Set(snap.trips.map(t => t.uid).filter(Boolean)), mapId = {};
   for (const t of snap.trips) {
-    if (morto('t', t.uid)) continue;
-    let l = (t.uid && S.trips.find(x => x.uid === t.uid)) || S.trips.find(x => x.id === t.id && (!x.uid || !t.uid));
+    if (mortoV(t)) continue;
+    let l = (t.uid && S.trips.find(x => x.uid === t.uid)) || S.trips.find(x => x.id === t.id && (!x.uid || !t.uid || x.lu === '' || t.lu === ''));
     if (l) {
-      if (!l.uid && t.uid) l.uid = t.uid;
+      if ((!l.uid || (l.lu === '' && t.lu !== '')) && t.uid) { l.uid = t.uid; l.uv = t.uv; if (t.lu !== undefined) l.lu = t.lu; }
       const diverso = (l._h ?? hashTrip(l)) !== (t._h ?? hashTrip(t)); let scelta = 'locale';
       if (diverso && modDi(l) && modDi(t) > modDi(l)) { const idx = S.trips.indexOf(l); S.trips[idx] = { ...t, id: l.id }; scelta = 'remoto'; l = S.trips[idx]; }
       if (diverso) rep.conflitti.push({ uid: t.uid, id: t.id, scelta: scelta === 'remoto' ? 'modifica più recente (altra scheda)' : 'modifica più recente (questa scheda)' });
@@ -73,7 +89,7 @@ export function unisci(S, snap) {
     if (clash) { const nid = prossimoId(S); rep.rinumerati.push([clash.id, nid]); rinomina(S, clash, nid); }
     S.trips.push(t); rep.aggiunti++;
   }
-  const hasS = new Set((S.sospesi ??= []).map(t => t.id)); for (const t of snap.sospesi) if (!hasS.has(t.id) && !morto('t', t.uid)) S.sospesi.push(t);
+  const hasS = new Set((S.sospesi ??= []).map(t => t.id)); for (const t of snap.sospesi) if (!hasS.has(t.id) && !mortoV(t)) S.sospesi.push(t);
   const nd = S.drivers.length; S.drivers = S.drivers.filter(d => !morto('d', d.id)); rep.eliminati += nd - S.drivers.length;
   const hasD = new Set(S.drivers.map(d => d.id)), nomi = new Set(S.drivers.map(d => String(d.nome).trim().toLowerCase())); const mapD = {}; for (const d of snap.drivers) { if (morto('d', d.id) || d.fonte === 'lts' || nomi.has(String(d.nome).trim().toLowerCase())) continue; if (hasD.has(d.id)) { let n = 1; while (hasD.has('M' + String(n).padStart(2, '0'))) n++; mapD[d.id] = 'M' + String(n).padStart(2, '0'); S.drivers.push({ ...d, id: mapD[d.id] }); hasD.add(mapD[d.id]); } else { S.drivers.push(d); hasD.add(d.id); } }
   const nl = S.locations.length; S.locations = S.locations.filter(l => l.fonte === 'lts' || !morto('l', l.id)); rep.eliminati += nl - S.locations.length;
@@ -82,6 +98,7 @@ export function unisci(S, snap) {
   for (const [a, m] of Object.entries(snap.tt)) for (const [b, v] of Object.entries(obj(m))) if (Number.isFinite(v)) (S.tt[a] ||= {})[b] ??= v;
   for (const [k, v] of Object.entries(snap.locks)) { const kk = mapId[k] ?? k; if (S.trips.some(t => t.id === kk) && !(kk in S.locks)) S.locks[kk] = v?.autista && mapD[v.autista] ? { ...v, autista: mapD[v.autista] } : v; }
   S.seq = Math.max(+S.seq || 1, snap.seq, ...S.trips.map(t => (/^V(\d+)$/.exec(t.id) ? +RegExp.$1 + 1 : 0)));
+  registraMorti(S.trips.filter(mortoV)); S.trips = S.trips.filter(t => !mortoV(t)); S.sospesi = S.sospesi.filter(t => !mortoV(t)); pulisciRif();
   S.cfg = { ...S.cfg, ...snap.cfg }; for (const k of ['learn', 'adv', 'etaQ']) if (snap[k] !== undefined) S[k] = snap[k];
   return rep;
 }

@@ -1498,7 +1498,7 @@ function bindViaggi34() {
     if (a === 'edit') vw.edit = vw.edit === t.id ? null : t.id;
     else if (a === 'dup') { dup(t); invalidatePlan(); flash = 'Viaggio duplicato (senza container collegato).'; }
     else if (a === 'shift') { t.data = shiftDate(t.data, 1); invalidatePlan(); }
-    else if (a === 'del') { if (!confirm('Eliminare il viaggio ' + t.id + '?')) return; wkTomba(S, 't', t.uid); dimenticaViaggio([t.id]); S.trips = S.trips.filter(x => x.id !== t.id); delete S.locks[t.id]; vw.sel.delete(t.id); invalidatePlan(); }
+    else if (a === 'del') { if (!confirm('Eliminare il viaggio ' + t.id + '?')) return; wkTomba(S, 't', t.uid, t.id); dimenticaViaggio([t.id]); S.trips = S.trips.filter(x => x.id !== t.id); delete S.locks[t.id]; vw.sel.delete(t.id); invalidatePlan(); }
     else if (a === 'agg-arr') { segnaArrivo(t); flash = t.id + ': arrivo registrato, identifica il semirimorchio.'; }
     else if (a === 'agg-ok') { const n = document.querySelector(`[data-agg-sel="${t.id}"]`)?.value, r = n ? confermaAggancio(S.trips, t.id, n, { containers: CONT(), riconsegna: document.querySelector(`[data-agg-ric="${t.id}"]`)?.value || null }) : { error: 'Seleziona il semirimorchio presente.' }; if (r.error) flash = r.error; else { t.valore = autoValue(t); if (t.valore != null) t.vlts = true; inCoda(async () => { const a2 = t.agg53, n2 = registraAgg(aggCat().find(e => e.k === chiaveAgg(t.cliente)), { cliente: t.cliente, id: oid(t), pronti: a2.pronti, totali: a2.totali, data: t.data, riconsegna: t.riconsegna, compagnia: t.compagnia, formato: t.formato }); if (n2) await saveAgg(n2); }); invalidatePlan(); flash = t.id + ': aggancio confermato (' + n + '); destinazione, compagnia, container e compenso aggiornati.'; } }
     else if (a === 'agg-no') { const r = nessunPronto(t, { containers: CONT(), trips: S.trips }); if (r.error) flash = r.error; else { r.invalida.forEach(n => { const c = byNum()[n]; if (c) saveCont({ ...c, prontoConfermato: false, verificaTs: Date.now() }); }); inCoda(async () => { const n2 = registraAgg(aggCat().find(e => e.k === chiaveAgg(t.cliente)), { cliente: t.cliente, id: oid(t), pronti: 0, totali: t.agg53.totali, data: t.data }); if (n2) await saveAgg(n2); }); flash = t.id + ': nessun semirimorchio pronto; vedi le alternative.'; } }
@@ -1521,12 +1521,12 @@ function bindViaggi34() {
   });
   document.querySelectorAll('[data-b]').forEach(b => b.onclick = () => {
     const ids = [...vw.sel], T = S.trips.filter(t => ids.includes(t.id)), k = b.dataset.b;
-    if (k === 'none') vw.sel.clear(); else if (k === 'del') { if (!confirm('Eliminare ' + T.length + ' viaggi?')) return; S.trips.filter(t => ids.includes(t.id)).forEach(t => wkTomba(S, 't', t.uid)); dimenticaViaggio(ids); S.trips = S.trips.filter(t => !ids.includes(t.id)); ids.forEach(i => delete S.locks[i]); vw.sel.clear(); invalidatePlan(); }
+    if (k === 'none') vw.sel.clear(); else if (k === 'del') { if (!confirm('Eliminare ' + T.length + ' viaggi?')) return; S.trips.filter(t => ids.includes(t.id)).forEach(t => wkTomba(S, 't', t.uid, t.id)); dimenticaViaggio(ids); S.trips = S.trips.filter(t => !ids.includes(t.id)); ids.forEach(i => delete S.locks[i]); vw.sel.clear(); invalidatePlan(); }
     else if (k === 'dup') { T.forEach(dup); invalidatePlan(); vw.sel.clear(); flash = T.length + ' viaggi duplicati.'; }
     else { const d = k === 'date' ? $('#bdate').value : null; if (k === 'date' && !d) return; T.forEach(t => { t.data = d || shiftDate(t.data, +k); }); invalidatePlan(); flash = T.length + ' viaggi spostati.'; }
     R();
   });
-  $('#vclr').onclick = () => { if (confirm('Svuotare l’elenco viaggi?')) { S.trips.forEach(t => wkTomba(S, 't', t.uid)); S.trips = []; S.locks = {}; vw.sel.clear(); invalidatePlan(); R(); } };
+  $('#vclr').onclick = () => { if (confirm('Svuotare l’elenco viaggi?')) { S.trips.forEach(t => wkTomba(S, 't', t.uid, t.id)); S.trips = []; S.locks = {}; vw.sel.clear(); invalidatePlan(); R(); } };
   if (vw.imp) {
     const ver = text => { vw.it = text; vw.ir = csvImport(text); render(); };
     $('#imp-ver').onclick = () => ver($('#imp-t').value);

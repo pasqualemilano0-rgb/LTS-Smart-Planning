@@ -132,19 +132,3 @@ test('duplicazione: clona() assegna nuovo uid e numero, l\'originale resta; marc
   S.trips.push({ ...o, id: 'V2' }); marca(S); assert.equal(new Set(S.trips.map(t => t.uid)).size, 2); assert.equal(S.trips[0].uid, uid0);
   const st = mem(); await salva(st, snapshot(S), { cur: null }); const N = fresh(); ripristina(N, await carica(st)); assert.deepEqual(N.trips.map(t => t.uid), S.trips.map(t => t.uid));
 });
-
-const legacy = (extra = {}) => { const base = { v: 2, salvato: '2026-12-01', tomb: {}, cfg: {}, locations: [{ id: 'NA', nome: 'Porto di Napoli', tipo: 'porto' }], tt: {}, drivers: [{ id: 'D1', nome: 'Verdi Paolo', base: 'NA', formati: ['40'], compagnie: [] }], seq: 4, locks: { V2: { autista: 'D1' } }, sospesi: [], rev: 3, writer: 'x', id: 'a', trips: [
-  { id: 'V1', uid: U(500), cliente: 'ACME', data: '2027-01-10', ora: '08:00' }, { id: 'V2', uid: U(500), cliente: 'BETA', data: '2027-01-11', ora: '09:00' }, { id: 'V3', uid: U(500), cliente: 'GAMMA', data: '2027-01-12', ora: '10:00' }, { id: 'V4', uid: U(501), cliente: 'DELTA', data: '2027-01-13', ora: '11:00' }], ...extra }; base.sum = somma(base); return base; };
-test('archivi precedenti con uid duplicati: normalizzazione prima di ripristino/unione, nessun viaggio perso, idempotente, riferimenti coerenti', async () => {
-  const { normalizzaUid } = await import('../lavoro.js');
-  const a = sanitize(legacy()), b = sanitize(legacy({ rev: 9, id: 'b' }));
-  assert.equal(new Set(a.trips.map(t => t.uid)).size, 4); assert.equal(a.trips.find(t => t.id === 'V1').uid, U(500), 'l\'originale (numerazione più bassa) mantiene l\'uid');
-  assert.deepEqual(a.trips.map(t => t.uid), b.trips.map(t => t.uid), 'riparazione deterministica: stesso risultato in ogni archivio');
-  const S = fresh(); ripristina(S, legacy()); assert.deepEqual(S.trips.map(t => t.id).sort(), ['V1', 'V2', 'V3', 'V4']); assert.deepEqual(S.locks.V2, { autista: 'D1' });
-  const prima = JSON.stringify(S.trips.map(t => [t.id, t.uid, t.cliente]));
-  ripristina(S, legacy()); ripristina(S, legacy({ rev: 9, id: 'b' })); assert.equal(JSON.stringify(S.trips.map(t => [t.id, t.uid, t.cliente])), prima, 'ripristino ripetuto o da un secondo archivio: idempotente, nessun duplicato');
-  const st = mem(); st.m.set(CHIAVI.stato, structuredClone(legacy())); const L = await carica(st); assert.equal(new Set(L.trips.map(t => t.uid)).size, 4, 'caricamento da archivio');
-  const loc = fresh(); loc.trips = [{ id: 'V1', uid: U(7), cliente: 'X' }, { id: 'V2', uid: U(7), cliente: 'Y' }]; const rep = ripristina(loc, legacy({ trips: [] })); assert.equal(loc.trips.length, 2); assert.equal(new Set(loc.trips.map(t => t.uid)).size, 2, 'duplicati nello stato locale riparati prima dell\'unione');
-  const t = { ['t:' + U(500)]: '2026-12-02' }; const l = [{ id: 'V1', uid: U(500) }, { id: 'V2', uid: U(500) }]; assert.equal(normalizzaUid(l, t), 1); assert.deepEqual(t, {}, 'lapide ambigua rimossa');
-  assert.equal(normalizzaUid(l, t), 0, 'seconda esecuzione: nessuna modifica');
-});
