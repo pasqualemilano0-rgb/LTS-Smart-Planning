@@ -5,6 +5,7 @@ import { weekKey, DEFAULTS, FORMATI, TIPI, OPERAZIONI, PRIORITA, planTrips, make
 import { RULES } from './legal.js';
 import { clona as wkClona, tomba as wkTomba, unisci as wkUnisci, ripulisci as wkRipulisci, snapshot as wkSnap, sanitize as wkSan, ripristina as wkRip, salva as wkSalva, carica as wkCarica, idbWork, lsStore, daLegacy, autistiDaProfili, conteggi as wkCount, haContenuto as wkHa } from './lavoro.js';
 import { Memory, idbStore, memStore, dwellMinutes, ORIGINI } from './memory.js';
+import { MemoriaAtomica, idbAtomico, memAtomico } from './memoria53.mjs';
 import { createClient, LTS_ENDPOINTS, retryAfterMs } from './lts-client.mjs';
 import { readCloud, cloudImport } from './cloud51.mjs';
 import { cloudCoverage } from './memory-bridge.mjs';
@@ -105,14 +106,14 @@ async function wkAggiorna() { if (!workReady || !WORK) return; try { const st = 
 function wkCanale() { try { bc = new BroadcastChannel('lts-sp-work'); bc.onmessage = () => { if (document.visibilityState === 'visible') wkAggiorna(); }; } catch {} }
 const queueSave = () => { if (workReady) queueMicrotask(flushSave); };
 addEventListener('pagehide', () => { flushSave(); });
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushSave(); else wkAggiorna(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushSave(); else { wkAggiorna(); MEM?.sync?.().catch(() => {}); } });
 const live = () => true;
 const save = () => {};
 let PROFILE = '', memSalvata = true;
 async function openMem() {
   try { PROFILE = String((await idbStore('lts-sp-meta').get('profile')) || '').replace(/[^a-z0-9_-]/gi, '').slice(0, 40); } catch {}
-  let store; memSalvata = true; try { store = idbStore('lts-sp-memory-real' + (PROFILE ? '-' + PROFILE : '')); await store.get('obs'); } catch { store = memStore(); memSalvata = false; }
-  MEM = await new Memory(store, { origini: ['reale'], vieta: ['simulazione'], prolungata: S.cfg.prolungata }).load();
+  let store; memSalvata = true; try { store = idbAtomico('lts-sp-memory-real' + (PROFILE ? '-' + PROFILE : '')); await store.get('obs'); } catch { store = memAtomico(memStore()); memSalvata = false; }
+  MEM = await new MemoriaAtomica(store, { origini: ['reale'], vieta: ['simulazione'], prolungata: S.cfg.prolungata }).load();
   try { if ((await indexedDB.databases?.())?.some(d => d.name === 'lts-sp-memory-demo')) legacy = (await idbStore('lts-sp-memory-demo').get('obs'))?.length || 0; } catch {}
   try { await navigator.storage?.persist?.(); } catch {}
 }
@@ -1779,5 +1780,5 @@ await openMem();
 await openWork();
 applyMem();
 render();
-window.__lts = { t: { saveCont, CONT, get S() { return S; }, get vw() { return vw; }, R: () => render(), impara, riapprendi, dimenticaViaggio, invalidatePlan, prd: prdCat, cmp: cmpCat, cmb: cmbCat, attendi: () => coda }, flush: flushSave, ids: () => S.trips.map(t => [t.id, t.uid]), st: () => ({ trips: S.trips.length, drivers: S.drivers.length, ready: workReady, err: workErr }) };
+window.__lts = { t: { saveCont, CONT, get S() { return S; }, get vw() { return vw; }, R: () => render(), impara, riapprendi, dimenticaViaggio, invalidatePlan, prd: prdCat, cmp: cmpCat, cmb: cmbCat, attendi: () => coda, sync: () => MEM.sync() }, flush: flushSave, ids: () => S.trips.map(t => [t.id, t.uid]), st: () => ({ trips: S.trips.length, drivers: S.drivers.length, ready: workReady, err: workErr }) };
 if ('serviceWorker' in navigator) { const reg = () => navigator.serviceWorker.register('sw.js').catch(() => {}); document.readyState === 'complete' ? reg() : addEventListener('load', reg); }

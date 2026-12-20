@@ -40,3 +40,24 @@ test('UI durate reali: prevista+effettiva prima dell\'invalidazione, una sola os
   const t3 = await p.evaluate(() => window.__lts.t.S.trips.find(x => x.id === 'T3')); assert.ok(!t3.dur53 && !t3.tsFine);
   assert.deepEqual(errs, []); await ctx.close();
 });
+test('UI memoria condivisa: completamenti simultanei, annullamento e cancellazione da due schede non perdono osservazioni (tutte le schede convergono)', { skip }, async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, locale: 'it-IT', serviceWorkers: 'block' }); const errs = [];
+  const boot = async () => { const p = await ctx.newPage(); p.setDefaultTimeout(8000); p.on('pageerror', e => errs.push(e.message)); await p.addInitScript(() => { window.__off = 0; const o = Date.now.bind(Date); Date.now = () => o() + window.__off; }); await p.goto(url); await p.waitForSelector('#view h1'); await p.waitForFunction(() => window.__lts?.st().ready); return p; };
+  const A = await boot();
+  await A.evaluate(() => { const { S } = window.__lts.t, porto = S.locations.find(l => l.tipo === 'porto').id; S.locations.push({ id: 'CX', nome: 'Cliente Prova', tipo: 'cliente', cliente: 'CLIENTE PROVA' }); (S.tt[porto] ??= {}).CX = 40; (S.tt.CX ??= {})[porto] = 40;
+    S.drivers.push({ id: 'DX', nome: 'Verdi Paolo', base: porto, formati: ['20', '40', '40HC', '45'], compagnie: [] }); S.assist53 = true;
+    for (let i = 1; i <= 5; i++) S.trips.push({ id: 'T' + i, cliente: 'CLIENTE PROVA', data: '2027-01-1' + i, ora: '08:00', tipo: 'diretto', priorita: 'normale', operazione: 'carico', ritiro: porto, destinazione: 'CX', riconsegna: porto, compagnia: 'MSC', formato: '40', container: 'MSCU123456' + i, valore: 100 }); window.__lts.t.invalidatePlan(); }); await A.evaluate(() => window.__lts.flush());
+  const B = await boot(); assert.equal((await B.evaluate(() => window.__lts.st())).trips, 5);
+  for (const p of [A, B]) await p.evaluate(() => { window.__lts.t.S.assist53 = true; window.__lts.t.invalidatePlan(); window.__lts.t.vw.mode = 'tutti'; window.__lts.t.vw.date = null; });
+  const avanza = (p, id, min) => p.evaluate(({ id, min }) => { window.__off += min * 60000; window.__lts.t.vw.open.add(id); window.__ltsGo('viaggi'); }, { id, min }).then(() => p.waitForTimeout(100)).then(() => p.evaluate(id => document.querySelector(`[data-act=next][data-id=${id}]`).click(), id));
+  const completa = async (p, id) => { await avanza(p, id, 0); await p.waitForTimeout(150); await avanza(p, id, 90); await p.waitForTimeout(150); };
+  const prd = async p => p.evaluate(async () => { await window.__lts.t.attendi(); await window.__lts.t.sync(); return (window.__lts.t.prd().find(x => x.k === 'PRD:tempi|*')?.es ?? []).map(x => x.id).sort(); });
+  await Promise.all([completa(A, 'T1'), completa(B, 'T2')]); await Promise.all([A, B].map(p => p.evaluate(() => window.__lts.t.attendi())));
+  assert.deepEqual(await prd(A), ['T1', 'T2'], 'completamenti simultanei'); assert.deepEqual(await prd(B), ['T1', 'T2']);
+  await Promise.all([completa(B, 'T3'), A.evaluate(() => { window.__lts.t.S.trips.find(x => x.id === 'T1').esec = 'completato'; window.__lts.t.vw.open.add('T1'); window.__ltsGo('viaggi'); })]); await A.waitForTimeout(150);
+  await A.evaluate(() => document.querySelector('[data-act=undo][data-id=T1]').click()); await Promise.all([A, B].map(p => p.evaluate(() => window.__lts.t.attendi())));
+  assert.deepEqual(await prd(A), ['T2', 'T3'], 'annullamento in A + completamento in B'); assert.deepEqual(await prd(B), ['T2', 'T3']);
+  await Promise.all([B.evaluate(() => window.__lts.t.dimenticaViaggio(['T2'])), completa(A, 'T4')]); await Promise.all([A, B].map(p => p.evaluate(() => window.__lts.t.attendi())));
+  assert.deepEqual(await prd(A), ['T3', 'T4'], 'cancellazione in B + completamento in A'); assert.deepEqual(await prd(B), ['T3', 'T4']);
+  await A.reload(); await A.waitForSelector('#view h1'); await A.waitForFunction(() => window.__lts?.st().ready); assert.deepEqual(await prd(A), ['T3', 'T4'], 'persistenza'); assert.deepEqual(errs, []); await ctx.close();
+});
