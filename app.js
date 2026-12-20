@@ -8,12 +8,16 @@ import { readCloud, cloudImport } from './cloud51.mjs';
 import { cloudCoverage } from './memory-bridge.mjs';
 import { createSync, createPeriodic, stateSig, previewFresh, suspendReason } from './sync49.mjs';
 import { tripValue, navettaCandidate, portsInfo } from './lts-adapter.mjs';
+import { searchCustomers, siteTariff } from './customer-search.mjs';
+import { applyCalibration } from './calibration.js';
+import { REFERENCE_PORT, seedPorts, portsOf, portPredicate, hoursOf, setHours, sideKinds, portFilterActive, sectionOf, buildStructure, usageOf, purgeDeleted, hoursText, restoreHomonyms } from './ports.js';
 import { UUID, canApply, scrubForm, collect, plan as impPlan, apply as impApply, wipe as impWipe } from './lts-import.mjs';
 import { isOpen, carrierProblems, parseIntervals, fmtIntervals, hhmm, pt, normLoc } from './terminals.js';
 import { seedCarriers, search, suggest, carrierMap, norm as nz, sigla } from './carriers.js';
 import { evaluate, compat } from './engine.js';
 import { runStrategies, strategyList, replan } from './optimizer.js';
 import { candidates as vCandidates, departureRisk } from './vessels.js';
+import { pendingContainer, containerPhase, numberGate, associateContainer, tripStateP, withoutPendingGaps } from './pending.js';
 import { STATES, stateOf, tripState, nextExec, isDhTrip, shiftDate, weekRange, inRange, hints as tHints, filterTrips } from './trips.js';
 import { assignTrailers, parseCsv, CSV_HEAD } from './resources.js';
 import { cutoffPlan, trafficProfile } from './eta.js';
@@ -34,7 +38,8 @@ const today = () => new Date().toISOString().slice(0, 10);
 const tbl = (heads, rows, empty = 'Nessun dato.') => `<div class="tw"><table><thead><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.length ? rows.join('') : `<tr><td colspan="${heads.length}">${empty}</td></tr>`}</tbody></table></div>`;
 const kpi = (b, s) => `<div class="kpi"><b>${b}</b><span>${s}</span></div>`;
 
-let S = realState();
+let S = realState(); applyCalibration(S.cfg); seedPorts(S.locations);
+function applyMem() { const before = structuredClone(S.locations); applyMemory(S, MEM); restoreHomonyms(S.locations, MEM.catalog('anagrafica', 'lid'), before); S.gone = purgeDeleted(S.locations); seedPorts(S.locations, S.gone); }
 try { localStorage.removeItem('lts-smart-planning-v1'); } catch {}
 let legacy = 0, client = null, MEM = null, ltsState = 'non connesso';
 const live = () => true;
@@ -121,7 +126,7 @@ function viaggi() {
   const f = { compagnia: '', formato: '', ora: '', cliente: '', ritiro: '', destinazione: '', riconsegna: '', priorita: 'normale', valore: '', ...form }, mode = modeOf(f), st = stepsOf(f), cur = st.some(s => s[0] === f.step) ? f.step : 'modo', idx = st.findIndex(s => s[0] === cur), C = chk(f);
   const car = CARR().find(c => nz(c.nome) === nz(f.compagnia)), stMap = compMarks(f.compagnia), mk = { compatibile: '✓ ', incompatibile: '✕ ', 'non verificato': '? ' };
   const R0 = roles({ operazione: f.operazione || 'scarico', tipo: mode === 'sgancio' ? 'sgancio' : 'diretto', dh: mode === 'dh' });
-  const opts = (sel, kinds, pred = () => true) => '<option value="">— seleziona —</option>' + S.locations.filter(l => l.id === sel || (kinds.includes(l.tipo) && pred(l))).sort((a, b) => nz(a.nome).localeCompare(nz(b.nome), 'it')).map(l => `<option value="${esc(l.id)}"${l.id === sel ? ' selected' : ''}>${stMap[l.id] ? mk[stMap[l.id]] : ''}${esc(l.nome)}${['terminal', 'terminal_esterno', 'deposito'].includes(l.tipo) ? ' · ' + KINDS[l.tipo] : ''}</option>`).join('');
+  const opts = (sel, kinds, pred = () => true) => '<option value="">— seleziona —</option>' + S.locations.filter(l => l.id === sel || (kinds.includes(l.tipo) && pred(l))).sort((a, b) => nz(a.nome).localeCompare(nz(b.nome), 'it')).map(l => `<option value="${esc(l.id)}"${l.id === sel ? ' selected' : ''}>${stMap[l.id] ? mk[stMap[l.id]] : ''}${esc(l.nome)}${['terminal', 'terminal_esterno', 'deposito'].includes(l.tipo) ? ' · ' + KINDS[l.tipo] : ''}${l.tipo === 'terminal' && !l.porto ? ' · porto non assegnato' : ''}${l.tipo === 'cliente' && siteTariff(l, S.live?.idx) != null ? ' · € ' + siteTariff(l, S.live.idx).toFixed(2).replace('.', ',') : ''}</option>`).join('');
   const chips = search(CARR(), '', carrierUse()).slice(0, 8).map(c => `<button type="button" class="chip${car?.id === c.id ? ' on' : ''}" data-cc="${esc(c.nome)}">${mono(c)}${esc(c.nome.split(' ')[0])}</button>`).join('');
   const P = k => (form.prov?.[k] ? ` data-p="${form.prov[k]}"` : ''), names = [...new Set([...S.trips.map(t => t.cliente), ...S.locations.filter(l => l.cliente).map(l => l.cliente)])].filter(c => c && !structNames(S.locations).has(nz(c)));
   const sec = (k, h, body) => `<section class="vs" data-s="${k}"${cur === k ? '' : ' hidden'}><h2>${h}</h2>${body}</section>`, ex = f.operazione === 'carico';
@@ -129,7 +134,7 @@ function viaggi() {
   const S1 = sec('modo', 'Tipo di viaggio', `<div class="seg dirsel" role="group" aria-label="Import o export"${mode === 'aggancio' ? ' hidden' : ''}><button type="button" class="dir ex${f.operazione === 'carico' ? ' on' : ''}" data-dir="carico" aria-pressed="${f.operazione === 'carico'}">EXPORT<small>carico</small></button><button type="button" class="dir im${f.operazione === 'scarico' ? ' on' : ''}" data-dir="scarico" aria-pressed="${f.operazione === 'scarico'}">IMPORT<small>scarico</small></button></div><input type="hidden" name="operazione" value="${esc(f.operazione || '')}"><input type="hidden" name="mode" value="${mode}">
     <div class="modes" role="group" aria-label="Modalità">${MODES.map(([k, t, d]) => `<button type="button" class="mode${k === mode ? ' on' : ''}" data-mode="${k}" aria-pressed="${k === mode}"><b>${t}</b><small>${d}</small></button>`).join('')}</div>`);
   const S2 = sec('cliente', 'Cliente e stabilimento', `<div class="auto" id="pfx"${f.da ? '' : ' hidden'}>${ico('sparkles', 16)}<span>${f.da ? 'Valori <b>suggeriti</b> dall’ultimo viaggio ' + esc(f.da) + ': confermali o modificali. Quelli presenti in anagrafica sono già <b>confermati</b>.' : ''}</span></div>
-    <div class="grid"><div><label>Cliente<input name="cliente" list="cli-dl" value="${esc(f.cliente)}" autocomplete="off"></label><datalist id="cli-dl">${names.map(c => `<option value="${esc(c)}">`).join('')}</datalist></div>
+    <div class="grid"><div><label>Cliente<input name="cliente" list="cli-dl" value="${esc(f.cliente)}" autocomplete="off"></label><datalist id="cli-dl">${names.map(c => { const m = searchCustomers(S.locations, S.live?.idx, c, 1)[0]; return `<option value="${esc(c)}"${m ? ` label="${esc(c)} · ${m.sedi.length} ${m.sedi.length === 1 ? 'sede' : 'sedi'}"` : ''}>`; }).join('')}</datalist></div>
     <div><label${P('destinazione')}>Stabilimento cliente<select name="destinazione">${opts(f.destinazione, ['cliente'], l => !siteMismatch(f.cliente, l))}</select></label></div></div>
     <p class="note">Porti, terminal e depositi non sono clienti. <button type="button" class="lnk" id="ns-open">+ Nuovo stabilimento</button></p>`);
   const S3 = sec('quando', 'Data e appuntamento', `<div class="grid"><div><label${P('data')}>Data (gg/mm/aaaa)<input name="dataIt" value="${esc(f.dataIt || '')}" inputmode="numeric" placeholder="gg/mm/aaaa" autocomplete="off"></label></div>
@@ -140,11 +145,12 @@ function viaggi() {
     <div><label${P('riconsegna')}>${cSel ? esc(RR.riconsegna.lab[0].toUpperCase() + RR.riconsegna.lab.slice(1)) : 'Riconsegna'}<select name="riconsegna"${cSel ? (cSel.riconsegnaA ? ' disabled' : '') : ' disabled'}>${cSel ? opts(f.riconsegna || cSel.riconsegnaA || '', RR.riconsegna.k) : '<option value="">— seleziona prima il container —</option>'}</select></label></div></div>${cSel ? `<p class="note">Ritiro presso <b>${esc(rl?.nome || '—')}</b> · ${cSel.direzione === 'import' ? 'IMPORT (riconsegna vuoto)' : 'EXPORT (consegna pieno al terminal)'}</p>` : ''}${rec.length ? '' : '<p class="note">Nessun container sganciato da recuperare.</p>'}`)
     : sec('container', 'Container', `<div class="grid"><div><label${P('compagnia')}>Compagnia marittima<input name="compagnia" list="comp" value="${esc(f.compagnia)}" autocomplete="off"></label><datalist id="comp">${companies().map(c => `<option value="${esc(c)}">`).join('')}</datalist></div>
     <div><label${P('formato')}>Formato<select name="formato"><option value="">— seleziona —</option>${FORMATI.map(x => `<option${x === f.formato ? ' selected' : ''}>${x}</option>`).join('')}</select></label></div>
-    <div><label>Numero container (facoltativo)<input name="container" list="ct-dl" value="${esc(f.container || '')}" autocomplete="off" autocapitalize="characters"></label><datalist id="ct-dl">${CONT().filter(c => c.stato !== 'riconsegnato').map(c => `<option value="${esc(c.numero)}">${esc(c.compagnia)}</option>`).join('')}</datalist></div>
+    <div><label>Numero container (facoltativo: senza numero il viaggio resta DA RITIRARE)<input name="container" list="ct-dl" value="${esc(f.container || '')}" autocomplete="off" autocapitalize="characters"></label><span class="tag warn" id="cst" data-cphase="da_ritirare"${String(f.container || '').trim() ? ' hidden' : ''}>DA RITIRARE</span><datalist id="ct-dl">${CONT().filter(c => c.stato !== 'riconsegnato').map(c => `<option value="${esc(c.numero)}">${esc(c.compagnia)}</option>`).join('')}</datalist></div>
     <div${ex ? '' : ' hidden'}><label>Booking<input name="booking" value="${esc(f.booking || '')}" autocomplete="off"></label></div>
     <div><label>Sigillo (facoltativo)<input name="sigillo" value="${esc(f.sigillo || '')}" autocomplete="off"></label></div></div><div class="chips" aria-label="Compagnie rapide">${chips}</div>`);
-  const S5 = mode === 'aggancio' ? '' : sec('terminal', 'Terminal di ritiro e riconsegna', `<div class="grid"><div><label${P('ritiro')}>${R0.ritiro.lab[0].toUpperCase() + R0.ritiro.lab.slice(1)}<select name="ritiro">${opts(f.ritiro, R0.ritiro.k)}</select></label></div>
-    ${R0.riconsegna ? `<div><label${P('riconsegna')}>${ex ? 'Consegna pieno al terminal' : 'Riconsegna vuoto'}${mode === 'sgancio' ? ' (facoltativa)' : ''}<select name="riconsegna">${opts(f.riconsegna, R0.riconsegna.k)}</select></label></div>` : ''}</div><p class="note">Nessun terminal è preimpostato. ✓ compatibile con la compagnia · ✕ incompatibile · ? non verificato.</p>`);
+  for (const k of ['ritiro', 'riconsegna']) if (R0[k] && !R0[k].k.includes('cliente') && !f[k] && mode !== 'aggancio') { const c = S.locations.filter(l => sideKinds(R0[k].k, S.locations).includes(l.tipo)); if (c.length === 1) f[k] = form[k] = c[0].id; }
+  const pfa = portFilterActive(S.locations), portSel = f.portoSel || REFERENCE_PORT, pp = pfa ? portPredicate(portSel) : () => true, S5 = mode === 'aggancio' ? '' : sec('terminal', 'Terminal di ritiro e riconsegna', `<div class="grid">${pfa ? `<div><label>Porto<select name="portoSel">${portsOf(S.locations).map(l => `<option value="${esc(l.porto)}"${l.porto === portSel ? ' selected' : ''}>${esc(l.nome)}${l.porto === REFERENCE_PORT ? ' · riferimento' : ''}</option>`).join('')}</select></label></div>` : ''}<div><label${P('ritiro')}>${R0.ritiro.lab[0].toUpperCase() + R0.ritiro.lab.slice(1)}<select name="ritiro">${opts(f.ritiro, sideKinds(R0.ritiro.k, S.locations), pp)}</select></label></div>
+    ${R0.riconsegna ? `<div><label${P('riconsegna')}>${ex ? 'Consegna pieno al terminal' : 'Riconsegna vuoto'}${mode === 'sgancio' ? ' (facoltativa)' : ''}<select name="riconsegna">${opts(f.riconsegna, sideKinds(R0.riconsegna.k, S.locations), pp)}</select></label></div>` : ''}</div><p class="note">Nessun terminal è preimpostato. ✓ compatibile con la compagnia · ✕ incompatibile · ? non verificato.</p>`);
   const v = num(f.valore), E0 = makeEnv(S.locations, S.tt, {}), cc = mode === 'aggancio' ? byNum()[f.cs] : null, pa = cc ? (cc.sganciatoPresso || cc.posizione) : f.ritiro, pb2 = cc ? (cc.riconsegnaA || f.riconsegna) : f.destinazione;
   const tar = v ?? (C.complete ? autoValue({ ritiro: pa, destinazione: pb2 }) : null), nv = f.booking ? NAVI()[f.booking] : null;
   const ids = { ritiro: pa, destinazione: pb2, riconsegna: cc ? pb2 : f.riconsegna }, LB = { ritiro: 'ritiro', destinazione: 'cliente', riconsegna: 'riconsegna' };
@@ -197,6 +203,8 @@ function bindViaggi() {
       const px = $('#pfx'); if (px) { px.hidden = !pf.da; px.querySelector('span').innerHTML = pf.da ? 'Valori <b>suggeriti</b> dall’ultimo viaggio ' + esc(pf.da) + ': confermali o modificali. Quelli presenti in anagrafica sono già <b>confermati</b>.' : ''; }
     }
     if (n === 'container' && form.container) { const c = byNum()[form.container.trim().toUpperCase()]; if (c) { f.querySelector('[name=compagnia]').value = c.compagnia; f.querySelector('[name=formato]').value = c.formato; if (c.riconsegnaA && f.querySelector('[name=riconsegna]')) f.querySelector('[name=riconsegna]').value = c.riconsegnaA; form = read(); Object.assign(form.prov, { compagnia: 'confermato', formato: 'confermato' }); } }
+    if (n === 'portoSel') { for (const k of ['ritiro', 'riconsegna']) { const l = S.locations.find(x => x.id === form[k]); if (l && l.tipo === 'terminal' && l.porto && l.porto !== form.portoSel) { delete form[k]; delete form.prov[k]; } } render(); return; }
+    if (n === 'container') { const b = $('#cst'); if (b) b.hidden = !!String(form.container || '').trim(); }
     if (n === 'cs') { delete form.riconsegna; delete form.prov.riconsegna; render(); return; }
     if (['booking', 'compagnia', 'riconsegna'].includes(n) && $('#bkc')) { $('#bkc').innerHTML = viaggi30(); bindViaggi30(); }
   };
@@ -439,7 +447,7 @@ function bindAutisti() {
 function config() {
   const c = S.cfg, F = (k, l, u = '') => `<div><label>${l}${u ? ' (' + u + ')' : ''}<input type="number" step="any" min="0" data-c="${k}" value="${c[k]}"></label></div>`;
   const W = (k, l) => `<div><label>${l}<input type="number" step="any" min="0" data-w="${k}" value="${c.weights[k]}"></label></div>`;
-  return `<section class="card"><h2>Obiettivi economici</h2><div class="grid">${F('targetDay', 'Media giornaliera per autista', '€')}${F('targetMonth', 'Obiettivo mensile per autista', '€')}${F('monthDays', 'Giorni lavorativi mensili', 'g')}${F('navettaValue', 'Valore navetta (1 al giorno per autista)', '€')}</div></section>
+  return `<section class="card"><h2>Obiettivi economici</h2><div class="grid">${F('targetDay', 'Obiettivo feriale per autista', '€')}${F('targetMonth', 'Obiettivo mensile per autista', '€')}${F('monthDays', 'Giorni lavorativi mensili', 'g')}${F('navettaValue', 'Valore navetta (1 al giorno per autista)', '€')}</div></section>
   <section class="card"><h2>Pesi di bilanciamento</h2><div class="grid">${W('econ', 'Equilibrio economico')}${W('hours', 'Equilibrio ore di impegno')}${W('shortfall', 'Recupero obiettivo')}${W('empty', 'Riduzione guida a vuoto')}${W('wait', 'Riduzione attese')}${W('burden', 'Equità operazioni impegnative')}</div></section>
   <section class="card"><h2>Limiti di guida e riposo (minuti)</h2><div class="grid">${F('maxDrive', 'Guida giornaliera max')}${F('breakAfter', 'Guida continua max')}${F('breakMin', 'Pausa minima')}${F('maxSpan', 'Impegno giornaliero max')}${F('dailyRest', 'Riposo giornaliero')}${F('weekDrive', 'Guida settimanale max')}${F('tolerance', 'Tolleranza appuntamento')}${F('portService', 'Servizio in porto')}${F('serviceDiretto', 'Carico/scarico diretto')}${F('serviceSgancio', 'Sgancio')}</div>
   <p class="note">Valori predefiniti ispirati al Reg. (CE) 561/2006, semplificati: pausa libera = pausa; riposo settimanale e ore di lavoro non di guida non modellati. Non sostituiscono la verifica con il cronotachigrafo.</p></section>
@@ -631,7 +639,7 @@ async function doSync(auto = false) {
       sync.commit(res, c);
       ltsMsg = 'Nessuna variazione rispetto all’ultimo aggiornamento.';
     } else {
-      impApply(S, res.data); sync.commit(res, c); applyMemory(S, MEM); invalidatePlan();
+      impApply(S, res.data); sync.commit(res, c); applyMem(); invalidatePlan();
       ltsMsg = 'Sincronizzazione completata: ' + res.total + ' variazioni.';
     }
   } catch (e) { if (client === c) ltsMsg = ltsErr(e); }
@@ -751,7 +759,7 @@ function bindLts() {
       const r = impApply(S, pending.data);
       if (pending.cloudVersion) cloudApplied = true;
       if (pending.sync) sync.commit(pending.sync, c);
-      ltsPrev = null; applyMemory(S, MEM); invalidatePlan(); ltsState = 'connesso';
+      ltsPrev = null; applyMem(); invalidatePlan(); ltsState = 'connesso';
       flash = 'Dati LTS importati in sola lettura (' + r.drv.add.length + ' autisti nuovi, ' + r.loc.add.length + ' sedi nuove)' + (r.partial ? ' — importazione parziale' : '') + '.';
     });
   };
@@ -878,10 +886,13 @@ function bindComp() {
   };
 }
 function term() {
+  seedPorts(S.locations, S.gone);
   const L = structs(), flt = form.tp || '', list = L.filter(l => !flt || l.porto === flt), sel = L.find(l => l.id === form.term) || list[0];
   const ports = [...new Set(L.map(l => l.porto).filter(Boolean))];
   const tx = sel ? orariText(sel) : {}, st = sel ? MEM.termStats(sel.id) : null, miss = sel ? S.locations.filter(l => l.id !== sel.id && travel(env(), sel.id, l.id) == null).length : 0;
-  return `${flashMsg()}<section class="card"><h2>${ico('anchor', 18)} Porti, terminal e depositi (${L.length})</h2><input id="q-term" type="search" placeholder="Cerca per nome, indirizzo o porto…" value="${esc(form.termq || '')}" autocomplete="off" aria-label="Cerca struttura">
+  return `${flashMsg()}${simpleSec('pieni', 'PORTI — Container pieni', 'Terminal portuali di ritiro (IMPORT) e consegna (EXPORT) del container pieno.')}${simpleSec('vuoti', 'TERMINAL — Container vuoti', 'Terminal di riconsegna (IMPORT) e ritiro (EXPORT) del container vuoto.')}
+  <details class="card adv" id="adv-term"${form.advOpen ? ' open' : ''}><summary><b>Configurazioni avanzate</b> <small class="note">orari per giorno, chiusure, formati, apprendimento — dati e funzioni invariati</small></summary>
+  <section class="card"><h2>${ico('anchor', 18)} Porti, terminal e depositi (${L.length})</h2><input id="q-term" type="search" placeholder="Cerca per nome, indirizzo o porto…" value="${esc(form.termq || '')}" autocomplete="off" aria-label="Cerca struttura">
   <div class="row"><button class="btn ${flt === '' ? '' : 'alt'}" data-tp="">Tutti</button>${ports.map(p => `<button class="btn ${flt === p ? '' : 'alt'}" data-tp="${esc(p)}">${esc(p)}</button>`).join('')}<button class="btn alt" id="t-new">＋ Nuova struttura</button></div>
   ${cards(list.map(l => ({ ...l, mono: `<span class="mono" style="background:${l.tipo === 'terminal' ? 'var(--blue)' : l.tipo === 'deposito' ? 'var(--teal)' : '#4a6a80'}">${{ terminal: 'T', deposito: 'D', terminal_esterno: 'E' }[l.tipo] || 'P'}</span>`, sub: esc(KINDS[l.tipo] || l.tipo) + ' · ' + esc(l.porto || '—') + (l.orari ? '' : ' · orari n.d.') })), 'term', sel?.id)}</section>
   ${sel ? `<section class="card"><h2>${esc(sel.nome)} <small class="note">${esc(sel.id)}</small></h2><form id="tf2" class="grid">
@@ -892,6 +903,7 @@ function term() {
   <div><label>Porto di appartenenza<input name="porto" value="${esc(sel.porto ?? '')}" placeholder="NA, SA…"></label></div><div><label>Indirizzo<input name="indirizzo" value="${esc(sel.indirizzo ?? '')}"></label></div>
   <div><label>Latitudine GPS<input name="lat" value="${esc(sel.lat ?? '')}"></label></div><div><label>Longitudine GPS<input name="lon" value="${esc(sel.lon ?? '')}"></label></div>
   <div><label>Compagnie servite (separate da virgola; vuoto = non dichiarate)<input name="compagnie" value="${esc((sel.compagnie || []).join(', '))}" list="comp"></label></div>
+  <div><label>Apertura (HH:MM)<input type="time" name="apertura" value="${esc(hoursOf(sel).apertura ?? '')}"></label></div><div><label>Chiusura (HH:MM)<input type="time" name="chiusura" value="${esc(hoursOf(sel).chiusura ?? '')}"></label></div>
   <div><label>Orario predefinito (es. 06:00-12:00, 13:00-22:00)<input name="o_*" value="${esc(tx['*'])}"></label></div>
   ${DOWN.map((d, i) => `<div><label>${d} (vuoto = predefinito, “chiuso”)<input name="o_${i}" value="${esc(tx[i])}"></label></div>`).join('')}
   <div><label>Ultimo orario utile di ingresso<input type="time" name="li" value="${hh(sel.ultimoIngresso?.['*'])}"></label></div><div><label>Tempo medio ingresso (min)<input type="number" min="0" name="ingresso" value="${esc(sel.ingresso ?? '')}"></label></div><div><label>Tempo medio uscita (min)<input type="number" min="0" name="uscita" value="${esc(sel.uscita ?? '')}"></label></div>
@@ -904,7 +916,14 @@ function term() {
   <section class="card" id="dirst"><h2>Apprendimento separato IMPORT / EXPORT</h2>${tbl(['Flusso', 'Permanenza cliente (min, n)', 'Terminal/deposito (min, n)', 'Percorrenze (min, n)', 'Compenso medio (n)', 'Km a vuoto medi'], ['export', 'import'].map(d => { const x = MEM.dirStats(d), f = v => v == null ? 'n.d.' : v; return `<tr><td><b>${d.toUpperCase()}</b></td><td>${f(x.permanenzaCliente.min)} (${x.permanenzaCliente.n})</td><td>${f(x.terminal.min)} (${x.terminal.n})</td><td>${f(x.percorrenze.min)} (${x.percorrenze.n})</td><td>${f(x.compensi.medio)} (${x.compensi.n})</td><td>${f(x.compensi.kmVuoto)}</td></tr>`; }))}${tbl(['Attese per struttura', 'IMPORT (min, n)', 'EXPORT (min, n)'], [['terminal', 'Terminal portuali'], ['deposito', 'Depositi'], ['terminal_esterno', 'Terminal esterni']].map(([k, l]) => { const a = MEM.waitStats(k, 'import'), b = MEM.waitStats(k, 'export'); return `<tr><td>${l}</td><td>${a.media ?? 'n.d.'} (${a.n})</td><td>${b.media ?? 'n.d.'} (${b.n})</td></tr>`; }))}<p class="note">Valori n.d. finché non ci sono osservazioni reali: nessun dato inventato. Le stime del motore usano il flusso del viaggio e, se i dati sono insufficienti, l’insieme complessivo.</p></section>
   <section class="card"><h2>Memoria portuale: ${esc(sel.nome)}</h2>${st.tutte.n ? tbl(['Fascia', 'n', 'Media min', 'Mediana', 'P80', 'P90', 'Attendibilità'], Object.entries(st.fasce).map(([f, s]) => `<tr><td>${f}</td><td>${s.n}</td><td>${s.media}</td><td>${s.mediana}</td><td>${s.p80}</td><td>${s.p90}</td><td>${s.attendibilita}</td></tr>`)) + `<p>Fasce più convenienti: ${st.convenienti.length ? st.convenienti.map(x => `<b>${x.fascia}</b> (${x.media} min)`).join(' → ') : 'dati insufficienti (servono almeno 3 registrazioni per fascia)'}.</p>${st.critiche.length ? '<p>Criticità segnalate: ' + st.critiche.map(esc).join('; ') + '</p>' : ''}` : '<p class="note">Nessuna registrazione per questa struttura.</p>'}
   <form id="tr" class="grid"><div><label>Data<input type="date" name="data" value="${today()}" required></label></div><div><label>Arrivo<input type="time" name="arrivo" required></label></div><div><label>Uscita<input type="time" name="uscita" required></label></div><div><label>Flusso<select name="dir"><option value="export">EXPORT</option><option value="import">IMPORT</option></select></label></div><div><label>Nota/criticità<input name="nota"></label></div></form><div id="trerr" class="err"></div><div class="row"><button class="btn alt" id="tr-save">Registra tempo in struttura (${live() ? 'reale' : 'simulazione'})</button></div>
-  <p class="note">Dopo almeno 3 registrazioni nella stessa fascia il motore aggiunge al servizio la stima P80 (in sostituzione della congestione portuale generica, senza doppio conteggio).</p></section>` : ''}`;
+  <p class="note">Dopo almeno 3 registrazioni nella stessa fascia il motore aggiunge al servizio la stima P80 (in sostituzione della congestione portuale generica, senza doppio conteggio).</p></section>` : ''}</details>`;
+}
+function simpleSec(kind, title, sub) {
+  const list = sectionOf(S.locations, kind), ed = form.edit && list.find(l => l.id === form.edit), h = ed ? hoursOf(ed) : {}, p = kind === 'pieni' ? 'p' : 'v';
+  return `<section class="card ssec" id="sec-${p}"><h2>${esc(title)}</h2><p class="note">${esc(sub)}</p>
+  <form class="sform" id="${p}f" data-kind="${kind}" novalidate><input type="hidden" name="id" value="${esc(ed?.id ?? '')}"><label>Nome terminal<input name="nome" value="${esc(ed?.nome ?? '')}" autocomplete="off" required></label><div class="g2"><label>Orario apertura<input type="time" name="apertura" value="${esc(h.apertura ?? '')}"></label><label>Orario chiusura<input type="time" name="chiusura" value="${esc(h.chiusura ?? '')}"></label></div>
+  <div class="row"><button type="button" class="btn" id="${p}-save">Salva</button>${ed ? `<button type="button" class="btn alt" id="${p}-x">Annulla</button>` : ''}</div><div class="err" id="${p}-err" role="alert"></div></form>
+  <ul class="slist" id="list-${p}">${list.map(l => { return `<li><div class="sn"><b>${esc(l.nome)}</b><small class="note">${esc(hoursText(l))}</small></div><div class="row"><button type="button" class="btn alt sm" data-ed="${esc(l.id)}">Modifica</button><button type="button" class="btn alt sm" data-del="${esc(l.id)}">Elimina</button></div></li>`; }).join('') || '<li class="note">Nessuna struttura salvata.</li>'}</ul></section>`;
 }
 async function saveLoc(l) { if (S.locations.some(x => x.id === l.id)) S.locations = S.locations.map(x => (x.id === l.id ? l : x)); else S.locations.push(l); if (l.fonte === 'lts') { const { nome, cliente, citta, ...rest } = l; (S.priv ||= { loc: {}, tt: {}, prof: {} }).loc[l.id] = rest; } else await MEM.setCatalog('anagrafica', 'lid', l, origin()); invalidatePlan(); }
 function bindClienti() {
@@ -918,6 +937,20 @@ function bindClienti() {
   };
 }
 function bindTerm() {
+  for (const [p, kind] of [['p', 'pieni'], ['v', 'vuoti']]) {
+    const err = m => { $('#' + p + '-err').textContent = m; };
+    $('#' + p + '-save').onclick = async () => {
+      try { const f = Object.fromEntries(new FormData($('#' + p + 'f'))), l = buildStructure(S.locations, kind, f); await saveLoc(l); S.gone?.delete(rkey(l.nome)); form.edit = null; flash = 'Struttura salvata.'; render(); } catch (e) { err(e.message); }
+    };
+    const x = $('#' + p + '-x'); if (x) x.onclick = () => { form.edit = null; render(); };
+    document.querySelectorAll(`#list-${p} [data-ed]`).forEach(b => b.onclick = () => { form.edit = b.dataset.ed; form.term = b.dataset.ed; render(); });
+    document.querySelectorAll(`#list-${p} [data-del]`).forEach(b => b.onclick = async () => {
+      const l = S.locations.find(i => i.id === b.dataset.del), n = usageOf(S.trips, l.id);
+      if (l.fonte === 'lts') return err('Struttura importata da LTS: sola lettura.'); if (n) return err(`“${l.nome}” è usata in ${n} viaggi: non eliminabile.`);
+      if (!confirm(`Eliminare ${l.nome}?`)) return; await MEM.setCatalog('anagrafica', 'lid', { ...l, eliminata: true }, origin()); (S.gone ||= new Set()).add(rkey(l.nome)); S.locations = S.locations.filter(i => i.id !== l.id); if (form.edit === l.id) form.edit = null; invalidatePlan(); flash = 'Struttura eliminata.'; render();
+    });
+  }
+  const adv = $('#adv-term'); if (adv) adv.ontoggle = () => { form.advOpen = adv.open; };
   bindCards('term');
   document.querySelectorAll('[data-tp]').forEach(b => b.onclick = () => { form.tp = b.dataset.tp; render(); });
   $('#t-new').onclick = () => { const n = prompt('Nome della nuova struttura'); if (!n?.trim()) return; const l = { id: 'S-' + rkey(n).replace(/[^A-Z0-9]+/g, '-'), nome: n.trim(), tipo: 'terminal', porto: '', compagnie: [] }; saveLoc(l).then(() => { form.term = l.id; render(); }); };
@@ -926,7 +959,8 @@ function bindTerm() {
     const f = Object.fromEntries(new FormData($('#tf2'))), o = {};
     for (const k of ['*', 0, 1, 2, 3, 4, 5, 6]) { const v = String(f['o_' + k] ?? '').trim(); if (v) o[k] = /^chiuso$/i.test(v) ? [] : parseIntervals(v); }
     const li = pt(f.li), l = normLoc({ ...sel, nome: f.nome.trim(), tipo: f.tipo, porto: f.porto.trim() || null, indirizzo: f.indirizzo, lat: f.lat, lon: f.lon, ingresso: f.ingresso, uscita: f.uscita, formati: f.formati.split(',').map(x => x.trim()).filter(Boolean), operazioni: Object.keys(OPS).filter(k => f['op_' + k]), restrizioni: f.restrizioni, compagnie: f.compagnie.split(',').map(x => x.trim()).filter(Boolean), chiusoFestivi: !!f.chiusoFestivi, fonteOrari: f.fonteOrari, verificatoIl: f.verificatoIl || null, baseOperativa: f.baseOperativa ? true : undefined });
-    if (Object.keys(o).length) l.orari = o; else delete l.orari; l.ultimoIngresso = li != null ? { '*': li } : {}; if (!l.nome) throw new Error('Nome obbligatorio'); return l;
+    if (Object.keys(o).length) l.orari = o; else delete l.orari;
+    if (!o['*']) setHours(l, f.apertura, f.chiusura); l.ultimoIngresso = li != null ? { '*': li } : {}; if (!l.nome) throw new Error('Nome obbligatorio'); return l;
   };
   const act = fn => async () => { try { await fn(); } catch (e) { $('#terr2').textContent = e.message; } };
   $('#t-save').onclick = act(async () => { await saveLoc(rd()); flash = 'Struttura salvata (anagrafica e memoria logistica).'; render(); });
@@ -1074,7 +1108,7 @@ function extraBlock() {
   const un = (P.unassigned || []).filter(u => u.code === 'DISPONIBILITA_NON_CONFERMATA'); if (un.length) out.push(un.length + ' viaggi trattenuti: ritiro prima della disponibilità del container.');
   const live = new Set(S.locations.filter(l => MEM.termStats(l.id).tutte.n >= MEM.minN).map(l => l.id)), fg = facilityGaps(PT(), S.locations, Object.fromEntries([...live].map(i => [i, true])));
   if (fg.length) out.push(fg.length + ' strutture con informazioni indispensabili mancanti (' + fg.slice(0, 4).map(g => g.nome + ': ' + g.mancanti.join('/')).join('; ') + (fg.length > 4 ? '…' : '') + '): completa l’anagrafica prima dell’approvazione.');
-  const tg = tripGaps(PT(), { byNum: byNum(), navi: NAVI(), locations: S.locations }); if (tg.length) out.push(tg.length + ' viaggi con dati indispensabili mancanti (' + tg.slice(0, 4).map(g => g.id + ': ' + g.motivo).join('; ') + (tg.length > 4 ? '…' : '') + ').');
+  const tg = withoutPendingGaps(tripGaps(PT(), { byNum: byNum(), navi: NAVI(), locations: S.locations })); if (tg.length) out.push(tg.length + ' viaggi con dati indispensabili mancanti (' + tg.slice(0, 4).map(g => g.id + ': ' + g.motivo).join('; ') + (tg.length > 4 ? '…' : '') + ').');
   S.extraBlock = out;
 }
 const contLoc = id => locName(id);
@@ -1240,12 +1274,11 @@ function trCtx(t) {
   try { validateTrip(normalizeTrip(t), env()).forEach(e => issues.push(e[1])); } catch (e) { issues.push('dati non validi'); }
   if (t.container && !validateIso6346(t.container).ok) issues.push('numero container non valido');
   if (t.operazione === 'carico' && !t.booking && !t.recupero) issues.push('EXPORT senza booking: accettazione e cut-off non verificabili');
-  if (t.operazione !== 'carico' && !t.container && !t.recupero) issues.push('IMPORT senza container collegato: disponibilità al ritiro non verificata');
   if (t.operazione === 'carico' && t.booking && !(nave && (nave.cutoff || nave.apertura))) issues.push('booking senza accettazione o cut-off confermati');
   const waiting = !!cont && !cont.dispConfermata && (presumed(cont, ts) || notYetAvailable(cont, ts)), drv = S.assign?.[t.id];
   let atRisk = false; const P = S.plan;
   if (P && drv) { try { const b = P.byDriver.find(y => y.trips.some(q => q.id === t.id)), x = b.ev.per.find(y => y.id === t.id); atRisk = tripStat(b, x, normalizeTrip(TF(y => y.id === t.id))).s !== 'ok'; } catch (e) { /* stato non calcolabile */ } }
-  return { cont, nave, issues, contWaiting: waiting, assigned: !!drv, driver: S.drivers.find(d => d.id === drv)?.nome || null, atRisk };
+  return { cont, nave, issues, pending: pendingContainer(t), contWaiting: waiting, assigned: !!drv, driver: S.drivers.find(d => d.id === drv)?.nome || null, atRisk };
 }
 const dispTag = c => (!c ? '<span class="note">nessun container collegato</span>' : c.dispConfermata ? `<span class="tag ok">disponibilità confermata ${dt(c.dispConfermata)}</span>` : c.dispPrevista ? `<span class="tag warn">prevista ${dt(c.dispPrevista)} · non confermata</span>` : '<span class="tag warn">disponibilità non indicata</span>');
 function routeG(t) {
@@ -1264,9 +1297,10 @@ function detail(t, c, H) {
   return `<div class="vdet"><div class="vgrid">${row('ID', esc(t.id))}${row('Booking', esc(t.booking || '—'))}${row('Sigillo', esc(t.sigillo || '—'))}${row('Nave', esc(n?.nave || '—'))}${row('Terminal', esc(n?.terminal || '—'))}${row('Accettazione', n ? dt(n.apertura) + ' → ' + dt(n.cutoff) : '—')}${row('Orario limite (cut-off)', n?.cutoff ? dt(n.cutoff) : 'non confermato')}${row('Compenso', t.valore == null ? '<span class="tag warn">tariffa mancante</span>' : esc(t.valore) + ' €')}${row('Percorrenze previste', a == null ? 'n.d.' : a + ' min' + (b != null ? ' + ' + b + ' min' : ''))}${row('Chilometri', km != null ? km + ' km (mediana reale)' : 'n.d. (nessuna percorrenza registrata)')}${row('Ritiro', esc(locName(t.ritiro)) + (KINDS[S.locations.find(l => l.id === t.ritiro)?.tipo] ? ' · ' + esc(KINDS[S.locations.find(l => l.id === t.ritiro).tipo]) : ''))}${row('Riconsegna', t.riconsegna ? esc(locName(t.riconsegna)) + (KINDS[S.locations.find(l => l.id === t.riconsegna)?.tipo] ? ' · ' + esc(KINDS[S.locations.find(l => l.id === t.riconsegna).tipo]) : '') : 'da definire')}${row('Container', t.container ? esc(t.container) : '—')}${row('Priorità', esc(t.priorita || 'normale'))}${row('Note', esc(t.note || '—'))}</div>
   ${c.issues.length ? `<p class="err">${c.issues.map(esc).join(' · ')}</p>` : ''}${H.map(h => `<p class="hint ${h.lv}">${ico('lightbulb', 14)} ${esc(h.txt)}</p>`).join('')}
   <div class="row">${nx ? `<button class="btn sm" data-act="next" data-id="${esc(t.id)}">→ ${esc(stateOf(nx).t)}</button>` : ''}${t.esec ? `<button class="btn alt sm" data-act="undo" data-id="${esc(t.id)}">Annulla stato</button>` : ''}<button class="btn alt sm" data-act="edit" data-id="${esc(t.id)}">${ico('pencil', 14)} ${ed ? 'Chiudi modifica' : 'Modifica'}</button><button class="btn alt sm" data-act="dup" data-id="${esc(t.id)}">${ico('copy', 14)} Duplica</button><button class="btn alt sm" data-act="shift" data-id="${esc(t.id)}">+1 giorno</button><button class="btn alt sm" data-act="del" data-id="${esc(t.id)}">Elimina</button></div>
+  ${pendingContainer(t) ? `<form class="row assoc" data-assoc="${esc(t.id)}"><label>Numero container reale<input name="num" autocomplete="off" autocapitalize="characters" placeholder="es. CSQU3054383"></label><button class="btn sm" type="submit">Associa numero</button><small class="err" data-aerr></small></form>` : ''}
   ${ed ? `<form class="grid qe" data-qe="${esc(t.id)}"><div><label>Cliente<input name="cliente" value="${esc(t.cliente)}"></label></div><div><label>Data (gg/mm/aaaa)<input name="dataIt" value="${esc(isoToIt(t.data))}" inputmode="numeric" placeholder="gg/mm/aaaa" autocomplete="off"></label></div><div><label>Ora (24 ore)<input name="ora" value="${esc(t.ora)}" inputmode="numeric" placeholder="HH:MM" autocomplete="off"></label></div><div><label>Formato${opt('formato', FORMATI, t.formato)}</label></div><div><label>Carico/scarico${opt('operazione', OPERAZIONI, t.operazione)}</label></div><div><label>Operazione<select name="tipo"><option value="diretto"${t.tipo === 'diretto' ? ' selected' : ''}>Diretta</option><option value="sgancio"${t.tipo === 'sgancio' ? ' selected' : ''}>Sgancio</option></select></label></div><div><label>Ritiro${sel('ritiro', t.ritiro)}</label></div><div><label>Destinazione${sel('destinazione', t.destinazione)}</label></div><div><label>Riconsegna${sel('riconsegna', t.riconsegna, 1)}</label></div><div><label>Compenso €<input type="number" step="0.01" name="valore" value="${esc(t.valore ?? '')}"></label></div><div><label>Sigillo<input name="sigillo" value="${esc(t.sigillo || '')}" autocomplete="off"></label></div><div><label>Note<input name="note" value="${esc(t.note || '')}"></label></div><div class="err" data-qerr></div><div><button class="btn sm" type="submit">Salva modifica</button></div></form>` : ''}</div>`;
 }
-const keyLine = (t, c) => `${t.operazione === 'carico' ? (c.nave?.cutoff ? `<span class="tag ok" title="apertura ${esc(dt(c.nave.apertura))}">cut-off ${esc(dt(c.nave.cutoff))}</span>` : '<span class="tag warn">accettazione n.d.</span>') : ''}<span class="tag ${t.valore == null ? 'warn' : 'ok'}">${t.valore == null ? 'compenso mancante' : esc(t.valore) + ' €'}</span>${c.issues.length ? `<span class="tag bad" title="${esc(c.issues.join(' · '))}">⚠ ${c.issues.length} criticità</span>` : ''}`;
+const keyLine = (t, c) => `<span class="tag ${pendingContainer(t) ? 'warn' : 'ok'}" data-cphase="${containerPhase(t).k}">${esc(containerPhase(t).t)}</span>`+`${t.operazione === 'carico' ? (c.nave?.cutoff ? `<span class="tag ok" title="apertura ${esc(dt(c.nave.apertura))}">cut-off ${esc(dt(c.nave.cutoff))}</span>` : '<span class="tag warn">accettazione n.d.</span>') : ''}<span class="tag ${t.valore == null ? 'warn' : 'ok'}">${t.valore == null ? 'compenso mancante' : esc(t.valore) + ' €'}</span>${c.issues.length ? `<span class="tag bad" title="${esc(c.issues.join(' · '))}">⚠ ${c.issues.length} criticità</span>` : ''}`;
 function tCard(t, c, H, S0) {
   const car = CARR().find(x => nz(x.nome) === nz(t.compagnia)), st = stateOf(S0), sel = vw.sel.has(t.id), d = dirOf(t), k = d === 'export' ? 'ex' : 'im', op = vw.open.has(t.id), q = [t.id, t.cliente, t.compagnia, t.booking, t.container, t.sigillo, t.note].filter(Boolean).join(' ').toLowerCase();
   const av = c.issues.length ? ['warn', ico('triangle-alert', 16), c.issues.length + (c.issues.length === 1 ? ' criticità' : ' criticità')] : t.operazione === 'carico' ? (c.nave?.cutoff ? ['ok', ico('circle-check', 16), 'Cut-off ' + dt(c.nave.cutoff).slice(11, 16)] : ['warn', ico('triangle-alert', 16), 'Accettazione n.d.']) : (c.cont?.dispConfermata ? ['ok', ico('circle-check', 16), 'Disponibile'] : ['warn', ico('triangle-alert', 16), 'Non confermata']);
@@ -1281,7 +1315,7 @@ function importPanel() {
   ${r ? (r.missing.length ? `<p class="err">Colonne mancanti: ${esc(r.missing.join(', '))}</p>` : `<p><b>${r.ok.length}</b> righe valide, <b>${r.err.length}</b> con errori.</p>${r.ok.length ? tbl(['Data', 'Ora', 'Cliente', 'Compagnia', 'Fmt', 'Ritiro → Destinazione', 'Container', 'Esito'], r.ok.slice(0, 40).map(t => `<tr><td>${esc(t.data)}</td><td>${esc(t.ora)}</td><td>${esc(t.cliente)}</td><td>${esc(t.compagnia)}</td><td>${esc(t.formato)}</td><td>${esc(locName(t.ritiro))} → ${esc(locName(t.destinazione))}</td><td>${esc(t.container || '—')}</td><td><span class="tag ok">valida${t.dh ? ' · sgancio + aggancio' : ''}</span></td></tr>`)) : ''}${r.err.slice(0, 20).map(x => `<p class="err">Riga ${x.riga}: ${esc(x.e.join('; '))}</p>`).join('')}<div class="row"><button class="btn" id="csvgo"${r.ok.length ? '' : ' disabled'}>Importa ${r.ok.length} viaggi validi</button></div>`) : ''}</section>`;
 }
 function viaggi34() {
-  const all = S.trips, C = new Map(all.map(t => [t.id, trCtx(t)])), SO = t => tripState(t, C.get(t.id));
+  const all = S.trips, C = new Map(all.map(t => [t.id, trCtx(t)])), SO = t => tripStateP(t, C.get(t.id));
   const HF = t => tHints(t, all, { portOf: PORT, cont: C.get(t.id).cont, nave: C.get(t.id).nave, atRisk: C.get(t.id).atRisk });
   const [a, z] = vw.mode === 'giorno' ? [vw.date, vw.date] : vw.mode === 'settimana' ? weekRange(vw.date) : [null, null];
   const base = all.filter(t => a == null || inRange(t.data, a, z)), cnt = Object.fromEntries(STATES.map(s => [s.k, 0])); base.forEach(t => cnt[SO(t)]++);
@@ -1321,9 +1355,14 @@ function bindViaggi34() {
     else if (a === 'dup') { dup(t); invalidatePlan(); flash = 'Viaggio duplicato (senza container collegato).'; }
     else if (a === 'shift') { t.data = shiftDate(t.data, 1); invalidatePlan(); }
     else if (a === 'del') { if (!confirm('Eliminare il viaggio ' + t.id + '?')) return; S.trips = S.trips.filter(x => x.id !== t.id); delete S.locks[t.id]; vw.sel.delete(t.id); invalidatePlan(); }
-    else if (a === 'next') { t.esec = nextExec(t); flash = t.id + ': ' + stateOf(t.esec).t + '.'; if (t.esec === 'completato') invalidatePlan(); }
+    else if (a === 'next') { const nx = nextExec(t), gate = numberGate(t, nx); if (gate) { flash = gate; R(); return; } t.esec = nx; flash = t.id + ': ' + stateOf(t.esec).t + '.'; if (t.esec === 'completato') invalidatePlan(); }
     else if (a === 'undo') { delete t.esec; invalidatePlan(); }
     R();
+  });
+  document.querySelectorAll('[data-assoc]').forEach(f => f.onsubmit = e => {
+    e.preventDefault(); const r = associateContainer(S.trips, f.dataset.assoc, new FormData(f).get('num'), { byNum: byNum() });
+    if (r.error) { f.querySelector('[data-aerr]').textContent = r.error; return; }
+    invalidatePlan(); flash = f.dataset.assoc + ': container ' + r.numero + ' associato.'; R();
   });
   document.querySelectorAll('[data-qe]').forEach(f => f.onsubmit = e => {
     e.preventDefault(); const t = S.trips.find(x => x.id === f.dataset.qe), r = Object.fromEntries(new FormData(f)), iso = itToIso(r.dataIt), hm = parseHm(r.ora), n = { ...t, ...r, data: iso || r.dataIt, ora: hm || r.ora, valore: r.valore === '' ? null : num(r.valore) }; delete n.dataIt;
@@ -1459,7 +1498,7 @@ function bindReplan() {
 }
 
 const VIEWS = { arch, ind, nuovo, truck, viaggi: viaggi34, inv, risorse, torre, cont, recup, cal, mappa, opt,  dash, comp, term, genera, abbin, turni, econ, norm, reg, clienti, intel, memv, appr, stat, imp: () => autisti() + config(), bk, lts };
-const BIND = { arch: bindArch, ind: bindDash, nuovo() { bindViaggi(); bindViaggi30(); }, truck: bindTruck, inv: bindDash, viaggi: bindViaggi34, risorse: bindRisorse, torre: bindTorre, cont: bindCont, recup: bindRecup, cal: bindCal, mappa() {}, opt: bindOpt,  dash: bindDash, comp: bindComp, term: bindTerm, genera: bindGenera, abbin: bindAbbin, turni: bindTurni, econ: bindEcon, norm: bindNorm, reg: bindReg, clienti: bindClienti, intel: bindIntel, memv() { $('#pf-go').onclick = async () => { const v = $('#pf').value.replace(/[^a-z0-9_-]/gi, '').slice(0, 40); await idbStore('lts-sp-meta').set('profile', v); PROFILE = v; await openMem(); applyMemory(S, MEM); invalidatePlan(); flash = 'Profilo memoria: ' + (v || 'predefinito'); render(); }; const b = $('#leg-del'); if (b) b.onclick = async () => { if (confirm('Eliminare definitivamente la memoria dimostrativa simulata? La memoria reale non viene toccata.')) { await idbStore('lts-sp-memory-demo').del('obs'); legacy = 0; render(); } }; }, stat() {}, appr: bindAppr, imp: bindImp, bk: bindBk, lts: bindLts };
+const BIND = { arch: bindArch, ind: bindDash, nuovo() { bindViaggi(); bindViaggi30(); }, truck: bindTruck, inv: bindDash, viaggi: bindViaggi34, risorse: bindRisorse, torre: bindTorre, cont: bindCont, recup: bindRecup, cal: bindCal, mappa() {}, opt: bindOpt,  dash: bindDash, comp: bindComp, term: bindTerm, genera: bindGenera, abbin: bindAbbin, turni: bindTurni, econ: bindEcon, norm: bindNorm, reg: bindReg, clienti: bindClienti, intel: bindIntel, memv() { $('#pf-go').onclick = async () => { const v = $('#pf').value.replace(/[^a-z0-9_-]/gi, '').slice(0, 40); await idbStore('lts-sp-meta').set('profile', v); PROFILE = v; await openMem(); applyMem(); invalidatePlan(); flash = 'Profilo memoria: ' + (v || 'predefinito'); render(); }; const b = $('#leg-del'); if (b) b.onclick = async () => { if (confirm('Eliminare definitivamente la memoria dimostrativa simulata? La memoria reale non viene toccata.')) { await idbStore('lts-sp-memory-demo').del('obs'); legacy = 0; render(); } }; }, stat() {}, appr: bindAppr, imp: bindImp, bk: bindBk, lts: bindLts };
 function render() {
   queueMicrotask(per.wake);
   tabs(); document.body.dataset.tab = tab;
@@ -1495,6 +1534,6 @@ document.addEventListener('visibilitychange', per.wake);
 document.addEventListener('focusout', () => setTimeout(per.wake, 0));
 net();
 await openMem();
-applyMemory(S, MEM);
+applyMem();
 render();
 if ('serviceWorker' in navigator) { const reg = () => navigator.serviceWorker.register('sw.js').catch(() => {}); document.readyState === 'complete' ? reg() : addEventListener('load', reg); }
