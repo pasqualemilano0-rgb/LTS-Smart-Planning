@@ -8,7 +8,7 @@ import { createSync, createPeriodic, stateSig, previewFresh, suspendReason } fro
 import { tripValue, navettaCandidate, portsInfo } from './lts-adapter.mjs';
 import { searchCustomers, siteTariff } from './customer-search.mjs';
 import { applyCalibration } from './calibration.js';
-import { REFERENCE_PORT, seedPorts, portsOf, portPredicate, hoursOf, setHours, sideKinds, portFilterActive, sectionOf, buildStructure, usageOf, purgeDeleted, hoursText } from './ports.js';
+import { REFERENCE_PORT, seedPorts, portsOf, portPredicate, hoursOf, setHours, sideKinds, portFilterActive, sectionOf, buildStructure, usageOf, purgeDeleted, hoursText, restoreHomonyms } from './ports.js';
 import { UUID, canApply, scrubForm, collect, plan as impPlan, apply as impApply, wipe as impWipe } from './lts-import.mjs';
 import { isOpen, carrierProblems, parseIntervals, fmtIntervals, hhmm, pt, normLoc } from './terminals.js';
 import { seedCarriers, search, suggest, carrierMap, norm as nz, sigla } from './carriers.js';
@@ -37,7 +37,7 @@ const tbl = (heads, rows, empty = 'Nessun dato.') => `<div class="tw"><table><th
 const kpi = (b, s) => `<div class="kpi"><b>${b}</b><span>${s}</span></div>`;
 
 let S = realState(); applyCalibration(S.cfg); seedPorts(S.locations);
-function applyMem() { applyMemory(S, MEM); S.gone = purgeDeleted(S.locations); seedPorts(S.locations, S.gone); }
+function applyMem() { const before = structuredClone(S.locations); applyMemory(S, MEM); restoreHomonyms(S.locations, MEM.catalog('anagrafica', 'lid'), before); S.gone = purgeDeleted(S.locations); seedPorts(S.locations, S.gone); }
 try { localStorage.removeItem('lts-smart-planning-v1'); } catch {}
 let legacy = 0, client = null, MEM = null, ltsState = 'non connesso';
 const live = () => true;

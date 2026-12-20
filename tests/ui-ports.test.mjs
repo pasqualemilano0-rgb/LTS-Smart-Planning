@@ -80,3 +80,20 @@ for (const dev of ['desktop', 'iphone']) for (const dir of ['scarico', 'carico']
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)); assert.deepEqual(T.errs, []);
   } finally { await T.close(); }
 });
+
+for (const dev of ['desktop', 'android', 'iphone']) test(`UI regressione [${dev}]: omonimi Porti/Terminal vuoti senza sovrascritture e chiusura 24:00 conservata`, { skip }, async () => {
+  const T = await open(dev); try {
+    const p = T.page; await T.go('term');
+    await p.fill('#vf [name=nome]', 'TFG'); await p.fill('#vf [name=apertura]', '07:00'); await p.fill('#vf [name=chiusura]', '17:00'); await p.click('#v-save'); await p.waitForTimeout(250);
+    assert.match(await p.locator('#list-p').innerText(), /TFG/); assert.match(await p.locator('#list-v').innerText(), /TFG[\s\S]*07:00 – 17:00/, 'omonima salvata come terminal vuoto');
+    assert.doesNotMatch(await p.locator('#list-p li', { hasText: 'TFG' }).innerText(), /07:00/, 'il porto TFG non è stato sovrascritto');
+    await p.fill('#pf [name=nome]', 'Nuovo Porto'); await p.fill('#pf [name=apertura]', '06:00'); await p.fill('#pf [name=chiusura]', '00:00'); await p.click('#p-save'); await p.waitForTimeout(250);
+    await p.fill('#vf [name=nome]', 'Nuovo Porto'); await p.fill('#vf [name=apertura]', '08:00'); await p.fill('#vf [name=chiusura]', '12:00'); await p.click('#v-save'); await p.waitForTimeout(250);
+    const chk = async () => { assert.match(await p.locator('#list-p li', { hasText: 'Nuovo Porto' }).innerText(), /06:00 – 24:00/); assert.match(await p.locator('#list-v li', { hasText: 'Nuovo Porto' }).innerText(), /08:00 – 12:00/); assert.equal(await p.locator('#list-p li', { hasText: 'TFG' }).count(), 1); assert.equal(await p.locator('#list-v li', { hasText: 'TFG' }).count(), 1); };
+    await chk(); await p.reload(); await p.waitForSelector('#view h1'); await T.go('term'); await chk();
+    await p.click('#list-p li:has-text("Nuovo Porto") [data-ed]'); assert.equal(await p.inputValue('#pf [name=apertura]'), '06:00'); assert.equal(await p.inputValue('#pf [name=chiusura]'), '00:00', 'la chiusura 24:00 si rilegge nel campo');
+    await p.click('#p-save'); await p.waitForTimeout(250); assert.equal(await p.locator('#p-err').innerText(), ''); assert.match(await p.locator('#list-p li', { hasText: 'Nuovo Porto' }).innerText(), /06:00 – 24:00/);
+    await p.click('#list-p li:has-text("Nuovo Porto") [data-ed]'); await p.fill('#pf [name=apertura]', '05:30'); await p.click('#p-save'); await p.waitForTimeout(250); assert.match(await p.locator('#list-p li', { hasText: 'Nuovo Porto' }).innerText(), /05:30 – 24:00/);
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)); assert.deepEqual(T.errs, []);
+  } finally { await T.close(); }
+});
