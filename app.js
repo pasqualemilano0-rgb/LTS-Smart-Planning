@@ -1,3 +1,4 @@
+import { initPwa, LABEL as PWA_LABEL } from './pwa.js';
 import { facilityGaps, tripGaps, rankCombos } from './v36.js';
 import { dirOf, faseOf, roles, phases, KINDS, OPS, DIRL, findCombos, reuseEval } from './flow.js';
 import { weekKey, DEFAULTS, FORMATI, TIPI, OPERAZIONI, PRIORITA, planTrips, makeEnv, hm, hashInputs, dayToDate, normalizeTrip, validateTrip, travel, dayIndex, workingDays, needDaily, alternatives } from './engine.js';
@@ -498,8 +499,10 @@ function stat() {
   return `<section class="card"><h2>Statistiche</h2>${p ? `<div class="kpis">${kpi(k.assigned + '/' + k.trips, 'assegnati')}${kpi(k.pairs, 'abbinamenti')}${kpi((k.emptyMin / 60).toFixed(1) + ' h', 'vuoto')}${kpi((k.waitMin / 60).toFixed(1) + ' h', 'attese')}${kpi('±' + k.stdEarn.toFixed(2) + ' €', 'equità economica (dev. std.)')}${kpi('±' + k.stdHours.toFixed(2) + ' h', 'equità impegno')}${kpi(k.atRisk, 'a rischio ritardo')}${kpi(k.learnedDwell, 'permanenze apprese')}</div>` : '<p class="note">Nessuna programmazione.</p>'}<p>Previsione permanenze: ${a ? a.n + ' confronti, errore medio ' + a.mae + ' min' : 'nessun confronto reale ancora disponibile'}.</p>
   <p class="note">Programmazione prevista vs risultati reali: si alimenta registrando arrivo e partenza dei viaggi pianificati.</p></section>`;
 }
+const PWA = initPwa(window, () => { if (typeof tab !== 'undefined' && tab === 'bk') render(); });
 function bk() {
-  return `${flashMsg()}<section class="card"><h2>Memoria logistica</h2><div class="row"><button class="btn" id="mx">Esporta memoria (JSON)</button><button class="btn alt" id="ms">Crea versione</button></div>
+  const ps = PWA.state();
+  return `${flashMsg()}<section class="card" id="pwa"><h2>Installazione app</h2><p id="pwa-st" data-state="${ps}">${esc(PWA_LABEL[ps])}</p>${ps === 'installabile' ? '<div class="row"><button class="btn" id="pwa-go">Installa</button></div>' : ''}<p class="note">Lo stato si legge dal browser ogni volta: nessun dato viene salvato per ricordare l’installazione. I dati locali restano dopo disinstallazione e reinstallazione.</p></section><section class="card"><h2>Memoria logistica</h2><div class="row"><button class="btn" id="mx">Esporta memoria (JSON)</button><button class="btn alt" id="ms">Crea versione</button></div>
   <div class="row"><input type="file" id="mi" accept="application/json"><label><input type="radio" name="mm" value="merge" checked> unisci</label><label><input type="radio" name="mm" value="replace"> sostituisci</label><button class="btn alt" id="mgo">Importa</button></div><div id="berr" class="err"></div>
   <h2 style="margin-top:12px">Versioni</h2><div id="vers" class="note">Caricamento…</div></section>
   <section class="card" id="wk"><h2>Dati di lavoro</h2><p class="note">Viaggi, autisti inseriti a mano, anagrafiche, orari e impostazioni si salvano automaticamente su questo dispositivo (IndexedDB) e restano dopo ricarica, chiusura del browser, aggiornamento dell’app e senza connessione. I dati provenienti da LTS (soggetti a revoca della sessione) non vengono salvati: si ricaricano dal collegamento LTS.</p>
@@ -508,6 +511,7 @@ function bk() {
   <div class="row"><input type="file" id="wk-file" accept="application/json"><button class="btn alt" id="wk-imp">Importa (aggiunge, non sovrascrive)</button></div></section>`;
 }
 function bindBk() {
+  const pg = $('#pwa-go'); if (pg) pg.onclick = async () => { await PWA.install(); render(); };
   const dl = (name, text) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
   $('#mx').onclick = () => dl('memoria-logistica-reale.json', MEM.exportJSON());
   const done = m => { flash = m; invalidatePlan(); flushSave().then(render); };
