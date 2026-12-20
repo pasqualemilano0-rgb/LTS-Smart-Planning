@@ -2,6 +2,7 @@ import { facilityGaps, tripGaps, rankCombos } from './v36.js';
 import { dirOf, faseOf, roles, phases, KINDS, OPS, DIRL, findCombos, reuseEval } from './flow.js';
 import { weekKey, DEFAULTS, FORMATI, TIPI, OPERAZIONI, PRIORITA, planTrips, makeEnv, hm, hashInputs, dayToDate, normalizeTrip, validateTrip, travel, dayIndex, workingDays, needDaily, alternatives } from './engine.js';
 import { RULES } from './legal.js';
+import { snapshot as wkSnap, sanitize as wkSan, ripristina as wkRip, salva as wkSalva, carica as wkCarica, idbWork, lsStore, daLegacy, autistiDaProfili, conteggi as wkCount, haContenuto as wkHa } from './lavoro.js';
 import { Memory, idbStore, memStore, dwellMinutes, ORIGINI } from './memory.js';
 import { createClient, LTS_ENDPOINTS, retryAfterMs } from './lts-client.mjs';
 import { readCloud, cloudImport } from './cloud51.mjs';
@@ -40,8 +41,18 @@ const kpi = (b, s) => `<div class="kpi"><b>${b}</b><span>${s}</span></div>`;
 
 let S = realState(); applyCalibration(S.cfg); seedPorts(S.locations);
 function applyMem() { const before = structuredClone(S.locations); applyMemory(S, MEM); restoreHomonyms(S.locations, MEM.catalog('anagrafica', 'lid'), before); S.gone = purgeDeleted(S.locations); seedPorts(S.locations, S.gone); }
-try { localStorage.removeItem('lts-smart-planning-v1'); } catch {}
 let legacy = 0, client = null, MEM = null, ltsState = 'non connesso';
+let WORK = null, workReady = false, workErr = '', lastSavedAt = '', saving = false, again = false; const workCache = { cur: null };
+async function openWork() {
+  for (const mk of [() => idbWork(), () => lsStore()]) { try { const st = mk(); await st.apri(); await st.get('state'); WORK = st; break; } catch {} }
+  if (!WORK) { workErr = 'Salvataggio locale non disponibile su questo browser: i dati inseriti si perdono alla chiusura.'; return; }
+  try { let snap = await wkCarica(WORK); if (!snap) { const lg = localStorage.getItem('lts-smart-planning-v1'); if (lg) snap = daLegacy(lg); } wkRip(S, snap); lastSavedAt = snap?.salvato ?? ''; workCache.cur = snap; workReady = true; }
+  catch (e) { workErr = 'Lettura dei dati salvati non riuscita (' + e.message + '): il salvataggio automatico è sospeso per non sovrascriverli.'; }
+}
+async function flushSave() { if (!workReady || !WORK) return; if (saving) { again = true; return; } saving = true; try { do { again = false; const sn = wkSnap(S); if (await wkSalva(WORK, sn, workCache)) lastSavedAt = sn.salvato; workErr = ''; } while (again); } catch (e) { workErr = 'Salvataggio locale non riuscito: ' + e.message; } finally { saving = false; } }
+const queueSave = () => { if (workReady) queueMicrotask(flushSave); };
+addEventListener('pagehide', () => { flushSave(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushSave(); });
 const live = () => true;
 const save = () => {};
 let PROFILE = '';
@@ -411,11 +422,20 @@ function bk() {
   return `${flashMsg()}<section class="card"><h2>Memoria logistica</h2><div class="row"><button class="btn" id="mx">Esporta memoria (JSON)</button><button class="btn alt" id="ms">Crea versione</button></div>
   <div class="row"><input type="file" id="mi" accept="application/json"><label><input type="radio" name="mm" value="merge" checked> unisci</label><label><input type="radio" name="mm" value="replace"> sostituisci</label><button class="btn alt" id="mgo">Importa</button></div><div id="berr" class="err"></div>
   <h2 style="margin-top:12px">Versioni</h2><div id="vers" class="note">Caricamento…</div></section>
-  <section class="card"><h2>Dati aziendali</h2><p class="note">Autisti, clienti, tariffe e viaggi restano solo in memoria e non vengono salvati né esportati. Si conservano (IndexedDB, su questo dispositivo): memoria logistica reale, anagrafica terminal, catalogo compagnie, percorrenze e profili autista inseriti a mano.</p></section>`;
+  <section class="card" id="wk"><h2>Dati di lavoro</h2><p class="note">Viaggi, autisti inseriti a mano, anagrafiche, orari e impostazioni si salvano automaticamente su questo dispositivo (IndexedDB) e restano dopo ricarica, chiusura del browser, aggiornamento dell’app e senza connessione. I dati provenienti da LTS (soggetti a revoca della sessione) non vengono salvati: si ricaricano dal collegamento LTS.</p>
+  <p id="wk-info" class="note">${workErr ? esc(workErr) : lastSavedAt ? 'Ultimo salvataggio: ' + esc(lastSavedAt.slice(0, 19).replace('T', ' ')) + ' · ' + (() => { const c = wkCount(wkSnap(S)); return c.viaggi + ' viaggi, ' + c.autisti + ' autisti, ' + c.strutture + ' strutture'; })() : 'Nessun salvataggio ancora.'}</p>
+  <div class="row"><button class="btn" id="wk-exp">Esporta dati di lavoro</button><button class="btn alt" id="wk-prev">Ripristina salvataggio precedente</button><button class="btn alt" id="wk-ne">Ripristina ultimo salvataggio con dati</button><button class="btn alt" id="wk-prof">Recupera autisti dai profili salvati</button></div>
+  <div class="row"><input type="file" id="wk-file" accept="application/json"><button class="btn alt" id="wk-imp">Importa (aggiunge, non sovrascrive)</button></div></section>`;
 }
 function bindBk() {
   const dl = (name, text) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
   $('#mx').onclick = () => dl('memoria-logistica-reale.json', MEM.exportJSON());
+  const done = m => { flash = m; invalidatePlan(); flushSave().then(render); };
+  $('#wk-exp').onclick = () => dl('dati-di-lavoro.json', JSON.stringify(wkSnap(S)));
+  const rec = chiave => async () => { const sn = WORK && await wkCarica(WORK, chiave); if (!wkHa(sn)) { flash = 'Nessun salvataggio con dati da ripristinare.'; return render(); } wkRip(S, sn); done('Dati ripristinati (aggiunti a quelli presenti): ' + wkCount(sn).viaggi + ' viaggi, ' + wkCount(sn).autisti + ' autisti.'); };
+  $('#wk-prev').onclick = rec('prev'); $('#wk-ne').onclick = rec('nonvuoto');
+  $('#wk-imp').onclick = async () => { const f = $('#wk-file').files[0]; if (!f) return; try { const sn = wkSan(JSON.parse(await f.text())); if (!sn) throw new Error('formato non riconosciuto'); wkRip(S, sn); done('Dati importati: ' + wkCount(sn).viaggi + ' viaggi, ' + wkCount(sn).autisti + ' autisti.'); } catch (e) { flash = 'Importazione non riuscita: ' + e.message; render(); } };
+  $('#wk-prof').onclick = () => { const used = new Set(S.drivers.map(d => d.id)), r = autistiDaProfili(MEM.catalog('profilo', 'did'), S.drivers).map(d => { let n = 1, id = d.id; while (used.has(id)) id = 'R' + String(++n + 50).padStart(2, '0'); used.add(id); return { ...d, id }; }); S.drivers.push(...r); done(r.length ? r.length + ' autisti recuperati dai profili (solo nome normalizzato, controllare i dati).' : 'Nessun autista da recuperare.'); };
   $('#ms').onclick = async () => { await MEM.snapshot('manuale ' + new Date().toISOString().slice(0, 16)); flash = 'Versione creata.'; render(); };
   $('#mgo').onclick = async () => { const f = $('#mi').files[0]; if (!f) return; try { const n = await MEM.importJSON(await f.text(), document.querySelector('[name=mm]:checked').value); flash = 'Memoria importata: ' + n + ' osservazioni (versione precedente salvata).'; render(); } catch (e) { $('#berr').textContent = e.message; } };
   MEM.versions().then(v => { const el = $('#vers'); if (!el) return; el.innerHTML = v.length ? tbl(['Versione', 'Etichetta', 'Data', 'Osservazioni', ''], v.reverse().map(x => `<tr><td>${esc(x.id)}</td><td>${esc(x.label)}</td><td>${esc(new Date(x.ts).toLocaleString('it-IT'))}</td><td>${x.n}</td><td><button class="btn alt" data-rv="${esc(x.id)}">Ripristina</button></td></tr>`)) : 'Nessuna versione.'; document.querySelectorAll('[data-rv]').forEach(b => b.onclick = async () => { if (confirm('Ripristinare questa versione? Lo stato attuale viene salvato prima.')) { await MEM.restore(b.dataset.rv); flash = 'Versione ripristinata.'; render(); } }); });
@@ -1506,7 +1526,8 @@ function render() {
   v.innerHTML = VIEWS[tab]();
   BIND[tab]();
   const m = $('#mode'); if (m) { m.textContent = 'LTS · ' + ltsState + (sync.info().lastOk ? ' · agg. ' + ltsStamp() : ''); m.className = 'pill ' + (ltsState === 'connesso' ? '' : 'liv'); }
-  const b = $('#banner'); if (b) { b.className = 'banner' + (ltsState === 'connesso' ? '' : ' on'); b.innerHTML = ltsState === 'connesso' ? '' : 'LTS ' + esc(ltsState) + ' · dati reali da inserire a mano o importare (Altro → Sistema → Collegamento LTS).'; }
+  queueSave();
+  const b = $('#banner'); if (b) { b.className = 'banner' + (ltsState === 'connesso' && !workErr ? '' : ' on'); b.innerHTML = workErr ? esc(workErr) : ltsState === 'connesso' ? '' : 'LTS ' + esc(ltsState) + ' · dati reali da inserire a mano o importare (Altro → Sistema → Collegamento LTS).'; }
 }
 $('#genbtn').innerHTML = ico('zap', 16) + ' Genera programmazione'; $('#newbtn').innerHTML = ico('plus', 16) + ' Nuovo viaggio'; $('#newbtn').setAttribute('aria-label', 'Nuovo viaggio'); $('#fab').innerHTML = ico('plus', 24); $('#morebtn').innerHTML = ico('ellipsis', 20);
 const goNew = () => { tab = 'nuovo'; scrollTo(0, 0); render(); }; $('#newbtn').onclick = goNew; $('#fab').onclick = goNew;
@@ -1534,6 +1555,8 @@ document.addEventListener('visibilitychange', per.wake);
 document.addEventListener('focusout', () => setTimeout(per.wake, 0));
 net();
 await openMem();
+await openWork();
 applyMem();
 render();
+window.__lts = { flush: flushSave, st: () => ({ trips: S.trips.length, drivers: S.drivers.length, ready: workReady, err: workErr }) };
 if ('serviceWorker' in navigator) { const reg = () => navigator.serviceWorker.register('sw.js').catch(() => {}); document.readyState === 'complete' ? reg() : addEventListener('load', reg); }

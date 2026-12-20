@@ -78,5 +78,5 @@ test('isolamento: nessun accesso a storage LTS né a service_role nel codice', (
   const files = readdirSync(dir).filter(f => /\.(m?js|html)$/.test(f));
   for (const f of files) { const s = readFileSync(new URL(f, dir), 'utf8'); assert.ok(!/lts-supabase-account-session|service_role|SUPABASE_SERVICE|sb_secret/.test(s), f); }
   const ls = readFileSync(new URL('app.js', dir), 'utf8');
-  assert.ok((ls.match(/localStorage\./g) || []).length === 1 && /localStorage\.removeItem/.test(ls) && /const save = \(\) => \{\};/.test(ls));
+  assert.ok((ls.match(/localStorage\./g) || []).length === 1 && /localStorage\.getItem\('lts-smart-planning-v1'\)/.test(ls) && !/localStorage\.(setItem|removeItem)/.test(ls) && /const save = \(\) => \{\};/.test(ls));
 });
