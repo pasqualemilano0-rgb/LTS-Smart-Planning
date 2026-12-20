@@ -7,7 +7,7 @@ const uuid = () => crypto.randomUUID?.() ?? 'u-' + Date.now().toString(36) + Mat
 const hashObj = o => { const j = JSON.stringify(o); let h = 0x811c9dc5; for (let i = 0; i < j.length; i++) { h ^= j.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16); };
 const hashTrip = t => { const { uid, mod, _h, ...r } = t; return hashObj(r); };
 /** Identificativo interno immutabile (uid) assegnato alla creazione; `id` (V0001…) è solo la numerazione visualizzata. `mod` = ultima modifica (per risolvere i conflitti), `_h` = impronta dell'ultimo contenuto salvato. */
-export function marca(S, ora = new Date().toISOString()) { for (const t of [...S.trips, ...(S.sospesi ?? [])]) { t.uid ??= uuid(); const h = hashTrip(t); if (t._h !== h) { t._h = h; t.mod = ora; } } }
+export function marca(S, ora = new Date().toISOString()) { const viste = new Set(); for (const t of [...S.trips, ...(S.sospesi ?? [])]) { if (!t.uid || viste.has(t.uid)) { t.uid = uuid(); delete t._h; } viste.add(t.uid); const h = hashTrip(t); if (t._h !== h) { t._h = h; t.mod = ora; } } }
 export const tomba = (S, tipo, chiave) => { if (chiave != null) (S.tomb ||= {})[tipo + ':' + chiave] = new Date().toISOString(); };
 
 /** Istantanea dei soli dati locali: i dati LTS vengono tolti (viaggi che li toccano → `sospesi`, senza nomi dei clienti LTS). */
@@ -36,6 +36,8 @@ export function sanitize(raw) {
 export const conteggi = s => ({ viaggi: s.trips.length + s.sospesi.length, autisti: s.drivers.length, strutture: s.locations.length });
 export const haContenuto = s => !!s && (s.trips.length + s.sospesi.length + s.drivers.length > 0);
 const modDi = t => String(t?.mod ?? '');
+/** Copia di un viaggio con NUOVO uid e nuova numerazione; l'originale resta invariato. */
+export const clona = (t, id) => { const { uid, mod, _h, ...r } = t; return { ...r, id, uid: uuid() }; };
 /** Rinomina la numerazione visualizzata di un viaggio aggiornando i riferimenti (blocchi, assegnazioni, collegamenti). L'uid non cambia. */
 function rinomina(S, t, nuovo) { const v = t.id; t.id = nuovo; if (S.locks && v in S.locks) { S.locks[nuovo] = S.locks[v]; delete S.locks[v]; } if (S.assign && v in S.assign) { S.assign[nuovo] = S.assign[v]; delete S.assign[v]; } for (const x of S.trips) if (x.md53?.a === v) x.md53.a = nuovo; }
 const prossimoId = S => { let n = Math.max(+S.seq || 1, 1); while (S.trips.some(t => t.id === 'V' + String(n).padStart(4, '0')) || (S.sospesi ?? []).some(t => t.id === 'V' + String(n).padStart(4, '0'))) n++; S.seq = n + 1; return 'V' + String(n).padStart(4, '0'); };
