@@ -66,9 +66,9 @@ test('UI persistenza: due schede, la scheda obsoleta non sovrascrive il lavoro d
   const ctx = await browser.newContext({ ...DEV.desktop, locale: 'it-IT', serviceWorkers: 'block' }); const a = await boot(ctx), b = await boot(ctx);
   await a.bringToFront(); await inserisci(a);
   await b.evaluate(() => { Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); });
-  await go(b, 'imp'); await b.fill('#df [name=nome]', 'Neri Anna'); await b.fill('#df [name=formati]', '40'); await click(b, '#d-add'); await b.waitForTimeout(300);
+  await go(b, 'imp'); for (const [k, v] of Object.entries({ nome: 'Anna', cognome: 'Neri', targa: 'LB456EF' })) await b.fill(`#df [name=${k}]`, v); await b.selectOption('#df [name=semirimorchio]', 'no'); await click(b, '#d-add'); await b.waitForTimeout(300);
   await b.evaluate(() => window.__lts.flush()); await b.waitForTimeout(200);
   const c = await boot(ctx); const s = await st(c); assert.equal(s.trips, 1, 'il viaggio della scheda A non va perso'); assert.ok(s.drivers >= 2);
-  await go(c, 'imp'); const h = await c.locator('main').innerHTML(); assert.match(h, /Verdi Paolo/); assert.match(h, /Neri Anna/);
+  await go(c, 'imp'); const h = await c.locator('main').innerHTML(); assert.match(h, /Paolo/); assert.match(h, /Anna/);
   assert.deepEqual([a.errs, b.errs, c.errs], [[], [], []]); await ctx.close();
 });
