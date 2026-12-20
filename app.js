@@ -8,6 +8,7 @@ import { createSync, createPeriodic, stateSig, previewFresh, suspendReason } fro
 import { tripValue, navettaCandidate, portsInfo } from './lts-adapter.mjs';
 import { searchCustomers, siteTariff } from './customer-search.mjs';
 import { applyCalibration } from './calibration.js';
+import { buildDriver, parts, profilo, ripristina, vincoliSemirimorchio, completaPiano, violazioni, collegaStorico, haSemirimorchio } from './autisti.js';
 import { REFERENCE_PORT, seedPorts, portsOf, portPredicate, hoursOf, setHours, sideKinds, portFilterActive, sectionOf, buildStructure, usageOf, purgeDeleted, hoursText, restoreHomonyms } from './ports.js';
 import { UUID, canApply, scrubForm, collect, plan as impPlan, apply as impApply, wipe as impWipe } from './lts-import.mjs';
 import { isOpen, carrierProblems, parseIntervals, fmtIntervals, hhmm, pt, normLoc } from './terminals.js';
@@ -37,7 +38,9 @@ const tbl = (heads, rows, empty = 'Nessun dato.') => `<div class="tw"><table><th
 const kpi = (b, s) => `<div class="kpi"><b>${b}</b><span>${s}</span></div>`;
 
 let S = realState(); applyCalibration(S.cfg); seedPorts(S.locations);
-function applyMem() { const before = structuredClone(S.locations); applyMemory(S, MEM); restoreHomonyms(S.locations, MEM.catalog('anagrafica', 'lid'), before); S.gone = purgeDeleted(S.locations); seedPorts(S.locations, S.gone); }
+const autCat = () => MEM.catalog('profilo', 'did').filter(e => e.aut).map(e => ({ ...e, id: e.did }));
+const saveAut = e => MEM.setCatalog('profilo', 'did', { ...e, id: 'AUT:' + e.id, k: 'AUT:' + e.id, did: e.id, aut: true }, 'reale');
+function applyMem() { const before = structuredClone(S.locations); applyMemory(S, MEM); restoreHomonyms(S.locations, MEM.catalog('anagrafica', 'lid'), before); S.gone = purgeDeleted(S.locations); seedPorts(S.locations, S.gone); S.drivers = ripristina(S.drivers, autCat()); collegaStorico(S, today()); }
 try { localStorage.removeItem('lts-smart-planning-v1'); } catch {}
 let legacy = 0, client = null, MEM = null, ltsState = 'non connesso';
 const live = () => true;
@@ -409,7 +412,7 @@ function bk() {
   return `${flashMsg()}<section class="card"><h2>Memoria logistica</h2><div class="row"><button class="btn" id="mx">Esporta memoria (JSON)</button><button class="btn alt" id="ms">Crea versione</button></div>
   <div class="row"><input type="file" id="mi" accept="application/json"><label><input type="radio" name="mm" value="merge" checked> unisci</label><label><input type="radio" name="mm" value="replace"> sostituisci</label><button class="btn alt" id="mgo">Importa</button></div><div id="berr" class="err"></div>
   <h2 style="margin-top:12px">Versioni</h2><div id="vers" class="note">Caricamento…</div></section>
-  <section class="card"><h2>Dati aziendali</h2><p class="note">Autisti, clienti, tariffe e viaggi restano solo in memoria e non vengono salvati né esportati. Si conservano (IndexedDB, su questo dispositivo): memoria logistica reale, anagrafica terminal, catalogo compagnie, percorrenze e profili autista inseriti a mano.</p></section>`;
+  <section class="card"><h2>Dati aziendali</h2><p class="note">Clienti, tariffe e viaggi restano solo in memoria e non vengono salvati né esportati. Si conservano (IndexedDB, su questo dispositivo): memoria logistica reale, anagrafica terminal, catalogo compagnie, percorrenze e anagrafica autisti inserita a mano (nome, cognome, targa, semirimorchio); degli autisti LTS solo targa e semirimorchio, mai il nome.</p></section>`;
 }
 function bindBk() {
   const dl = (name, text) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
@@ -420,18 +423,36 @@ function bindBk() {
 }
 
 function autisti() {
-  return `${flashMsg()}<section class="card"><h2>Autisti e mezzi (${S.drivers.length})</h2><p class="note">Formati: elenco separato da virgola. Compagnie: vuoto = tutte, altrimenti solo quelle elencate.</p><div class="tw"><table><thead><tr><th>ID</th><th>Nome</th><th>Base</th><th>Formati</th><th>Compagnie ammesse</th></tr></thead><tbody>
-  ${S.drivers.map((d, i) => `<tr><td>${esc(d.id)}</td><td><input data-d="${i}" data-f="nome" value="${esc(d.nome)}"></td><td><select data-d="${i}" data-f="base">${locOpts(d.base)}</select></td><td><input data-d="${i}" data-f="formati" value="${esc(d.formati.join(','))}"></td><td><input data-d="${i}" data-f="compagnie" value="${esc((d.compagnie || []).join(','))}" style="min-width:200px"></td></tr>`).join('')}</tbody></table></div><div id="derr" class="err"></div>
-  <h3>Aggiungi autista a mano</h3><form id="df" class="grid" novalidate><div><label>Nome e cognome<input name="nome" autocomplete="off"></label></div><div><label>Base<select name="base">${locOpts('', true, l => l.tipo !== 'cliente')}</select></label></div><div><label>Formati (es. 20,40)<input name="formati" autocomplete="off"></label></div><div><label>Compagnie ammesse (vuoto = tutte)<input name="compagnie" autocomplete="off"></label></div></form><div id="dmsg" class="err" role="alert"></div><div class="row"><button class="btn ok" id="d-add" type="button">${ico('plus', 16)} Aggiungi autista</button></div></section>`;
+  const ed = form.drvEdit && S.drivers.find(d => d.id === form.drvEdit), ep = ed ? parts(ed) : { nomeP: '', cognome: '' }, lts = !!ed && (ed.fonte === 'lts' || !!ed.ref);
+  return `${flashMsg()}<section class="card" id="drv"><h2>Autisti (${S.drivers.length})</h2>
+  <form id="df" class="dform" novalidate><input type="hidden" name="id" value="${esc(ed?.id ?? '')}">
+  <label>Nome<input name="nome" value="${esc(ep.nomeP)}" autocomplete="off"${lts ? ' readonly' : ''}></label><label>Cognome<input name="cognome" value="${esc(ep.cognome)}" autocomplete="off"${lts ? ' readonly' : ''}></label>
+  <label>Mezzo assegnato (targa)<input name="targa" value="${esc(ed?.targa ?? '')}" autocomplete="off" autocapitalize="characters"></label>
+  <label>Semirimorchio in dotazione<select name="semirimorchio"><option value="no"${ed && haSemirimorchio(ed) ? '' : ' selected'}>No</option><option value="si"${ed && haSemirimorchio(ed) ? ' selected' : ''}>Sì</option></select></label>
+  <div class="row"><button class="btn ok" id="d-add" type="button">Salva</button>${ed ? '<button class="btn alt" id="d-x" type="button">Annulla</button>' : ''}</div><div id="dmsg" class="err" role="alert"></div></form>
+  <p class="note">Semirimorchio Sì: l’autista è escluso dai viaggi di sgancio, aggancio e drop &amp; hook. Semirimorchio No: può fare anche le combinazioni di sgancio e aggancio compatibili.${lts ? ' Nome e cognome degli autisti LTS provengono da LTS Registro Viaggi.' : ''}</p>
+  <ul class="slist" id="list-d">${S.drivers.map(d => { const p = parts(d), h = d.storico; return `<li><div class="sn"><b>${esc(fullName0(p))}</b><small class="note">${esc(d.targa || 'targa non indicata')} · semirimorchio ${haSemirimorchio(d) ? 'Sì · niente sgancio/aggancio' : 'No'}${h ? ` · LTS ${esc(h.mese ?? '')}: ${h.mediaGiorno != null ? h.mediaGiorno.toFixed(2) + ' €/giorno' : 'n.d.'} · ${h.giorni} giorni · ${h.totale.toFixed(2)} €${h.tariffeMancanti ? ' · tariffe mancanti ' + h.tariffeMancanti : ''}` : d.ref ? ' · storico LTS non disponibile' : ''}</small></div><div class="row"><button type="button" class="btn alt sm" data-ed="${esc(d.id)}">Modifica</button><button type="button" class="btn alt sm" data-del="${esc(d.id)}">Elimina</button></div></li>`; }).join('') || '<li class="note">Nessun autista: aggiungilo qui o importa da LTS.</li>'}</ul></section>
+  <details class="card adv" id="adv-drv"><summary><b>Configurazioni avanzate</b> <small class="note">base, formati e compagnie — dati invariati</small></summary><section class="card"><p class="note">Formati: elenco separato da virgola. Compagnie: vuoto = tutte, altrimenti solo quelle elencate.</p><div class="tw"><table><thead><tr><th>ID</th><th>Autista</th><th>Base</th><th>Formati</th><th>Compagnie ammesse</th></tr></thead><tbody>
+  ${S.drivers.map((d, i) => `<tr><td>${esc(d.id)}</td><td>${esc(d.nome)}</td><td><select data-d="${i}" data-f="base">${locOpts(d.base)}</select></td><td><input data-d="${i}" data-f="formati" value="${esc(d.formati.join(','))}"></td><td><input data-d="${i}" data-f="compagnie" value="${esc((d.compagnie || []).join(','))}" style="min-width:200px"></td></tr>`).join('')}</tbody></table></div><div id="derr" class="err"></div></section></details>`;
 }
+const fullName0 = p => [p.nomeP, p.cognome].filter(Boolean).join(' ');
 function bindAutisti() {
-  $('#d-add').onclick = () => {
-    const d = Object.fromEntries(new FormData($('#df'))), nome = d.nome.trim().replace(/\s+/g, ' '), fm = d.formati.split(',').map(x => x.trim()).filter(Boolean), err = m => { $('#dmsg').textContent = m; };
-    if (!nome) return err('Indica nome e cognome.'); if (S.drivers.some(x => nz(x.nome) === nz(nome))) return err('Esiste già un autista con questo nome.');
-    if (!fm.length || fm.some(x => !FORMATI.includes(x))) return err('Formati ammessi: ' + FORMATI.join(', ') + '.');
-    let n = 1; while (S.drivers.some(x => x.id === 'M' + String(n).padStart(2, '0'))) n++;
-    S.drivers.push({ id: 'M' + String(n).padStart(2, '0'), nome, base: d.base || null, formati: fm, compagnie: d.compagnie.split(',').map(x => x.trim()).filter(Boolean), fonte: 'manuale' }); invalidatePlan(); flash = 'Autista ' + nome + ' aggiunto.'; render();
+  const persist = d => saveAut(profilo(d));
+  $('#d-add').onclick = async () => {
+    const f = Object.fromEntries(new FormData($('#df'))), used = autCat().map(e => e.id), r = buildDriver(S.drivers, f, { editId: f.id || null, usedIds: used }), err = m => { $('#dmsg').textContent = m; };
+    if (r.error) return err(r.error);
+    if (!f.id) S.drivers.push(r.driver); await persist(r.driver); form.drvEdit = null; invalidatePlan(); collegaStorico(S, today()); flash = 'Autista ' + r.driver.nome + (f.id ? ' aggiornato.' : ' aggiunto.'); render();
   };
+  const x = $('#d-x'); if (x) x.onclick = () => { form.drvEdit = null; render(); };
+  document.querySelectorAll('#list-d [data-ed]').forEach(b => b.onclick = () => { form.drvEdit = b.dataset.ed; render(); });
+  document.querySelectorAll('#list-d [data-del]').forEach(b => b.onclick = async () => {
+    const d = S.drivers.find(i => i.id === b.dataset.del); if (!d) return;
+    if (d.fonte === 'lts') return ($('#dmsg').textContent = 'Autista importato da LTS: non eliminabile (verrebbe reimportato).');
+    if (!confirm('Eliminare ' + d.nome + '?')) return;
+    await saveAut({ id: d.id, eliminato: true }); S.drivers = S.drivers.filter(i => i.id !== d.id); for (const k of Object.keys(S.locks ?? {})) if (S.locks[k] === d.id) delete S.locks[k];
+    if (form.drvEdit === d.id) form.drvEdit = null; invalidatePlan(); flash = 'Autista eliminato.'; render();
+  });
+  const adv = $('#adv-drv'); if (adv) adv.ontoggle = () => { form.advDrv = adv.open; };
   $('#view').onchange = e => {
     const el = e.target, i = el.dataset.d; if (i == null) return;
     const d = S.drivers[i], f = el.dataset.f, list = el.value.split(',').map(x => x.trim()).filter(Boolean);
@@ -439,6 +460,7 @@ function bindAutisti() {
     else if (f === 'compagnie') d.compagnie = list; else d[f] = el.value;
     $('#derr').textContent = ''; invalidatePlan();
     if (d.ref) (S.priv ||= { loc: {}, tt: {}, prof: {} }).prof[d.id] = { formati: d.formati, compagnie: d.compagnie || [], base: d.base }; else MEM.setCatalog('profilo', 'did', { id: rkey(d.nome), k: rkey(d.nome), formati: d.formati, compagnie: d.compagnie || [], base: rkey(S.locations.find(l => l.id === d.base)?.nome) }, 'reale');
+    persist(d);
   };
 }
 
@@ -1002,8 +1024,9 @@ const dt = v => (v ? esc(String(v).replace('T', ' ')) : '—');
 const lvTag = r => `<span class="tag ${r.level === 'ok' ? 'ok' : r.level === 'warn' ? 'warn' : 'bad'}">${r.level === 'ok' ? 'in regola' : r.level === 'warn' ? 'scadenza < 48 h' : 'scaduto / a rischio'}</span>`;
 const applyRes = r => { S.plan = r.plan; S.derived = Object.fromEntries(r.trips.filter(t => t.merged || t.spostatoDa || t.accettazione).map(t => [t.id, t])); S.assign = Object.fromEntries(r.plan.byDriver.flatMap(b => b.trips.map(t => [t.id, b.driver.id]))); S.approval = null; };
 function runGen(locks = S.locks) {
-  if (S.adv === false) { S.opt = null; S.derived = Object.fromEntries(PT().filter(t => t.accettazione).map(t => [t.id, t])); S.plan = planTrips(PT(), S.drivers, env(), cfgEff(), { locks }); S.assign = Object.fromEntries(S.plan.byDriver.flatMap(b => b.trips.map(t => [t.id, b.driver.id]))); S.approval = null; extraBlock(); return; }
-  const R = runStrategies(PT(), S.drivers, env(), cfgEff(), ctx24(), { locks }); S.opt = R; applyRes(R.best); extraBlock();
+  const vin = vincoliSemirimorchio(PT(), S.drivers, env(), cfgEff(), locks), P = vin.trips; locks = vin.locks;
+  if (S.adv === false) { S.opt = null; S.derived = Object.fromEntries(P.filter(t => t.accettazione).map(t => [t.id, t])); S.plan = completaPiano(planTrips(P, S.drivers, env(), cfgEff(), { locks }), vin); S.assign = Object.fromEntries(S.plan.byDriver.flatMap(b => b.trips.map(t => [t.id, b.driver.id]))); S.approval = null; extraBlock(); return; }
+  const R = runStrategies(P, S.drivers, env(), cfgEff(), ctx24(), { locks }); S.opt = R; applyRes(R.best); completaPiano(S.plan, vin); extraBlock();
 }
 function extraBlock() {
   const P = S.plan, out = [], T = TRL();
@@ -1016,6 +1039,7 @@ function extraBlock() {
   const live = new Set(S.locations.filter(l => MEM.termStats(l.id).tutte.n >= MEM.minN).map(l => l.id)), fg = facilityGaps(PT(), S.locations, Object.fromEntries([...live].map(i => [i, true])));
   if (fg.length) out.push(fg.length + ' strutture con informazioni indispensabili mancanti (' + fg.slice(0, 4).map(g => g.nome + ': ' + g.mancanti.join('/')).join('; ') + (fg.length > 4 ? '…' : '') + '): completa l’anagrafica prima dell’approvazione.');
   const tg = withoutPendingGaps(tripGaps(PT(), { byNum: byNum(), navi: NAVI(), locations: S.locations })); if (tg.length) out.push(tg.length + ' viaggi con dati indispensabili mancanti (' + tg.slice(0, 4).map(g => g.id + ': ' + g.motivo).join('; ') + (tg.length > 4 ? '…' : '') + ').');
+  out.push(...violazioni(P));
   S.extraBlock = out;
 }
 const contLoc = id => locName(id);
