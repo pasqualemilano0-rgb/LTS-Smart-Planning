@@ -47,3 +47,23 @@ test('UI semplice: un solo pulsante programma e suggerisce gli autisti; strument
     assert.deepEqual(p.errs, []);
   } finally { await ctx.close(); }
 });
+const nuovoV = async (p, cli, ora = '10:00') => { await click(p, '#newbtn'); await p.waitForSelector('#tf'); await p.click('.dir.ex'); await sede(p, cli); const d = new Date(); await p.fill('#tf [name=dataIt]', `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`); await p.fill('#tf [name=ora]', ora); await p.fill('#tf [name=compagnia]', 'MSC'); await p.selectOption('#tf [name=formato]', '40'); await p.fill('#tf [name=booking]', 'BK' + ora.slice(0, 2)); for (const k of ['ritiro', 'riconsegna']) { const v = await p.$$eval(`#tf [name=${k}] option`, os => os.filter(o => o.value).map(o => o.value)); await p.selectOption(`#tf [name=${k}]`, v[0]); } await p.click('#add'); await p.waitForTimeout(300); };
+for (const dev of ['desktop', 'android', 'iphone']) test(`UI Ultimate [${dev}]: Home essenziale, settimana per autista, compensi con obiettivo, indicatore, nessun dato dimostrativo`, { skip }, async () => {
+  const { ctx, p } = await open(dev); try {
+    assert.equal(await p.locator('#torre-home').count(), 0); assert.equal(await p.locator('.hstat .hs').count(), 5);
+    assert.match(await p.locator('#mode').innerText(), /LTS .*memoria (salvata|solo sessione)/); assert.doesNotMatch(await p.locator('main').innerText(), /demo|dimostrativ|esempio/i);
+    await go(p, 'imp'); for (const [k, v] of Object.entries({ nome: 'Mario', cognome: 'Rossi', targa: 'AB123CD', semirimorchio: 'no' })) await p.fill(`#df [name=${k}]`, v).catch(() => p.selectOption(`#df [name=${k}]`, v)); await click(p, '#d-add'); await p.waitForTimeout(250);
+    await nuovoV(p, 'Cliente Tre'); await click(p, '#genbtn'); await p.waitForTimeout(600);
+    assert.equal(await p.locator('#wk53').count(), 1); const w = await p.locator('#wk53').innerText(); assert.match(w, /Mario Rossi/); assert.match(w, /Cliente Tre|non assegnati/);
+    const before = await p.locator('#wk53 h2').innerText(); await p.click('[data-wk="7"]'); assert.notEqual(await p.locator('#wk53 h2').innerText(), before);
+    await go(p, 'compensi'); assert.match(await p.locator('main').innerText(), /obiettivo €[\s\S]*Mario Rossi[\s\S]*980/i);
+    for (const t of ['dash', 'viaggi', 'turni', 'compensi']) { await go(p, t); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'overflow ' + t); assert.doesNotMatch(await p.locator('main').innerText(), /demo|dimostrativ/i, t); }
+    assert.deepEqual(p.errs, []);
+  } finally { await ctx.close(); }
+});
+test('UI Ultimate: ricerca universale trova viaggi e clienti inseriti', { skip }, async () => {
+  const { ctx, p } = await open('desktop'); try {
+    await nuovoV(p, 'Cliente Quattro', '09:00'); await p.fill('#q', 'Quattro'); await p.waitForTimeout(250); assert.match(await p.locator('#sr').innerText(), /Quattro/);
+    assert.deepEqual(p.errs, []);
+  } finally { await ctx.close(); }
+});

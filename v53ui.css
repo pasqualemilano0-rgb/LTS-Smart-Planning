@@ -27,14 +27,11 @@
   .tw thead th{position:sticky;top:0;z-index:3;background:var(--soft);box-shadow:inset 0 -1px 0 var(--line)}
   tbody tr:hover td{background:var(--hi)}
   td input{min-height:36px;min-width:72px}
-  /* Home: dashboard operativa a due colonne */
-  body[data-tab=dash] #view{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);column-gap:28px;grid-auto-flow:row dense;align-items:start}
-  body[data-tab=dash] #view>.pg,body[data-tab=dash] #view>.psub,body[data-tab=dash] #view>p.al,body[data-tab=dash] #view>.hstat,body[data-tab=dash] #view>.hact{grid-column:1/-1}
-  body[data-tab=dash] #view>h3.l,body[data-tab=dash] #view>.al,body[data-tab=dash] #view>.empty,body[data-tab=dash] #view>p{grid-column:1}
-  body[data-tab=dash] #view>#torre-home{grid-column:2;grid-row:span 8;margin-top:0}
+  /* Home: solo indicatori operativi essenziali */
+  body[data-tab=dash] #view{max-width:1100px}
   .hs{padding:18px 20px}.hs b{font-size:32px}.hs small{font-size:14px;color:var(--ink);opacity:.8}
   /* viaggi e programmazione: elenchi affiancati dove c'è spazio */
-  body[data-tab=turni] #view,body[data-tab=compensi] #view,body[data-tab=appren] #view{display:grid;grid-template-columns:minmax(0,1fr);gap:0 24px;align-items:start}
+  body[data-tab=compensi] #view,body[data-tab=appren] #view{display:grid;grid-template-columns:minmax(0,1fr);gap:0 24px;align-items:start}
   body[data-tab=turni] #view>.pg,body[data-tab=turni] #view>#as53,body[data-tab=turni] #view>.empty{grid-column:1/-1}
 }
 @media(min-width:1500px){
@@ -57,3 +54,9 @@
 .wz.one .sbar .btn.ok{min-width:140px}
 @media(min-width:1200px){.wz.one{padding:20px 28px}}
 @media(max-width:899px){.wz.one .sbar{bottom:calc(64px + env(safe-area-inset-bottom))}.wz.one .sbar .btn{flex:1 1 140px}}
+
+.wc{white-space:nowrap;font-size:13px;margin-bottom:2px}#wk53 td{vertical-align:top}#wk53 td small{color:var(--mid)}
+#mode{white-space:nowrap;max-width:46vw;overflow:hidden;text-overflow:ellipsis}
+body[data-tab=turni] #view{display:flex;flex-direction:column}
+body[data-tab=turni] #view>.flash,body[data-tab=turni] #view>.fl{order:-3}body[data-tab=turni] #view>.pg{order:-2}body[data-tab=turni] #wk53{order:-1}
+@media(min-width:1200px){body[data-tab=turni] #view{display:flex}body[data-tab=turni] #view>*{min-width:0}}

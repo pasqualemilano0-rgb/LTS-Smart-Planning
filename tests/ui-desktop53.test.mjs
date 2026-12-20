@@ -28,14 +28,13 @@ for (const [w, h] of RES) test(`UI desktop ${w}×${h}: nessun overflow, logo, me
     assert.deepEqual(p.errs, []);
   } finally { await ctx.close(); }
 });
-test('UI desktop: menu comprimibile e Home a due colonne', { skip }, async () => {
+test('UI desktop: menu comprimibile e Home essenziale', { skip }, async () => {
   const { ctx, p } = await ctxOf({ viewport: { width: 1366, height: 768 } }); try {
     const nav = () => p.evaluate(() => Math.round(document.querySelector('#tabs').getBoundingClientRect().width));
     const w0 = await nav(); await p.click('#navtoggle'); await p.waitForTimeout(100); const w1 = await nav();
     assert.ok(w1 < w0 / 2, `compresso ${w1} < ${w0}`); assert.equal(await p.getAttribute('#navtoggle', 'aria-expanded'), 'false'); assert.equal(await p.evaluate(() => document.querySelectorAll('#tabs button[data-t]').length > 0), true);
     await p.click('#navtoggle'); assert.equal(await nav(), w0);
-    await go(p, 'dash'); const c = await p.evaluate(() => { const a = document.querySelector('#view > h3.l')?.getBoundingClientRect(), b = document.querySelector('#torre-home')?.getBoundingClientRect(); return a && b && { sx: a.left < b.left, w: b.width }; });
-    assert.ok(c?.sx && c.w > 250, 'dashboard a due colonne');
+    await go(p, 'dash'); assert.equal(await p.locator('#torre-home').count(), 0); assert.equal(await p.locator('.hstat .hs').count(), 5);
   } finally { await ctx.close(); }
 });
 for (const d of ['android', 'iphone']) test(`UI desktop: ${d} invariato (nessun pulsante menu desktop, nessun overflow)`, { skip }, async () => {
