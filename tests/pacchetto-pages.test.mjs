@@ -8,7 +8,7 @@ import { execSync } from 'node:child_process';
 const R = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8'), ROOT = new URL('..', import.meta.url).pathname;
 const closure = () => { const seen = new Set(), q = ['index.html']; for (const m of R('index.html').matchAll(/(?:src|href)="\.?\/?([^"#:]+\.(?:js|mjs|css))"/g)) q.push(m[1]);
   while (q.length) { const f = q.pop(); if (seen.has(f) || !existsSync(ROOT + f)) continue; seen.add(f); if (/\.(m?js)$/.test(f)) for (const m of R(f).matchAll(/(?:from\s+|import\s*\()\s*['"](\.\/[^'"]+)['"]/g)) q.push(resolve('/', dirname(f), m[1]).slice(1)); } return [...seen]; };
-const pagesCmd = () => R('.github/workflows/pages.yml').match(/run: (mkdir _site[^\n]+)/)[1];
+const pagesCmd = () => R('.github/workflows/pages.yml').match(/run: (mkdir _site[^\n]+)/)[1] + ' && node scripts/build60.mjs _site';
 test('pacchetto Pages: ogni modulo raggiungibile è copiato da pages.yml (costruzione reale in cartella temporanea)', () => {
   const tmp = mkdtempSync(join(tmpdir(), 'pg-')); try { cpSync(ROOT, tmp, { recursive: true, filter: s => !/node_modules|\.git(\/|$)/.test(s) }); execSync(pagesCmd(), { cwd: tmp, shell: '/bin/bash' });
     const mancanti = closure().filter(f => !existsSync(join(tmp, '_site', f))); assert.deepEqual(mancanti, []); } finally { rmSync(tmp, { recursive: true, force: true }); }

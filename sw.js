@@ -1,5 +1,5 @@
-const V = 'lts-sp-v5.1.0-brand1-dirfix1-porti2-autisti1-v53pd-ui1-persist1-stab1-pwa6';
-const FILES = ['./', 'pwa.js', 'index.html', 'styles.css', 'v4.css', 'v47.css', 'v53ui.css', 'desk53.js', 'lavoro.js', 'v47.js', 'learn48.js', 'learn48w.js', 'sync49.mjs', 'cloud51.mjs', 'memory-bridge.mjs', 'customer-search.mjs', 'orari-terminal.mjs', 'app.js', 'engine.js', 'legal.js', 'memory.js', 'containers.js', 'optimizer.js', 'vessels.js', 'resources.js', 'eta.js', 'truck.js', 'trips.js', 'pending.js', 'ports.js', 'autisti.js', 'assign53.mjs', 'apprendimento53.mjs', 'sostituzioni53.mjs', 'multiday53.mjs', 'predittivo53.mjs', 'aggancio53.mjs', 'ritorno53.mjs', 'memoria53.mjs', 'appr53.mjs', 'calibration.js', 'flow.js', 'v36.js', 'v40.js', 'icons.js', 'real.js', 'terminals.js', 'carriers.js', 'lts-client.mjs', 'lts-adapter.mjs', 'lts-import.mjs', 'manifest.json', 'icons/icon.svg', 'icons/lts-logo.png', 'icons/smart-planning-logo.png', 'icons/icon-192.png', 'icons/icon-512.png'];
+const V = 'lts-sp-v5.1.0-brand1-dirfix1-porti2-autisti1-v53pd-ui1-persist1-stab1-v60core1-pwa7';
+const FILES = ['./', 'pwa.js', 'index.html', 'styles.css', 'v4.css', 'v47.css', 'v53ui.css', 'desk53.js', 'lavoro.js', 'v47.js', 'learn48.js', 'learn48w.js', 'sync49.mjs', 'cloud51.mjs', 'memory-bridge.mjs', 'customer-search.mjs', 'orari-terminal.mjs', 'app.js', 'engine.js', 'legal.js', 'memory.js', 'containers.js', 'optimizer.js', 'vessels.js', 'resources.js', 'eta.js', 'truck.js', 'trips.js', 'pending.js', 'ports.js', 'autisti.js', 'assign53.mjs', 'apprendimento53.mjs', 'sostituzioni53.mjs', 'multiday53.mjs', 'predittivo53.mjs', 'aggancio53.mjs', 'ritorno53.mjs', 'memoria53.mjs', 'appr53.mjs', 'core60.mjs', 'recovery60.mjs', 'health60.mjs', 'sessione60.mjs', 'calibration.js', 'flow.js', 'v36.js', 'v40.js', 'icons.js', 'real.js', 'terminals.js', 'carriers.js', 'lts-client.mjs', 'lts-adapter.mjs', 'lts-import.mjs', 'manifest.json', 'icons/icon.svg', 'icons/lts-logo.png', 'icons/smart-planning-logo.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 /** Identità CANONICA dell'app (id, start_url, scope) fissata nel codice del service worker, indipendente da versione e contenuto delle cache: un manifest con identità diversa è sempre rifiutato (cambiarla richiede una modifica rivista di questo file). */
 const DISPLAY = ['standalone', 'fullscreen', 'minimal-ui', 'browser'], str = v => typeof v === 'string' && v.trim() !== '';
 const IDENT = { id: './', start_url: './', scope: './' };
@@ -11,6 +11,15 @@ async function manifest(req) {
 }
 const valid = n => n.ok && n.status === 200 && n.type === 'basic';
 const MAN = 'manifest.json', OK = '.commit', PFX = 'lts-sp-';
+/** Integrità del pacchetto (V6.0): `integrity.json` (generato dalla costruzione, scripts/build60.mjs) elenca lo SHA-256 di ogni file del precache; ogni risposta deve coincidere, altrimenti l'installazione è annullata e resta l'ultima cache valida. Il file può mancare solo in sviluppo (localhost). */
+const LOCALE = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname), hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+const sha = async b => hex(await crypto.subtle.digest('SHA-256', b));
+async function integrita(r) { // r: corpi già letti (ArrayBuffer), nello stesso ordine di FILES
+  let m = null; try { const ir = await fetch(new Request('integrity.json', { cache: 'reload' })); m = valid(ir) ? await ir.clone().json().catch(() => null) : null; } catch {}
+  if (m === null) { if (LOCALE) return; throw new Error('integrity.json assente'); }
+  if (typeof m !== 'object' || m.v !== 1 || !m.files || typeof m.files !== 'object' || Array.isArray(m.files)) throw new Error('integrity.json non valido');
+  for (let i = 0; i < FILES.length; i++) { if (FILES[i] === 'sw.js') continue; const n = FILES[i] === './' ? 'index.html' : FILES[i]; if (typeof m.files[n] !== 'string' || await sha(r[i]) !== m.files[n]) throw new Error('integrità non verificata: ' + n); }
+}
 const parse = async r => (r ? r.clone().json().catch(() => null) : null);
 const stampDi = n => (n.includes('@') ? n.slice(n.indexOf('@') + 1) : '');
 const nomi = async () => (await caches.keys()).filter(x => x.startsWith(PFX));
@@ -22,8 +31,10 @@ const piuRecente = async (lista) => { let best = null; for (const n of lista) if
 async function precarica() {
   const nome = V + '@' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   try {
-    const r = await Promise.all(FILES.map(f => fetch(new Request(f, { cache: 'reload' }))));
-    r.forEach((n, i) => { if (!valid(n)) throw new Error('risposta non valida: ' + FILES[i]); });
+    const net = await Promise.all(FILES.map(f => fetch(new Request(f, { cache: 'reload' }))));
+    net.forEach((n, i) => { if (!valid(n)) throw new Error('risposta non valida: ' + FILES[i]); });
+    const buf = await Promise.all(net.map(n => n.arrayBuffer())), r = net.map((n, i) => new Response(buf[i], { status: n.status, statusText: n.statusText, headers: n.headers }));
+    await integrita(buf);
     const mi = FILES.indexOf(MAN); if (!/json/i.test(r[mi].headers.get('content-type') || '') || !manifestOk(await parse(r[mi]))) throw new Error('manifest non valido');
     const c = await caches.open(nome); await Promise.all(FILES.map((f, i) => c.put(f, r[i]))); await c.put(OK, new Response('ok'));
   } catch (e) { await caches.delete(nome); throw e; }

@@ -14,7 +14,7 @@ test('V3.3: tema scuro e layout responsive (barra inferiore mobile, laterale ≥
   assert.match(css, /\[data-theme=dark\]/); assert.match(css, /prefers-color-scheme:dark/); assert.match(css, /@media\(min-width:900px\)/); assert.match(css, /#tabs\{position:fixed;left:0;right:0;bottom:0/); assert.match(css, /prefers-reduced-motion/);
 });
 test('V3.3: tema salvato in IndexedDB (nessun localStorage.setItem), flusso a 3 passi in Home', () => {
-  assert.doesNotMatch(app, /localStorage\.setItem/); assert.match(app, /idbStore\('lts-sp-meta'\)\.set\('theme'/);
+  assert.doesNotMatch(app, /localStorage\.setItem/); assert.match(app, /SES\.meta\.set\('theme'/);
   for (const t of ['Nuovo viaggio', 'Genera programmazione', 'Approva']) assert.ok(app.includes(t), t);
   assert.match(app, /Indicatori avanzati/);
 });

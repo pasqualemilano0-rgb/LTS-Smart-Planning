@@ -1,0 +1,82 @@
+/** V6.0 DATA CORE — unico archivio IndexedDB transazionale (`lts-sp-core`, object store `kv`) per dati di lavoro, memoria logistica, backup e diario. Ogni scrittura passa da qui (`idbCore`/`memCore`); la serializzazione delle scritture, la verifica delle invarianti e la riparazione dei riferimenti sono centralizzate in `Archivio`. Nessun dato è mai cancellato dall'archivio per migrazione: i vecchi archivi restano come sorgente di rollback. */
+import { snapshot, sanitize, unisci, salva, carica, conMeta, somma, haContenuto } from './lavoro.js';
+
+export const NOME_CORE = 'lts-sp-core', NS = { lavoro: 'w:', memoria: 'm:', backup: 'b:', meta: 'x:', diario: 'd:' };
+
+/** Archivio chiave→valore con transazione di lettura-modifica-scrittura su chiavi arbitrarie. */
+export function idbCore(nome = NOME_CORE) {
+  let db = null, aperto = null;
+  const apri = () => aperto ??= new Promise((res, rej) => { const r = indexedDB.open(nome, 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => { db = r.result; db.onclose = () => { db = null; aperto = null; }; db.onversionchange = () => { db.close(); db = null; aperto = null; }; res(db); }; r.onerror = () => { aperto = null; rej(r.error); }; });
+  const run = (modo, f) => apri().then(d => new Promise((res, rej) => { const t = d.transaction('kv', modo), os = t.objectStore('kv'); let out; try { out = f(os, t); } catch (e) { try { t.abort(); } catch {} return rej(e); } t.oncomplete = () => res(out && typeof out === 'object' && 'result' in out ? out.result : out); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error ?? new Error('transazione annullata')); }));
+  const tx = (chiavi, fn) => apri().then(d => new Promise((res, rej) => { const t = d.transaction('kv', 'readwrite'), os = t.objectStore('kv'), cur = {}; let n = chiavi.length, out; const fine = () => { try { out = fn(cur); } catch (e) { try { t.abort(); } catch {} return rej(e); } if (out) for (const [k, v] of out) os.put(v, k); }; if (!n) fine(); for (const k of chiavi) { const r = os.get(k); r.onsuccess = () => { cur[k] = r.result; if (!--n) fine(); }; } t.oncomplete = () => res(out ?? null); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error ?? new Error('transazione annullata')); }));
+  return { apri, tx, get: k => run('readonly', os => os.get(k)), put: voci => run('readwrite', os => { for (const [k, v] of voci) os.put(v, k); }), del: k => run('readwrite', os => os.delete(k)), chiavi: () => run('readonly', os => os.getAllKeys()) };
+}
+
+/** Equivalente in memoria (prove e riserva): stessa interfaccia, transazioni serializzate, valori copiati. */
+export function memCore(m = new Map()) {
+  let coda = Promise.resolve(); const cl = v => (v === undefined ? undefined : structuredClone(v)), serie = f => (coda = coda.then(f, f));
+  return { m, apri: async () => {}, get: k => serie(() => cl(m.get(k))), put: voci => serie(() => { for (const [k, v] of voci) m.set(k, cl(v)); }), del: k => serie(() => { m.delete(k); }), chiavi: () => serie(() => [...m.keys()]),
+    tx: (chiavi, fn) => serie(() => { const cur = {}; for (const k of chiavi) cur[k] = cl(m.get(k)); const out = fn(cur); if (out) for (const [k, v] of out) m.set(k, cl(v)); return out ?? null; }) };
+}
+
+/** Vista con prefisso: espone sia l'interfaccia di `lavoro.js` (tx/get/put) sia quella della memoria (get/set/del/update). */
+export function vista(core, pre) {
+  const P = k => pre + k;
+  return { apri: () => core.apri(), get: k => core.get(P(k)), put: voci => core.put(voci.map(([k, v]) => [P(k), v])), set: (k, v) => core.put([[P(k), v]]), del: k => core.del(P(k)),
+    tx: (chiavi, fn) => core.tx(chiavi.map(P), cur => { const loc = {}; for (const k of chiavi) loc[k] = cur[P(k)]; const out = fn(loc); return out && out.map(([k, v]) => [P(k), v]); }),
+    update: (k, f) => { let out; return core.tx([P(k)], cur => { out = f(cur[P(k)]); return [[P(k), out]]; }).then(() => out); } };
+}
+
+/** Invarianti dell'archivio di lavoro. Restituisce l'elenco delle violazioni (vuoto = integro). */
+export function verifica(snap) {
+  const v = [], trips = [...(snap?.trips ?? []), ...(snap?.sospesi ?? [])];
+  if (!snap || typeof snap !== 'object') return ['archivio assente'];
+  const uid = new Map(), idv = new Map(); for (const t of trips) { if (!t.uid) v.push('viaggio senza uid ' + t.id); else if (uid.has(t.uid)) v.push('uid duplicato ' + t.uid); uid.set(t.uid, t); if (idv.has(t.id) && t.id === idv.get(t.id)) v.push('numero duplicato ' + t.id); idv.set(t.id, t.id); }
+  const tomb = snap.tomb ?? {}; for (const t of trips) if (t.uid && ('u:' + t.uid) in tomb) v.push('viaggio eliminato ancora presente ' + t.uid);
+  const I = new Set(trips.map(t => t.id)); for (const k of Object.keys(snap.locks ?? {})) if (!I.has(k)) v.push('blocco orfano ' + k);
+  const p = snap.prog; if (p) { for (const k of Object.keys(p.assign ?? {})) if (!I.has(k)) v.push('assegnazione orfana ' + k); for (const k of Object.keys(p.conf53 ?? {})) if (!I.has(k)) v.push('conferma orfana ' + k); if (p.approval && p.revocata && String(p.revocata) >= String(p.approval.at)) v.push('approvazione revocata ancora presente'); }
+  return v;
+}
+/** Ripara solo i riferimenti pendenti (mai i viaggi): restituisce {snap, rimossi}. */
+export function ripara(snap) {
+  const I = new Set([...snap.trips, ...(snap.sospesi ?? [])].map(t => t.id)); let rimossi = 0; const f = o => { const r = {}; for (const [k, x] of Object.entries(o ?? {})) if (I.has(k)) r[k] = x; else rimossi++; return r; };
+  const out = { ...snap, locks: f(snap.locks) }; if (snap.prog) { out.prog = { ...snap.prog, assign: f(snap.prog.assign), conf53: f(snap.prog.conf53) }; if (out.prog.approval && out.prog.revocata && String(out.prog.revocata) >= String(out.prog.approval.at)) { out.prog.approval = null; rimossi++; } }
+  return { snap: out, rimossi };
+}
+const senzaMod = d => ({ ...d, id: 0, rev: 0, writer: 0, salvato: 0, trips: (d.trips ?? []).map(({ mod, ...t }) => t), sospesi: (d.sospesi ?? []).map(({ mod, ...t }) => t) });
+export const contenutoUguale = (a, b) => somma(senzaMod(a)) === somma(senzaMod(b));
+
+/** Archivio di lavoro di una scheda: un solo punto di scrittura, serializzato; conflitti tra schede risolti con `unisci`. */
+export class Archivio {
+  constructor(core, { writer = (crypto.randomUUID?.() ?? String(Math.random())), log = () => {} } = {}) { this.core = core; this.lav = vista(core, NS.lavoro); this.cache = { cur: null, writer }; this.log = log; this._coda = Promise.resolve(); this.ultimo = ''; }
+  memoria(nome = 'reale') { return vista(this.core, NS.memoria + nome + ':'); }
+  /** Esegue `f` in coda: le scritture della scheda non si sovrappongono mai. */
+  serie(f) { const p = this._coda.then(f); this._coda = p.catch(() => {}); return p; }
+  async leggi() { const s = await carica(this.lav); this.cache.cur = s; this.cache.rev = s?.rev ?? 0; return s; }
+  /** Salva lo stato `S`: verifica le invarianti, ripara i riferimenti, risolve i conflitti (fino a 6 volte). Restituisce {ok, conflitti, rinumerati, rimossi, violazioni}. */
+  salva(S, { dopoUnisci = () => {} } = {}) {
+    return this.serie(async () => {
+      const rep = { ok: false, conflitti: 0, rinumerati: 0, rimossi: 0, violazioni: [] };
+      for (let i = 0; i < 6; i++) {
+        const sn = snapshot(S), r0 = ripara(sn), viol = verifica(r0.snap); rep.rimossi += r0.rimossi; rep.violazioni = viol; if (viol.length) this.log({ area: 'persistenza', codice: 'invarianti', n: viol.length });
+        const r = await salva(this.lav, r0.snap, this.cache);
+        if (r?.conflitto) { const u = unisci(S, r.conflitto); dopoUnisci(u); rep.conflitti += u.conflitti.length; rep.rinumerati += u.rinumerati.length; this.cache.rev = r.conflitto.rev; this.cache.cur = r.conflitto; continue; }
+        if (r) { this.ultimo = sn.salvato; rep.ok = true; rep.snap = r0.snap; } else rep.ok = true;
+        return rep;
+      }
+      this.log({ area: 'sincronizzazione', codice: 'conflitto-persistente' }); return rep;
+    });
+  }
+  /** Integra nello stato `S` le modifiche di altre schede (se la revisione archiviata è più recente). */
+  aggiorna(S, { dopoUnisci = () => {} } = {}) {
+    return this.serie(async () => { const st = await carica(this.lav); if (!st || !(st.rev > (this.cache.rev ?? 0)) || st.writer === this.cache.writer) return null; const u = unisci(S, st); dopoUnisci(u); this.cache.rev = st.rev; this.cache.cur = st; return u; });
+  }
+}
+export { haContenuto, sanitize, conMeta, somma };
+
+/** Riserva quando IndexedDB non è disponibile (navigazione privata): stessa interfaccia su localStorage. */
+export function lsCore(pre = NOME_CORE + ':') {
+  const g = k => { try { const v = localStorage.getItem(pre + k); return v == null ? undefined : JSON.parse(v); } catch { return undefined; } }, s = (k, v) => localStorage.setItem(pre + k, JSON.stringify(v));
+  return { apri: async () => { localStorage.getItem(pre + 'x'); }, get: async k => g(k), put: async voci => { for (const [k, v] of voci) s(k, v); }, del: async k => { localStorage.removeItem(pre + k); },
+    chiavi: async () => Object.keys(localStorage).filter(k => k.startsWith(pre)).map(k => k.slice(pre.length)), tx: async (chiavi, fn) => { const cur = {}; for (const k of chiavi) cur[k] = g(k); const out = fn(cur); if (out) for (const [k, v] of out) s(k, v); return out ?? null; } };
+}

@@ -32,11 +32,24 @@ export function marca(S, ora = new Date().toISOString()) { const tutti = [...S.t
 export const tomba = (S, tipo, chiave, id) => { const ora = new Date().toISOString(); if (chiave != null) (S.tomb ||= {})[(tipo === 't' ? 'u' : tipo) + ':' + chiave] = ora; if (tipo === 't' && id != null) (S.tomb ||= {})['i:' + id] = ora; };
 
 /** Istantanea dei soli dati locali: i dati LTS vengono tolti (viaggi che li toccano → `sospesi`, senza nomi dei clienti LTS). */
+/** Programmazione approvata: approvazione + assegnazioni + firme confermate. Prevale l'approvazione più recente; una revoca (`revocata`) invalida le approvazioni non successive. Si limita ai viaggi vivi: i riferimenti a dati rimossi (anche per revoca LTS) cadono. */
+const progDi = S => { const ids = new Set([...S.trips, ...(S.sospesi ?? [])].map(t => t.id)), f = o => Object.fromEntries(Object.entries(obj(o)).filter(([k]) => ids.has(k))), rev = String(S.revocata ?? ''), ok = S.approval && typeof S.approval.hash === 'string' && rev < String(S.approval.at ?? ''); return { approval: ok ? { hash: S.approval.hash, at: String(S.approval.at ?? '') } : null, assign: structuredClone(f(S.assign)), conf53: structuredClone(f(S.conf53)), revocata: rev }; };
+export const sanProg = p => { const o = obj(p), a = o.approval && typeof o.approval.hash === 'string' ? { hash: o.approval.hash, at: String(o.approval.at ?? '') } : null; return { approval: a, assign: structuredClone(obj(o.assign)), conf53: structuredClone(obj(o.conf53)), revocata: typeof o.revocata === 'string' ? o.revocata : '' }; };
+/** Revoca dell'approvazione (rigenerazione o modifica): le conferme per viaggio restano; le approvazioni non successive alla revoca non rinascono da altre schede. */
+export const revocaApprovazione = (S, ora = new Date().toISOString()) => { S.revocata = ora; S.approval = null; };
+function unisciProg(S, p) {
+  p = sanProg(p); const ids = new Set([...S.trips, ...(S.sospesi ?? [])].map(t => t.id)), f = o => Object.fromEntries(Object.entries(o).filter(([k]) => ids.has(k)));
+  const primo = !S.approval && !Object.keys(S.conf53 ?? {}).length && !S.assign;
+  if (String(p.revocata) > String(S.revocata ?? '')) S.revocata = p.revocata;
+  if (S.approval && String(S.revocata ?? '') >= String(S.approval.at ?? '')) S.approval = null;
+  const piuNuova = p.approval && String(p.approval.at) > String(S.revocata ?? '') && (!S.approval || String(p.approval.at) > String(S.approval.at));
+  if (piuNuova) { S.approval = p.approval; S.assign = f(p.assign); S.conf53 = f(p.conf53); } else if (primo) { if (Object.keys(p.assign).length) S.assign = f(p.assign); S.conf53 = f(p.conf53); }
+}
 export function snapshot(S) {
   marca(S);
   const lite = structuredClone({ cfg: SALVA_CFG(S.cfg), locations: S.locations, tt: S.tt, drivers: S.drivers, inattivi: S.inattivi ?? [], trips: S.trips, sospesi: S.sospesi ?? [], seq: S.seq, locks: S.locks ?? {}, priv: S.priv ?? { loc: {}, tt: {}, prof: {} }, learn: S.learn, adv: S.adv, etaQ: S.etaQ, tomb: S.tomb ?? {}, live: null, plan: null, approval: null, derived: {}, extraBlock: [] });
   wipe(lite);
-  return { v: VERSIONE, salvato: new Date().toISOString(), tomb: lite.tomb, cfg: lite.cfg, locations: lite.locations.filter(l => l.fonte !== 'lts'), tt: lite.tt, drivers: lite.drivers, trips: lite.trips, sospesi: lite.sospesi, seq: lite.seq, locks: lite.locks, learn: lite.learn, adv: lite.adv, etaQ: lite.etaQ };
+  return { v: VERSIONE, salvato: new Date().toISOString(), tomb: lite.tomb, cfg: lite.cfg, locations: lite.locations.filter(l => l.fonte !== 'lts'), tt: lite.tt, drivers: lite.drivers, trips: lite.trips, sospesi: lite.sospesi, seq: lite.seq, locks: lite.locks, learn: lite.learn, adv: lite.adv, etaQ: lite.etaQ, prog: progDi(S) };
 }
 const META = ['salvato', 'id', 'rev', 'writer', 'sum'];
 /** Somma di controllo (FNV-1a) del solo contenuto: rileva copie troncate o alterate. */
@@ -53,7 +66,7 @@ export function sanitize(raw) {
   wipe(lite);
   for (const t of lite.sospesi) delete t.vlts;
   migraViaggi([...lite.trips, ...lite.sospesi], lite.tomb, true); normalizzaUid([...lite.trips, ...lite.sospesi], lite.tomb);
-  return { v: VERSIONE, salvato: String(raw.salvato ?? ''), tomb: lite.tomb, id: raw.id, rev: Number.isFinite(+raw.rev) ? +raw.rev : 0, writer: raw.writer, cfg: lite.cfg, locations: lite.locations, tt: lite.tt, drivers: lite.drivers, trips: lite.trips, sospesi: lite.sospesi, seq: Number.isFinite(+raw.seq) ? +raw.seq : 1, locks: lite.locks, learn: raw.learn, adv: raw.adv, etaQ: raw.etaQ };
+  return { v: VERSIONE, salvato: String(raw.salvato ?? ''), tomb: lite.tomb, id: raw.id, rev: Number.isFinite(+raw.rev) ? +raw.rev : 0, writer: raw.writer, cfg: lite.cfg, locations: lite.locations, tt: lite.tt, drivers: lite.drivers, trips: lite.trips, sospesi: lite.sospesi, seq: Number.isFinite(+raw.seq) ? +raw.seq : 1, locks: lite.locks, learn: raw.learn, adv: raw.adv, etaQ: raw.etaQ, prog: sanProg(raw.prog) };
 }
 export const conteggi = s => ({ viaggi: s.trips.length + s.sospesi.length, autisti: s.drivers.length, strutture: s.locations.length });
 export const haContenuto = s => !!s && (s.trips.length + s.sospesi.length + s.drivers.length > 0);
@@ -99,6 +112,7 @@ export function unisci(S, snap) {
   for (const [k, v] of Object.entries(snap.locks)) { const kk = mapId[k] ?? k; if (S.trips.some(t => t.id === kk) && !(kk in S.locks)) S.locks[kk] = v?.autista && mapD[v.autista] ? { ...v, autista: mapD[v.autista] } : v; }
   S.seq = Math.max(+S.seq || 1, snap.seq, ...S.trips.map(t => (/^V(\d+)$/.exec(t.id) ? +RegExp.$1 + 1 : 0)));
   registraMorti(S.trips.filter(mortoV)); S.trips = S.trips.filter(t => !mortoV(t)); S.sospesi = S.sospesi.filter(t => !mortoV(t)); pulisciRif();
+  unisciProg(S, snap.prog);
   S.cfg = { ...S.cfg, ...snap.cfg }; for (const k of ['learn', 'adv', 'etaQ']) if (snap[k] !== undefined) S[k] = snap[k];
   return rep;
 }
