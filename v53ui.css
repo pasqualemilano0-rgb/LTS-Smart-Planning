@@ -48,3 +48,12 @@
   .tw{max-height:calc(100vh - var(--hh) - 150px)}
   main{padding-top:16px}
 }
+
+/* inserimento viaggio in una sola schermata */
+.wz.one{display:block;max-width:1100px}
+.wz.one .vs{padding:14px 0;border-bottom:1px solid var(--line)}.wz.one .vs:last-of-type{border-bottom:0}
+.wz.one .vs h2{font-size:15px;margin:0 0 10px;color:var(--mid);text-transform:uppercase;letter-spacing:.05em}
+.wz.one .sbar{position:sticky;bottom:0;display:flex;gap:10px;flex-wrap:wrap;padding:12px 0;background:var(--card);border-top:1px solid var(--line);z-index:4}
+.wz.one .sbar .btn.ok{min-width:140px}
+@media(min-width:1200px){.wz.one{padding:20px 28px}}
+@media(max-width:899px){.wz.one .sbar{bottom:calc(64px + env(safe-area-inset-bottom))}.wz.one .sbar .btn{flex:1 1 140px}}

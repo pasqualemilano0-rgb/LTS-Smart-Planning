@@ -21,8 +21,8 @@ async function open(dev, scheme = 'light') {
     click: sel => page.evaluate(s => document.querySelector(s).click(), sel),
     nuovo: async () => { await T.click('#newbtn'); await page.waitForSelector('#tf'); },
     go: async t => { await page.evaluate(t => window.__ltsGo(t), t); await page.waitForTimeout(150); },
-    next: async () => { await page.click('#vnext'); },
-    step: async s => { await page.click(`.stp [data-go=${s}]`); },
+    next: async () => {},
+    step: async () => {},
     text: () => page.locator('main').innerText(),
     pick: async n => { const v = await page.$$eval(`#tf [name=${n}] option`, os => os.filter(o => o.value).map(o => o.value)); assert.ok(v.length, 'nessuna opzione per ' + n); await page.selectOption(`#tf [name=${n}]`, v[0]); return v[0]; },
     site: async (cli, citta, ind) => { await page.click('#ns-open'); await page.fill('#ns-c', cli); await page.fill('#ns-t', citta); await page.fill('#ns-a', ind); await page.click('#ns-save'); await page.waitForTimeout(250); } };
@@ -70,7 +70,7 @@ for (const dev of ['desktop', 'android', 'iphone']) {
       await T.nuovo(); await p.click('.dir.ex'); await T.next(); await p.fill('#tf [name=cliente]', 'Cliente Bozza'); await p.click('#vcancel');
       assert.equal(await p.locator('#vcfm').isVisible(), true); await p.click('#vc-no'); assert.equal(await p.locator('#vcfm').isVisible(), false); assert.equal(await p.inputValue('#tf [name=cliente]'), 'Cliente Bozza');
       await p.click('#vback'); await p.waitForTimeout(150); assert.equal(await p.locator('.draft').count(), 1, 'la bozza resta segnalata'); assert.match(await p.locator('.draft').innerText(), /Cliente Bozza/);
-      await p.click('#dr-go'); await p.waitForSelector('#tf'); await p.click('.stp [data-go=cliente]'); assert.equal(await p.inputValue('#tf [name=cliente]'), 'Cliente Bozza');
+      await p.click('#dr-go'); await p.waitForSelector('#tf'); assert.equal(await p.inputValue('#tf [name=cliente]'), 'Cliente Bozza');
       await p.click('#vcancel'); await p.click('#vc-yes'); await p.waitForTimeout(150); assert.equal(await p.locator('.draft').count(), 0); assert.match(await T.text(), /Bozza scartata/);
       await T.nuovo(); assert.equal(await p.inputValue('#tf [name=cliente]'), ''); assert.deepEqual(T.errs, []);
     } finally { await T.close(); }
@@ -90,7 +90,7 @@ test('UI V4.7: aggancio senza container sganciati non propone nulla e tema scuro
   for (const scheme of ['light', 'dark']) {
     const T = await open('android', scheme); try {
       const p = T.page; await T.nuovo(); await p.click('[data-mode=aggancio]'); await T.next(); assert.match(await T.text(), /Nessun container sganciato da recuperare/);
-      assert.equal(await p.locator('.stp button').count(), 4); assert.equal(await p.locator('.dirsel').isVisible(), false);
+      assert.equal(await p.locator('.stp').count(), 0); assert.equal(await p.locator('[data-s=cliente]').count(), 0); assert.equal(await p.locator('.dirsel').isVisible(), false);
       const bg = await p.evaluate(() => getComputedStyle(document.body).backgroundColor); assert.notEqual(bg, 'rgba(0, 0, 0, 0)'); assert.deepEqual(T.errs, []);
     } finally { await T.close(); }
   }
@@ -151,7 +151,7 @@ test('UI V4.7.1: cliente e stabilimento incongruenti bloccati; il cambio cliente
     await p.fill('#tf [name=cliente]', 'Beta Srl'); await p.dispatchEvent('#tf [name=cliente]', 'change'); assert.match(await sel(), /Beta/); assert.doesNotMatch(await sel(), /Alfa/);
     await p.fill('#tf [name=cliente]', 'Gamma Srl'); await p.dispatchEvent('#tf [name=cliente]', 'change'); assert.equal(await p.inputValue('#tf [name=destinazione]'), '', 'nessuno stabilimento di altri clienti');
     o = await p.$$eval('#tf [name=destinazione] option:not([disabled])', os => os.map(x => x.textContent)); assert.ok(!o.some(x => /Alfa|Beta/.test(x)), o.join());
-    await p.click('[data-go=riepilogo]'); await p.click('#add'); assert.match(await p.locator('#terr').innerText(), /Dati mancanti/);
+    await p.click('#add'); assert.match(await p.locator('#terr').innerText(), /Dati mancanti/);
   } finally { await T.close(); }
 });
 test('UI V4.7.1: il cambio import/export e modalità azzera i campi residui non coerenti e lo segnala', { skip }, async () => {
@@ -159,9 +159,9 @@ test('UI V4.7.1: il cambio import/export e modalità azzera i campi residui non 
     const p = T.page; await mkTerminal(T, 'Terminal Prova', 'p'); await T.nuovo(); await p.click('.dir.ex'); await T.next(); await T.next(); await T.next();
     await p.fill('#tf [name=booking]', 'BK777'); await T.next(); const v = await p.$$eval('#tf [name=ritiro] option', os => os.find(o => /Terminal Prova/.test(o.textContent)).value);
     await p.selectOption('#tf [name=ritiro]', v); await p.selectOption('#tf [name=riconsegna]', 'SA');
-    await p.click('[data-go=modo]'); await p.click('.dir.im'); await p.waitForTimeout(150); assert.match(await T.text(), /Campi azzerati.*Booking/);
-    await p.click('[data-go=container]'); assert.equal(await p.inputValue('#tf [name=booking]'), '', 'booking azzerato'); assert.equal(await p.locator('#tf [name=booking]').isVisible(), false); await p.click('[data-go=terminal]'); assert.equal(await p.inputValue('#tf [name=ritiro]'), v); assert.equal(await p.inputValue('#tf [name=riconsegna]'), 'SA');
-    await p.click('[data-go=modo]'); await p.click('[data-mode=sgancio]'); await p.waitForTimeout(150); assert.match(await T.text(), /Campi azzerati.*Riconsegna/); await p.click('[data-go=terminal]'); assert.equal(await p.locator('#tf [name=riconsegna]').count(), 0); assert.equal(await p.inputValue('#tf [name=ritiro]'), v);
+    await p.click('.dir.im'); await p.waitForTimeout(150); assert.match(await T.text(), /Campi azzerati.*Booking/);
+    assert.equal(await p.inputValue('#tf [name=booking]'), '', 'booking azzerato'); assert.equal(await p.locator('#tf [name=booking]').isVisible(), false); assert.equal(await p.inputValue('#tf [name=ritiro]'), v); assert.equal(await p.inputValue('#tf [name=riconsegna]'), 'SA');
+    await p.click('[data-mode=sgancio]'); await p.waitForTimeout(150); assert.match(await T.text(), /Campi azzerati.*Riconsegna/); assert.equal(await p.locator('#tf [name=riconsegna]').count(), 0); assert.equal(await p.inputValue('#tf [name=ritiro]'), v);
   } finally { await T.close(); }
 });
 test('UI V4.7.1: sigillo salvato, visibile nel dettaglio e modificabile con controllo', { skip }, async () => {
@@ -214,7 +214,7 @@ for (const dev of ['desktop', 'android', 'iphone']) {
       await p.evaluate(() => { document.querySelector('#advf').open = true; }); await p.fill('#tf [name=valore]', '-5'); await p.click('#add'); assert.match(await p.locator('#terr').innerText(), /Compenso non valido/);
       await p.fill('#tf [name=valore]', '80'); await p.click('#add'); await p.waitForTimeout(300); assert.match(await T.text(), /Viaggio V0001 salvato/);
       await T.nuovo(); await p.click('.dir.ex'); await p.click('[data-mode=sgancio]'); await T.next(); await T.next(); await T.next();
-      await p.click('[data-go=modo]'); await p.click('[data-mode=diretto]'); await p.click('.dir.im'); await p.click('.dir.ex'); assert.equal(await p.locator('.flash').count(), 0, 'nessuna nota senza campi azzerati');
+      await p.click('[data-mode=diretto]'); await p.click('.dir.im'); await p.click('.dir.ex'); assert.equal(await p.locator('.flash').count(), 0, 'nessuna nota senza campi azzerati');
     } finally { await T.close(); }
   });
 }
@@ -237,15 +237,15 @@ test('UI V4.7.3-1: percorrenze: nel riepilogo sono verificati tutti i tratti del
   const T = await open('desktop'); try {
     const p = T.page; await flow(T, { dir: 'scarico', mode: 'diretto' }); let vf = await p.locator('.vf').innerText();
     assert.match(vf, /Percorrenza[\s\S]*Non valutabile[\s\S]*ritiro→cliente, cliente→riconsegna/);
-    await p.click('[data-go=modo]'); await p.click('.dir.im'); await p.click('[data-mode=sgancio]'); await T.next(); await p.fill('#tf [name=cliente]', 'Cliente S'); await T.site('Cliente S', 'Nola', 'Via 1'); await T.next(); await p.fill('#tf [name=ora]', '09:00'); await T.next(); await p.fill('#tf [name=compagnia]', 'MSC'); await p.selectOption('#tf [name=formato]', '40'); await T.next(); await T.pick('ritiro'); await T.next();
+    await p.click('.dir.im'); await p.click('[data-mode=sgancio]'); await T.next(); await p.fill('#tf [name=cliente]', 'Cliente S'); await T.site('Cliente S', 'Nola', 'Via 1'); await T.next(); await p.fill('#tf [name=ora]', '09:00'); await T.next(); await p.fill('#tf [name=compagnia]', 'MSC'); await p.selectOption('#tf [name=formato]', '40'); await T.next(); await T.pick('ritiro'); await T.next();
     vf = await p.locator('.vf').innerText(); assert.match(vf, /Non valutabile: tempo non registrato per ritiro→cliente/); assert.doesNotMatch(vf, /cliente→riconsegna/);
   } finally { await T.close(); }
 });
 test('UI V4.7.3-2: nave: nessun esito positivo con accettazione o cut-off mancanti', { skip }, async () => {
   const T = await open('desktop'); try {
-    const p = T.page; await flow(T, { dir: 'carico', mode: 'diretto' }); await p.click('[data-go=container]');
+    const p = T.page; await flow(T, { dir: 'carico', mode: 'diretto' });
     await p.evaluate(() => { document.querySelector('#bkc details.adv').open = true; });
-    const save = async (a, z) => { await p.fill('#ac-a', a); await p.fill('#ac-z', z); await p.fill('#ac-n', 'MSC Test'); await p.click('#ac-save'); await p.waitForTimeout(250); await p.click('[data-go=riepilogo]'); const t = await p.locator('.vf li', { hasText: 'Nave' }).innerText(); await p.click('[data-go=container]'); await p.evaluate(() => { document.querySelector('#bkc details.adv').open = true; }); return t; };
+    const save = async (a, z) => { await p.fill('#ac-a', a); await p.fill('#ac-z', z); await p.fill('#ac-n', 'MSC Test'); await p.click('#ac-save'); await p.waitForTimeout(250); const t = await p.locator('.vf li', { hasText: 'Nave' }).innerText(); await p.evaluate(() => { document.querySelector('#bkc details.adv').open = true; }); return t; };
     let t = await save('', '2027-01-04T10:00'); assert.match(t, /Non valutabile/); assert.match(t, /apertura accettazione mancante/); assert.doesNotMatch(t, /\bok\b/);
     t = await save('2027-01-03T08:00', ''); assert.match(t, /Non valutabile.*cut-off mancante/s);
     t = await save('2027-01-03T08:00', '2027-01-04T10:00'); assert.match(t, /MSC Test/); assert.doesNotMatch(t, /Non valutabile/);

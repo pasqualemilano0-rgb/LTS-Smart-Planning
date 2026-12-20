@@ -102,7 +102,7 @@ test('UI V4.6.3: extra discordanti non verificabili bloccano l’importazione; c
   try { await t.full('1'); await t.preview(); const s = await t.text(); assert.match(s, /EXTRA_CONFLITTO —/); assert.equal(await t.page.locator('#l-apply').count(), 1); } finally { await t.close(); }
 });
 
-const draft = async t => { await t.go('viaggi'); if (!(await t.page.locator('#tf').count())) await t.page.click('#vnew'); await t.page.click('.stp [data-go=cliente]'); await t.page.fill('#tf [name=cliente]', 'Cliente Alfa'); await t.page.click('.stp [data-go=riepilogo]'); await t.page.evaluate(() => { const d = document.querySelector('#advf'); if (d) d.open = true; }); await t.page.fill('#tf [name=note]', 'nota manuale'); await t.page.fill('#tf [name=valore]', '77'); await t.page.dispatchEvent('#tf [name=note]', 'change'); };
+const draft = async t => { await t.go('viaggi'); if (!(await t.page.locator('#tf').count())) await t.page.click('#vnew'); await t.page.fill('#tf [name=cliente]', 'Cliente Alfa'); await t.page.evaluate(() => { const d = document.querySelector('#advf'); if (d) d.open = true; }); await t.page.fill('#tf [name=note]', 'nota manuale'); await t.page.fill('#tf [name=valore]', '77'); await t.page.dispatchEvent('#tf [name=note]', 'change'); };
 const dirty = async t => { await t.page.fill('#q', 'Cliente'); await t.page.waitForTimeout(200); assert.match(await t.page.locator('#sr').innerHTML(), /Cliente Alfa/); };
 const clean = async (t, why) => {
   assert.equal(await t.page.inputValue('#q'), '', why); assert.equal((await t.page.locator('#sr').innerHTML()).trim(), '', why);
