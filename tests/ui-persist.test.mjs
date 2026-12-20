@@ -96,3 +96,10 @@ for (const dev of ['desktop', 'android', 'iphone']) {
     assert.deepEqual([a.errs, b.errs], [[], []]); await ctx.close();
   });
 }
+test('UI archivio precedente con uid duplicati: all\'avvio nessun viaggio perso, uid distinti, riavvio idempotente', { skip }, async () => {
+  const ctx = await browser.newContext({ ...DEV.desktop, locale: 'it-IT', serviceWorkers: 'block' }); const p = await boot(ctx);
+  const dup = '11111111-1111-4111-8111-111111111111', tr = (id, uid, c) => ({ id, uid, cliente: c, data: '2027-01-10', ora: '08:00', tipo: 'diretto', priorita: 'normale', ritiro: 'NA', destinazione: 'NA', riconsegna: 'NA', valore: null });
+  await p.evaluate(async ({ a }) => { const d = await new Promise(r => { const q = indexedDB.open('lts-sp-work', 1); q.onsuccess = () => r(q.result); }); const t = d.transaction('kv', 'readwrite'); t.objectStore('kv').put({ v: 2, salvato: '', tomb: {}, cfg: {}, locations: [], tt: {}, drivers: [], trips: a, sospesi: [], seq: 5, locks: {}, rev: 50, writer: 'vecchio', id: 'x' }, 'state'); await new Promise(r => t.oncomplete = r); d.close(); }, { a: [tr('V1', dup, 'ACME'), tr('V2', dup, 'BETA'), tr('V3', dup, 'GAMMA'), tr('V4', '22222222-2222-4222-8222-222222222222', 'DELTA')] });
+  const prima = []; for (let i = 0; i < 2; i++) { await p.reload(); await pronta(p); await p.evaluate(() => window.__lts.flush()); const l = await ids(p); assert.equal(l.length, 4, 'nessun viaggio perso'); assert.equal(new Set(l.map(x => x[1])).size, 4); prima.push(JSON.stringify(l)); }
+  assert.equal(prima[0], prima[1], 'riavvii successivi: stessi uid'); assert.deepEqual(p.errs, []); await ctx.close();
+});

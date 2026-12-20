@@ -7,7 +7,15 @@ const uuid = () => crypto.randomUUID?.() ?? 'u-' + Date.now().toString(36) + Mat
 const hashObj = o => { const j = JSON.stringify(o); let h = 0x811c9dc5; for (let i = 0; i < j.length; i++) { h ^= j.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16); };
 const hashTrip = t => { const { uid, mod, _h, ...r } = t; return hashObj(r); };
 /** Identificativo interno immutabile (uid) assegnato alla creazione; `id` (V0001…) è solo la numerazione visualizzata. `mod` = ultima modifica (per risolvere i conflitti), `_h` = impronta dell'ultimo contenuto salvato. */
-export function marca(S, ora = new Date().toISOString()) { const viste = new Set(); for (const t of [...S.trips, ...(S.sospesi ?? [])]) { if (!t.uid || viste.has(t.uid)) { t.uid = uuid(); delete t._h; } viste.add(t.uid); const h = hashTrip(t); if (t._h !== h) { t._h = h; t.mod = ora; } } }
+const uuidDa = seme => { const h = n => hashObj(n + '|' + seme).padStart(8, '0').slice(-8); const x = h('a') + h('b') + h('c') + h('d'); return `${x.slice(0, 8)}-${x.slice(8, 12)}-4${x.slice(13, 16)}-8${x.slice(17, 20)}-${x.slice(20, 32)}`; };
+const numId = id => (/^V(\d+)$/.exec(id) ? +RegExp.$1 : Infinity);
+/** Ripara gli uid duplicati (archivi scritti prima della correzione della duplicazione): tiene l'uid originale al viaggio con la numerazione più bassa e dà agli altri un uid DERIVATO in modo deterministico da (uid, id) → la riparazione è idempotente e identica in ogni archivio/scheda. Nessun viaggio viene perso; i riferimenti usano `id` e restano validi. Una lapide su un uid duplicato è ambigua e viene tolta (i viaggi presenti sono vivi). */
+export function normalizzaUid(trips, tomb) {
+  const per = new Map(); for (const t of trips) if (t.uid) (per.get(t.uid) ?? per.set(t.uid, []).get(t.uid)).push(t);
+  let n = 0; for (const [uid, g] of per) { if (g.length < 2) continue; g.sort((a, b) => numId(a.id) - numId(b.id) || String(a.id).localeCompare(String(b.id))); if (tomb) delete tomb['t:' + uid]; g.slice(1).forEach((t, i) => { t.uid = uuidDa(uid + '|' + t.id + '|' + i); delete t._h; n++; }); }
+  return n;
+}
+export function marca(S, ora = new Date().toISOString()) { const tutti = [...S.trips, ...(S.sospesi ?? [])]; normalizzaUid(tutti, S.tomb); for (const t of tutti) { t.uid ??= uuid(); const h = hashTrip(t); if (t._h !== h) { t._h = h; t.mod = ora; } } }
 export const tomba = (S, tipo, chiave) => { if (chiave != null) (S.tomb ||= {})[tipo + ':' + chiave] = new Date().toISOString(); };
 
 /** Istantanea dei soli dati locali: i dati LTS vengono tolti (viaggi che li toccano → `sospesi`, senza nomi dei clienti LTS). */
@@ -31,6 +39,7 @@ export function sanitize(raw) {
   if (raw.v === 1) delete lite.cfg.navettaValue;
   wipe(lite);
   for (const t of lite.sospesi) delete t.vlts;
+  normalizzaUid([...lite.trips, ...lite.sospesi], lite.tomb);
   return { v: VERSIONE, salvato: String(raw.salvato ?? ''), tomb: lite.tomb, id: raw.id, rev: Number.isFinite(+raw.rev) ? +raw.rev : 0, writer: raw.writer, cfg: lite.cfg, locations: lite.locations, tt: lite.tt, drivers: lite.drivers, trips: lite.trips, sospesi: lite.sospesi, seq: Number.isFinite(+raw.seq) ? +raw.seq : 1, locks: lite.locks, learn: raw.learn, adv: raw.adv, etaQ: raw.etaQ };
 }
 export const conteggi = s => ({ viaggi: s.trips.length + s.sospesi.length, autisti: s.drivers.length, strutture: s.locations.length });
@@ -43,8 +52,8 @@ function rinomina(S, t, nuovo) { const v = t.id; t.id = nuovo; if (S.locks && v 
 const prossimoId = S => { let n = Math.max(+S.seq || 1, 1); while (S.trips.some(t => t.id === 'V' + String(n).padStart(4, '0')) || (S.sospesi ?? []).some(t => t.id === 'V' + String(n).padStart(4, '0'))) n++; S.seq = n + 1; return 'V' + String(n).padStart(4, '0'); };
 /** Unione dell'istantanea nello stato, con regole esplicite: (1) le lapidi (tombstone) vincono: ciò che è cancellato non ricompare e viene tolto anche qui; (2) stesso uid: la numerazione dello store è autorevole, il contenuto più recente (`mod`) vince, a parità vince il locale; (3) uid diversi con stessa numerazione: il viaggio locale non ancora salvato riceve un nuovo numero, nessuno è perso. Restituisce il resoconto dei conflitti. */
 export function unisci(S, snap) {
-  const rep = { aggiunti: 0, eliminati: 0, rinumerati: [], conflitti: [] }; if (!snap) return rep;
-  S.tomb ||= {}; for (const [k, v] of Object.entries(snap.tomb ?? {})) if (!(k in S.tomb)) S.tomb[k] = v;
+  const rep = { aggiunti: 0, eliminati: 0, rinumerati: [], conflitti: [] }; if (!snap) return rep; snap = { ...snap, tomb: { ...snap.tomb }, trips: structuredClone(arr(snap.trips)), sospesi: structuredClone(arr(snap.sospesi)) }; normalizzaUid([...snap.trips, ...snap.sospesi], snap.tomb);
+  S.tomb ||= {}; S.sospesi ??= []; normalizzaUid([...S.trips, ...S.sospesi], S.tomb); for (const [k, v] of Object.entries(snap.tomb ?? {})) if (!(k in S.tomb)) S.tomb[k] = v;
   const morto = (tipo, k) => k != null && (tipo + ':' + k) in S.tomb;
   const n0 = S.trips.length; S.trips = S.trips.filter(t => !morto('t', t.uid)); S.sospesi = (S.sospesi ?? []).filter(t => !morto('t', t.uid)); rep.eliminati += n0 - S.trips.length;
   S.seq = Math.max(+S.seq || 1, snap.seq, ...S.trips.map(t => (/^V(\d+)$/.exec(t.id) ? +RegExp.$1 + 1 : 0)), ...snap.trips.map(t => (/^V(\d+)$/.exec(t.id) ? +RegExp.$1 + 1 : 0)));
