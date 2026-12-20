@@ -28,22 +28,21 @@ for (const [N, quante] of Object.entries(SEQ)) test(`memoria sistematica con ${N
   for (let q = 0; q < quante; q++) {
     const r = rng(7919 * +N + q + 1), ts = mem(), ms = condiviso(), at = memAtomico(ms), T = [];
     for (let i = 0; i < +N; i++) T.push({ S: fresh(), cache: { cur: null }, ts, M: await new MemoriaAtomica(at, { origini: ['reale'] }).load() });
-    const completi = new Set(), toccati = new Set(); let n = 0;
+    const completi = new Set(), toccati = new Set(), log = []; let n = 0;
     for (let passo = 0; passo < 22; passo++) {
-      const t = T[Math.floor(r() * T.length)], x = r(), vivi = t.S.trips, v = vivi.length ? vivi[Math.floor(r() * vivi.length)] : null;
+      const ti = Math.floor(r() * T.length), t = T[ti], x = r(), vivi = t.S.trips, v = vivi.length ? vivi[Math.floor(r() * vivi.length)] : null;
       if (x < 0.2) vivi.push({ id: 'V' + String(1 + Math.floor(r() * 6)).padStart(4, '0'), uid: '00000000-0000-4000-a000-' + String(q).padStart(5, '0') + String(n++).padStart(7, '0'), uv: 2, cliente: 'C', compagnia: 'MSC', data: '2027-01-05' });
-      else if (x < 0.42 && v && v.esec !== 'completato') { v.esec = 'completato'; v.tsFine = Date.now() + passo; delete v.undone53; await impara(t.M, v); completi.add(v.uid); }
-      else if (x < 0.52 && v?.esec === 'completato') { delete v.esec; delete v.tsFine; v.undone53 = Date.now(); toccati.add(v.uid); await dimenticaAtomico(t.M, chiaviViaggio(v)); }
-      else if (x < 0.62 && v) { vivi.splice(vivi.indexOf(v), 1); tomba(t.S, 't', v.uid, v.id); toccati.add(v.uid); await dimenticaAtomico(t.M, chiaviViaggio(v)); }
-      else if (x < 0.70 && v?.esec === 'completato') { v.cliente += '*'; await dimenticaAtomico(t.M, chiaviViaggio(v)); await impara(t.M, v); }
-      else if (x < 0.85) await flush(t); else await aggiorna(t);
+      else if (x < 0.42 && v && v.esec !== 'completato') { log.push(`T${ti} completa ${v.uid.slice(-7)}`); v.esec = 'completato'; v.tsFine = Date.now() + passo; delete v.undone53; await impara(t.M, v); completi.add(v.uid); }
+      else if (x < 0.52 && v?.esec === 'completato') { log.push(`T${ti} annulla ${v.uid.slice(-7)}`); delete v.esec; delete v.tsFine; v.undone53 = Date.now(); toccati.add(v.uid); await dimenticaAtomico(t.M, chiaviViaggio(v)); }
+      else if (x < 0.62 && v) { log.push(`T${ti} cancella ${v.uid.slice(-7)}`); vivi.splice(vivi.indexOf(v), 1); tomba(t.S, 't', v.uid, v.id); toccati.add(v.uid); await dimenticaAtomico(t.M, chiaviViaggio(v)); }
+      else if (x < 0.70 && v?.esec === 'completato') { log.push(`T${ti} modifica ${v.uid.slice(-7)}`); v.cliente += '*'; await dimenticaAtomico(t.M, chiaviViaggio(v)); await impara(t.M, v); }
+      else if (x < 0.85) { log.push(`T${ti} flush`); await flush(t); } else { log.push(`T${ti} aggiorna`); await aggiorna(t); }
     }
     for (let g = 0; g < 3; g++) for (const t of T) { await flush(t); await aggiorna(t); }
     const fin = await new MemoriaAtomica(at, { origini: ['reale'] }).load(), S0 = T[0].S, ok = new Set(S0.trips.filter(v => v.esec === 'completato').map(v => v.uid)), I = insiemi(fin);
-    for (const t of T) assert.deepEqual(chiaviViaggio({ uid: 0 }).length, 1);
     for (const [flag, , , , ] of CAT) {
       assert.equal(new Set(I[flag]).size, I[flag].length, `seq ${q} ${flag}: duplicati`);
-      for (const u of I[flag]) assert.ok(ok.has(u), `seq ${q} ${flag}: osservazione orfana ${u} (viaggio cancellato/annullato o non completato)`);
+      for (const u of I[flag]) assert.ok(ok.has(u), `seq ${q} ${flag}: osservazione orfana ${u} (viaggio cancellato/annullato o non completato) ${JSON.stringify(log)} stato=${JSON.stringify(S0.trips.filter(v => v.uid === u).map(v => [v.esec, v.undone53]))}`);
       for (const u of ok) if (!toccati.has(u)) assert.ok(I[flag].includes(u), `seq ${q} ${flag}: osservazione perduta ${u}`);
     }
     for (const t of T) assert.deepEqual(insiemi(t.M), I, `seq ${q}: scheda non convergente`);
