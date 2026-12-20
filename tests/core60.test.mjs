@@ -75,3 +75,10 @@ for (const [N, quante] of Object.entries(SEQ)) test(`${N} schede, ${quante} sequ
   }
 });
 test('conteggio operazioni generate ≥ 10.000', () => assert.ok(OPS >= 10000, 'operazioni: ' + OPS));
+
+test('revoca LTS: assegnazioni a autisti derivati da LTS cadono con l’approvazione; quelle a dati propri restano', () => {
+  const S = fresh(); S.drivers.push({ id: 'L1', nome: 'Autista LTS', fonte: 'lts' }); S.trips.push({ id: 'V0001', uid: U(1), uv: 2, cliente: 'X' }, { id: 'V0002', uid: U(2), uv: 2, cliente: 'Y' });
+  S.assign = { V0001: 'D1', V0002: 'L1' }; S.conf53 = { V0001: 'a', V0002: 'b' }; S.approval = { hash: 'h', at: '2031-01-01T00:00:00.000Z' };
+  const sn = snapshot(S); assert.deepEqual(sn.prog.assign, { V0001: 'D1' }); assert.equal(sn.prog.approval, null, 'approvazione non più valida: dati LTS revocati'); assert.ok(!JSON.stringify(sn).includes('Autista LTS'));
+  S.assign = { V0001: 'D1' }; const ok = snapshot(S); assert.equal(ok.prog.approval.hash, 'h'); assert.deepEqual(verifica(ok), []);
+});
