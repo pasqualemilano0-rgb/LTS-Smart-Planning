@@ -8,6 +8,8 @@ import { applyCalibration } from '../calibration.js';
 import { suggerisci, economia, equita, targets } from '../assign53.mjs';
 import { vincoliSemirimorchio, completaPiano, sganciaAggancia } from '../autisti.js';
 import { registra, classifica, stat } from '../apprendimento53.mjs';
+import { analizzaAutista } from '../predittivo53.mjs';
+import { fattoreAppreso, registraEsito } from '../predittivo53.mjs';
 import { proposte, abbina, registraCombo, statCombo, COSTI } from '../multiday53.mjs';
 
 const r2 = x => +x.toFixed(3), avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
@@ -90,10 +92,45 @@ export function partD(N = 200) {
   return { rows, progressivo: prog, summary: { scenari: N, coppieAnalizzate: T('coppie'), coppieFattibili: T('fattibili'), streetTurnProposti: T('streetTurn'), pernottiProposti: T('pernotti'), costoVariabile: { precedente: +T('costoPrecedente').toFixed(2), nuovo: +T('costoNuovo').toFixed(2) }, km: { precedente: +T('kmPrecedente').toFixed(1), nuovo: +T('kmNuovo').toFixed(1) }, scenariCostoPeggiore: peggio, incoerenze: T('incoerenze'), ipotesi: IPOTESI_D } };
 }
 
-if (import.meta.url === 'file://' + process.argv[1] && process.argv[4] === 'solo-D') { const d = partD(+process.argv[2] || 200), f = process.argv[3], j = JSON.parse((await import('node:fs')).readFileSync(f)); j.D = d.summary; j.Dprogressivo = d.progressivo; j.scenariD = d.rows; writeFileSync(f, JSON.stringify(j, null, 1)); console.log(JSON.stringify({ D: d.summary, progressivo: d.progressivo }, null, 1)); }
+/** E: orizzonte mobile predittivo sugli STESSI 200 scenari (stesso piano di partenza). Baseline = strategia miope (rientra se possibile oggi, altrimenti pernotta). Ipotesi: compenso pernotto 30 € (non LTS reale), luoghi di riposo non dichiarati (→ da verificare), ore residue ignote (→ da verificare). */
+export function partE(N = 200) {
+  const cfg0 = applyCalibration({ ...DEFAULTS, navettaValue: IPOTESI.valoreNavetta }), rows = [];
+  for (let s = 1; s <= N; s++) {
+    const sc = scenario52(s), plan = planTrips(sc.trips, sc.drivers, sc.env, cfg0), t0 = sc.trips.map(t => t.data).sort()[0], R = { autisti: 0, confrontabili: 0, miopeNonFattibile: 0, nuovoNonFattibile: 0, anticipati: 0, successivi: 0, daVerificare: 0, costoM: 0, costoN: 0, kmM: 0, kmN: 0, nottiM: 0, nottiN: 0, idleM: 0, idleN: 0, incoerenze: 0 };
+    for (const b of plan.byDriver) {
+      const a = analizzaAutista({ driver: b.driver, trips: b.trips, env: sc.env, cfg: cfg0, extras: { pernotto: IPOTESI_D.pernottoCent }, da: t0, conMiope: true }); if (a.vuoto) continue;
+      R.autisti++; if (a.stato === 'da-verificare') R.daVerificare++;
+      if (!a.scelta) { R.nuovoNonFattibile++; continue; } if (!a.miope?.fattibile) { R.miopeNonFattibile++; continue; }
+      R.confrontabili++; if (a.consiglio === 'pernotto-anticipato') R.anticipati++; if (a.consiglio === 'pernotto-successivo') R.successivi++;
+      for (const [k, x] of [['M', a.miope], ['N', a.scelta]]) { R['costo' + k] += x.costo; R['km' + k] += x.km; R['notti' + k] += x.notti; R['idle' + k] += x.improduttivoMin; }
+      if (a.scelta.costo > a.miope.costo + 1e-9 || (a.scelta.notti && a.scelta.compensoNonDisponibile)) R.incoerenze++;
+    }
+    rows.push({ s, ...Object.fromEntries(Object.entries(R).map(([k, v]) => [k, +(+v).toFixed(2)])) });
+  }
+  const T = k => +rows.reduce((a, r) => a + r[k], 0).toFixed(2);
+  return { rows, summary: { scenari: N, autistiAnalizzati: T('autisti'), confrontabili: T('confrontabili'), miopeNonFattibile: T('miopeNonFattibile'), nuovoNonFattibile: T('nuovoNonFattibile'), pernottoAnticipatoConsigliato: T('anticipati'), pernottoSuccessivoConsigliato: T('successivi'), programmazioniDaVerificare: T('daVerificare'),
+    costo: { miope: T('costoM'), nuovo: T('costoN') }, km: { miope: T('kmM'), nuovo: T('kmN') }, notti: { miope: T('nottiM'), nuovo: T('nottiN') }, improduttivoMin: { miope: T('idleM'), nuovo: T('idleN') }, incoerenze: T('incoerenze'), orizzonteGiorniMin: 7 } };
+}
+/** F: apprendimento dei tempi. Il modello sottostima/sovrastima i tempi di un fattore reale per autista (ipotesi lognormale attorno a 1.15); con n esiti osservati il fattore appreso corregge la scelta. Metrica: la sequenza scelta con il fattore appreso, valutata sul fattore vero. */
+export function partF(N = 200) {
+  const cfg0 = applyCalibration({ ...DEFAULTS, navettaValue: IPOTESI.valoreNavetta }), NS = [0, 3, 10, 30], acc = NS.map(n => ({ n, err: 0, infeasible: 0, extra: 0, c: 0 }));
+  for (let s = 1; s <= N; s++) {
+    const sc = scenario52(s), r = rng(s * 977), plan = planTrips(sc.trips, sc.drivers, sc.env, cfg0), t0 = sc.trips.map(t => t.data).sort()[0];
+    const cand = plan.byDriver.filter(x => new Set(x.trips.map(t => t.data)).size >= 2).slice(0, 3);
+    for (const b of cand) { const f = Math.min(1.45, Math.max(0.8, 1.15 * Math.exp(0.1 * (r() + r() + r() - 1.5) * 2))), args = { driver: b.driver, trips: b.trips, env: sc.env, cfg: cfg0, extras: { pernotto: IPOTESI_D.pernottoCent }, da: t0, conSequenze: true };
+    const verit = analizzaAutista({ ...args, fattore: f }), ottimo = verit.scelta; if (!ottimo) continue; let e = null, k = 0;
+    for (const [i, x] of acc.entries()) { while (k < NS[i]) { e = registraEsito(e, { id: 'o' + k, previsto: 100, reale: 100 * f * Math.exp(0.08 * (r() + r() - 1) * 2) }); k++; } const p = fattoreAppreso(e), pred = analizzaAutista({ ...args, fattore: p }), v = pred.scelta?.vec?.join(''), real = verit.sequenze.find(q => q.vec.join('') === v);
+      x.c++; x.err += Math.abs(p - f); if (!real?.fattibile) x.infeasible++; else x.extra += real.costo - ottimo.costo; }
+    }
+  }
+  return NS.map((n, i) => ({ esitiOsservati: n, erroreFattoreMedio: +(acc[i].err / (acc[i].c || 1)).toFixed(3), sequenzaNonFattibileNelReale: +(acc[i].infeasible / (acc[i].c || 1)).toFixed(3), costoExtraMedioVsOttimo: +(acc[i].extra / ((acc[i].c - acc[i].infeasible) || 1)).toFixed(2), casi: acc[i].c }));
+}
+
+if (import.meta.url === 'file://' + process.argv[1] && process.argv[4] === 'solo-E') { const e = partE(+process.argv[2] || 200), f = partF(+process.argv[2] || 200), fl = process.argv[3], j = JSON.parse((await import('node:fs')).readFileSync(fl)); j.E = e.summary; j.Eapprendimento = f; j.scenariE = e.rows; writeFileSync(fl, JSON.stringify(j, null, 1)); console.log(JSON.stringify({ E: e.summary, apprendimento: f }, null, 1)); }
+else if (import.meta.url === 'file://' + process.argv[1] && process.argv[4] === 'solo-D') { const d = partD(+process.argv[2] || 200), f = process.argv[3], j = JSON.parse((await import('node:fs')).readFileSync(f)); j.D = d.summary; j.Dprogressivo = d.progressivo; j.scenariD = d.rows; writeFileSync(f, JSON.stringify(j, null, 1)); console.log(JSON.stringify({ D: d.summary, progressivo: d.progressivo }, null, 1)); }
 else if (import.meta.url === 'file://' + process.argv[1]) {
   const N = +process.argv[2] || 200, a = partA(N), b = partB(N), c = partC(Math.max(4, Math.round(N / 16)));
-  const d = partD(N), res = { A: a.summary, B: b, C: c.summary, D: d.summary, Dprogressivo: d.progressivo };
+  const d = partD(N), e = partE(N), res = { A: a.summary, B: b, C: c.summary, D: d.summary, Dprogressivo: d.progressivo, E: e.summary, Eapprendimento: partF(N) };
   console.log(JSON.stringify(res, null, 1));
   if (process.argv[3]) writeFileSync(process.argv[3], JSON.stringify({ ...res, scenariA: a.rows, scenariC: c.righe, scenariD: d.rows }, null, 1));
   const f = [...a.fail, ...c.fail]; if (f.length) { console.error(f.slice(0, 30).join('\n')); process.exit(1); }

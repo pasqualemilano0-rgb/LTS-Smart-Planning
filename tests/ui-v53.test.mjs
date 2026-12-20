@@ -36,7 +36,7 @@ for (const dev of ['desktop', 'android', 'iphone']) test(`UI V5.3 menu [${dev}]:
     assert.deepEqual(await p.$$eval('#tabs > button', b => b.map(x => x.textContent.trim())), ['Home', 'Viaggi', 'Programmazione', 'Archivio']);
     assert.equal(await p.locator('#q2').count(), 0, 'nessuna ricerca nel menu');
     assert.ok(await p.locator('#torre-home').count(), 'Torre di controllo in Home');
-    await T.go('turni'); assert.ok(await p.locator('#adv-prog').count(), 'programmazione avanzata integrata'); assert.ok(await p.locator('#md53').count(), 'multi-giorno e pernotto'); assert.equal(await p.locator('#md-run').isDisabled(), true);
+    await T.go('turni'); assert.ok(await p.locator('#adv-prog').count(), 'programmazione avanzata integrata'); assert.ok(await p.locator('#md53').count(), 'multi-giorno e pernotto'); assert.equal(await p.locator('#md-run').isDisabled(), true); assert.ok(await p.locator('#pd53').count(), 'orizzonte predittivo'); assert.equal(await p.locator('#pd-run').isDisabled(), true);
     await T.go('sett'); await p.evaluate(() => document.querySelector('[data-nav=bk]').click()); await p.waitForTimeout(200);
     assert.match(await p.locator('#subtabs').innerText(), /Impostazioni/); await p.click('#subtabs button'); await p.waitForSelector('[data-nav=bk]');
     for (const t of ['aut', 'clitar', 'compensi', 'appren', 'term']) { await T.go(t); assert.ok((await p.locator('#view').innerText()).length > 40, t); }

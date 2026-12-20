@@ -72,7 +72,7 @@ export function proposte(trips, { assign = {}, drivers = [], env, cfg, byNum = {
 export const chiaveCombo = (azienda, tipo) => `CMB:${nz(azienda)}|${tipo}`;
 /** Registra un esito reale (viaggi completati): tipo = street-turn | pernotto | rientro-base | prosecuzione; risparmio stimato dal modello sulle operazioni reali. Idempotente per id. */
 export function registraCombo(e, { azienda, tipo, id, risparmio, data }) {
-  if (!azienda || !['street-turn', 'pernotto', 'rientro-base', 'prosecuzione'].includes(tipo) || !id || !Number.isFinite(risparmio)) return null;
+  if (!azienda || !['street-turn', 'pernotto', 'rientro-base', 'prosecuzione', 'pernotto-anticipato', 'pernotto-successivo', 'rientro'].includes(tipo) || !id || !Number.isFinite(risparmio)) return null;
   const cur = e && !e.eliminato ? e : { k: chiaveCombo(azienda, tipo), azienda: nz(azienda), tipo, es: [] };
   if (cur.es.some(x => x.id === id)) return cur;
   return { ...cur, es: [...cur.es, { id, r: r2(risparmio), d: data }].slice(-120) };
