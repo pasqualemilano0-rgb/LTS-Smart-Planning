@@ -30,3 +30,11 @@ test('misura: duplicati, correzione, annullamento; attesa mai riposo', () => {
   assert.equal(stima(null).stato, 'mancante');
 });
 test('errorePiano', () => { assert.deepEqual(errorePiano(40, 44), { assoluto: 4, relativo: 0.1 }); assert.equal(errorePiano(NaN, 3), null); });
+import { esporta, importa, SERVER_ATTIVO } from '../apprendimento53.mjs';
+test('sincronizzazione server predisposta ma non attiva: unione idempotente, payload minimale', () => {
+  assert.equal(SERVER_ATTIVO, false);
+  const a = registra(null, op('MSC', 'ritiro_vuoto', 'T1', '2026-11-01', 'a')), b = registra(null, op('MSC', 'ritiro_vuoto', 'T1', '2026-11-02', 'b'));
+  const p = esporta([b]); assert.deepEqual(Object.keys(p.righe[0]).sort(), ['azienda', 'k', 'ops', 'ruolo', 'struttura']);
+  const m1 = importa([a], p), m2 = importa(m1, p); assert.equal(m1[0].ops.length, 2); assert.deepEqual(m2, m1);
+  assert.throws(() => importa([], { schema: 'x', righe: [] }));
+});

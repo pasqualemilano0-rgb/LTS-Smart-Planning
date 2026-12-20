@@ -18,9 +18,10 @@ export function registra(e, { azienda, ruolo, struttura, data, opId }) {
 export const annulla = (e, opId) => e && e.ops.some(o => o.id === opId) ? { ...e, ops: e.ops.filter(o => o.id !== opId) } : e;
 
 /** Strutture più probabili per azienda e ruolo, con peso temporale. È una probabilità statistica, non disponibilità reale. */
-export function classifica(entries, azienda, ruolo, now = Date.now()) {
+export const EMIVITA = 21;
+export function classifica(entries, azienda, ruolo, now = Date.now(), emivita = EMIVITA) {
   const rows = entries.filter(e => e.azienda === nz(azienda) && e.ruolo === ruolo && e.ops?.length).map(e => {
-    const ps = e.ops.map(o => peso(o.d, now)), w = ps.reduce((a, b) => a + b, 0);
+    const ps = e.ops.map(o => peso(o.d, now, emivita)), w = ps.reduce((a, b) => a + b, 0);
     return { struttura: e.struttura, n: e.ops.length, confermati: e.ops.length, ultima: e.ops[e.ops.length - 1].d, pesato: w, affidabilita: affidabilita(e.ops.length) };
   });
   const tot = rows.reduce((a, r) => a + r.pesato, 0) || 1;
@@ -51,3 +52,21 @@ export const stima = e => e ? { ...stat(e.vals.map(x => x.v)), riposo: false } :
 export const eRiposo = () => false;
 /** Errore tra previsto e reale di un piano precedente: solo da viaggi confermati. */
 export const errorePiano = (previsto, reale) => Number.isFinite(previsto) && Number.isFinite(reale) ? { assoluto: +(reale - previsto).toFixed(2), relativo: previsto ? +((reale - previsto) / previsto).toFixed(3) : null } : null;
+
+/* ——— Predisposizione per l'apprendimento permanente lato server (V5.1): NON attiva, nessuna chiamata di rete, nessun Cron. ——— */
+export const SERVER_ATTIVO = false;
+export const SCHEMA_SYNC = 'lts-sp-apprendimento-1';
+/** Payload aggregato e minimale (solo identificativi, conteggi e date): niente nomi di persone, nessuna credenziale. */
+export const esporta = entries => ({ schema: SCHEMA_SYNC, righe: entries.filter(e => e.ops?.length).map(e => ({ k: e.k, azienda: e.azienda, ruolo: e.ruolo, struttura: e.struttura, ops: e.ops.map(o => ({ id: o.id, d: o.d })) })) });
+/** Unione idempotente per id operazione: importare due volte lo stesso payload non cambia nulla; l'ordine non conta. */
+export function importa(entries, payload) {
+  if (payload?.schema !== SCHEMA_SYNC || !Array.isArray(payload.righe)) throw new Error('Payload di apprendimento non valido.');
+  const m = new Map(entries.map(e => [e.k, e]));
+  for (const r of payload.righe) {
+    if (!r?.k || !RUOLI.includes(r.ruolo) || !Array.isArray(r.ops)) continue;
+    let cur = m.get(r.k);
+    for (const o of r.ops) cur = registra(cur, { azienda: r.azienda, ruolo: r.ruolo, struttura: r.struttura, data: o.d, opId: o.id }) ?? cur;
+    if (cur) m.set(r.k, cur);
+  }
+  return [...m.values()];
+}
