@@ -18,23 +18,23 @@ const DEV = { desktop: { viewport: { width: 1366, height: 820 } }, android: pw?.
 const st = p => p.evaluate(() => window.__lts.st());
 const boot = async (ctx, sw = false) => { const p = await ctx.newPage(); p.setDefaultTimeout(8000); p.errs = []; p.on('pageerror', e => p.errs.push(e.message)); await p.goto(url); await p.waitForSelector('#view h1'); await p.waitForFunction(() => window.__lts?.st().ready || window.__lts?.st().err); return p; };
 const click = (p, s) => p.evaluate(s => document.querySelector(s).click(), s);
-const go = async (p, t) => { await p.evaluate(t => [...document.querySelectorAll('#subtabs [data-t],#tabs [data-t],#more [data-t]')].find(x => x.dataset.t === t).click(), t); await p.waitForTimeout(150); };
+const go = async (p, t) => { await p.evaluate(t => window.__ltsGo(t), t); await p.waitForTimeout(150); };
 async function inserisci(p) {
-  await click(p, '#newbtn'); await p.waitForSelector('#tf'); await p.click('.dir.ex'); await p.click('[data-mode=diretto]'); await p.click('#vnext');
-  await p.click('#ns-open'); await p.fill('#ns-c', 'Cliente Prova'); await p.fill('#ns-t', 'Nola'); await p.fill('#ns-a', 'Via Roma 1'); await p.click('#ns-save'); await p.waitForTimeout(200); await p.click('#vnext');
-  await p.fill('#tf [name=dataIt]', '5/1/2027'); await p.fill('#tf [name=ora]', '14:30'); await p.dispatchEvent('#tf [name=ora]', 'change'); await p.click('#vnext');
-  await p.fill('#tf [name=compagnia]', 'MSC'); await p.selectOption('#tf [name=formato]', '40'); await p.fill('#tf [name=booking]', 'BK123'); await p.fill('#tf [name=sigillo]', 'SL123456'); await p.click('#vnext');
+  await click(p, '#newbtn'); await p.waitForSelector('#tf'); await p.click('.dir.ex'); await p.click('[data-mode=diretto]');
+  await p.click('#ns-open'); await p.fill('#ns-c', 'Cliente Prova'); await p.fill('#ns-t', 'Nola'); await p.fill('#ns-a', 'Via Roma 1'); await p.click('#ns-save'); await p.waitForTimeout(200);
+  await p.fill('#tf [name=dataIt]', '5/1/2027'); await p.fill('#tf [name=ora]', '14:30'); await p.dispatchEvent('#tf [name=ora]', 'change');
+  await p.fill('#tf [name=compagnia]', 'MSC'); await p.selectOption('#tf [name=formato]', '40'); await p.fill('#tf [name=booking]', 'BK123'); await p.fill('#tf [name=sigillo]', 'SL123456');
   for (const n of ['ritiro', 'riconsegna']) { const v = await p.$$eval(`#tf [name=${n}] option`, os => os.filter(o => o.value).map(o => o.value)); await p.selectOption(`#tf [name=${n}]`, v[0]); }
-  await p.click('#vnext'); await p.click('#add'); await p.waitForTimeout(300);
-  await go(p, 'imp'); await p.fill('#df [name=nome]', 'Verdi Paolo'); await p.fill('#df [name=formati]', '20,40'); await click(p, '#d-add'); await p.waitForTimeout(200);
-  assert.deepEqual(await st(p), { trips: 1, drivers: (await st(p)).drivers, ready: true, err: '' }); assert.ok((await st(p)).drivers >= 1);
+  await p.click('#add'); await p.waitForTimeout(300);
+  await go(p, 'imp'); for (const [k, v] of Object.entries({ nome: 'Paolo', cognome: 'Verdi', targa: 'AB123CD' })) await p.fill(`#df [name=${k}]`, v); await p.selectOption('#df [name=semirimorchio]', 'no'); await click(p, '#d-add'); await p.waitForTimeout(250);
+  assert.equal((await st(p)).trips, 1); assert.ok((await st(p)).drivers >= 1);
   await p.evaluate(() => window.__lts.flush());
 }
 async function verifica(p) {
   const s = await st(p); assert.equal(s.trips, 1, 'viaggio dopo ricarica'); assert.equal(s.ready, true);
   await go(p, 'viaggi'); await p.waitForTimeout(150); const t = await p.locator('main').innerText(); const m = /Mostra tutti|Tutti/.test(t); if (m) await p.evaluate(() => [...document.querySelectorAll('button,a,label')].find(x => /^(Mostra tutti|Tutti)$/i.test(x.textContent.trim()))?.click()); await p.waitForTimeout(200);
   assert.match(await p.locator('main').innerText(), /Cliente Prova/);
-  await go(p, 'imp'); assert.match(await p.locator('main').innerHTML(), /Verdi Paolo/);
+  await go(p, 'imp'); assert.match(await p.locator('main').innerHTML(), /Paolo Verdi/);
   assert.deepEqual(p.errs, []);
 }
 for (const dev of ['desktop', 'android', 'iphone']) {

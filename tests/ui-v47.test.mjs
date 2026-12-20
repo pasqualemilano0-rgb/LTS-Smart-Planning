@@ -95,10 +95,10 @@ test('UI V4.7: aggancio senza container sganciati non propone nulla e tema scuro
     } finally { await T.close(); }
   }
 });
-test('UI V4.7: menu semplificato: 4 voci principali e «Altro» ripiegato, nessun elenco piatto su mobile', { skip }, async () => {
+test('UI V4.7: menu semplificato: 7 voci principali e «Altro» ripiegato, nessun elenco piatto su mobile', { skip }, async () => {
   const T = await open('desktop'); try {
-    const p = T.page; assert.equal(await p.locator('#tabs > button').count(), 4); assert.equal(await p.locator('#tabs details.alt').getAttribute('open'), null);
-    await p.click('#tabs details.alt summary'); assert.ok(await p.locator('#tabs details.alt button').count() >= 5); assert.equal(await p.locator('#tabs h6').count(), 0);
+    const p = T.page; assert.equal(await p.locator('#tabs > button').count(), 7); assert.equal(await p.locator('#tabs details.alt').getAttribute('open'), null);
+    await p.click('#tabs details.alt summary'); assert.ok(await p.locator('#tabs details.alt button').count() >= 4); assert.equal(await p.locator('#tabs h6').count(), 0);
   } finally { await T.close(); }
   const M = await open('iphone'); try {
     await M.page.click('#morebtn'); await M.page.waitForSelector('#more:not([hidden])'); const vis = await M.page.locator('#more button:visible').count(); assert.ok(vis <= 8, 'voci visibili iniziali: ' + vis);

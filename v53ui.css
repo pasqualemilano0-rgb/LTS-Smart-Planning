@@ -67,3 +67,6 @@ body[data-tab=turni] #view>.flash,body[data-tab=turni] #view>.fl{order:-3}body[d
 .wz.one .row{margin-top:6px}.wz.one .note{margin:4px 0}
 .wz.one .dirsel button small{display:none}
 @media(min-width:900px){.wz.one .grid{grid-template-columns:repeat(4,minmax(0,1fr))}.wz.one [data-s=cliente] .grid,.wz.one [data-s=quando] .grid,.wz.one [data-s=terminal] .grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* menu: 7 voci dirette; su telefono le ultime due stanno nel menu ⋯ */
+@media(max-width:899px){#tabs>button.dsk{display:none}}
+@media(min-width:900px){#more .dsk{display:none}}

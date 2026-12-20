@@ -29,11 +29,11 @@ async function open(dev, scheme = 'light') {
   return T;
 }
 const addD = async (p, nome, targa, sr) => { await p.fill('#df [name=nome]', nome); await p.fill('#df [name=cognome]', 'Prova'); await p.fill('#df [name=targa]', targa); await p.selectOption('#df [name=semirimorchio]', sr); await p.click('#d-add'); await p.waitForTimeout(250); };
-for (const dev of ['desktop', 'android', 'iphone']) test(`UI V5.3 menu [${dev}]: sette voci, Torre in Home, nessuna ricerca nel menu, hub e ritorno`, { skip }, async () => {
+for (const dev of ['desktop', 'android', 'iphone']) test(`UI V5.3 menu [${dev}]: sette voci dirette, Torre in Home, nessuna ricerca nel menu, hub e ritorno`, { skip }, async () => {
   const T = await open(dev); try {
     const p = T.page, voci = await p.$$eval('#more button', b => b.map(x => x.textContent.trim()));
-    assert.deepEqual(voci, ['Autisti', 'Porti', 'Terminal', 'Clienti e tariffe', 'Compensi autisti', 'Apprendimento', 'Impostazioni']);
-    assert.deepEqual(await p.$$eval('#tabs > button', b => b.map(x => x.textContent.trim())), ['Home', 'Viaggi', 'Programmazione', 'Archivio']);
+    assert.deepEqual(voci, ['Porti', 'Terminal', 'Compensi autisti', 'Apprendimento', 'Archivio', 'Impostazioni']);
+    assert.deepEqual(await p.$$eval('#tabs > button', b => b.map(x => x.textContent.trim())), ['Home', 'Viaggi', 'Programmazione', 'Clienti', 'Autisti', 'Porti', 'Terminal']);
     assert.equal(await p.locator('#q2').count(), 0, 'nessuna ricerca nel menu');
     assert.equal(await p.locator('#torre-home').count(), 0, 'Home essenziale: la Torre di controllo è raggiungibile dagli indicatori'); assert.equal(await p.locator('.hstat .hs').count(), 5);
     await T.go('turni'); assert.ok(await p.locator('#adv-prog').count(), 'programmazione avanzata integrata'); assert.ok(await p.locator('#md53').count(), 'multi-giorno e pernotto'); assert.equal(await p.locator('#md-run').isDisabled(), true); assert.ok(await p.locator('#pd53').count(), 'orizzonte predittivo'); assert.equal(await p.locator('#pd-run').isDisabled(), true);
