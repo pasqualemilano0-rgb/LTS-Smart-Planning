@@ -8,6 +8,7 @@ import { applyCalibration } from '../calibration.js';
 import { suggerisci, economia, equita, targets } from '../assign53.mjs';
 import { vincoliSemirimorchio, completaPiano, sganciaAggancia } from '../autisti.js';
 import { registra, classifica, stat } from '../apprendimento53.mjs';
+import { proposte, abbina, registraCombo, statCombo, COSTI } from '../multiday53.mjs';
 
 const r2 = x => +x.toFixed(3), avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
 const withTrailer = ds => ds.map((d, i) => ({ ...d, semirimorchio: i % 2 === 0 }));
@@ -71,10 +72,29 @@ export function partC(N = 12) {
   return { fail, righe: out, summary: { scenari: N, settimane: 4, autisti: 25, media: c('media'), dispersione: c('dispersione'), gini: c('gini'), minimo: c('min'), scostamentoMedioObiettivo: c('scostamentoMedioObiettivo'), guidaBisettimanaleMaxMin: { precedente: Math.max(...out.map(r => r.precedente.guidaBisettimanaleMaxMin)), nuovo: Math.max(...out.map(r => r.nuovo.guidaBisettimanaleMaxMin)) }, guidaSettimanaleMaxMin: { precedente: Math.max(...out.map(r => r.precedente.guidaSettimanaleMaxMin)), nuovo: Math.max(...out.map(r => r.nuovo.guidaSettimanaleMaxMin)) }, limiti: { guidaBisettimanaleMin: 5400, guidaSettimanaleMin: 3360 }, violazioniNormative: fail.length, nota: 'SIMULAZIONE: durate di guida stimate dal modello, non dati di tachigrafo reali.' } };
 }
 
-if (import.meta.url === 'file://' + process.argv[1]) {
+/** D: Multi-day, Street Turn e pernotto sugli STESSI 200 scenari. Ipotesi dichiarate: autorizzazione street turn 30 %, container idoneo 85 %, booking presente 70 %, compenso pernotto 30 € (NON il valore LTS reale), parametri di costo di COSTI. Baseline = rientro alla base senza street turn. */
+export const IPOTESI_D = { streetTurnAutorizzato: 0.3, containerIdoneo: 0.85, bookingPresente: 0.7, pernottoCent: 3000, costi: COSTI };
+export function partD(N = 200) {
+  const cfg0 = applyCalibration({ ...DEFAULTS, navettaValue: IPOTESI.valoreNavetta }), rows = [], cat = {}, prog = [];
+  for (let s = 1; s <= N; s++) {
+    const sc = scenario52(s), r = rng(s * 131), plan = planTrips(sc.trips, sc.drivers, sc.env, cfg0), assign = Object.fromEntries(plan.byDriver.flatMap(b => b.trips.map(t => [t.id, b.driver.id])));
+    const byNum = {}, trips = sc.trips.map(t => { const o = { ...t }; if (o.container) byNum[o.container] = { numero: o.container, compagnia: o.compagnia, formato: o.formato, condizioni: r() < IPOTESI_D.containerIdoneo ? 'idoneo' : 'da verificare', streetTurn: r() < IPOTESI_D.streetTurnAutorizzato ? { autorizzato: true, riferimento: 'AUT-' + s } : { autorizzato: false } }; if (o.operazione === 'carico' && r() < IPOTESI_D.bookingPresente) o.booking = 'BK' + o.id; return o; });
+    const P = abbina(proposte(trips, { assign, drivers: sc.drivers, env: sc.env, cfg: cfg0, byNum, extras: { pernotto: IPOTESI_D.pernottoCent }, max: 100000 })), F = P.filter(p => p.fattibile);
+    const nuovo = F.reduce((a, p) => a + p.scelta.costoAzienda, 0), vecchio = F.reduce((a, p) => a + (p.riferimento?.costoAzienda ?? p.scelta.costoAzienda), 0), km = x => F.reduce((a, p) => a + (x(p) ?? 0), 0);
+    const st = F.filter(p => p.scelta.schema === 'street-turn'), pe = F.filter(p => p.scelta.opzione === 'pernotto');
+    for (const p of F) { const tipo = p.scelta.schema === 'street-turn' ? 'street-turn' : p.scelta.opzione, k = p.compagnia + '|' + tipo; cat[k] = registraCombo(cat[k], { azienda: p.compagnia, tipo, id: s + ':' + p.a + '>' + p.b, risparmio: p.risparmio ?? 0, data: '2027-01-12' }) ?? cat[k]; }
+    if ([10, 50, 100, 200].includes(s)) prog.push({ scenariOsservati: s, tipiAppresi: Object.values(cat).filter(e => statCombo(e).n >= 3).length, casiTotali: Object.values(cat).reduce((a, e) => a + e.es.length, 0), mediana: +(Object.values(cat).map(e => statCombo(e)).filter(x => x.n >= 3).reduce((a, x, _, A) => a + x.mediana / A.length, 0)).toFixed(2) });
+    rows.push({ s, coppie: P.length, fattibili: F.length, streetTurn: st.length, pernotti: pe.length, costoPrecedente: +vecchio.toFixed(2), costoNuovo: +nuovo.toFixed(2), kmPrecedente: +km(p => p.riferimento?.km ?? p.scelta.km).toFixed(1), kmNuovo: +km(p => p.scelta.km).toFixed(1), incoerenze: F.filter(p => p.scelta.motivi.length || (p.scelta.opzione === 'pernotto' && p.scelta.compensoPernotto == null)).length + st.filter(p => !p.streetTurn.ammesso).length });
+  }
+  const T = k => rows.reduce((a, r) => a + r[k], 0), peggio = rows.filter(r => r.costoNuovo > r.costoPrecedente + 1e-9).length;
+  return { rows, progressivo: prog, summary: { scenari: N, coppieAnalizzate: T('coppie'), coppieFattibili: T('fattibili'), streetTurnProposti: T('streetTurn'), pernottiProposti: T('pernotti'), costoVariabile: { precedente: +T('costoPrecedente').toFixed(2), nuovo: +T('costoNuovo').toFixed(2) }, km: { precedente: +T('kmPrecedente').toFixed(1), nuovo: +T('kmNuovo').toFixed(1) }, scenariCostoPeggiore: peggio, incoerenze: T('incoerenze'), ipotesi: IPOTESI_D } };
+}
+
+if (import.meta.url === 'file://' + process.argv[1] && process.argv[4] === 'solo-D') { const d = partD(+process.argv[2] || 200), f = process.argv[3], j = JSON.parse((await import('node:fs')).readFileSync(f)); j.D = d.summary; j.Dprogressivo = d.progressivo; j.scenariD = d.rows; writeFileSync(f, JSON.stringify(j, null, 1)); console.log(JSON.stringify({ D: d.summary, progressivo: d.progressivo }, null, 1)); }
+else if (import.meta.url === 'file://' + process.argv[1]) {
   const N = +process.argv[2] || 200, a = partA(N), b = partB(N), c = partC(Math.max(4, Math.round(N / 16)));
-  const res = { A: a.summary, B: b, C: c.summary };
+  const d = partD(N), res = { A: a.summary, B: b, C: c.summary, D: d.summary, Dprogressivo: d.progressivo };
   console.log(JSON.stringify(res, null, 1));
-  if (process.argv[3]) writeFileSync(process.argv[3], JSON.stringify({ ...res, scenariA: a.rows, scenariC: c.righe }, null, 1));
+  if (process.argv[3]) writeFileSync(process.argv[3], JSON.stringify({ ...res, scenariA: a.rows, scenariC: c.righe, scenariD: d.rows }, null, 1));
   const f = [...a.fail, ...c.fail]; if (f.length) { console.error(f.slice(0, 30).join('\n')); process.exit(1); }
 }

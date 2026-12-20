@@ -12,6 +12,7 @@ import { searchCustomers, siteTariff } from './customer-search.mjs';
 import { applyCalibration } from './calibration.js';
 import { buildDriver, parts, profilo, ripristina, vincoliSemirimorchio, completaPiano, violazioni, collegaStorico, haSemirimorchio } from './autisti.js';
 import { REFERENCE_PORT, seedPorts, portsOf, portPredicate, hoursOf, setHours, sideKinds, portFilterActive, sectionOf, buildStructure, usageOf, purgeDeleted, hoursText, restoreHomonyms } from './ports.js';
+import { proposte as proposteMd, abbina, ordinaConApprendimento, registraCombo, statCombo, chiaveCombo, pernottoEuro } from './multiday53.mjs';
 import { valida as validaSost, effettivi, parziali, riferimenti, nomeAut, dismessi, compensi } from './sostituzioni53.mjs';
 import { RUOLI, RUOLO_LAB, registra, annulla, classifica, suggerimenti, stat as statR } from './apprendimento53.mjs';
 import { suggerisci, economia, bloccaConfermati, firmeConfermate, scostamenti, combinazioniEfficienti, targets } from './assign53.mjs';
@@ -54,6 +55,12 @@ const saveCmp = e => MEM.setCatalog('profilo', 'did', { ...e, id: e.k, k: e.k, d
 async function imparaViaggio(t) {
   if (t.esec !== 'completato' || !t.compagnia) return;
   const r = roles(t); for (const lato of ['ritiro', 'riconsegna']) { const op = r[lato]?.op, st = t[lato]; if (!op || !RUOLI.includes(op) || !st) continue; const k = `CMP:${String(t.compagnia).trim().toUpperCase().replace(/\s+/g, ' ')}|${op}|${st}`, n = registra(cmpCat().find(e => e.k === k), { azienda: t.compagnia, ruolo: op, struttura: st, data: t.data || today(), opId: t.id + ':' + op }); if (n) await saveCmp(n); }
+}
+const cmbCat = () => MEM.catalog('profilo', 'did').filter(e => e.cmb && !e.eliminato);
+const saveCmb = e => MEM.setCatalog('profilo', 'did', { ...e, id: e.k, did: e.k, cmb: true }, 'reale');
+async function imparaCombo(t) {
+  const m = t.md53; if (!m || t.esec !== 'completato') return; const a = S.trips.find(x => x.id === m.a); if (!a || a.esec !== 'completato') return;
+  const k = chiaveCombo(t.compagnia, m.tipo), n = registraCombo(cmbCat().find(e => e.k === k), { azienda: t.compagnia, tipo: m.tipo, id: m.a + '>' + t.id, risparmio: m.risparmio, data: t.data || today() }); if (n) await saveCmb(n);
 }
 async function dimenticaViaggio(ids) { for (const e of cmpCat()) { let n = e; for (const id of ids) for (const o of RUOLI) n = annulla(n, id + ':' + o); if (n !== e) await saveCmp(n); } }
 const cmpHint = (comp, ex) => {
@@ -1423,7 +1430,7 @@ function bindViaggi34() {
     else if (a === 'dup') { dup(t); invalidatePlan(); flash = 'Viaggio duplicato (senza container collegato).'; }
     else if (a === 'shift') { t.data = shiftDate(t.data, 1); invalidatePlan(); }
     else if (a === 'del') { if (!confirm('Eliminare il viaggio ' + t.id + '?')) return; dimenticaViaggio([t.id]); S.trips = S.trips.filter(x => x.id !== t.id); delete S.locks[t.id]; vw.sel.delete(t.id); invalidatePlan(); }
-    else if (a === 'next') { const nx = nextExec(t), gate = numberGate(t, nx); if (gate) { flash = gate; R(); return; } t.esec = nx; if (nx === 'completato' && S.assign?.[t.id]) t.autista = S.assign[t.id]; flash = t.id + ': ' + stateOf(t.esec).t + '.'; if (t.esec === 'completato') { imparaViaggio(t); invalidatePlan(); } }
+    else if (a === 'next') { const nx = nextExec(t), gate = numberGate(t, nx); if (gate) { flash = gate; R(); return; } t.esec = nx; if (nx === 'completato' && S.assign?.[t.id]) t.autista = S.assign[t.id]; flash = t.id + ': ' + stateOf(t.esec).t + '.'; if (t.esec === 'completato') { imparaViaggio(t); imparaCombo(t); const dep = S.trips.find(x => x.md53?.a === t.id && x.esec === 'completato'); if (dep) imparaCombo(dep); invalidatePlan(); } }
     else if (a === 'undo') { delete t.esec; invalidatePlan(); }
     R();
   });
@@ -1565,6 +1572,26 @@ function bindReplan() {
   const ap = $('#rpap'); if (ap) ap.onclick = () => { if (confirm('Applicare la proposta di ricalcolo? Le assegnazioni approvate coinvolte vengono modificate e la programmazione torna in bozza.')) { applyRes(S.replan.best); S.opt = S.replan; S.replan = null; flash = 'Proposta applicata: la programmazione è in bozza e va riapprovata.'; render(); } };
 }
 
+function md53() {
+  const P = S.mdProp, extras = S.live?.idx?.extras, pe = pernottoEuro(extras);
+  const rows = (P ?? []).map((p, i) => { const s = p.scelta; return `<tr><td>${esc(p.a)} → ${esc(p.b)}</td><td>${esc(p.compagnia ?? '')}</td><td>${p.giorni}</td><td>${p.fattibile ? esc((s.schema === 'street-turn' ? 'Street Turn · ' : '') + s.opzione) : '—'}</td><td>${p.risparmio ?? '—'}</td><td>${s ? s.km : '—'}</td><td>${p.fattibile && s.opzione === 'pernotto' ? (s.compensoPernotto ?? 'n/d') : ''}</td><td>${esc((p.streetTurn?.ammesso ? 'Street Turn ammesso' : 'Street Turn no: ' + (p.streetTurn?.motivi ?? []).join('; ')) + (p.motivi?.length ? ' · ' + p.motivi.join('; ') : '') + (p.fattibile ? '' : ' · ' + p.opzioni?.flatMap(o => o.motivi ?? []).slice(0, 2).join('; ')))}</td><td>${p.fattibile ? `<button class="btn" data-md="${i}">Accetta</button>` : ''}</td></tr>`; }).join('');
+  const stc = cmbCat().map(e => ({ e, s: statCombo(e) })).filter(x => x.s.n);
+  return `<section class="card" id="md53"><h2>Multi-giorno e pernotto</h2><p class="note">Analizza viaggi su giornate consecutive: IMPORT→EXPORT della stessa compagnia, Street Turn solo se autorizzato (mai presunto), rientro alla base, pernotto o prosecuzione. Costi stimati con parametri modificabili; compenso pernotto da LTS Registro Viaggi (${pe == null ? 'non disponibile: pernotto non stimabile' : pe.toFixed(2) + ' €'}). Sono proposte: la conferma finale resta all’amministratore.</p>
+  <div class="row"><button class="btn" id="md-run"${S.trips.some(t => t.esec !== 'completato') ? '' : ' disabled'}>Analizza multi-giorno</button></div>
+  ${P ? (rows ? tbl(['Coppia', 'Compagnia', 'Giorni', 'Scelta', 'Risparmio €', 'Km', 'Pernotto €', 'Note', ''], [rows]) : '<p class="note">Nessuna combinazione trovata.</p>') : ''}
+  ${stc.length ? tbl(['Appreso da operazioni reali', 'Casi', 'Risparmio mediano €', 'Totale €', 'Affidabilità'], stc.map(x => `<tr><td>${esc(x.e.azienda)} · ${esc(x.e.tipo)}</td><td>${x.s.n}</td><td>${x.s.mediana}</td><td>${x.s.totale}</td><td>${esc(x.s.affidabilita)}</td></tr>`)) : ''}</section>`;
+}
+function bindMd53() {
+  const go = $('#md-run'); if (!go) return;
+  go.onclick = () => { S.mdProp = ordinaConApprendimento(abbina(proposteMd(PT(), { assign: S.assign ?? {}, drivers: DR(), env: env(), cfg: cfgEff(), byNum: byNum(), carrierAllows, extras: S.live?.idx?.extras })), cmbCat()); render(); };
+  document.querySelectorAll('[data-md]').forEach(b => b.onclick = () => {
+    const p = S.mdProp[+b.dataset.md], tb = S.trips.find(t => t.id === p.b), ta = S.trips.find(t => t.id === p.a); if (!tb || !ta || !p.fattibile) return;
+    if (!confirm('Accettare la proposta ' + p.a + ' → ' + p.b + ' (' + p.scelta.opzione + ')? Resta soggetta alla conferma finale della programmazione.')) return;
+    S.locks[p.a] = p.autista; S.locks[p.b] = p.autista; tb.md53 = { a: p.a, tipo: p.scelta.schema === 'street-turn' ? 'street-turn' : p.scelta.opzione, risparmio: p.risparmio ?? 0 };
+    if (p.scelta.opzione === 'pernotto') tb.pernotto = true; if (p.scelta.schema === 'street-turn') tb.streetTurnDa = p.a;
+    S.mdProp = null; invalidatePlan(); flash = 'Proposta accettata: ' + p.a + ' → ' + p.b + ' assegnati allo stesso autista.'; render();
+  });
+}
 const navBtn = (k, n) => `<button class="btn alt" data-nav="${k}">${esc(n)}</button>`;
 const navBox = (t, items, nota = '') => `<section class="card"><h2>${t}</h2>${nota ? `<p class="note">${nota}</p>` : ''}<div class="row">${items.map(([k, n]) => navBtn(k, n)).join('')}</div></section>`;
 const avanzataProg = () => `<details class="card" id="adv-prog"><summary><b>Programmazione avanzata</b> <small class="note">calendario, mappa, ottimizzatore, abbinamenti, imprevisti</small></summary><div class="row">${[['cal', 'Calendario'], ['mappa', 'Mappa operativa'], ['opt', 'Ottimizzatore'], ['abbin', 'Abbinamenti'], ['genera', 'Genera e imprevisti']].map(([k, n]) => navBtn(k, n)).join('')}</div></details>`;
@@ -1616,8 +1643,8 @@ function appren53() {
 }
 window.__ltsGo = k => { tab = k; flash = ''; scrollTo(0, 0); render(); };
 $('#view').addEventListener('click', e => { const b = e.target.closest('[data-nav]'); if (b) { tab = b.dataset.nav; flash = ''; scrollTo(0, 0); render(); } });
-const VIEWS = { aut: () => autisti() + sost53(), clitar: () => clienti() + tariffe53(), compensi: compensi53, appren: appren53, sett: sett53, arch, ind, nuovo, truck, viaggi: viaggi34, inv, risorse, torre, cont, recup, cal, mappa, opt,  dash: () => dash() + `<details class="card" id="torre-home" open><summary><b>Torre di controllo</b></summary>${torre()}</details>`, comp, term, genera, abbin, turni: () => turni() + avanzataProg(), econ, norm, reg, clienti, intel, memv, appr, stat, imp: () => autisti() + config(), bk, lts };
-const BIND = { aut() { bindAutisti(); bindSost(); }, clitar: bindClienti, compensi() {}, appren() {}, sett() {}, arch: bindArch, ind: bindDash, nuovo() { bindViaggi(); bindViaggi30(); }, truck: bindTruck, inv: bindDash, viaggi: bindViaggi34, risorse: bindRisorse, torre: bindTorre, cont: bindCont, recup: bindRecup, cal: bindCal, mappa() {}, opt: bindOpt,  dash() { bindDash(); bindTorre(); }, comp: bindComp, term: bindTerm, genera: bindGenera, abbin: bindAbbin, turni() { bindTurni(); },  econ: bindEcon, norm: bindNorm, reg: bindReg, clienti: bindClienti, intel: bindIntel, memv() { $('#pf-go').onclick = async () => { const v = $('#pf').value.replace(/[^a-z0-9_-]/gi, '').slice(0, 40); await idbStore('lts-sp-meta').set('profile', v); PROFILE = v; await openMem(); applyMem(); invalidatePlan(); flash = 'Profilo memoria: ' + (v || 'predefinito'); render(); }; const b = $('#leg-del'); if (b) b.onclick = async () => { if (confirm('Eliminare definitivamente la memoria dimostrativa simulata? La memoria reale non viene toccata.')) { await idbStore('lts-sp-memory-demo').del('obs'); legacy = 0; render(); } }; }, stat() {}, appr: bindAppr, imp: bindImp, bk: bindBk, lts: bindLts };
+const VIEWS = { aut: () => autisti() + sost53(), clitar: () => clienti() + tariffe53(), compensi: compensi53, appren: appren53, sett: sett53, arch, ind, nuovo, truck, viaggi: viaggi34, inv, risorse, torre, cont, recup, cal, mappa, opt,  dash: () => dash() + `<details class="card" id="torre-home" open><summary><b>Torre di controllo</b></summary>${torre()}</details>`, comp, term, genera, abbin, turni: () => turni() + md53() + avanzataProg(), econ, norm, reg, clienti, intel, memv, appr, stat, imp: () => autisti() + config(), bk, lts };
+const BIND = { aut() { bindAutisti(); bindSost(); }, clitar: bindClienti, compensi() {}, appren() {}, sett() {}, arch: bindArch, ind: bindDash, nuovo() { bindViaggi(); bindViaggi30(); }, truck: bindTruck, inv: bindDash, viaggi: bindViaggi34, risorse: bindRisorse, torre: bindTorre, cont: bindCont, recup: bindRecup, cal: bindCal, mappa() {}, opt: bindOpt,  dash() { bindDash(); bindTorre(); }, comp: bindComp, term: bindTerm, genera: bindGenera, abbin: bindAbbin, turni() { bindTurni(); bindMd53(); },  econ: bindEcon, norm: bindNorm, reg: bindReg, clienti: bindClienti, intel: bindIntel, memv() { $('#pf-go').onclick = async () => { const v = $('#pf').value.replace(/[^a-z0-9_-]/gi, '').slice(0, 40); await idbStore('lts-sp-meta').set('profile', v); PROFILE = v; await openMem(); applyMem(); invalidatePlan(); flash = 'Profilo memoria: ' + (v || 'predefinito'); render(); }; const b = $('#leg-del'); if (b) b.onclick = async () => { if (confirm('Eliminare definitivamente la memoria dimostrativa simulata? La memoria reale non viene toccata.')) { await idbStore('lts-sp-memory-demo').del('obs'); legacy = 0; render(); } }; }, stat() {}, appr: bindAppr, imp: bindImp, bk: bindBk, lts: bindLts };
 function render() {
   queueMicrotask(per.wake);
   tabs(); document.body.dataset.tab = tab;
