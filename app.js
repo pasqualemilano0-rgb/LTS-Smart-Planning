@@ -1377,7 +1377,7 @@ function bindViaggi34() {
     if (a === 'edit') vw.edit = vw.edit === t.id ? null : t.id;
     else if (a === 'dup') { dup(t); invalidatePlan(); flash = 'Viaggio duplicato (senza container collegato).'; }
     else if (a === 'shift') { t.data = shiftDate(t.data, 1); invalidatePlan(); }
-    else if (a === 'del') { if (!confirm('Eliminare il viaggio ' + t.id + '?')) return; wkTomba(S, 't', t.uid); S.trips = S.trips.filter(x => x.id !== t.id); delete S.locks[t.id]; vw.sel.delete(t.id); invalidatePlan(); }
+    else if (a === 'del') { if (!confirm('Eliminare il viaggio ' + t.id + '?')) return; wkTomba(S, 't', t.uid, t.id); S.trips = S.trips.filter(x => x.id !== t.id); delete S.locks[t.id]; vw.sel.delete(t.id); invalidatePlan(); }
     else if (a === 'next') { const nx = nextExec(t), gate = numberGate(t, nx); if (gate) { flash = gate; R(); return; } t.esec = nx; flash = t.id + ': ' + stateOf(t.esec).t + '.'; if (t.esec === 'completato') invalidatePlan(); }
     else if (a === 'undo') { delete t.esec; invalidatePlan(); }
     R();
@@ -1397,12 +1397,12 @@ function bindViaggi34() {
   });
   document.querySelectorAll('[data-b]').forEach(b => b.onclick = () => {
     const ids = [...vw.sel], T = S.trips.filter(t => ids.includes(t.id)), k = b.dataset.b;
-    if (k === 'none') vw.sel.clear(); else if (k === 'del') { if (!confirm('Eliminare ' + T.length + ' viaggi?')) return; S.trips.filter(t => ids.includes(t.id)).forEach(t => wkTomba(S, 't', t.uid)); S.trips = S.trips.filter(t => !ids.includes(t.id)); ids.forEach(i => delete S.locks[i]); vw.sel.clear(); invalidatePlan(); }
+    if (k === 'none') vw.sel.clear(); else if (k === 'del') { if (!confirm('Eliminare ' + T.length + ' viaggi?')) return; S.trips.filter(t => ids.includes(t.id)).forEach(t => wkTomba(S, 't', t.uid, t.id)); S.trips = S.trips.filter(t => !ids.includes(t.id)); ids.forEach(i => delete S.locks[i]); vw.sel.clear(); invalidatePlan(); }
     else if (k === 'dup') { T.forEach(dup); invalidatePlan(); vw.sel.clear(); flash = T.length + ' viaggi duplicati.'; }
     else { const d = k === 'date' ? $('#bdate').value : null; if (k === 'date' && !d) return; T.forEach(t => { t.data = d || shiftDate(t.data, +k); }); invalidatePlan(); flash = T.length + ' viaggi spostati.'; }
     R();
   });
-  $('#vclr').onclick = () => { if (confirm('Svuotare l’elenco viaggi?')) { S.trips.forEach(t => wkTomba(S, 't', t.uid)); S.trips = []; S.locks = {}; vw.sel.clear(); invalidatePlan(); R(); } };
+  $('#vclr').onclick = () => { if (confirm('Svuotare l’elenco viaggi?')) { S.trips.forEach(t => wkTomba(S, 't', t.uid, t.id)); S.trips = []; S.locks = {}; vw.sel.clear(); invalidatePlan(); R(); } };
   if (vw.imp) {
     const ver = text => { vw.it = text; vw.ir = csvImport(text); render(); };
     $('#imp-ver').onclick = () => ver($('#imp-t').value);
