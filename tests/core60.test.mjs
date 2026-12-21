@@ -64,7 +64,8 @@ for (const [N, quante] of Object.entries(SEQ)) test(`${N} schede, ${quante} sequ
       else if (x < 0.88) { const rep = await t.arch.salva(S); t.storia.push(structuredClone(snapshot(S))); if (t.storia.length > 4) t.storia.shift(); assert.ok(rep.ok); }
       else { await t.arch.aggiorna(S); await t.M.sync(); await potaOrfane(t.M, S); }
     }
-    for (let g = 0; g < 3; g++) for (const t of T) { await t.arch.salva(t.S); await t.arch.aggiorna(t.S); await t.M.sync(); await potaOrfane(t.M, t.S); }
+    let giri = 0; for (; giri < 30; giri++) { let scritto = 0; for (const t of T) { const r = await t.arch.salva(t.S); if (r.snap) scritto++; await t.arch.aggiorna(t.S); await t.M.sync(); await potaOrfane(t.M, t.S); } if (!scritto && giri > 1) break; }
+    assert.ok(giri < 30, `seq ${q}: nessuna quiescenza (le schede continuano a riscriversi a vicenda)`);
     const vis = t => t.S.trips.map(z => z.uid).sort(), ref = vis(T[0]), msg = `seq ${q}`;
     for (const t of T) { assert.deepEqual(vis(t), ref, msg + ': schede non convergenti'); assert.deepEqual(verifica(snapshot(t.S)), [], msg + ': invarianti'); }
     assert.equal(new Set(ref).size, ref.length, msg + ': uid duplicati');
@@ -81,4 +82,10 @@ test('revoca LTS: assegnazioni a autisti derivati da LTS cadono con l’approvaz
   S.assign = { V0001: 'D1', V0002: 'L1' }; S.conf53 = { V0001: 'a', V0002: 'b' }; S.approval = { hash: 'h', at: '2031-01-01T00:00:00.000Z' };
   const sn = snapshot(S); assert.deepEqual(sn.prog.assign, { V0001: 'D1' }); assert.equal(sn.prog.approval, null, 'approvazione non più valida: dati LTS revocati'); assert.ok(!JSON.stringify(sn).includes('Autista LTS'));
   S.assign = { V0001: 'D1' }; const ok = snapshot(S); assert.equal(ok.prog.approval.hash, 'h'); assert.deepEqual(verifica(ok), []);
+});
+
+test('quiescenza: due schede con gli stessi dati in ordine diverso non si riscrivono a vicenda (confronto indipendente dall’ordine)', async () => {
+  const core = memCore(), a = new Archivio(core, { writer: 'A' }), b = new Archivio(core, { writer: 'B' }), SA = fresh(), SB = fresh(); const t = n => ({ id: 'V000' + n, uid: U(n), uv: 2, cliente: 'C' + n });
+  SA.trips.push(t(1), t(2), t(3)); for (let i = 0; i < 3; i++) for (const [x, S] of [[a, SA], [b, SB]]) { await x.salva(S); await x.aggiorna(S); } assert.deepEqual(SB.trips.map(x => x.uid), SA.trips.map(x => x.uid)); SB.trips.reverse(); const r = await b.salva(SB); assert.equal(r.snap, undefined, 'nessuna scrittura per solo cambio d’ordine'); SA.trips.reverse(); assert.equal((await a.salva(SA)).snap, undefined);
+  let scritture = 0; for (let i = 0; i < 6; i++) { for (const [x, S] of [[a, SA], [b, SB]]) { if ((await x.salva(S)).snap) scritture++; await x.aggiorna(S); } } assert.equal(scritture, 0);
 });

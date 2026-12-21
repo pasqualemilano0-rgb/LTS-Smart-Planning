@@ -1785,6 +1785,6 @@ await SES.apri();
 applyMem();
 render();
 // <debug>
-window.__lts = { t: { saveCont, CONT, get S() { return S; }, get vw() { return vw; }, R: () => render(), impara, riapprendi, dimenticaViaggio, invalidatePlan, prd: prdCat, cmp: cmpCat, cmb: cmbCat, attendi: () => coda, sync: () => MEM.sync() }, flush: SES.flush, aggiorna: SES.aggiorna, ids: () => S.trips.map(t => [t.id, t.uid]), st: () => ({ trips: S.trips.length, drivers: S.drivers.length, ready: SES.st.ready, err: SES.st.err }) };
+window.__lts = { t: { saveCont, CONT, get S() { return S; }, get vw() { return vw; }, R: () => render(), impara, riapprendi, dimenticaViaggio, invalidatePlan, prd: prdCat, cmp: cmpCat, cmb: cmbCat, attendi: () => coda, sync: () => MEM.sync() }, flush: SES.flush, aggiorna: SES.aggiorna, ses: () => ({ rev: SES.archivio?.cache.rev, ...SES.st }), ids: () => S.trips.map(t => [t.id, t.uid]), st: () => ({ trips: S.trips.length, drivers: S.drivers.length, ready: SES.st.ready, err: SES.st.err }) };
 // </debug>
 if ('serviceWorker' in navigator) { const reg = () => navigator.serviceWorker.register('sw.js').catch(() => {}); document.readyState === 'complete' ? reg() : addEventListener('load', reg); }

@@ -128,7 +128,9 @@ export function idbWork(nome = 'lts-sp-work') {
 }
 /** Riserva se IndexedDB non è disponibile (navigazione privata): localStorage. */
 export const lsStore = (nome = 'lts-sp-work-v1') => ({ async apri() {}, async get(k) { try { return JSON.parse(localStorage.getItem(nome + ':' + k) ?? 'null'); } catch { return null; } }, async put(voci) { for (const [k, v] of voci) localStorage.setItem(nome + ':' + k, JSON.stringify(v)); }, async tx(chiavi, fn) { const cur = {}; for (const k of chiavi) cur[k] = await this.get(k); const out = fn(cur); if (out) await this.put(out); return out ?? null; } });
-const contenuto = o => JSON.stringify({ ...sanitize({ ...o, sum: undefined }), ...Object.fromEntries(META.map(k => [k, ''])) });
+const ordinato = (v) => (Array.isArray(v) ? v.map(ordinato) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().filter(k => v[k] !== undefined).map(k => [k, ordinato(v[k])])) : v), perChiave = f => (x, y) => (f(x) < f(y) ? -1 : f(x) > f(y) ? 1 : 0);
+/** Contenuto di un documento per il confronto «è cambiato?»: indipendente dall'ordine di viaggi/autisti/strutture e delle chiavi (altrimenti schede con ordine diverso si riscrivono a vicenda all'infinito). */
+const contenuto = o => { const s = sanitize({ ...o, sum: undefined }); return JSON.stringify(ordinato({ ...s, trips: [...s.trips].sort(perChiave(t => t.uid ?? t.id)), sospesi: [...s.sospesi].sort(perChiave(t => t.uid ?? t.id)), drivers: [...s.drivers].sort(perChiave(d => d.id)), locations: [...s.locations].sort(perChiave(l => l.id)), ...Object.fromEntries(META.map(k => [k, ''])) })); };
 /** Salvataggio con revisioni e confronto-e-scrittura in UNA transazione: se un'altra scheda ha scritto una revisione più recente di quella vista da questa, NON si scrive e si restituisce `{ conflitto }` (l'istantanea più recente) da unire. `cache` = { cur, rev, writer }. Precedente e ultima copia con dati ruotano nella stessa transazione. */
 export async function salva(store, snap, cache) {
   if (cache.cur && contenuto(cache.cur) === contenuto(snap)) return false;
