@@ -23,18 +23,19 @@ T('profili e account: nessuna contaminazione di dati, memoria, sessioni e code o
   let r = await P.I.sincronizza(); assert.ok(!r.fermo, JSON.stringify(r));
   const oss = (await b.db.prepare('SELECT id FROM osservazioni').all()).results.map(x => x.id); assert.equal(oss.length, 1, 'solo la memoria del profilo corrente'); assert.ok(oss[0].endsWith('oa1')); assert.ok(!oss.some(x => x.includes('segreta')), 'memoria di un altro profilo non inviata');
   const prima = await conta(b, 'SELECT COUNT(*) n FROM viaggi'), regPrima = await conta(b, 'SELECT COUNT(*) n FROM registro');
-  // cambio di profilo locale sullo stesso dispositivo: il dispositivo è legato a un solo ambito
-  P.st.profilo = 'b'; P.arch.mem = 'reale-b'; P.viaggio(3, { base: 500 }); r = await P.I.sincronizza(); assert.equal(r.fermo, 'dispositivo-di-altro-utente', JSON.stringify(r));
-  assert.equal(await conta(b, 'SELECT COUNT(*) n FROM viaggi'), prima); assert.equal(await conta(b, 'SELECT COUNT(*) n FROM registro'), regPrima, 'nessuna scrittura per il nuovo profilo');
+  // cambio di profilo locale: archivio SEPARATO (V6.1.4), mai lo stato dell'altro profilo; il profilo a non riceve nulla del profilo b
+  const Pb = app(b, { utente: 'A', profilo: 'b' }); await Pb.core.put([['d1:attivo', true]]); assert.equal(Pb.S.trips.length, 0); Pb.viaggio(3, { base: 500 }); r = await Pb.I.sincronizza(); assert.ok(!r.fermo, JSON.stringify(r));
+  assert.equal(await conta(b, 'SELECT COUNT(*) n FROM viaggi'), prima + 1); assert.equal(await conta(b, 'SELECT COUNT(*) n FROM viaggi WHERE uid LIKE ?', U(901) + '|a|%'), 2, 'profilo a invariato'); assert.equal(await conta(b, 'SELECT COUNT(*) n FROM viaggi WHERE uid LIKE ?', U(901) + '|b|%'), 1);
+  assert.deepEqual(P.S.trips.map(t => t.id).sort(), ['V1', 'V2'], 'lo stato del profilo a non contiene viaggi del profilo b'); assert.ok(!(await Pb.core.get('m:reale-b:obs'))?.some(o => o.id === 'oa1'), 'la memoria di a non passa a b');
   // cambio di account LTS sullo stesso dispositivo: nessun invio con l'identità sbagliata
-  P.st.profilo = 'a'; P.arch.mem = 'reale-a'; P.acc.utente = 'B'; r = await P.I.sincronizza(); assert.ok(r.fermo, JSON.stringify(r)); assert.equal(await conta(b, 'SELECT COUNT(*) n FROM viaggi'), prima); assert.equal(await conta(b, 'SELECT COUNT(*) n FROM utenti WHERE id = ?', U(902)), 1);
+  P.acc.utente = 'B'; r = await P.I.sincronizza(); assert.ok(r.fermo, JSON.stringify(r)); assert.equal(await conta(b, 'SELECT COUNT(*) n FROM viaggi'), prima + 1); assert.equal(await conta(b, 'SELECT COUNT(*) n FROM utenti WHERE id = ?', U(902)), 1);
   assert.equal((await b.db.prepare("SELECT COUNT(*) n FROM viaggi WHERE uid LIKE ?").bind(U(902) + '%').first()).n, 0, 'nessun dato scritto per il secondo account');
   // ritorno dell'account originale: le code offline e i cursori ripartono dallo stesso ambito
-  P.acc.utente = 'A'; P.viaggio(4); r = await P.I.sincronizza(); assert.ok(!r.fermo, JSON.stringify(r)); assert.equal(await conta(b, 'SELECT COUNT(*) n FROM viaggi WHERE eliminato = 0'), 4);
+  P.acc.utente = 'A'; P.viaggio(4); r = await P.I.sincronizza(); assert.ok(!r.fermo, JSON.stringify(r)); assert.equal(await conta(b, 'SELECT COUNT(*) n FROM viaggi WHERE eliminato = 0 AND uid LIKE ?', U(901) + '|a|%'), 3);
   // secondo utente su dispositivo proprio: ambito proprio, dati propri, nessuna visibilità dei dati di A
-  const Q = app(b, { utente: 'B', profilo: 'a' }); await Q.core.put([['d1:attivo', true]]); Q.viaggio(9, { base: 9000 }); r = await Q.I.sincronizza(); assert.ok(!r.fermo, JSON.stringify(r)); assert.equal(Q.S.trips.length, 1, 'B non riceve i viaggi di A'); assert.equal(P.S.trips.length, 4 - 0, 'A non riceve quelli di B'); assert.ok(!P.S.trips.some(t => t.cliente === 'C9'));
+  const Q = app(b, { utente: 'B', profilo: 'a' }); await Q.core.put([['d1:attivo', true]]); Q.viaggio(9, { base: 9000 }); r = await Q.I.sincronizza(); assert.ok(!r.fermo, JSON.stringify(r)); assert.equal(Q.S.trips.length, 1, 'B non riceve i viaggi di A'); assert.equal(P.S.trips.length, 3, 'A non riceve quelli di B'); assert.ok(!P.S.trips.some(t => t.cliente === 'C9'));
   // stesso utente, profilo diverso, altro dispositivo: ambito separato
-  const R = app(b, { utente: 'A', profilo: 'b' }); await R.core.put([['d1:attivo', true]]); r = await R.I.sincronizza(); assert.ok(!r.fermo, JSON.stringify(r)); assert.equal(R.S.trips.length, 0, 'il profilo b non vede i viaggi del profilo a'); assert.equal((await R.core.get('m:reale-b:obs')) ?? 0, 0);
+  const R = app(b, { utente: 'A', profilo: 'b' }); await R.core.put([['d1:attivo', true]]); r = await R.I.sincronizza(); assert.ok(!r.fermo, JSON.stringify(r)); assert.deepEqual(R.S.trips.map(t => t.id), ['V3'], 'il profilo b riceve solo i propri viaggi, non quelli del profilo a'); assert.equal((await R.core.get('m:reale-b:obs')) ?? 0, 0);
   // chiavi locali: ogni ambito ha code/cursori/ack propri
   const chiavi = (await P.core.chiavi()).filter(k => k.startsWith('d1:')); assert.ok(chiavi.every(k => /^d1:(attivo|legato|giorno|[0-9a-f]{24}:)/.test(k)), chiavi.join(','));
 });

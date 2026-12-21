@@ -80,7 +80,7 @@ test('UI V4.6.3: nuovo accesso con altro account non mostra i dati precedenti e 
     await t.login('2'); await t.page.waitForTimeout(200);
     await t.go('imp'); assert.doesNotMatch(await t.text(), /Autista Alfa/); await t.go('lts'); assert.doesNotMatch(await t.text(), /Cliente Alfa|Dati recuperati/);
     assert.ok(t.log.some(x => x.action === 'logout' && x.auth === 't12'), 'vecchia sessione chiusa sul server');
-    await t.otp('123456'); await t.preview(); await t.page.click('#l-apply'); await t.page.waitForTimeout(300);
+    await t.otp('123456'); await t.page.waitForFunction(() => window.__lts?.st().ready); await t.page.waitForTimeout(500); await t.full('2'); await t.preview(); await t.page.click('#l-apply'); await t.page.waitForTimeout(300); // V6.1.4: il cambio di account apre un archivio separato (ricaricamento) e l'accesso va ripetuto
     await t.go('imp'); const s = await t.text(); assert.match(s, /Autista Beta/); assert.doesNotMatch(s, /Autista Alfa/);
   } finally { await t.close(); }
 });

@@ -104,3 +104,19 @@ export function lsCore(pre = NOME_CORE + ':') {
   return { apri: async () => { localStorage.getItem(pre + 'x'); }, get: async k => g(k), put: async voci => { for (const [k, v] of voci) s(k, v); }, del: async k => { localStorage.removeItem(pre + k); },
     chiavi: async () => Object.keys(localStorage).filter(k => k.startsWith(pre)).map(k => k.slice(pre.length)), tx: async (chiavi, fn) => { const cur = {}; for (const k of chiavi) cur[k] = g(k); const out = fn(cur); if (out) for (const [k, v] of out) s(k, v); return out ?? null; } };
 }
+
+/** V6.1.4 AMBITI: ogni coppia (account, profilo) ha un archivio IndexedDB proprio (stato, programmazioni, memoria logistica, backup, diario, code e cursori D1). L'archivio storico `lts-sp-core` resta in posto come ambito «base» (nessuna copia, nessuna perdita, nessuna attribuzione automatica) e funge da registro dell'ambito attivo. */
+export const AMBITO = NS.meta + 'ambito', AMBITO_BASE = NS.meta + 'ambito-base', ADOTTATO = NS.meta + 'adottato';
+const nomePulito = v => String(v ?? '').replace(/[^a-z0-9_-]/gi, '').slice(0, 40);
+export const chiaveAmbito = a => `${a.account ?? ''}|${a.profilo}`;
+export async function idAmbito(a) { const d = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(chiaveAmbito(a))); return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 24); }
+/** Apre l'archivio dell'ambito attivo. `reg` = archivio storico (registro); `apriCore(nome)` apre un archivio separato. Un nuovo ambito senza account riceve, per copia e solo per nome di chiave, la memoria del proprio profilo già presente nell'archivio storico. */
+export async function apriAmbito(reg, apriCore) {
+  const prof0 = nomePulito(await reg.get(NS.meta + 'profile')); let base = await reg.get(AMBITO_BASE); if (!base) { base = { account: null, profilo: prof0 }; await reg.put([[AMBITO_BASE, base]]); }
+  const att = (await reg.get(AMBITO)) ?? base, a = { account: att.account ? String(att.account) : null, profilo: nomePulito(att.profilo) }, id = await idAmbito(a);
+  if (chiaveAmbito(a) === chiaveAmbito(base)) return { core: reg, ambito: a, base: true, id, nuovo: false };
+  const core = await apriCore('lts-sp-a-' + id); await core.apri?.(); const nuovo = (await core.get(AMBITO)) === undefined;
+  if (nuovo) { const copie = []; if (!a.account && a.profilo) { const pre = NS.memoria + 'reale-' + a.profilo + ':'; for (const k of await reg.chiavi()) if (k.startsWith(pre)) copie.push([k, await reg.get(k)]); } await core.put([...copie, [NS.meta + 'profile', a.profilo], [AMBITO, a]]); }
+  return { core, ambito: a, base: false, id, nuovo };
+}
+export const scegliAmbito = (reg, a) => reg.put([[AMBITO, { account: a.account ? String(a.account) : null, profilo: nomePulito(a.profilo) }]]);

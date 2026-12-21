@@ -9,7 +9,7 @@ import { httpTrasporto } from '../d1/client.mjs';
 /** V6.1.1: integrazione di D1 con l'interfaccia in Chromium (percorsi reali: Impostazioni → Archivio D1), Worker su D1 locale (Miniflare), LTS simulato. Disattivata per impostazione predefinita. */
 const req = createRequire(import.meta.url); let pw = null, Miniflare = null; try { pw = req('playwright'); } catch {} try { ({ Miniflare } = req('miniflare')); } catch {}
 const ROOT = new URL('..', import.meta.url).pathname, HOST = new URL(LTS_ENDPOINTS.loginEndpoint).hostname, MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png' };
-const UID = '00000000-0000-4000-8000-000000000901', SCHEMA = readFileSync(ROOT + 'd1/schema.sql', 'utf8').split(/;\s*\n\s*\n/).map(s => s.replace(/^(--.*\n)+/, '').trim()).filter(Boolean);
+const UID = '00000000-0000-4000-8000-000000000901', UID2 = '00000000-0000-4000-8000-000000000902', uidDi = ph => (ph === '2' ? UID2 : UID), SCHEMA = readFileSync(ROOT + 'd1/schema.sql', 'utf8').split(/;\s*\n\s*\n/).map(s => s.replace(/^(--.*\n)+/, '').trim()).filter(Boolean);
 let browser = null, skip = !pw ? 'playwright assente' : !Miniflare ? 'miniflare assente' : false; if (!skip) { try { browser = await pw.chromium.launch({ timeout: 15000 }); } catch { skip = 'Chromium assente'; } }
 const aperti = []; after(async () => { await browser?.close(); for (const a of aperti) await a(); });
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'POST, OPTIONS' };
@@ -18,15 +18,15 @@ async function rig({ url = true } = {}) {
   await new Promise(r => ltsSrv.listen(0, '127.0.0.1', r));
   const srv = http.createServer((q, r) => { const f = join(ROOT, normalize(q.url.split('?')[0]).replace(/^\/+$/, 'index.html')); const p = existsSync(f) && !f.endsWith('/') ? f : join(ROOT, 'index.html'); r.writeHead(200, { 'content-type': MIME[extname(p)] || 'text/plain' }); r.end(readFileSync(p)); }); await new Promise(r => srv.listen(0, r));
   const origin = 'http://localhost:' + srv.address().port, mf = new Miniflare({ workers: [{ name: 'w', modules: true, scriptPath: ROOT + 'd1/worker.mjs', d1Databases: ['DB'], compatibilityDate: '2025-01-01', bindings: { D1_ATTIVO: '1', LTS_AUTH_URL: 'http://127.0.0.1:' + ltsSrv.address().port + '/s', LTS_AUTH_KEY: 'pubblica', ORIGINE_CONSENTITA: origin } }] });
-  const db = await mf.getD1Database('DB'); for (const s of SCHEMA) await db.prepare(s).run(); await db.prepare('INSERT INTO utenti (id, nome, profili, attivo) VALUES (?, ?, ?, 1)').bind(UID, 'prova', '["base"]').run();
-  const ctx = await browser.newContext({ serviceWorkers: 'block' }), page = await ctx.newPage(); page.setDefaultTimeout(8000); const errs = [], rete = { n: 0, richieste: [], offline: false, logout: false }; page.on('pageerror', e => errs.push(e.message));
+  const db = await mf.getD1Database('DB'); for (const s of SCHEMA) await db.prepare(s).run(); for (const u of [UID, UID2]) await db.prepare('INSERT INTO utenti (id, nome, profili, attivo) VALUES (?, ?, ?, 1)').bind(u, 'prova', '["base"]').run();
+  const ctx = await browser.newContext({ serviceWorkers: 'block' }), page = await ctx.newPage(); page.setDefaultTimeout(8000); const dialogo = { ok: true }; page.on('dialog', d => (dialogo.ok ? d.accept() : d.dismiss())); const errs = [], rete = { n: 0, richieste: [], offline: false, logout: false }; page.on('pageerror', e => errs.push(e.message));
   aperti.push(async () => { await ctx.close().catch(() => {}); srv.close(); ltsSrv.close(); await mf.dispose(); });
   await ctx.route('https://' + HOST + '/**', async r => {
     const q = r.request(); if (q.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors }); const bd = JSON.parse(q.postData() || '{}'), auth = (q.headers().authorization || '').replace('Bearer ', ''), send = (j, status = 200) => r.fulfill({ status, contentType: 'application/json', headers: cors, body: JSON.stringify(j) });
     if (!q.url().includes('lts-phone-auth')) return send({});
-    if (bd.action === 'login') { owner['fixture-token-' + bd.phone + '1'] = { uid: UID }; return send({ access_token: 'fixture-token-' + bd.phone + '1', role: 'admin', user_id: UID, mfa_verified: false }); }
-    if (bd.action === 'mfa-verify') { if (!owner[auth] || bd.code !== '123456') return send({}, 401); const t = auth.slice(0, -1) + '2'; owner[t] = { uid: UID }; return send({ access_token: t, role: 'admin', user_id: UID, mfa_enrolled: true, mfa_verified: true, refresh_token: 'fixture-refresh-' + t, expires_in: 3600 }); }
-    if (bd.action === 'session') return owner[auth] ? send({ active: true, role: 'admin', user_id: UID, mfa_enrolled: true, mfa_verified: true }) : send({}, 401);
+    if (bd.action === 'login') { owner['fixture-token-' + bd.phone + '1'] = { uid: uidDi(bd.phone) }; return send({ access_token: 'fixture-token-' + bd.phone + '1', role: 'admin', user_id: uidDi(bd.phone), mfa_verified: false }); }
+    if (bd.action === 'mfa-verify') { if (!owner[auth] || bd.code !== '123456') return send({}, 401); const t = auth.slice(0, -1) + '2'; owner[t] = { uid: owner[auth].uid }; return send({ access_token: t, role: 'admin', user_id: owner[auth].uid, mfa_enrolled: true, mfa_verified: true, refresh_token: 'fixture-refresh-' + t, expires_in: 3600 }); }
+    if (bd.action === 'session') return owner[auth] ? send({ active: true, role: 'admin', user_id: owner[auth].uid, mfa_enrolled: true, mfa_verified: true }) : send({}, 401);
     if (bd.action === 'logout') { delete owner[auth]; return send({ revoked: true }); } return send({});
   });
   await ctx.route('https://pasqualemilano0-rgb.github.io/**', r => r.fulfill({ status: 404, headers: cors, body: '' }));
@@ -36,11 +36,11 @@ async function rig({ url = true } = {}) {
     const h = { ...q.headers() }; delete h.host; const res = await mf.dispatchFetch('http://d1.local' + u.pathname + u.search, { method: q.method(), headers: h, body: q.method() === 'POST' ? q.postData() : undefined }); const hh = Object.fromEntries(res.headers.entries()); const cp = await res.text(); if (process.env.DBG) console.log('D1RESP', q.method(), u.pathname, res.status, cp.slice(0, 200)); await r.fulfill({ status: res.status, headers: hh, body: cp }); });
   await page.goto(origin + '/'); await page.waitForFunction(() => window.__lts?.st().ready);
   const go = async t => { await page.evaluate(t => window.__ltsGo(t), t); await page.waitForTimeout(250); }, text = () => page.evaluate(() => document.body.innerText);
-  const login = async () => { await go('lts'); await page.fill('#ph', '1'); await page.fill('#pw', 'x'); await page.click('#l-login'); await page.waitForFunction(() => /Inserisci il codice/.test(document.querySelector('#lmsg')?.textContent || '')); await page.fill('#otp', '123456'); await page.click('#l-otp'); await page.waitForTimeout(500); };
+  const login = async (ph = '1') => { await go('lts'); await page.fill('#ph', ph); await page.fill('#pw', 'x'); await page.click('#l-login'); await page.waitForFunction(() => /Inserisci il codice/.test(document.querySelector('#lmsg')?.textContent || '')); await page.fill('#otp', '123456'); await page.click('#l-otp'); await page.waitForTimeout(500); };
   const viaggi = () => db.prepare('SELECT uid, id, eliminato FROM viaggi ORDER BY uid').all().then(r => r.results);
   const nuovoViaggio = (n, c = 'CLIENTE ' + n) => page.evaluate(async ({ n, c }) => { const { S } = window.__lts.t; S.trips.push({ id: 'V' + n, uid: '00000000-0000-4000-9000-' + String(n).padStart(12, '0'), uv: 2, cliente: c, data: '2027-03-0' + n, formato: '40' }); await window.__lts.flush(); }, { n, c });
   const attendi = async (f, ms = 9000) => { const t = Date.now(); for (;;) { const v = await f(); if (v) return v; if (Date.now() - t > ms) throw new Error('timeout: ' + JSON.stringify(rete.richieste.slice(-4))); await page.waitForTimeout(150); } };
-  return { page, db, mf, rete, go, text, login, viaggi, nuovoViaggio, attendi, errs, owner, UID, origin };
+  return { ctx, dialogo, avvia: async () => { await page.goto(origin + '/'); await page.waitForFunction(() => window.__lts?.st().ready); }, page, db, mf, rete, go, text, login, viaggi, nuovoViaggio, attendi, errs, owner, UID, origin };
 }
 const T = (n, f) => test(n, { skip, timeout: 120000 }, f);
 
@@ -69,4 +69,39 @@ T('offline: la coda persiste e si svuota al ritorno della rete; logout LTS ferma
   const altro = httpTrasporto('http://d1.local', { credenziale: async () => ({ access: 'fixture-token-12' }), profilo: 'base' }, (u, i) => t.mf.dispatchFetch(u, i)); const r = await altro.push({ client: 'altro-dispositivo', opid: 'op-remota-0001', changes: [{ t: 'viaggi', k: '00000000-0000-4000-9000-000000000077', op: 'put', base: 0, sosp: 0, body: { id: 'V77', uid: '00000000-0000-4000-9000-000000000077', uv: 2, cliente: 'DA ALTRO DISPOSITIVO', data: '2027-03-09', formato: '40' } }] }); assert.equal(r.stato, 200, JSON.stringify(r.json));
   await t.go('d1'); await t.page.click('#d1-sync'); await t.attendi(() => t.page.evaluate(() => window.__lts.t.S.trips.some(x => x.cliente === 'DA ALTRO DISPOSITIVO')));
   await t.page.click('#d1-off'); await t.page.waitForTimeout(500); const n1 = t.rete.richieste.length; await t.nuovoViaggio(5); await t.page.waitForTimeout(2500); assert.equal(t.rete.richieste.slice(n1).filter(r => r.p !== '/v1/auth/logout').length, 0, 'disattivato: nessuna richiesta'); assert.match(await t.page.textContent('#d1-st'), /disattivato/); assert.deepEqual(t.errs, []);
+});
+/* V6.1.4 — isolamento integrale degli archivi locali per account e profilo (Chromium, archivio IndexedDB reale). */
+const ids = t => t.page.evaluate(() => window.__lts.t.S.trips.map(x => x.id).sort()), cat = t => t.page.evaluate(() => window.__lts.mem().catalog('profilo', 'did').map(e => e.es?.[0]?.id).sort()), dbs = t => t.page.evaluate(async () => (await indexedDB.databases()).map(d => d.name).filter(n => /^lts-sp-(core|a-)/.test(n)).length);
+const aggiungiMem = (t, did) => t.page.evaluate(async did => { await window.__lts.mem().add({ tipo: 'profilo', origine: 'reale', did, dati: { cmb: true, es: [{ id: did }] } }); await window.__lts.flush(); }, did);
+const ricarica = async t => { await t.page.reload(); await t.page.waitForFunction(() => window.__lts?.st().ready); };
+const cambiaAccount = async (t, ph) => { await t.go('lts'); if (await t.page.$('#l-out')) { await t.page.click('#l-out'); await t.page.waitForTimeout(500); } await t.login(ph); await t.page.waitForTimeout(800); if (!(await t.page.$('#l-out'))) { await t.page.waitForFunction(() => window.__lts?.st().ready); await t.login(ph); } };
+T('account e profili: A → B → A, riavvio, offline e schede concorrenti senza alcuna contaminazione', async () => {
+  const t = await rig(); await t.login('1'); assert.equal(await dbs(t), 1, 'archivio vuoto intestato all\'account: nessun nuovo archivio'); await t.nuovoViaggio(1); await aggiungiMem(t, 'memA');
+  await t.go('d1'); await t.page.click('#d1-on'); await t.attendi(async () => /Attivo/.test(await t.page.textContent('#d1-msg'))); await t.attendi(async () => (await t.viaggi()).length === 1);
+  // B: archivio proprio e vuoto; i dati di A restano al loro posto
+  await cambiaAccount(t, '2'); assert.deepEqual(await ids(t), [], 'B non vede i viaggi di A'); assert.deepEqual(await cat(t), [], 'B non vede la memoria di A'); assert.equal(await dbs(t), 2);
+  await t.nuovoViaggio(2); await aggiungiMem(t, 'memB'); await t.go('d1'); assert.match(await t.page.textContent('#d1-st'), /disattivato/, 'D1 di A non è attivo per B'); const n0 = (await t.viaggi()).length;
+  await t.page.click('#d1-on'); await t.attendi(async () => /Attivo/.test(await t.page.textContent('#d1-msg'))); await t.attendi(async () => (await t.viaggi()).length === n0 + 1); const sv = await t.viaggi(); assert.ok(sv.some(v => v.uid.startsWith('00000000-0000-4000-8000-000000000902|base|')) && sv.some(v => v.uid.startsWith('00000000-0000-4000-8000-000000000901|base|')));
+  // A di nuovo: i propri dati, intatti, e nessun dato di B
+  await cambiaAccount(t, '1'); assert.deepEqual(await ids(t), ['V1']); assert.deepEqual(await cat(t), ['memA']); await t.go('d1'); assert.match(await t.page.textContent('#d1-st'), /attivo/);
+  // riavvio: l'ambito attivo è conservato
+  await ricarica(t); assert.deepEqual(await ids(t), ['V1']); assert.deepEqual(await cat(t), ['memA']);
+  // offline: la coda di A resta di A anche passando a B
+  await t.login('1'); t.rete.offline = true; await t.nuovoViaggio(3); await t.page.waitForTimeout(2600); const richiesteA = t.rete.richieste.length; await cambiaAccount(t, '2'); assert.deepEqual(await ids(t), ['V2']); await t.page.waitForTimeout(2500);
+  t.rete.offline = false; await t.go('d1'); await t.page.click('#d1-sync'); await t.page.waitForTimeout(1500); const pulls = (await t.viaggi()).filter(v => v.uid.startsWith('00000000-0000-4000-8000-000000000901|base|')).length; assert.equal(pulls, 1, 'il viaggio offline di A non è stato inviato con l\'identità di B'); void richiesteA;
+  await cambiaAccount(t, '1'); assert.deepEqual(await ids(t), ['V1', 'V3']); t.rete.offline = false; await t.go('d1'); await t.page.click('#d1-sync'); await t.attendi(async () => (await t.viaggi()).filter(v => v.uid.startsWith('00000000-0000-4000-8000-000000000901|base|')).length === 2); assert.ok(!(await t.viaggi()).some(v => /000000000902\|base\|V3/.test(v.uid)));
+  // profilo: archivio separato anche per lo stesso account
+  await t.go('memv'); await t.page.fill('#pf', 'p2'); await t.page.click('#pf-go'); await t.page.waitForFunction(() => window.__lts?.st().ready); assert.deepEqual(await ids(t), [], 'il profilo p2 non vede i viaggi del profilo base'); assert.deepEqual(await cat(t), []); await t.nuovoViaggio(5); assert.equal(await dbs(t), 3);
+  await t.go('memv'); await t.page.fill('#pf', ''); await t.page.click('#pf-go'); await t.page.waitForFunction(() => window.__lts?.st().ready); assert.deepEqual(await ids(t), ['V1', 'V3'], 'ritorno al profilo base: dati intatti');
+  // schede concorrenti: il cambio di ambito in una scheda porta l'altra sullo stesso ambito
+  const p2 = await t.ctx.newPage(); await p2.goto(t.origin + '/'); await p2.waitForFunction(() => window.__lts?.st().ready); assert.deepEqual(await p2.evaluate(() => window.__lts.t.S.trips.map(x => x.id).sort()), ['V1', 'V3']);
+  await t.go('memv'); await t.page.fill('#pf', 'p2'); await t.page.click('#pf-go'); await t.page.waitForFunction(() => window.__lts?.st().ready); await p2.waitForFunction(() => window.__lts?.st().ready && window.__lts.t.S.trips.length === 1 && window.__lts.t.S.trips[0].id === 'V5', null, { timeout: 8000 });
+  assert.deepEqual(t.errs, []);
+});
+T('dati locali esistenti: nessuna attribuzione arbitraria — assegnazione solo con conferma esplicita; in caso contrario archivio separato e dati conservati, assegnabili in seguito', async () => {
+  const t = await rig(); await t.nuovoViaggio(1); await aggiungiMem(t, 'memLoc'); t.dialogo.ok = false;
+  await t.login('1'); await t.page.waitForTimeout(800); if (!(await t.page.$('#l-out'))) { await t.page.waitForFunction(() => window.__lts?.st().ready); await t.login('1'); }
+  assert.deepEqual(await ids(t), [], 'rifiuto: l\'account riceve un archivio proprio'); assert.equal(await dbs(t), 2); await t.go('d1'); assert.match(await t.text(), /dati locali precedenti non assegnati/);
+  await t.page.click('#d1-adotta'); await t.attendi(async () => /Assegnati 1 viaggi e 1 osservazioni/.test(await t.page.textContent('#d1-msg'))); assert.deepEqual(await ids(t), ['V1']); assert.deepEqual(await cat(t), ['memLoc']); assert.doesNotMatch(await t.text(), /Assegna a questo account/);
+  await ricarica(t); assert.deepEqual(await ids(t), ['V1']); await cambiaAccount(t, '2'); assert.deepEqual(await ids(t), [], 'un secondo account non riceve né vede i dati già assegnati'); assert.doesNotMatch(await t.text(), /Assegna a questo account/, 'assegnazione una sola volta'); assert.deepEqual(t.errs, []);
 });
