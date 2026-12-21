@@ -77,7 +77,11 @@ export const clona = (t, id) => { const { uid, uv, lu, mod, _h, ...r } = t; retu
 function rinomina(S, t, nuovo) { const v = t.id, puliti = S.trips.filter(x => x._h === hashTrip(x)); t.id = nuovo; if (S.locks && v in S.locks) { S.locks[nuovo] = S.locks[v]; delete S.locks[v]; } if (S.assign && v in S.assign) { S.assign[nuovo] = S.assign[v]; delete S.assign[v]; } for (const x of S.trips) if (x.md53?.a === v) x.md53.a = nuovo; for (const x of puliti) x._h = hashTrip(x); }
 const prossimoId = S => { let n = Math.max(+S.seq || 1, 1); while (S.trips.some(t => t.id === 'V' + String(n).padStart(4, '0')) || (S.sospesi ?? []).some(t => t.id === 'V' + String(n).padStart(4, '0'))) n++; S.seq = n + 1; return 'V' + String(n).padStart(4, '0'); };
 /** Unione dell'istantanea nello stato, con regole esplicite: (1) le lapidi (tombstone) vincono: ciò che è cancellato non ricompare e viene tolto anche qui; (2) stesso uid: la numerazione dello store è autorevole, il contenuto più recente (`mod`) vince, a parità vince il locale; (3) uid diversi con stessa numerazione: il viaggio locale non ancora salvato riceve un nuovo numero, nessuno è perso. Restituisce il resoconto dei conflitti. */
-export function unisci(S, snap) {
+const piano = o => !!o && typeof o === 'object' && !Array.isArray(o), uguale = (a, b) => JSON.stringify(ordinato(a)) === JSON.stringify(ordinato(b));
+/** Fusione a tre vie per campo (anche annidato): un campo non cambiato dall'altra parte rispetto alla base comune resta quello locale; se cambia solo dall'altra parte o da entrambe, prevale l'altra parte (come prima). Senza base: l'altra parte prevale campo per campo. */
+export const fondiCampi = (loc, alt, base) => { const out = { ...loc }; for (const k of Object.keys(alt)) { const b = piano(base) ? base[k] : undefined; out[k] = piano(loc[k]) && piano(alt[k]) ? fondiCampi(loc[k], alt[k], piano(b) ? b : undefined) : b !== undefined && uguale(alt[k], b) ? loc[k] : alt[k]; } return out; };
+/** `base`: ultima versione comune nota (stato salvato su cui si fondava questa copia), per riconciliare la configurazione senza perdere campi indipendenti. */
+export function unisci(S, snap, base = null) {
   const rep = { aggiunti: 0, eliminati: 0, rinumerati: [], conflitti: [] }; if (!snap) return rep; snap = { ...snap, tomb: { ...snap.tomb }, trips: structuredClone(arr(snap.trips)), sospesi: structuredClone(arr(snap.sospesi)) };
   S.tomb ||= {}; S.sospesi ??= []; migraViaggi([...S.trips, ...S.sospesi], S.tomb); migraViaggi([...snap.trips, ...snap.sospesi], snap.tomb, true); normalizzaUid([...S.trips, ...S.sospesi], S.tomb); normalizzaUid([...snap.trips, ...snap.sospesi], snap.tomb);
   for (const [k, v] of Object.entries(snap.tomb)) unisciTomba(S.tomb, k, v);
@@ -113,7 +117,7 @@ export function unisci(S, snap) {
   S.seq = Math.max(+S.seq || 1, snap.seq, ...S.trips.map(t => (/^V(\d+)$/.exec(t.id) ? +RegExp.$1 + 1 : 0)));
   registraMorti(S.trips.filter(mortoV)); S.trips = S.trips.filter(t => !mortoV(t)); S.sospesi = S.sospesi.filter(t => !mortoV(t)); pulisciRif();
   unisciProg(S, snap.prog);
-  S.cfg = { ...S.cfg, ...snap.cfg }; for (const k of ['learn', 'adv', 'etaQ']) if (snap[k] !== undefined) S[k] = snap[k];
+  S.cfg = base?.cfg && piano(snap.cfg) ? fondiCampi(S.cfg ?? {}, snap.cfg, base.cfg) : { ...S.cfg, ...snap.cfg }; for (const k of ['learn', 'adv', 'etaQ']) if (snap[k] !== undefined) S[k] = snap[k];
   return rep;
 }
 export function ripristina(S, snap) { unisci(S, snap); return S; }

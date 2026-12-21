@@ -125,7 +125,7 @@ export function creaD1(core, { trasporto, client = uuid() } = {}) {
     let tot = 0; for (;;) {
       const seq = (await core.get(K(c, 'seq'))) ?? 0, r = await trasporto.pull(seq, 200, c); if (r.stato !== 200) return { righe: tot, fermo: FERMO[r.stato] ?? 'errore-server' };
       const { righe, seq: nuovo, altri } = r.json; const agg = aggiornamento(c, righe, nuovo);
-      try { await (applica ? applica(righe, agg) : core.tx(agg.chiavi, agg.fn)); } catch (e) { return { righe: tot, fermo: 'applicazione', errore: String(e?.message ?? e) }; }
+      try { await (applica ? applica(righe, agg, (await core.get(K(c, 'ack'))) ?? {}) : core.tx(agg.chiavi, agg.fn)); } catch (e) { return { righe: tot, fermo: 'applicazione', errore: String(e?.message ?? e) }; }
       tot += righe.length; if (!altri) return { righe: tot };
     }
   }

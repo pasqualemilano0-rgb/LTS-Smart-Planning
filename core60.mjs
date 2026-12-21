@@ -83,7 +83,7 @@ export class Archivio {
         const extraM = K && (obs || ob.length) ? { chiavi: [K], fn: cur => { let o = cur[K]; if (ob.length) { if (Array.isArray(o)) { o = dimenticaInObs(o, ob, Date.now()); applicato = true; } else if (o === undefined) applicato = true; } if (obs) { o = obs.f(o); const vm = verificaMemoria(o); if (vm.length) { rep.violazioni = vm; rep.bloccato = true; throw new Error('commit bloccato: ' + vm[0]); } } rep.out = o; return o === cur[K] ? null : [[K, o]]; } } : null;
         const extra = ext && extraM ? { chiavi: [...ext.chiavi, ...extraM.chiavi], fn: cur => [...(ext.fn(cur) ?? []), ...(extraM.fn(cur) ?? [])] } : ext ?? extraM;
         let r; try { r = await salva(this._unita(), r0.snap, this.cache, extra); } catch (e) { if (rep.bloccato) { this.log({ area: 'persistenza', codice: 'invarianti-memoria' }); return rep; } throw e; }
-        if (r?.conflitto) { const u = unisci(S, r.conflitto); dopoUnisci(u); rep.conflitti += u.conflitti.length; rep.rinumerati += u.rinumerati.length; this.cache.rev = r.conflitto.rev; this.cache.cur = r.conflitto; continue; }
+        if (r?.conflitto) { const u = unisci(S, r.conflitto, this.cache.cur); dopoUnisci(u); rep.conflitti += u.conflitti.length; rep.rinumerati += u.rinumerati.length; this.cache.rev = r.conflitto.rev; this.cache.cur = r.conflitto; continue; }
         if (r) { this.ultimo = sn.salvato; rep.snap = r0.snap; rep.scritto = true; }
         if (extraM && ob.length && applicato) for (const x of ob) this.oblio.delete(x);
         rep.ok = true; if (rep.scritto) this.suCommit(rep); return rep;
@@ -93,7 +93,7 @@ export class Archivio {
   }
   /** Integra nello stato `S` le modifiche di altre schede (se la revisione archiviata è più recente). */
   aggiorna(S, { dopoUnisci = () => {} } = {}) {
-    return this.serie(async () => { const st = await carica(this.lav); if (!st || !(st.rev > (this.cache.rev ?? 0)) || st.writer === this.cache.writer) return null; const u = unisci(S, st); dopoUnisci(u); this.cache.rev = st.rev; this.cache.cur = st; return u; });
+    return this.serie(async () => { const st = await carica(this.lav); if (!st || !(st.rev > (this.cache.rev ?? 0)) || st.writer === this.cache.writer) return null; const u = unisci(S, st, this.cache.cur); dopoUnisci(u); this.cache.rev = st.rev; this.cache.cur = st; return u; });
   }
 }
 export { haContenuto, sanitize, conMeta, somma };

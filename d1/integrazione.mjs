@@ -1,23 +1,28 @@
 /** LTS Smart Planning V6.1.1 — integrazione di D1 con l'interfaccia. DISATTIVATA per impostazione predefinita: senza URL configurato e senza attivazione esplicita non parte alcuna richiesta di rete. */
 import { creaD1, httpTrasporto, righeASnap } from './client.mjs';
-import { snapshot } from '../lavoro.js';
 export const D1_URL = '';
 const nomeProfilo = p => String(p || 'base').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 40) || 'base';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 /** `ctx`: { S, ses (sessione), mem() (memoria), cliente() (client LTS corrente), unisci, dopo() (aggiorna la vista), render, url, f (fetch) }. */
 export function creaIntegrazioneD1(ctx) {
   const url = ctx.url ?? D1_URL, f = ctx.f ?? ((...a) => fetch(...a)); let tr = null, D = null, attivo = false, msg = '', occupato = false, ancora = false, timer = 0, ultimo = null;
-  const core = () => ctx.ses.core, profilo = () => nomeProfilo(ctx.ses.st?.profilo), loggato = () => !!ctx.cliente?.()?.authenticated;
-  let firma = ''; const crea = () => { if (!url || !core()) return null; const fm = profilo(); if (D && fm !== firma) { tr?.esci().catch(() => {}); tr = D = null; } firma = fm; tr ??= httpTrasporto(url, { credenziale: () => ctx.cliente().provaD1(), profilo: profilo() }, f); return D ??= creaD1(core(), { trasporto: tr }); };
+  const bloccato = () => !!ctx.ses.st?.bloccato, guasto = (dove, e) => { ctx.ses.blocca?.(dove + ': ' + (e?.message ?? e)); return e; };
+  /** V6.1.6: ogni scrittura locale di D1 si ferma se l'archivio è bloccato e un suo guasto blocca l'archivio; nessuna richiesta di rete parte ad archivio bloccato (anche a sincronizzazione già avviata). */
+  const scrivi = async g => { if (bloccato()) throw new Error('archivio bloccato'); try { return await g(); } catch (e) { throw guasto('Archivio locale non scrivibile durante la sincronizzazione', e); } };
+  const sicuro = c => c && (c.__d1 ??= { ...c, tx: (...a) => scrivi(() => c.tx(...a)), put: (...a) => scrivi(() => c.put(...a)), del: (...a) => scrivi(() => c.del(...a)) });
+  const fx = (...a) => (bloccato() ? Promise.reject(new Error('archivio bloccato: nessun invio')) : f(...a));
+  const core = () => sicuro(ctx.ses.core), profilo = () => nomeProfilo(ctx.ses.st?.profilo), loggato = () => !!ctx.cliente?.()?.authenticated;
+  let firma = ''; const crea = () => { if (!url || !core()) return null; const fm = profilo(); if (D && fm !== firma) { tr?.esci().catch(() => {}); tr = D = null; } firma = fm; tr ??= httpTrasporto(url, { credenziale: () => ctx.cliente().provaD1(), profilo: profilo() }, fx); return D ??= creaD1(core(), { trasporto: tr }); };
   const leggi = async () => { const d = crea(); attivo = !!d && !!(await core().get('d1:attivo')); return attivo; };
   const chiaveMem = () => 'm:' + (ctx.ses.archivio?.mem ?? 'reale') + ':obs';
   const obsLocali = async () => ((await core().get(chiaveMem())) ?? []).filter(o => o && typeof o.id === 'string');
   /** Adattatore verso lo stato dell'app: ogni ricezione salva dati e cursore nella STESSA transazione (Archivio.salva con `extra`). */
   const host = {
-    snapshot: () => snapshot(ctx.S), obsLocali,
-    async applicaDati(righe, agg) {
-      if (righe.length) { const { snap } = righeASnap(righe), ha = k => righe.some(r => r.t === 'config' && r.k === k); if (!ha('flags')) for (const k of ['learn', 'adv', 'etaQ']) delete snap[k]; if (!ha('prog')) delete snap.prog; if (!ha('seq')) delete snap.seq; ctx.unisci(ctx.S, snap); }
-      const rc = await ctx.ses.archivio.salva(ctx.S, { extra: agg }); if (!rc.ok) throw new Error('salvataggio dei dati ricevuti non riuscito'); if (righe.length) ctx.dopo?.();
+    /** Solo lo stato SALVATO nell'archivio locale viene confrontato e inviato: mai modifiche in memoria non ancora salvate. */
+    snapshot: () => { const c = ctx.ses.archivio?.cache.cur; if (!c) throw new Error('nessuno stato salvato da inviare'); return c; }, obsLocali,
+    async applicaDati(righe, agg, ack = {}) {
+      if (righe.length) { const { snap } = righeASnap(righe), ha = k => righe.some(r => r.t === 'config' && r.k === k), bc = ack['config|cfg']; if (!ha('flags')) for (const k of ['learn', 'adv', 'etaQ']) delete snap[k]; if (!ha('prog')) delete snap.prog; if (!ha('seq')) delete snap.seq; ctx.unisci(ctx.S, snap, bc?.b && !bc.e ? { cfg: JSON.parse(bc.b) } : null); }
+      if (bloccato()) throw new Error('archivio bloccato'); const rc = await ctx.ses.archivio.salva(ctx.S, { extra: agg }).catch(e => { throw guasto('Salvataggio dei dati ricevuti non riuscito', e); }); if (!rc.ok) throw new Error('salvataggio dei dati ricevuti non riuscito'); if (righe.length) ctx.dopo?.();
     },
     async applicaMem(righe, agg) { const obs = righeASnap(righe).obs, K = chiaveMem(); await core().tx([K, ...agg.chiavi], cur => { const a = cur[K] ?? [], ids = new Set(a.map(o => o.id)), nuove = obs.filter(o => !ids.has(o.id)); return [...(nuove.length ? [[K, [...a, ...nuove]]] : []), ...agg.fn(cur)]; }); if (obs.length) await ctx.mem?.()?.sync?.(); },
   };
@@ -26,7 +31,7 @@ export function creaIntegrazioneD1(ctx) {
   async function sincronizza() {
     if (ctx.ses.st?.bloccato) return { fermo: 'archivio-bloccato' }; if (occupato) { ancora = true; return { fermo: 'occupato' }; } if (!(await leggi())) return { fermo: 'disattivato' };
     if (!loggato()) { await tr?.esci(); return { fermo: 'non-autenticato' }; }
-    occupato = true; try { await ctx.ses.flush(); ultimo = await D.sincronizza(host); if (!ultimo.fermo) await giornaliero(); return ultimo; } catch (e) { return { fermo: 'errore', errore: String(e?.message ?? e) }; } finally { occupato = false; if (ancora) { ancora = false; programma(); } }
+    occupato = true; try { await ctx.ses.flush(); if (bloccato()) return { fermo: 'archivio-bloccato' }; ultimo = await D.sincronizza(host); if (bloccato()) return (ultimo = { ...ultimo, fermo: 'archivio-bloccato' }); if (!ultimo.fermo) await giornaliero(); return ultimo; } catch (e) { return { fermo: 'errore', errore: String(e?.message ?? e) }; } finally { occupato = false; if (ancora) { ancora = false; programma(); } }
   }
   const programma = () => { clearTimeout(timer); timer = setTimeout(() => { sincronizza().then(() => ctx.rinfresca?.()); }, 1500); };
   const dopoCommit = () => { if (ctx.ses.st?.bloccato) return; if (!url || !D) { if (!url) return; crea(); } core()?.get('d1:attivo').then(a => { if (a) programma(); }).catch(() => {}); };

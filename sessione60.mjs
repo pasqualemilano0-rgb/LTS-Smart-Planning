@@ -38,7 +38,9 @@ export function creaSessione({ S, dopoUnione = () => {}, suAggiornato = () => {}
   /** L'archivio storico contiene dati propri (stato o memoria del suo profilo)? */
   const haDati = async () => { const bp = pulisciNome(await reg.get(NS.meta + 'profile')); return haContenuto(await new Archivio(reg).leggi()) || ((await reg.get(NS.memoria + 'reale' + (bp ? '-' + bp : '') + ':obs')) ?? []).length > 0; };
   /** Stato dell'assegnazione dei dati storici (registro): esclusiva per un solo account, mai ripetibile. */
-  const adottabile = async () => { const d = await reg.get(ADOTTATO), b = await reg.get(AMBITO_BASE); return !b?.account && (!d || (d.account === st.account && d.stato === 'in-corso')) && (await haDati()); };
+  /** V6.1.6: lo storico appartiene a UNA coppia (account, profilo); un altro profilo dello stesso account è un altro titolare. */
+  const mio = () => chiaveAmbito({ account: st.account, profilo: st.profilo }), titolare = d => d?.ambito ?? chiaveAmbito({ account: d?.account, profilo: '' });
+  const adottabile = async () => { const d = await reg.get(ADOTTATO), b = await reg.get(AMBITO_BASE); return !b?.account && (!d || (titolare(d) === mio() && d.stato === 'in-corso')) && (await haDati()); };
   /** Primo accesso di un account: se l'archivio storico è VUOTO, o l'utente conferma ESPLICITAMENTE, viene intestato all'account con una transazione condizionata (mai se già intestato o assegnato ad altri); altrimenti l'account riceve un archivio proprio. */
   async function passaAccount(id, conferma = null) {
     if (id && st.base && !st.account && !st.bloccato && (!(await haDati()) || (conferma && (await conferma())))) {
@@ -50,14 +52,14 @@ export function creaSessione({ S, dopoUnione = () => {}, suAggiornato = () => {}
   /** Assegnazione ESPLICITA dei dati storici all'account attivo. 1) prenotazione esclusiva nel registro (transazione condizionata: un solo account, mai se l'archivio storico è intestato); 2) copia additiva e idempotente nell'archivio dell'account, con il marcatore, in UNA transazione; 3) chiusura definitiva. Un'interruzione lascia la prenotazione allo stesso account, che può solo completarla. L'archivio storico resta intatto. */
   async function adotta() {
     if (st.base || !st.account || !reg || st.bloccato) return { errore: 'nessun archivio locale precedente da assegnare' }; const io = st.account, MK = NS.meta + 'adozione';
-    await reg.tx([ADOTTATO, AMBITO_BASE], cur => (cur[ADOTTATO] || cur[AMBITO_BASE]?.account ? null : [[ADOTTATO, { account: io, stato: 'in-corso', ts: new Date().toISOString() }]]));
-    const d = await reg.get(ADOTTATO); if (d?.account !== io) return { errore: 'dati locali già assegnati a un altro account' }; if (d.stato === 'completata') return { errore: 'archivio locale già assegnato' };
+    await reg.tx([ADOTTATO, AMBITO_BASE], cur => (cur[ADOTTATO] || cur[AMBITO_BASE]?.account ? null : [[ADOTTATO, { account: io, profilo: st.profilo, ambito: mio(), stato: 'in-corso', ts: new Date().toISOString() }]]));
+    const d = await reg.get(ADOTTATO); if (titolare(d) !== mio()) return { errore: d?.account === io ? 'dati locali già assegnati a un altro profilo di questo account' : 'dati locali già assegnati a un altro account' }; if (d.stato === 'completata') return { errore: 'archivio locale già assegnato' };
     const bp = pulisciNome(await reg.get(NS.meta + 'profile')), K = NS.memoria + 'reale' + (bp ? '-' + bp : '') + ':obs', snap = await new Archivio(reg).leggi(), obs = (await reg.get(K)) ?? [], Km = NS.memoria + arch.mem + ':obs';
     if (!(await core.get(MK))) {
       if (snap) { unisci(S, snap); dopoUnione(); }
       const rc = await arch.salva(S, { dopoUnisci: u => unito(u, 'Assegnazione dati locali'), extra: { chiavi: [Km, MK], fn: cur => { const a = cur[Km] ?? [], ids = new Set(a.map(o => o.id)), n = obs.filter(o => o && !ids.has(o.id)); return [...(n.length ? [[Km, [...a, ...n]]] : []), [MK, { da: 'archivio-storico', ts: d.ts }]]; } } }); if (!rc.ok) return { errore: 'salvataggio non riuscito: nulla è stato assegnato in modo definitivo' };
     }
-    await reg.tx([ADOTTATO], cur => (cur[ADOTTATO]?.account === io ? [[ADOTTATO, { ...cur[ADOTTATO], stato: 'completata' }]] : null)); st.haLocale = false; return { assegnati: snap?.trips?.length ?? 0, osservazioni: obs.length };
+    await reg.tx([ADOTTATO], cur => (titolare(cur[ADOTTATO]) === mio() ? [[ADOTTATO, { ...cur[ADOTTATO], stato: 'completata' }]] : null)); st.haLocale = false; return { assegnati: snap?.trips?.length ?? 0, osservazioni: obs.length };
   }
   /** Lettura dello stato salvato (con recupero automatico da archivio danneggiato) e avvio della sincronizzazione tra schede. */
   async function apri() {

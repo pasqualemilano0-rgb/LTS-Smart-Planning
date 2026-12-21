@@ -154,3 +154,17 @@ T('assegnazione dei dati storici: esclusiva, atomica, non ripetibile; intestazio
   assert.match(q.e.errore, /altro account/); assert.equal(q.d1.errore, undefined, JSON.stringify(q.d1)); assert.match(q.d2.errore, /già assegnato/); assert.equal(q.d2Viaggi, 2, 'completato una volta, senza duplicati');
   assert.equal(q.xy.filter(x => x.intestato).length, 1, JSON.stringify(q.xy)); assert.ok(q.xy.some(x => x.ricarica), 'l\'altro account riceve un archivio proprio'); assert.ok(['X', 'Y'].includes(q.base.account));
 });
+test('V6.1.6 controprova 1 (obbligatoria, mai saltata): assegnazione dello storico esclusiva per coppia account-profilo, anche in concorrenza', { timeout: 120000 }, async () => {
+  assert.ok(browser && Miniflare, 'Chromium e Miniflare obbligatori per la controprova V6.1.6: ' + skip);
+  const t = await rig(); await t.nuovoViaggio(1); await t.nuovoViaggio(2); await t.page.close();
+  const p = await t.ctx.newPage(); await p.goto(t.origin + '/core60.mjs');
+  const r = await p.evaluate(async () => {
+    const { creaSessione } = await import('/sessione60.mjs'), { idbCore, scegliAmbito, ADOTTATO } = await import('/core60.mjs'), reg = idbCore(); await reg.apri();
+    const sess = async (account, profilo) => { await scegliAmbito(reg, { account, profilo }); const S = { trips: [], sospesi: [], drivers: [], locations: [], tt: {}, locks: {}, cfg: {}, tomb: {}, seq: 1, assign: {} }, s = creaSessione({ S }); await s.init(); await s.apri(); return { s, S }; };
+    const P1 = await sess('A', 'p1'), P2 = await sess('A', 'p2'), P3 = await sess('A', ''), ris = await Promise.all([P1.s.adotta(), P2.s.adotta(), P3.s.adotta()]);
+    const v = ris.findIndex(x => !x.errore), W = [P1, P2, P3][v], ripeti = await Promise.all([P1.s.adotta(), P2.s.adotta(), P3.s.adotta()]);
+    return { ris, v, viaggi: [P1, P2, P3].map(x => x.S.trips.length), ripeti, d: await reg.get(ADOTTATO), dup: new Set(W.S.trips.map(x => x.uid)).size !== W.S.trips.length };
+  });
+  assert.equal(r.ris.filter(x => !x.errore).length, 1, 'un solo profilo riceve lo storico: ' + JSON.stringify(r.ris)); assert.deepEqual(r.viaggi.filter(n => n).length, 1); assert.equal(r.viaggi[r.v], 2);
+  assert.ok(r.ripeti.every(x => x.errore), 'nessuna ripetizione da alcun profilo'); assert.ok(r.ris.filter(x => x.errore).every(x => /altro profilo di questo account/.test(x.errore))); assert.equal(r.d.stato, 'completata'); assert.equal(r.d.account, 'A'); assert.ok(!r.dup);
+});
