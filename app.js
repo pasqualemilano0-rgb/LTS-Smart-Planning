@@ -4,8 +4,8 @@ import { dirOf, faseOf, roles, phases, KINDS, OPS, DIRL, findCombos, reuseEval }
 import { weekKey, DEFAULTS, FORMATI, TIPI, OPERAZIONI, PRIORITA, planTrips, makeEnv, hm, hashInputs, dayToDate, normalizeTrip, validateTrip, travel, dayIndex, workingDays, needDaily, alternatives } from './engine.js';
 import { RULES } from './legal.js';
 import { marca as wkMarca, clona as wkClona, tomba as wkTomba, unisci as wkUnisci, revocaApprovazione as wkRevoca, ripulisci as wkRipulisci, snapshot as wkSnap, sanitize as wkSan, ripristina as wkRip, carica as wkCarica, daLegacy, autistiDaProfili, conteggi as wkCount, haContenuto as wkHa } from './lavoro.js';
-import { Memory, idbStore, memStore, dwellMinutes, ORIGINI } from './memory.js';
-import { MemoriaAtomica, memAtomico } from './memoria53.mjs';
+import { Memory, idbStore, dwellMinutes, ORIGINI } from './memory.js';
+import { MemoriaAtomica } from './memoria53.mjs';
 import { creaSessione } from './sessione60.mjs';
 import { diagnosi, registraAnomalie, leggiRegistro } from './health60.mjs';
 import { elencaBackup, rollback } from './recovery60.mjs';
@@ -103,7 +103,7 @@ const cmpHint = (comp, ex) => {
 };
 function applyMem() { const before = structuredClone(S.locations); applyMemory(S, MEM); restoreHomonyms(S.locations, MEM.catalog('anagrafica', 'lid'), before); S.gone = purgeDeleted(S.locations); seedPorts(S.locations, S.gone); S.drivers = ripristina(S.drivers, autCat()); collegaStorico(S, today()); }
 let legacy = 0, client = null, MEM = null, ltsState = 'non connesso';
-const SES = creaSessione({ S, dopoCommit: () => D1.dopoCommit(), dopoUnione: () => pota(), suAggiornato: m => { if (m) flash = m; invalidatePlan(); ripristinaPiano(); render(); }, suAmbito: () => location.reload() });
+const SES = creaSessione({ S, dopoCommit: () => D1.dopoCommit(), dopoUnione: () => pota(), suAggiornato: m => { if (m) flash = m; invalidatePlan(); ripristinaPiano(); render(); }, suAmbito: () => location.reload(), suBlocco: () => fermoUI() });
 addEventListener('pagehide', () => { SES.flush(); }); const D1 = creaIntegrazioneD1({ S, ses: SES, mem: () => MEM, cliente: () => client, unisci: wkUnisci, dopo: () => { invalidatePlan(); ripristinaPiano(); render(); } });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') SES.flush(); else { SES.aggiorna(); MEM?.sync?.().then(pota).catch(() => {}); } });
 const live = () => true;
@@ -111,7 +111,7 @@ const save = () => {};
 let PROFILE = '', memSalvata = true;
 async function openMem() {
   PROFILE = SES.st.profilo;
-  let store; memSalvata = true; try { store = SES.memStore(); await store.get('obs'); } catch { store = memAtomico(memStore()); memSalvata = false; }
+  const store = SES.memStore(); memSalvata = true; await store.get('obs'); // V6.1.5: nessuna memoria di ripiego; un guasto blocca l'app
   MEM = await new MemoriaAtomica(store, { origini: ['reale'], vieta: ['simulazione'], prolungata: S.cfg.prolungata }).load();
   try { if ((await indexedDB.databases?.())?.some(d => d.name === 'lts-sp-memory-demo')) legacy = (await idbStore('lts-sp-memory-demo').get('obs'))?.length || 0; } catch {}
   try { await navigator.storage?.persist?.(); } catch {}
@@ -618,7 +618,7 @@ const sync = createSync();
 const editing = () => !!($('#tf') || vw.edit || vw.panel || document.activeElement?.matches('input, textarea, select:not(#l-per)'));
 const pause = (busy = ltsBusy) => suspendReason({ offline: navigator.onLine === false, hidden: document.hidden, editing: editing(), busy });
 const per = createPeriodic({ available: () => !pause(), wait: () => cloudMode ? Math.max(0, cloudRetryAt - Date.now()) : sync.info().wait });
-const activateLts = async () => { try { const r = await SES.passaAccount((await client.provaD1()).userId, () => confirm('Su questo dispositivo ci sono dati locali non assegnati a un account. Assegnarli a questo account? Annulla = l\'account userà un archivio separato; i dati locali restano conservati e assegnabili in seguito.')); if (r?.ricarica) return location.reload(); } catch {} ltsState = 'connesso'; per.start(() => doSync(true)); };
+const activateLts = async () => { if (SES.st.bloccato) return; try { const r = await SES.passaAccount((await client.provaD1()).userId, () => confirm('Su questo dispositivo ci sono dati locali non assegnati a un account. Assegnarli a questo account? Annulla = l\'account userà un archivio separato; i dati locali restano conservati e assegnabili in seguito.')); if (r?.ricarica) return location.reload(); } catch {} ltsState = 'connesso'; per.start(() => doSync(true)); };
 const stamp = () => ({ sig: stateSig(S), t: Date.now(), n: sync.info().syncs });
 const ltsStamp = () => { const i = sync.info(); return i.lastOk ? new Date(i.lastOk).toLocaleTimeString('it-IT') : 'mai'; };
 const ltsWipe = (why) => {
@@ -691,7 +691,7 @@ function clearCloudImport() {
 }
 async function refreshCloud(auto = false) {
   const c = client, epoch = c?.epoch;
-  if (!cloudMode || !c?.authenticated || ltsBusy || navigator.onLine === false || (auto && pause())) return;
+  if (SES.st.bloccato || !cloudMode || !c?.authenticated || ltsBusy || navigator.onLine === false || (auto && pause())) return;
   if (Date.now() < cloudRetryAt) return;
   ltsBusy = true;
   try {
@@ -752,7 +752,7 @@ const ltsErr = e => {
 };
 async function doSync(auto = false) {
   const c = client;
-  if (!c?.authenticated || ltsBusy || (auto && pause()) || navigator.onLine === false) return;
+  if (SES.st.bloccato || !c?.authenticated || ltsBusy || (auto && pause()) || navigator.onLine === false) return;
   if ($('#tf')) form = { ...form, ...Object.fromEntries(new FormData($('#tf'))) };
   ltsBusy = true; ltsMsg = '';
   if (!auto || tab === 'lts') render();
@@ -1753,7 +1753,7 @@ $('#view').addEventListener('click', e => { const b = e.target.closest('[data-na
 const VIEWS = { d1: () => D1.carta(), aut: () => autisti() + sost53(), clitar: clienti, compensi: compensi53, appren: appren53, sett: sett53, arch, ind, nuovo, truck, viaggi: viaggi34, inv, risorse, torre, cont, recup, cal, mappa, opt, dash, comp, term, porti: () => term('pieni'), terminal: () => term('vuoti'), genera, abbin, turni: () => turni() + settm53() + `<details class="card" id="adv-tools"><summary><b>Strumenti avanzati</b> <small class="note">pernotto predittivo, multi-day, calendario, mappa, ottimizzatore</small></summary>${pd53()}${md53()}${avanzataProg()}</details>`, econ, norm, reg, clienti, intel, memv, appr, stat, imp: () => autisti() + config(), bk, lts };
 const BIND = { d1: () => D1.lega(), aut() { bindAutisti(); bindSost(); }, clitar: bindClienti, compensi() {}, appren() {}, sett() {}, arch: bindArch, ind: bindDash, nuovo() { bindViaggi(); bindViaggi30(); }, truck: bindTruck, inv: bindDash, viaggi: bindViaggi34, risorse: bindRisorse, torre: bindTorre, cont: bindCont, recup: bindRecup, cal: bindCal, mappa() {}, opt: bindOpt,  dash() { bindDash(); bindTorre(); }, comp: bindComp, term: bindTerm, porti: bindTerm, terminal: bindTerm, genera: bindGenera, abbin: bindAbbin, turni() { bindTurni(); bindMd53(); bindPd53(); bindSett53(); },  econ: bindEcon, norm: bindNorm, reg: bindReg, clienti: bindClienti, intel: bindIntel, memv() { $('#pf-go').onclick = async () => { const v = $('#pf').value.replace(/[^a-z0-9_-]/gi, '').slice(0, 40); const rp = await SES.impostaProfilo(v); if (rp?.ricarica) return location.reload(); PROFILE = SES.st.profilo; await openMem(); applyMem(); invalidatePlan(); flash = 'Profilo memoria: ' + (v || 'predefinito'); render(); }; const b = $('#leg-del'); if (b) b.onclick = async () => { if (confirm('Eliminare definitivamente la memoria dimostrativa simulata? La memoria reale non viene toccata.')) { await idbStore('lts-sp-memory-demo').del('obs'); legacy = 0; render(); } }; }, stat() {}, appr: bindAppr, imp: bindImp, bk: bindBk, lts: bindLts };
 function render() {
-  queueMicrotask(per.wake);
+  if (SES.st.bloccato) return; queueMicrotask(per.wake);
   tabs(); document.body.dataset.tab = tab;
   const v = $('#view'); v.onchange = null;
   v.innerHTML = VIEWS[tab]();
@@ -1787,9 +1787,9 @@ addEventListener('pageshow', per.wake);
 document.addEventListener('visibilitychange', per.wake);
 document.addEventListener('focusout', () => setTimeout(per.wake, 0));
 net();
-await SES.init();
-await openMem();
-await SES.apri();
+function fermoUI() { per.stop?.(); document.body.innerHTML = '<main class="card" role="alert" id="blocco"><h2>Archivio non disponibile</h2><p id="blocco-motivo"></p><p class="note">Per proteggere i dati, visualizzazione, salvataggio e sincronizzazione sono sospesi finché l\'archivio corretto non viene riaperto. Nessun altro archivio viene usato al suo posto.</p><button class="btn" id="blocco-r" type="button">Riprova</button></main>'; document.getElementById('blocco-motivo').textContent = SES.st.bloccato; document.getElementById('blocco-r').onclick = () => location.reload(); return new Promise(() => {}); } await SES.init(); if (SES.st.bloccato) await fermoUI();
+await openMem().catch(e => SES.blocca('Memoria logistica non leggibile: ' + (e?.message ?? e))); if (SES.st.bloccato) await fermoUI();
+await SES.apri(); if (SES.st.bloccato) await fermoUI();
 applyMem(); ripristinaPiano();
 render();
 // <debug>

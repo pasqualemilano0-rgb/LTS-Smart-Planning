@@ -24,12 +24,12 @@ export function creaIntegrazioneD1(ctx) {
   /** Una volta al giorno: potatura dei registri e backup incrementale (sul server). */
   async function giornaliero() { const ora = Date.now(), u = (await core().get('d1:giorno')) ?? 0; if (ora - u < 864e5) return; await core().put([['d1:giorno', ora]]); await tr.manutenzione(); await tr.backup(); }
   async function sincronizza() {
-    if (occupato) { ancora = true; return { fermo: 'occupato' }; } if (!(await leggi())) return { fermo: 'disattivato' };
+    if (ctx.ses.st?.bloccato) return { fermo: 'archivio-bloccato' }; if (occupato) { ancora = true; return { fermo: 'occupato' }; } if (!(await leggi())) return { fermo: 'disattivato' };
     if (!loggato()) { await tr?.esci(); return { fermo: 'non-autenticato' }; }
     occupato = true; try { await ctx.ses.flush(); ultimo = await D.sincronizza(host); if (!ultimo.fermo) await giornaliero(); return ultimo; } catch (e) { return { fermo: 'errore', errore: String(e?.message ?? e) }; } finally { occupato = false; if (ancora) { ancora = false; programma(); } }
   }
   const programma = () => { clearTimeout(timer); timer = setTimeout(() => { sincronizza().then(() => ctx.rinfresca?.()); }, 1500); };
-  const dopoCommit = () => { if (!url || !D) { if (!url) return; crea(); } core()?.get('d1:attivo').then(a => { if (a) programma(); }).catch(() => {}); };
+  const dopoCommit = () => { if (ctx.ses.st?.bloccato) return; if (!url || !D) { if (!url) return; crea(); } core()?.get('d1:attivo').then(a => { if (a) programma(); }).catch(() => {}); };
   async function attiva() {
     if (!url) return 'D1 non configurato in questa installazione.'; if (!loggato()) return 'Accedi prima a LTS con password e Authenticator.'; const d = crea(); if (!d) return 'Archivio locale non pronto.';
     await d.abilita(true); await ctx.ses.flush(); const m = await d.migra(host); if (!m.migrato && m.motivo !== 'già migrata') { await d.abilita(false); return 'Attivazione annullata: ' + m.motivo; }

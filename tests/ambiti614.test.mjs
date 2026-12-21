@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { memCore, apriAmbito, scegliAmbito, idAmbito, NS, AMBITO_BASE } from '../core60.mjs';
+import { memCore, apriAmbito, scegliAmbito, idAmbito, NS, AMBITO_BASE, AMBITO } from '../core60.mjs';
 /** V6.1.4 — ambiti (account, profilo): archivi separati, migrazione dei dati esistenti senza perdite né attribuzioni. */
 const banco = () => { const dischi = new Map(), apri = async n => memCore(dischi.get(n) ?? dischi.set(n, new Map()).get(n)); return { dischi, apri, reg: memCore(new Map()) }; };
 const copia = m => JSON.stringify([...m.entries()].sort());
@@ -24,4 +24,10 @@ test('account: archivio proprio e vuoto; A → B → A e riavvio ritrovano ciasc
 test('aperture concorrenti dello stesso ambito: un solo archivio, nessuna duplicazione', async () => {
   const b = banco(); await legacy(b); await scegliAmbito(b.reg, { account: 'A', profilo: '' }); const r = await Promise.all([apriAmbito(b.reg, b.apri), apriAmbito(b.reg, b.apri), apriAmbito(b.reg, b.apri)]); assert.equal(new Set(r.map(x => x.id)).size, 1); assert.equal(b.dischi.size, 1);
   await Promise.all([scegliAmbito(b.reg, { account: 'B', profilo: '' }), scegliAmbito(b.reg, { account: 'C', profilo: '' })]); const f = await apriAmbito(b.reg, b.apri); assert.ok(['B', 'C'].includes(f.ambito.account), 'registro coerente: vince una sola scelta');
+});
+test('V6.1.5 integrità: un archivio intestato a un altro ambito non viene mai aperto al posto di quello richiesto', async () => {
+  const b = banco(); await scegliAmbito(b.reg, { account: 'A', profilo: '' }); const a = await apriAmbito(b.reg, b.apri);
+  await scegliAmbito(b.reg, { account: 'B', profilo: '' }); const nb = 'lts-sp-a-' + (await idAmbito({ account: 'B', profilo: '' }));
+  b.dischi.set(nb, b.dischi.get('lts-sp-a-' + a.id)); await assert.rejects(apriAmbito(b.reg, b.apri), /altro ambito/);
+  assert.equal((await b.reg.get(AMBITO)).account, 'B', 'nessun ripiego automatico');
 });

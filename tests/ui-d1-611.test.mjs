@@ -105,3 +105,52 @@ T('dati locali esistenti: nessuna attribuzione arbitraria — assegnazione solo 
   await t.page.click('#d1-adotta'); await t.attendi(async () => /Assegnati 1 viaggi e 1 osservazioni/.test(await t.page.textContent('#d1-msg'))); assert.deepEqual(await ids(t), ['V1']); assert.deepEqual(await cat(t), ['memLoc']); assert.doesNotMatch(await t.text(), /Assegna a questo account/);
   await ricarica(t); assert.deepEqual(await ids(t), ['V1']); await cambiaAccount(t, '2'); assert.deepEqual(await ids(t), [], 'un secondo account non riceve né vede i dati già assegnati'); assert.doesNotMatch(await t.text(), /Assegna a questo account/, 'assegnazione una sola volta'); assert.deepEqual(t.errs, []);
 });
+/* V6.1.5 — fail-safe: nessun ripiego su archivi di altri account; guasti IndexedDB bloccano visualizzazione, scrittura e sincronizzazione. */
+const nuovaPagina = async (t, guasto) => { const p = await t.ctx.newPage(); p.setDefaultTimeout(8000); const errs = []; p.on('pageerror', e => errs.push(e.message)); if (guasto) await p.addInitScript(guasto); await p.goto(t.origin + '/'); await p.waitForFunction(() => window.__lts?.st().ready || document.getElementById('blocco')); return { p, errs }; };
+const GUASTO_AMBITI = `{ const o = indexedDB.open.bind(indexedDB); indexedDB.open = (n, ...r) => { if (String(n).startsWith('lts-sp-a-')) throw new DOMException('guasto simulato', 'UnknownError'); return o(n, ...r); }; }`;
+const GUASTO_TUTTO = `{ indexedDB.open = () => { throw new DOMException('guasto simulato', 'UnknownError'); }; }`;
+T('guasto IndexedDB: blocco totale, nessun ripiego sull\'archivio di un altro account, ripresa dopo il recupero', async () => {
+  const t = await rig(); await t.login('1'); await t.nuovoViaggio(1); await t.go('d1'); await t.page.click('#d1-on'); await t.attendi(async () => /Attivo/.test(await t.page.textContent('#d1-msg')));
+  await cambiaAccount(t, '2'); await t.nuovoViaggio(2); assert.deepEqual(await ids(t), ['V2']); await t.page.close();
+  // l'archivio di B (attivo) non si apre: NON si ripiega sull'archivio storico intestato ad A
+  const n0 = t.rete.richieste.length; let g = await nuovaPagina(t, GUASTO_AMBITI); assert.ok(await g.p.$('#blocco'), 'schermata di blocco'); const txt = await g.p.textContent('body');
+  assert.match(txt, /Archivio non disponibile/); assert.doesNotMatch(txt, /V1|V2|CLIENTE/, 'nessun dato visualizzato'); assert.equal(await g.p.$('#view'), null); assert.equal(await g.p.evaluate(() => window.__lts), undefined, 'applicazione non avviata');
+  await g.p.waitForTimeout(2000); assert.equal(t.rete.richieste.length, n0, 'nessuna sincronizzazione'); await g.p.close();
+  // guasto totale
+  g = await nuovaPagina(t, GUASTO_TUTTO); assert.match(await g.p.textContent('#blocco'), /\(IndexedDB\) non disponibile/); await g.p.close();
+  // recupero: si riapre l'archivio corretto (B), intatto
+  g = await nuovaPagina(t); assert.deepEqual(await g.p.evaluate(() => window.__lts.t.S.trips.map(x => x.id)), ['V2']); assert.equal(await g.p.evaluate(() => window.__lts.ses().bloccato), '');
+  // guasto in scrittura durante l'uso: blocco immediato, nessuna sincronizzazione; ripresa con i dati già salvati
+  await g.p.evaluate(() => { IDBObjectStore.prototype.put = function () { throw new DOMException('disco guasto', 'UnknownError'); }; const { S } = window.__lts.t; S.trips.push({ id: 'V9', uid: '00000000-0000-4000-9000-000000000009', uv: 2, cliente: 'X', data: '2027-03-09', formato: '40' }); window.__lts.flush(); });
+  await g.p.waitForSelector('#blocco'); assert.match(await g.p.textContent('#blocco'), /Salvataggio locale non riuscito/); const n1 = t.rete.richieste.length; await g.p.waitForTimeout(2500); assert.equal(t.rete.richieste.length, n1); await g.p.close();
+  g = await nuovaPagina(t); assert.deepEqual(await g.p.evaluate(() => window.__lts.t.S.trips.map(x => x.id)), ['V2'], 'nessun dato parziale'); await g.p.close();
+});
+T('assegnazione dei dati storici: esclusiva, atomica, non ripetibile; intestazione concorrente di un solo account', async () => {
+  const t = await rig(); await t.nuovoViaggio(1); await t.nuovoViaggio(2); await aggiungiMem(t, 'storica'); await t.page.close();
+  const p = await t.ctx.newPage(); await p.goto(t.origin + '/core60.mjs'); // stesso origine, applicazione non avviata
+  const r = await p.evaluate(async () => {
+    const { creaSessione } = await import('/sessione60.mjs'), { idbCore, scegliAmbito, ADOTTATO } = await import('/core60.mjs'), reg = idbCore(); await reg.apri();
+    const sess = async account => { await scegliAmbito(reg, { account, profilo: '' }); const S = { trips: [], sospesi: [], drivers: [], locations: [], tt: {}, locks: {}, cfg: {}, tomb: {}, seq: 1, assign: {} }, s = creaSessione({ S }); await s.init(); await s.apri(); return { s, S }; };
+    const A = await sess('A'), B = await sess('B'), C = await sess('C'), haLoc = [A.s.st.haLocale, B.s.st.haLocale, C.s.st.haLocale];
+    const ris = await Promise.all([A.s.adotta(), B.s.adotta(), C.s.adotta()]), vincitore = ['A', 'B', 'C'][ris.findIndex(x => !x.errore)], W = { A, B, C }[vincitore];
+    const ripeti = await W.s.adotta(), altri = await Promise.all(['A', 'B', 'C'].filter(x => x !== vincitore).map(x => ({ A, B, C })[x].s.adotta())), d = await reg.get(ADOTTATO);
+    const storico = (await reg.get('w:state'))?.trips?.length ?? (await reg.chiavi()).filter(k => k.startsWith('w:')).length;
+    return { haLoc, ris, vincitore, viaggi: { A: A.S.trips.length, B: B.S.trips.length, C: C.S.trips.length }, ripeti, altri, d, storico, uidDup: new Set(W.S.trips.map(x => x.uid)).size === W.S.trips.length };
+  });
+  assert.deepEqual(r.haLoc, [true, true, true]); assert.equal(r.ris.filter(x => !x.errore).length, 1, 'un solo account riceve i dati storici: ' + JSON.stringify(r.ris)); assert.equal(r.ris.find(x => !x.errore).assegnati, 2);
+  assert.equal(r.viaggi[r.vincitore], 2); for (const k of ['A', 'B', 'C'].filter(x => x !== r.vincitore)) assert.equal(r.viaggi[k], 0, 'gli altri account non ricevono nulla');
+  assert.match(r.ripeti.errore, /già assegnato/); assert.ok(r.altri.every(x => /altro account/.test(x.errore))); assert.equal(r.d.account, r.vincitore); assert.equal(r.d.stato, 'completata'); assert.ok(r.uidDup); assert.ok(r.storico > 0, 'archivio storico intatto');
+  // interruzione tra prenotazione e copia: solo lo stesso account può completare, senza duplicati
+  const q = await p.evaluate(async () => {
+    const { creaSessione } = await import('/sessione60.mjs'), { idbCore, scegliAmbito, ADOTTATO, AMBITO, AMBITO_BASE } = await import('/core60.mjs'), reg = idbCore(); await reg.apri();
+    await reg.put([[ADOTTATO, { account: 'D', stato: 'in-corso', ts: 't0' }]]);
+    const sess = async account => { await scegliAmbito(reg, { account, profilo: '' }); const S = { trips: [], sospesi: [], drivers: [], locations: [], tt: {}, locks: {}, cfg: {}, tomb: {}, seq: 1, assign: {} }, s = creaSessione({ S }); await s.init(); await s.apri(); return { s, S }; };
+    const E = await sess('E'), D = await sess('D'), e = await E.s.adotta(), d1 = await D.s.adotta(), d2 = await D.s.adotta(); const D2 = await sess('D');
+    // intestazione concorrente dell'archivio storico vuoto: un solo account
+    await reg.del(ADOTTATO); await reg.del(AMBITO); await reg.del(AMBITO_BASE); for (const k of await reg.chiavi()) if (k !== 'x:mig') await reg.del(k);
+    const mk = async () => { const S = { trips: [], sospesi: [], drivers: [], locations: [], tt: {}, locks: {}, cfg: {}, tomb: {}, seq: 1, assign: {} }, s = creaSessione({ S }); await s.init(); await s.apri(); return s; }, X = await mk(), Y = await mk(), xy = await Promise.all([X.passaAccount('X'), Y.passaAccount('Y')]);
+    return { e, d1, d2, dViaggi: D.S.trips.length, d2Viaggi: D2.S.trips.length, xy, base: await reg.get(AMBITO_BASE) };
+  });
+  assert.match(q.e.errore, /altro account/); assert.equal(q.d1.errore, undefined, JSON.stringify(q.d1)); assert.match(q.d2.errore, /già assegnato/); assert.equal(q.d2Viaggi, 2, 'completato una volta, senza duplicati');
+  assert.equal(q.xy.filter(x => x.intestato).length, 1, JSON.stringify(q.xy)); assert.ok(q.xy.some(x => x.ricarica), 'l\'altro account riceve un archivio proprio'); assert.ok(['X', 'Y'].includes(q.base.account));
+});

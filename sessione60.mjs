@@ -1,27 +1,28 @@
 /** V6.0 SESSIONE DI LAVORO — unico punto in cui l'interfaccia apre, legge, salva e sincronizza i dati persistenti. app.js non accede direttamente ad alcun archivio: usa solo questa sessione (salvataggio coalescente, aggiornamento da altre schede, backup automatici, migrazione, recupero). */
-import { idbCore, lsCore, Archivio, vista, NS, apriAmbito, scegliAmbito, chiaveAmbito, ADOTTATO, AMBITO_BASE } from './core60.mjs';
+import { idbCore, Archivio, vista, NS, apriAmbito, scegliAmbito, chiaveAmbito, ADOTTATO, AMBITO_BASE } from './core60.mjs';
 import { migra, recupera, recuperaMemoria, backup, daIntegrare } from './recovery60.mjs';
 import { idbWork, ripulisci, daLegacy, ripristina, haContenuto, unisci, snapshot } from './lavoro.js';
 import { idbStore } from './memory.js';
 import { registra } from './health60.mjs';
 
 const LEG = 'lts-smart-planning-v1', pulisciNome = v => String(v || '').replace(/[^a-z0-9_-]/gi, '').slice(0, 40);
-export function creaSessione({ S, dopoUnione = () => {}, suAggiornato = () => {}, dopoCommit = () => {}, suAmbito = () => {} }) {
-  const st = { ready: false, err: '', saved: '', msg: '', memoriaSalvata: true, profilo: '', recupero: null, account: null, base: true, isolato: false, haLocale: false, id: '' }; let core = null, reg = null, arch = null, bc = null, ba = null, ancora = false;
+export function creaSessione({ S, dopoUnione = () => {}, suAggiornato = () => {}, dopoCommit = () => {}, suAmbito = () => {}, suBlocco = () => {} }) {
+  const st = { ready: false, err: '', saved: '', msg: '', memoriaSalvata: true, profilo: '', recupero: null, account: null, base: true, haLocale: false, id: '', bloccato: '' }; let core = null, reg = null, arch = null, bc = null, ba = null, ancora = false;
   const esiste = async n => { try { const l = await indexedDB.databases?.(); return l ? l.some(d => d.name === n) : true; } catch { return true; } };
   /** Vecchi archivi (solo se esistono: nessun database vuoto creato in una installazione nuova). */
   const sorgenti = async profilo => { if (!st.base) return { lavoro: null, memorie: {}, ls: () => null, daLegacy }; const m = 'lts-sp-memory-real' + (profilo ? '-' + profilo : ''); return { lavoro: (await esiste('lts-sp-work')) ? idbWork('lts-sp-work') : null, memorie: (await esiste(m)) ? { ['reale' + (profilo ? '-' + profilo : '')]: idbStore(m) } : {}, ls: () => localStorage.getItem(LEG), daLegacy }; };
   const log = e => { if (core) registra(core, e).catch(() => {}); };
+  /** FAIL-SAFE: un guasto dell'archivio blocca visualizzazione, scrittura e sincronizzazione; nessun ripiego su un altro archivio. Si esce solo riaprendo l'archivio corretto (ricarica). */
+  const blocca = motivo => { if (!st.bloccato) { st.bloccato = String(motivo || 'archivio non disponibile').slice(0, 200); st.ready = false; try { suBlocco(st.bloccato); } catch {} } return false; };
   const meta = { get: async k => core?.get(NS.meta + k), set: async (k, v) => { await core?.put([[NS.meta + k, v]]); } };
   /** Apertura dell'archivio, migrazione dai vecchi archivi (una volta sola) e lettura del profilo di memoria. */
   async function init() {
-    for (const [i, mk] of [() => idbCore(), () => lsCore()].entries()) { try { const c = mk(); await c.apri(); await c.get(NS.meta + 'mig'); reg = c; st.isolato = i === 0; break; } catch {} }
-    if (!reg) { st.err = 'Salvataggio locale non disponibile su questo browser: i dati inseriti si perdono alla chiusura.'; return false; }
+    try { const c = idbCore(); await c.apri(); await c.get(NS.meta + 'mig'); reg = c; } catch (e) { return blocca('Archivio locale (IndexedDB) non disponibile: ' + (e?.message ?? e)); }
     try { if ((await reg.get(NS.meta + 'profile')) === undefined) { let prof = ''; if (await esiste('lts-sp-meta')) { try { prof = (await idbStore('lts-sp-meta').get('profile')) || ''; const th = await idbStore('lts-sp-meta').get('theme'); await reg.put([[NS.meta + 'profile', prof], ...(th ? [[NS.meta + 'theme', th]] : [])]); } catch { prof = ''; } } else await reg.put([[NS.meta + 'profile', '']]); } } catch {}
-    try { const a = st.isolato ? await apriAmbito(reg, n => idbCore(n)) : { core: reg, ambito: { account: null, profilo: pulisciNome(await reg.get(NS.meta + 'profile')) }, base: true, id: 'base' }; core = a.core; st.base = a.base; st.account = a.ambito.account; st.profilo = a.ambito.profilo; st.id = a.id; } catch { core = reg; st.base = true; }
+    try { const a = await apriAmbito(reg, n => idbCore(n)); core = a.core; st.base = a.base; st.account = a.ambito.account; st.profilo = a.ambito.profilo; st.id = a.id; } catch (e) { return blocca('Archivio dell\'account o del profilo attivo non apribile: ' + (e?.message ?? e)); }
     arch = new Archivio(core, { log }).attacca(S, { dopoUnisci: u => unito(u, 'Salvataggio da due schede') });
     arch.suCommit = () => { st.saved = arch.ultimo || st.saved; bc?.postMessage(arch.cache.rev); backup(core, null, 'auto', { auto: true }).catch(() => {}); try { dopoCommit(); } catch {} };
-    try { if (st.base) { const rep = await migra(core, await sorgenti(st.profilo)); if (rep.scartati.length) log({ area: 'persistenza', codice: 'migrazione-scartati', n: rep.scartati.length }); } else st.haLocale = !(await reg.get(ADOTTATO)) && (await haDati()); } catch (e) { log({ area: 'persistenza', codice: 'migrazione-errore' }); }
+    try { if (st.base) { const rep = await migra(core, await sorgenti(st.profilo)); if (rep.scartati.length) log({ area: 'persistenza', codice: 'migrazione-scartati', n: rep.scartati.length }); } else st.haLocale = await adottabile(); } catch (e) { log({ area: 'persistenza', codice: 'migrazione-errore' }); }
     return true;
   }
   const memStore = () => { if (!arch) return null; arch.mem = 'reale' + (st.profilo ? '-' + st.profilo : ''); return arch.memoria(arch.mem); };
@@ -30,24 +31,33 @@ export function creaSessione({ S, dopoUnione = () => {}, suAggiornato = () => {}
   /** Cambio di ambito (account e/o profilo): l'archivio attivo viene salvato e chiuso, l'ambito scelto è registrato e il chiamante ricarica l'applicazione (nessun dato passa da un ambito all'altro). */
   async function cambia(a) {
     const n = { account: a.account ? String(a.account) : null, profilo: pulisciNome(a.profilo) }; if (chiaveAmbito(n) === chiaveAmbito({ account: st.account, profilo: st.profilo })) return { cambiato: false };
-    if (!st.isolato || !reg) return { cambiato: false, errore: 'archivi separati non disponibili su questo browser' };
-    await flush(); st.ready = false; await scegliAmbito(reg, n); try { const c = new BroadcastChannel('lts-sp-ambito'); c.postMessage(1); c.close(); } catch {} return { cambiato: true, ricarica: true };
+    if (!reg || st.bloccato) return { cambiato: false, errore: 'archivio non disponibile' };
+    await flush(); st.ready = false; try { await scegliAmbito(reg, n); } catch (e) { return { cambiato: false, errore: blocca('Cambio di archivio non registrato: ' + (e?.message ?? e)) || 'archivio bloccato' }; } try { const c = new BroadcastChannel('lts-sp-ambito'); c.postMessage(1); c.close(); } catch {} return { cambiato: true, ricarica: true };
   }
-  const impostaProfilo = async v => (st.isolato ? cambia({ account: st.account, profilo: v }) : (st.profilo = pulisciNome(v), await core?.put([[NS.meta + 'profile', st.profilo]]), await migra(core, await sorgenti(st.profilo)).catch(() => {}), { cambiato: true }));
+  const impostaProfilo = v => cambia({ account: st.account, profilo: v });
   /** L'archivio storico contiene dati propri (stato o memoria del suo profilo)? */
   const haDati = async () => { const bp = pulisciNome(await reg.get(NS.meta + 'profile')); return haContenuto(await new Archivio(reg).leggi()) || ((await reg.get(NS.memoria + 'reale' + (bp ? '-' + bp : '') + ':obs')) ?? []).length > 0; };
-  /** Primo accesso di un account: se l'archivio storico è VUOTO, o l'utente conferma ESPLICITAMENTE, viene intestato all'account; altrimenti l'account riceve un archivio proprio e i dati storici restano intatti finché non vengono assegnati esplicitamente (`adotta`). */
+  /** Stato dell'assegnazione dei dati storici (registro): esclusiva per un solo account, mai ripetibile. */
+  const adottabile = async () => { const d = await reg.get(ADOTTATO), b = await reg.get(AMBITO_BASE); return !b?.account && (!d || (d.account === st.account && d.stato === 'in-corso')) && (await haDati()); };
+  /** Primo accesso di un account: se l'archivio storico è VUOTO, o l'utente conferma ESPLICITAMENTE, viene intestato all'account con una transazione condizionata (mai se già intestato o assegnato ad altri); altrimenti l'account riceve un archivio proprio. */
   async function passaAccount(id, conferma = null) {
-    if (id && st.isolato && st.base && !st.account && (!(await haDati()) || (conferma && (await conferma())))) { await reg.put([[AMBITO_BASE, { account: String(id), profilo: st.profilo }]]); st.account = String(id); return { cambiato: false, intestato: true }; }
+    if (id && st.base && !st.account && !st.bloccato && (!(await haDati()) || (conferma && (await conferma())))) {
+      const a = String(id); await reg.tx([AMBITO_BASE, ADOTTATO], cur => (cur[AMBITO_BASE]?.account || cur[ADOTTATO] ? null : [[AMBITO_BASE, { ...(cur[AMBITO_BASE] ?? {}), account: a }]]));
+      if ((await reg.get(AMBITO_BASE))?.account === a) { st.account = a; return { cambiato: false, intestato: true }; }
+    }
     return cambia({ account: id, profilo: st.profilo });
   }
-  /** Assegnazione ESPLICITA dei dati locali precedenti (archivio storico non attribuito) all'account attivo: copia additiva, una sola volta; l'archivio storico resta intatto. */
+  /** Assegnazione ESPLICITA dei dati storici all'account attivo. 1) prenotazione esclusiva nel registro (transazione condizionata: un solo account, mai se l'archivio storico è intestato); 2) copia additiva e idempotente nell'archivio dell'account, con il marcatore, in UNA transazione; 3) chiusura definitiva. Un'interruzione lascia la prenotazione allo stesso account, che può solo completarla. L'archivio storico resta intatto. */
   async function adotta() {
-    if (st.base || !st.account || !reg) return { errore: 'nessun archivio locale precedente da assegnare' }; if (await reg.get(ADOTTATO)) return { errore: 'archivio locale già assegnato' };
+    if (st.base || !st.account || !reg || st.bloccato) return { errore: 'nessun archivio locale precedente da assegnare' }; const io = st.account, MK = NS.meta + 'adozione';
+    await reg.tx([ADOTTATO, AMBITO_BASE], cur => (cur[ADOTTATO] || cur[AMBITO_BASE]?.account ? null : [[ADOTTATO, { account: io, stato: 'in-corso', ts: new Date().toISOString() }]]));
+    const d = await reg.get(ADOTTATO); if (d?.account !== io) return { errore: 'dati locali già assegnati a un altro account' }; if (d.stato === 'completata') return { errore: 'archivio locale già assegnato' };
     const bp = pulisciNome(await reg.get(NS.meta + 'profile')), K = NS.memoria + 'reale' + (bp ? '-' + bp : '') + ':obs', snap = await new Archivio(reg).leggi(), obs = (await reg.get(K)) ?? [], Km = NS.memoria + arch.mem + ':obs';
-    if (snap) { unisci(S, snap); dopoUnione(); }
-    const rc = await arch.salva(S, { dopoUnisci: u => unito(u, 'Assegnazione dati locali'), extra: { chiavi: [Km], fn: cur => { const a = cur[Km] ?? [], ids = new Set(a.map(o => o.id)), n = obs.filter(o => o && !ids.has(o.id)); return n.length ? [[Km, [...a, ...n]]] : []; } } }); if (!rc.ok) return { errore: 'salvataggio non riuscito' };
-    await reg.put([[ADOTTATO, { account: st.account, ts: new Date().toISOString() }]]); st.haLocale = false; return { assegnati: (snap?.trips?.length ?? 0), osservazioni: obs.length };
+    if (!(await core.get(MK))) {
+      if (snap) { unisci(S, snap); dopoUnione(); }
+      const rc = await arch.salva(S, { dopoUnisci: u => unito(u, 'Assegnazione dati locali'), extra: { chiavi: [Km, MK], fn: cur => { const a = cur[Km] ?? [], ids = new Set(a.map(o => o.id)), n = obs.filter(o => o && !ids.has(o.id)); return [...(n.length ? [[Km, [...a, ...n]]] : []), [MK, { da: 'archivio-storico', ts: d.ts }]]; } } }); if (!rc.ok) return { errore: 'salvataggio non riuscito: nulla è stato assegnato in modo definitivo' };
+    }
+    await reg.tx([ADOTTATO], cur => (cur[ADOTTATO]?.account === io ? [[ADOTTATO, { ...cur[ADOTTATO], stato: 'completata' }]] : null)); st.haLocale = false; return { assegnati: snap?.trips?.length ?? 0, osservazioni: obs.length };
   }
   /** Lettura dello stato salvato (con recupero automatico da archivio danneggiato) e avvio della sincronizzazione tra schede. */
   async function apri() {
@@ -57,7 +67,7 @@ export function creaSessione({ S, dopoUnione = () => {}, suAggiornato = () => {}
       let snap = await arch.leggi(); if (!snap && st.base) { const lg = localStorage.getItem(LEG); if (lg) snap = daLegacy(lg); } ripristina(S, snap);
       const di = await daIntegrare(core, await sorgenti(st.profilo)); if (di.stato) { unisci(S, di.stato); log({ area: 'sincronizzazione', codice: 'integrati-vecchi-archivi' }); const rc = await arch.salva(S, { dopoUnisci: u => unito(u, 'Salvataggio da due schede'), extra: di.conferma }); if (!rc.ok) throw new Error('integrazione dei vecchi archivi non committata'); }
       st.saved = snap?.salvato ?? ''; st.ready = true; canale(); if (snap) backup(core, null, 'avvio', { auto: true }).catch(() => {}); 
-    } catch (e) { st.err = 'Lettura dei dati salvati non riuscita (' + e.message + '): il salvataggio automatico è sospeso per non sovrascriverli.'; log({ area: 'persistenza', codice: 'lettura-errore' }); }
+    } catch (e) { log({ area: 'persistenza', codice: 'lettura-errore' }); blocca('Lettura dei dati salvati non riuscita (' + e.message + ')'); }
   }
   const unito = (u, quando) => { dopoUnione(); if (u.conflitti.length || u.rinumerati.length) st.msg = quando + ': ' + u.conflitti.length + ' conflitti risolti (vince la modifica più recente), ' + u.rinumerati.length + ' viaggi rinumerati' + (quando === 'Salvataggio da due schede' ? '; nessun dato perso.' : '.'); };
   /** Salvataggio coalescente: le richieste ravvicinate producono al massimo un salvataggio in corso e uno in coda. */
@@ -68,11 +78,11 @@ export function creaSessione({ S, dopoUnione = () => {}, suAggiornato = () => {}
     if (!st.ready || !arch || sospeso) return Promise.resolve(); ancora = true;
     return incorso ??= (async () => {
       try { while (ancora) { ancora = false; const r = await arch.salva(S, { dopoUnisci: u => unito(u, 'Salvataggio da due schede') }); if (r.conflitti) ancora = true; st.err = r.bloccato ? 'Salvataggio sospeso: i dati non superano i controlli di coerenza (' + r.violazioni[0] + '). Nessun dato è stato scritto.' : ''; } }
-      catch (e) { st.err = 'Salvataggio locale non riuscito: ' + e.message; log({ area: 'persistenza', codice: 'salvataggio-errore' }); } finally { incorso = null; }
+      catch (e) { log({ area: 'persistenza', codice: 'salvataggio-errore' }); blocca('Salvataggio locale non riuscito: ' + e.message); } finally { incorso = null; }
     })();
   }
-  async function aggiorna() { if (!st.ready || !arch) return; try { const u = await arch.aggiorna(S, { dopoUnisci: () => {} }); if (u) { unito(u, 'Aggiornato da un\'altra scheda'); suAggiornato(st.msg); } } catch { log({ area: 'sincronizzazione', codice: 'aggiornamento-errore' }); } }
-  function canale() { try { bc = new BroadcastChannel('lts-sp-work-' + st.id); bc.onmessage = () => { if (document.visibilityState === 'visible') aggiorna(); }; if (st.isolato) { ba = new BroadcastChannel('lts-sp-ambito'); ba.onmessage = () => { st.ready = false; suAmbito(); }; } } catch {} }
+  async function aggiorna() { if (!st.ready || !arch) return; try { const u = await arch.aggiorna(S, { dopoUnisci: () => {} }); if (u) { unito(u, 'Aggiornato da un\'altra scheda'); suAggiornato(st.msg); } } catch (e) { log({ area: 'sincronizzazione', codice: 'aggiornamento-errore' }); blocca('Lettura dell\'archivio non riuscita: ' + (e?.message ?? e)); } }
+  function canale() { try { bc = new BroadcastChannel('lts-sp-work-' + st.id); bc.onmessage = () => { if (document.visibilityState === 'visible') aggiorna(); }; { ba = new BroadcastChannel('lts-sp-ambito'); ba.onmessage = () => { st.ready = false; suAmbito(); }; } } catch {} }
   const queue = () => { if (st.ready) queueMicrotask(flush); };
-  return { st, init, apri, transazione, flush, aggiorna, queue, memStore, oblio, impostaProfilo, passaAccount, cambia, adotta, meta, log, get work() { return arch?.lav ?? null; }, get core() { return core; }, get archivio() { return arch; }, snapshot: () => snapshot(S) };
+  return { st, init, apri, transazione, flush, aggiorna, queue, memStore, oblio, impostaProfilo, passaAccount, cambia, adotta, blocca, meta, log, get work() { return arch?.lav ?? null; }, get core() { return core; }, get archivio() { return arch; }, snapshot: () => snapshot(S) };
 }
