@@ -35,15 +35,17 @@ export function creaSessione({ S, dopoUnione = () => {}, suAggiornato = () => {}
     try {
       const rec = await recupera(core); const mr = await recuperaMemoria(core).catch(() => []); if (mr.length) log({ area: 'persistenza', codice: 'recupero-memoria', n: mr.length }); await ripulisci(w).catch(() => {}); if (rec.riparato) { st.recupero = rec.origine; log({ area: 'persistenza', codice: 'recupero-' + (rec.origine.startsWith('backup') ? 'backup' : rec.origine) }); }
       let snap = await arch.leggi(); if (!snap) { const lg = localStorage.getItem(LEG); if (lg) snap = daLegacy(lg); } ripristina(S, snap);
-      const di = await daIntegrare(core, await sorgenti(st.profilo)); if (di.stato) { unisci(S, di.stato); log({ area: 'sincronizzazione', codice: 'integrati-vecchi-archivi' }); }
-      st.saved = snap?.salvato ?? ''; st.ready = true; canale(); if (snap) backup(core, null, 'avvio', { auto: true }).catch(() => {}); if (di.stato) queue();
+      const di = await daIntegrare(core, await sorgenti(st.profilo)); if (di.stato) { unisci(S, di.stato); log({ area: 'sincronizzazione', codice: 'integrati-vecchi-archivi' }); const rc = await arch.salva(S, { dopoUnisci: u => unito(u, 'Salvataggio da due schede'), extra: di.conferma }); if (!rc.ok) throw new Error('integrazione dei vecchi archivi non committata'); }
+      st.saved = snap?.salvato ?? ''; st.ready = true; canale(); if (snap) backup(core, null, 'avvio', { auto: true }).catch(() => {}); 
     } catch (e) { st.err = 'Lettura dei dati salvati non riuscita (' + e.message + '): il salvataggio automatico è sospeso per non sovrascriverli.'; log({ area: 'persistenza', codice: 'lettura-errore' }); }
   }
   const unito = (u, quando) => { dopoUnione(); if (u.conflitti.length || u.rinumerati.length) st.msg = quando + ': ' + u.conflitti.length + ' conflitti risolti (vince la modifica più recente), ' + u.rinumerati.length + ' viaggi rinumerati' + (quando === 'Salvataggio da due schede' ? '; nessun dato perso.' : '.'); };
   /** Salvataggio coalescente: le richieste ravvicinate producono al massimo un salvataggio in corso e uno in coda. */
-  let incorso = null;
+  let incorso = null, sospeso = 0;
+  /** Transazione di interfaccia: il salvataggio automatico dello stato è sospeso finché `f` non termina; `f` scrive la memoria in un lotto unico (tutto o niente con lo stato). */
+  async function transazione(f) { if (!arch || !st.ready) return f(); sospeso++; try { return await arch.eseguiLotto(S, f); } finally { if (!--sospeso) queue(); } }
   function flush() {
-    if (!st.ready || !arch) return Promise.resolve(); ancora = true;
+    if (!st.ready || !arch || sospeso) return Promise.resolve(); ancora = true;
     return incorso ??= (async () => {
       try { while (ancora) { ancora = false; const r = await arch.salva(S, { dopoUnisci: u => unito(u, 'Salvataggio da due schede') }); if (r.conflitti) ancora = true; st.err = r.bloccato ? 'Salvataggio sospeso: i dati non superano i controlli di coerenza (' + r.violazioni[0] + '). Nessun dato è stato scritto.' : ''; } }
       catch (e) { st.err = 'Salvataggio locale non riuscito: ' + e.message; log({ area: 'persistenza', codice: 'salvataggio-errore' }); } finally { incorso = null; }
@@ -52,5 +54,5 @@ export function creaSessione({ S, dopoUnione = () => {}, suAggiornato = () => {}
   async function aggiorna() { if (!st.ready || !arch) return; try { const u = await arch.aggiorna(S, { dopoUnisci: () => {} }); if (u) { unito(u, 'Aggiornato da un\'altra scheda'); suAggiornato(st.msg); } } catch { log({ area: 'sincronizzazione', codice: 'aggiornamento-errore' }); } }
   function canale() { try { bc = new BroadcastChannel('lts-sp-work'); bc.onmessage = () => { if (document.visibilityState === 'visible') aggiorna(); }; } catch {} }
   const queue = () => { if (st.ready) queueMicrotask(flush); };
-  return { st, init, apri, flush, aggiorna, queue, memStore, oblio, impostaProfilo, meta, log, get work() { return arch?.lav ?? null; }, get core() { return core; }, get archivio() { return arch; }, snapshot: () => snapshot(S) };
+  return { st, init, apri, transazione, flush, aggiorna, queue, memStore, oblio, impostaProfilo, meta, log, get work() { return arch?.lav ?? null; }, get core() { return core; }, get archivio() { return arch; }, snapshot: () => snapshot(S) };
 }

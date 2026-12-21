@@ -85,12 +85,12 @@ export async function migra(core, sorgenti) {
   return rep;
 }
 
-/** Modifiche scritte nei vecchi archivi dopo la migrazione (scheda di una versione precedente ancora aperta): restituisce lo stato legacy da integrare con `unisci` e le osservazioni nuove; ogni modifica è integrata una sola volta. */
+/** Il marcatore incrementale dello STATO non è scritto qui: `conferma` ({chiavi, fn}) va eseguita nella STESSA transazione che committa i viaggi acquisiti (mai prima), altrimenti l'integrazione sarà ripetuta. Modifiche scritte nei vecchi archivi dopo la migrazione (scheda di una versione precedente ancora aperta): restituisce lo stato legacy da integrare con `unisci` e le osservazioni nuove; ogni modifica è integrata una sola volta. */
 export async function daIntegrare(core, sorgenti) {
   const m = await core.get(K.mig); if (!m) return { stato: null, obs: {} }; let st = null; const obs = {};
-  try { const raw = await sorgenti.lavoro?.get('state'), v = raw && valido(raw); if (v && somma(v) !== m.fonti.stato) { st = v; await core.tx([K.mig], cur => [[K.mig, { ...cur[K.mig], fonti: { ...cur[K.mig].fonti, stato: somma(v) } }]]); } } catch {}
+  let conferma = null; try { const raw = await sorgenti.lavoro?.get('state'), v = raw && valido(raw); if (v && somma(v) !== m.fonti.stato) { st = v; const sv = somma(v); conferma = { chiavi: [K.mig], fn: cur => (cur[K.mig] ? [[K.mig, { ...cur[K.mig], fonti: { ...cur[K.mig].fonti, stato: sv } }]] : null) }; } } catch {}
   for (const [n, s] of Object.entries(sorgenti.memorie ?? {})) { try { const mm = await core.get(MM(n)), o = obsValide(await s.get('obs')); if (!mm || !o) continue; const noti = new Set(mm.ids), nuove = o.filter(x => !noti.has(x.id)); if (!nuove.length) continue; obs[n] = nuove;
     await core.tx([MM(n), OBS(n)], cur => [[MM(n), { ...cur[MM(n)], ids: [...noti, ...nuove.map(x => x.id)] }], [OBS(n), [...(cur[OBS(n)] ?? []), ...nuove.filter(x => !(cur[OBS(n)] ?? []).some(y => y.id === x.id))]]]); } catch {} }
-  return { stato: st, obs };
+  return { stato: st, obs, conferma };
 }
 export { K as CHIAVI_RECOVERY };

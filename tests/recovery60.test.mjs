@@ -31,14 +31,17 @@ test('migrazione concorrente da più schede: una sola esecuzione, nessuna duplic
   const r = await Promise.all(Array.from({ length: 10 }, () => migra(core, src()))); assert.equal(r.filter(x => x.migrato).length, 1);
   assert.equal(valido(await core.get(NS.lavoro + 'state')).trips.length, 4); assert.equal((await core.get(NS.memoria + 'reale:obs')).length, 3); assert.equal((await elencaBackup(core)).length, 1);
 });
+const pulito = ({ stato, obs }) => ({ stato, obs });
 test('scheda di una versione precedente ancora aperta: le sue nuove modifiche vengono integrate una sola volta; le osservazioni dimenticate non risorgono', async () => {
   const core = memCore(), lavoro = kv({ state: stato(2, 1) }), mem = kv({ obs: obs(3) }), src = { lavoro, memorie: { reale: mem }, ls: () => null };
-  await migra(core, src); assert.deepEqual(await daIntegrare(core, src), { stato: null, obs: {} });
+  await migra(core, src); assert.deepEqual(pulito(await daIntegrare(core, src)), { stato: null, obs: {} });
   await core.put([[NS.memoria + 'reale:obs', obs(3).slice(0, 1)]]); // la nuova versione dimentica 2 osservazioni
   assert.deepEqual((await daIntegrare(core, src)).obs, {}); assert.equal((await core.get(NS.memoria + 'reale:obs')).length, 1, 'nessuna resurrezione');
   await lavoro.set('state', stato(3, 2)); await mem.set('obs', [...obs(3), { id: 'M9-zzzzz', tipo: 'profilo', dati: {} }]);
-  const d = await daIntegrare(core, src); assert.equal(d.stato.trips.length, 3); assert.deepEqual(d.obs.reale.map(o => o.id), ['M9-zzzzz']); assert.ok((await core.get(NS.memoria + 'reale:obs')).some(o => o.id === 'M9-zzzzz'));
-  assert.deepEqual(await daIntegrare(core, src), { stato: null, obs: {} }, 'integrazione una sola volta');
+  const d = await daIntegrare(core, src); assert.equal(d.stato.trips.length, 3);
+  assert.equal(pulito(await daIntegrare(core, src)).stato.trips.length, 3, 'senza commit del chiamante (crash) il marcatore non c\'è: si ripete');
+  await core.tx(d.conferma.chiavi, cur => d.conferma.fn(cur)); assert.deepEqual(d.obs.reale.map(o => o.id), ['M9-zzzzz']); assert.ok((await core.get(NS.memoria + 'reale:obs')).some(o => o.id === 'M9-zzzzz'));
+  assert.deepEqual(pulito(await daIntegrare(core, src)), { stato: null, obs: {} }, 'integrazione una sola volta');
 });
 test('memoria: la migrazione per profilo è indipendente e atomica', async () => {
   const core = memCore(); assert.equal(await migraMemoria(core, 'reale-p1', kv({ obs: obs(2) })), true); assert.equal(await migraMemoria(core, 'reale-p1', kv({ obs: obs(5) })), false);

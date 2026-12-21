@@ -51,13 +51,20 @@ export const contenutoUguale = (a, b) => somma(senzaMod(a)) === somma(senzaMod(b
 
 /** Archivio di lavoro di una scheda: un solo punto di scrittura, serializzato; conflitti tra schede risolti con `unisci`. */
 export class Archivio {
-  constructor(core, { writer = (crypto.randomUUID?.() ?? String(Math.random())), log = () => {} } = {}) { this.core = core; this.lav = vista(core, NS.lavoro); this.cache = { cur: null, writer }; this.log = log; this._coda = Promise.resolve(); this.ultimo = ''; this.S = null; this.mem = null; this.oblio = new Set(); this.suCommit = () => {}; this.dopo = () => {}; }
+  constructor(core, { writer = (crypto.randomUUID?.() ?? String(Math.random())), log = () => {} } = {}) { this.core = core; this.lav = vista(core, NS.lavoro); this.cache = { cur: null, writer }; this.log = log; this._coda = Promise.resolve(); this.ultimo = ''; this.S = null; this.mem = null; this.oblio = new Set(); this.suCommit = () => {}; this.dopo = () => {}; this.lotto = null; }
   /** Collega lo stato della scheda: da qui le scritture della memoria logistica sono parte della stessa unità di lavoro dello stato (una sola transazione). */
   attacca(S, { dopoUnisci = () => {} } = {}) { this.S = S; this.dopo = dopoUnisci; return this; }
   memoria(nome = 'reale') {
     const base = vista(this.core, NS.memoria + nome + ':'); if (!this.S) return base;
-    const unita = (k, f) => (k === 'obs' ? this.salva(this.S, { dopoUnisci: this.dopo, obs: { nome, f } }).then(r => { if (!r.ok) throw new Error(r.bloccato ? 'commit bloccato: ' + r.violazioni[0] : 'salvataggio non riuscito'); return r.out; }) : base.update(k, f));
+    const unita = (k, f) => (k === 'obs' && this.lotto ? this._inLotto(nome, f) : k === 'obs' ? this.salva(this.S, { dopoUnisci: this.dopo, obs: { nome, f } }).then(r => { if (!r.ok) throw new Error(r.bloccato ? 'commit bloccato: ' + r.violazioni[0] : 'salvataggio non riuscito'); return r.out; }) : base.update(k, f));
     return { ...base, update: unita, set: (k, v) => unita(k, () => v).then(() => {}) };
+  }
+  /** Durante un LOTTO le scritture della memoria non sono ancora persistite: si accumulano e vengono applicate, insieme allo stato, in UNA transazione alla chiusura (tutto o niente). */
+  async _inLotto(nome, f) { const L = this.lotto; if (L.nome && L.nome !== nome) throw new Error('lotto su una sola memoria'); L.nome = nome; L.fs.push(f); L.ombra = f(L.ombra === undefined ? await this.core.get(NS.memoria + nome + ':obs') : L.ombra); return L.ombra; }
+  async eseguiLotto(S, fn, { dopoUnisci = this.dopo } = {}) {
+    if (this.lotto) throw new Error('lotto già aperto'); const L = this.lotto = { nome: null, fs: [], ombra: undefined };
+    try { await fn(); } catch (e) { this.lotto = null; throw e; } this.lotto = null; if (!L.fs.length) return { ok: true, vuoto: true };
+    const r = await this.salva(S, { dopoUnisci, obs: { nome: L.nome, f: o => L.fs.reduce((a, g) => g(a), o) } }); if (!r.ok) throw new Error(r.bloccato ? 'commit bloccato: ' + r.violazioni[0] : 'salvataggio non riuscito'); return r;
   }
   /** Esegue `f` in coda: le scritture della scheda non si sovrappongono mai. */
   serie(f) { const p = this._coda.then(f); this._coda = p.catch(() => {}); return p; }
@@ -65,7 +72,7 @@ export class Archivio {
   /** Transazione che vede sia le chiavi di lavoro (nome corto) sia quelle complete (con «:»), così stato, memoria e apprendimento si scrivono insieme. */
   _unita() { const K = k => (k.includes(':') ? k : NS.lavoro + k); return { tx: (ch, fn) => this.core.tx(ch.map(K), cur => { const loc = {}; for (const k of ch) loc[k] = cur[K(k)]; const out = fn(loc); return out && out.map(([k, v]) => [K(k), v]); }) }; }
   /** UNITÀ DI LAVORO: salva lo stato `S` e, nella stessa transazione, la memoria (`obs`: scrittura richiesta; `oblio`: apprendimento da dimenticare per viaggi eliminati). Se le invarianti sono violate NON scrive nulla (`bloccato`). Conflitti tra schede risolti con `unisci` (fino a 40 volte, con attesa casuale crescente). Restituisce {ok, bloccato, conflitti, rinumerati, rimossi, violazioni, out}. */
-  salva(S, { dopoUnisci = () => {}, obs = null } = {}) {
+  salva(S, { dopoUnisci = () => {}, obs = null, extra: ext = null } = {}) {
     return this.serie(async () => {
       const rep = { ok: false, bloccato: false, conflitti: 0, rinumerati: 0, rimossi: 0, violazioni: [] };
       for (let i = 0; i < 40; i++) {
@@ -73,11 +80,12 @@ export class Archivio {
         const sn = snapshot(S), r0 = ripara(sn), viol = verifica(r0.snap); rep.rimossi += r0.rimossi; rep.violazioni = viol;
         if (viol.length) { this.log({ area: 'persistenza', codice: 'invarianti', n: viol.length }); rep.bloccato = true; return rep; }
         let applicato = false; const nome = obs?.nome ?? this.mem, ob = [...this.oblio], K = nome && NS.memoria + nome + ':obs';
-        const extra = K && (obs || ob.length) ? { chiavi: [K], fn: cur => { let o = cur[K]; if (ob.length) { if (Array.isArray(o)) { o = dimenticaInObs(o, ob, Date.now()); applicato = true; } else if (o === undefined) applicato = true; } if (obs) { o = obs.f(o); const vm = verificaMemoria(o); if (vm.length) { rep.violazioni = vm; rep.bloccato = true; throw new Error('commit bloccato: ' + vm[0]); } } rep.out = o; return o === cur[K] ? null : [[K, o]]; } } : null;
+        const extraM = K && (obs || ob.length) ? { chiavi: [K], fn: cur => { let o = cur[K]; if (ob.length) { if (Array.isArray(o)) { o = dimenticaInObs(o, ob, Date.now()); applicato = true; } else if (o === undefined) applicato = true; } if (obs) { o = obs.f(o); const vm = verificaMemoria(o); if (vm.length) { rep.violazioni = vm; rep.bloccato = true; throw new Error('commit bloccato: ' + vm[0]); } } rep.out = o; return o === cur[K] ? null : [[K, o]]; } } : null;
+        const extra = ext && extraM ? { chiavi: [...ext.chiavi, ...extraM.chiavi], fn: cur => [...(ext.fn(cur) ?? []), ...(extraM.fn(cur) ?? [])] } : ext ?? extraM;
         let r; try { r = await salva(this._unita(), r0.snap, this.cache, extra); } catch (e) { if (rep.bloccato) { this.log({ area: 'persistenza', codice: 'invarianti-memoria' }); return rep; } throw e; }
         if (r?.conflitto) { const u = unisci(S, r.conflitto); dopoUnisci(u); rep.conflitti += u.conflitti.length; rep.rinumerati += u.rinumerati.length; this.cache.rev = r.conflitto.rev; this.cache.cur = r.conflitto; continue; }
         if (r) { this.ultimo = sn.salvato; rep.snap = r0.snap; rep.scritto = true; }
-        if (extra && ob.length && applicato) for (const x of ob) this.oblio.delete(x);
+        if (extraM && ob.length && applicato) for (const x of ob) this.oblio.delete(x);
         rep.ok = true; if (rep.scritto) this.suCommit(rep); return rep;
       }
       this.log({ area: 'sincronizzazione', codice: 'conflitto-persistente' }); return rep;
