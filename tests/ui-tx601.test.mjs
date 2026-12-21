@@ -26,7 +26,7 @@ const disarma = p => p.evaluate(() => { if (window.__po) IDBObjectStore.prototyp
 const core = (p, k) => kv(p, 'lts-sp-core', 'get', k);
 /** V6.1.5: un guasto in scrittura blocca l'app (nessun salvataggio né sincronizzazione); la ripresa avviene ricaricando, poi l'utente ripete l'azione. */
 const ripresa = async (p, guasti, ctx, errs, rifai, id) => {
-  const bloccata = await p.evaluate(() => !!document.getElementById('blocco')); if (guasti) assert.ok(bloccata, 'guasto in scrittura: applicazione bloccata');
+  if (guasti) await p.waitForSelector('#blocco', { timeout: 5000 }).catch(() => assert.fail('guasto in scrittura: applicazione bloccata')); const bloccata = await p.evaluate(() => !!document.getElementById('blocco'));
   if (bloccata) { errs.push(...p.errs); await p.close(); p = await boot(ctx); await p.evaluate(rifai, id); }
   await p.evaluate(async () => { await window.__lts.flush(); await window.__lts.t.sync(); }); return p;
 };

@@ -34,15 +34,15 @@ const passo = async (p, id, min) => { await p.evaluate(({ id, min }) => { window
 const bootT = async ctx => { const p = await ctx.newPage(); p.setDefaultTimeout(8000); p.errs = []; p.on('pageerror', e => p.errs.push(e.message)); await p.addInitScript(() => { window.__off = 0; const o = Date.now.bind(Date); Date.now = () => o() + window.__off; }); await p.goto(url); await p.waitForSelector('#view h1'); await p.waitForFunction(() => window.__lts?.st().ready); return p; };
 const trip = (p, id) => p.evaluate(id => { const t = window.__lts.t.S.trips.find(x => x.id === id); return t && { esec: t.esec, dur: !!t.dur53, fine: !!t.tsFine }; }, id);
 
-T('clic su Completa con scrittura della memoria che fallisce: il completamento è annullato (UI, stato in memoria e archivio), e al ritentativo riesce con apprendimento', async () => {
-  const ctx = await ctxNuovo(), p = await bootT(ctx); await semina(p);
+T('clic su Completa con scrittura della memoria che fallisce: il completamento è annullato (stato in memoria e archivio), applicazione bloccata, e dopo la ricarica il ritentativo riesce con apprendimento', async () => {
+  const ctx = await ctxNuovo(); let p = await bootT(ctx); await semina(p);
   await passo(p, 'T1', 0); assert.equal((await trip(p, 'T1')).esec, 'in_viaggio'); await p.evaluate(() => window.__lts.flush());
   await guastoMem(p, true); await passo(p, 'T1', 90);
   const g = await p.evaluate(() => window.__g), t = await trip(p, 'T1'), raw = await core(p, 'w:state'), ob = (await core(p, 'm:reale:obs')) ?? [];
   assert.ok(g >= 1, 'guasto iniettato nella memoria'); assert.equal(t.esec, 'in_viaggio', 'viaggio NON completato in memoria'); assert.ok(!t.dur && !t.fine, 'nessun residuo del completamento');
   assert.notEqual(raw.trips.find(x => x.id === 'T1').esec, 'completato', 'né nell\'archivio'); assert.ok(!ob.some(o => o.tipo === 'tempi' || o.tipo === 'durata'), 'nessuna osservazione scritta');
-  assert.match(await p.evaluate(() => document.body.innerText), /Completamento annullato/);
-  await guastoMem(p, false); await passo(p, 'T1', 0);
+  assert.match(await p.textContent('#blocco'), /Salvataggio locale non riuscito/, 'V6.1.5: guasto in scrittura → applicazione bloccata');
+  const errs = p.errs; await p.close(); p = await bootT(ctx); p.errs.push(...errs); await p.evaluate(() => { window.__lts.t.vw.date = null; }); await passo(p, 'T1', 90);
   const t2 = await trip(p, 'T1'); assert.equal(t2.esec, 'completato'); await p.evaluate(() => window.__lts.flush());
   const raw2 = await core(p, 'w:state'), ob2 = (await core(p, 'm:reale:obs')) ?? []; assert.equal(raw2.trips.find(x => x.id === 'T1').esec, 'completato'); assert.ok(ob2.length > 0, 'apprendimento scritto insieme al completamento');
   assert.deepEqual(p.errs, []); await ctx.close();
