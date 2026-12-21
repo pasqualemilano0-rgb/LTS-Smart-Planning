@@ -1,0 +1,270 @@
+/** LTS Smart Planning V6.1 — Worker API protetta su Cloudflare D1 (archivio autorevole). DISABILITATO finché D1_ATTIVO !== '1'. Nessun cron, nessuna risorsa creata da questo file. */
+const TAB = { viaggi: 'uid', autisti: 'id', strutture: 'id', assegnazioni: 'viaggio_uid', osservazioni: 'id', config: 'id', lapidi: 'id' };
+const ORDINE = ['autisti', 'strutture', 'viaggi', 'assegnazioni', 'osservazioni', 'config', 'lapidi'];
+export const LIMITI = { richieste: 100000, righe_lette: 5000000, righe_scritte: 100000, archivio_byte: 5e9 };
+const SOGLIA_ATTENZIONE = 0.8, SOGLIA_BLOCCO = 0.9, MAX_CORPO = 1 << 20, MAX_CAMBI = 200, MAX_BODY = 256 * 1024, PARTE = 90000, MAX_CATENA = 7, OPERAZIONI_GIORNI = 30;
+const enc = new TextEncoder(), hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+export const sha = async t => hex(await crypto.subtle.digest('SHA-256', enc.encode(t)));
+const risp = (stato, o, extra = {}) => new Response(JSON.stringify(o), { status: stato, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...extra } });
+const oggi = () => new Date().toISOString().slice(0, 10), ora = () => new Date().toISOString();
+const sano = m => String(m ?? '').replace(/[^\w .:,'()-]/g, '').slice(0, 120);
+
+function valida(c) {
+  if (!c || typeof c !== 'object' || !(c.t in TAB) || typeof c.k !== 'string' || !c.k.length || c.k.length > 200) return 'cambiamento non valido';
+  if (!['put', 'del'].includes(c.op) || !Number.isInteger(c.base) || c.base < 0) return 'operazione o revisione non valida';
+  if (c.t === 'osservazioni' || c.t === 'lapidi') { if (c.op !== 'put' || c.base !== 0) return c.t + ': solo inserimento'; }
+  if (c.body === undefined || JSON.stringify(c.body).length > MAX_BODY) return 'corpo assente o troppo grande';
+  if (c.body && typeof c.body === 'object' && (c.body.fonte === 'lts' || c.body.vlts)) return 'dati LTS non ammessi: il Registro Viaggi resta isolato';
+  if (c.t === 'viaggi' && (typeof c.body?.id !== 'string' || (c.sosp !== undefined && c.sosp !== 0 && c.sosp !== 1))) return 'viaggio senza numero';
+  if (c.t === 'assegnazioni' && typeof c.body?.autista !== 'string') return 'assegnazione senza autista';
+  return null;
+}
+const SCRIVI = {
+  viaggi: [c => `INSERT INTO viaggi (uid, id, sospeso, rev, eliminato, body) VALUES (?, ?, ?, 1, ?, ?)`, c => [c.k, c.num, c.sosp ?? 0, c.op === 'del' ? 1 : 0, JSON.stringify(c.body)], c => `UPDATE viaggi SET id = ?, sospeso = ?, eliminato = ?, body = ?, rev = rev + 1 WHERE uid = ?`, c => [c.num, c.sosp ?? 0, c.op === 'del' ? 1 : 0, JSON.stringify(c.body), c.k]],
+  assegnazioni: [c => `INSERT INTO assegnazioni (viaggio_uid, autista_id, rev, eliminato, body) VALUES (?, ?, 1, ?, ?)`, c => [c.k, c.aut, c.op === 'del' ? 1 : 0, JSON.stringify(c.body)], c => `UPDATE assegnazioni SET autista_id = ?, eliminato = ?, body = ?, rev = rev + 1 WHERE viaggio_uid = ?`, c => [c.aut, c.op === 'del' ? 1 : 0, JSON.stringify(c.body), c.k]],
+};
+for (const t of ['autisti', 'strutture']) SCRIVI[t] = [c => `INSERT INTO ${t} (id, rev, eliminato, body) VALUES (?, 1, ?, ?)`, c => [c.k, c.op === 'del' ? 1 : 0, JSON.stringify(c.body)], c => `UPDATE ${t} SET eliminato = ?, body = ?, rev = rev + 1 WHERE id = ?`, c => [c.op === 'del' ? 1 : 0, JSON.stringify(c.body), c.k]];
+SCRIVI.config = [c => `INSERT INTO config (id, rev, body) VALUES (?, 1, ?)`, c => [c.k, JSON.stringify(c.body)], c => `UPDATE config SET body = ?, rev = rev + 1 WHERE id = ?`, c => [JSON.stringify(c.body), c.k]];
+
+async function quotaOggi(DB) { return (await DB.prepare('SELECT richieste, righe_lette, righe_scritte FROM quota WHERE giorno = ?').bind(oggi()).first()) ?? { richieste: 0, righe_lette: 0, righe_scritte: 0 }; }
+const perc = u => Object.fromEntries(['richieste', 'righe_lette', 'righe_scritte'].map(k => [k, +(u[k] / LIMITI[k]).toFixed(4)]));
+const statoQuota = p => { const m = Math.max(...Object.values(p)); return m >= SOGLIA_BLOCCO ? 'critico' : m >= SOGLIA_ATTENZIONE ? 'attenzione' : 'ok'; };
+const contaQuota = (DB, richieste, lette, scritte) => DB.prepare('INSERT INTO quota (giorno, richieste, righe_lette, righe_scritte) VALUES (?, ?, ?, ?) ON CONFLICT(giorno) DO UPDATE SET richieste = richieste + excluded.richieste, righe_lette = righe_lette + excluded.righe_lette, righe_scritte = righe_scritte + excluded.righe_scritte').bind(oggi(), richieste, lette, scritte).run().catch(() => {});
+async function archivioByte(DB) { try { const r = await DB.prepare('SELECT (SELECT page_count FROM pragma_page_count) * (SELECT page_size FROM pragma_page_size) AS b').first(); return r?.b ?? null; } catch { return null; } }
+
+async function leggiRiga(DB, t, k, n = 0) { const r = await DB.prepare(`SELECT * FROM ${t} WHERE ${TAB[t]} = ?`).bind(k).first(); return r && formato(t, r, n); }
+const formato = (t, r, n = 0) => ({ t, k: r[TAB[t]].slice(n), rev: r.rev, eliminato: r.eliminato ?? 0, ...(t === 'viaggi' ? { sosp: r.sospeso } : {}), body: JSON.parse(r.body) });
+
+async function push(env, ses, corpo) {
+  const { DB } = env, P = ses.scope + '|', N = P.length; if (typeof corpo?.client !== 'string' || corpo.client.length > 64 || !corpo.client) return risp(400, { errore: 'client non valido' });
+  if (typeof corpo.opid !== 'string' || corpo.opid.length < 8 || corpo.opid.length > 100) return risp(400, { errore: 'opid non valido' });
+  const cambi = corpo.changes; if (!Array.isArray(cambi) || !cambi.length || cambi.length > MAX_CAMBI) return risp(400, { errore: 'da 1 a ' + MAX_CAMBI + ' cambiamenti' });
+  const viste = new Set(); for (const c of cambi) { const e = valida(c); if (e) return risp(400, { errore: e }); const id = c.t + '|' + c.k; if (viste.has(id)) return risp(400, { errore: 'chiave ripetuta nella stessa operazione' }); viste.add(id); }
+  const opid = P + corpo.opid, gia = await DB.prepare('SELECT esito FROM operazioni WHERE opid = ?').bind(opid).first(); if (gia) return risp(200, { ...JSON.parse(gia.esito), replay: true });
+  const q = await quotaOggi(DB), p = perc(q); if (p.righe_scritte >= SOGLIA_BLOCCO || p.richieste >= SOGLIA_BLOCCO) return risp(429, { errore: 'quota gratuita quasi esaurita: scritture sospese', quota: p }, { 'retry-after': '3600' });
+  const revs = {}, st = [], orig = cambi, ext = cambi.map(c => ({ ...c, k: P + c.k, num: c.t === 'viaggi' ? P + c.body.id : undefined, aut: c.t === 'assegnazioni' ? P + c.body.autista : undefined }));
+  for (const c of ext) {
+    const T = c.t, K = TAB[T], id = T + '|' + c.k.slice(N);
+    if (T === 'osservazioni') { st.push(DB.prepare('INSERT OR IGNORE INTO osservazioni (id, rev, eliminato, body) VALUES (?, 1, 0, ?)').bind(c.k, JSON.stringify(c.body))); revs[id] = 1; continue; }
+    if (T === 'lapidi') { st.push(DB.prepare('INSERT INTO lapidi (id, rev, body) VALUES (?, 1, ?) ON CONFLICT(id) DO UPDATE SET body = excluded.body, rev = lapidi.rev + 1 WHERE excluded.body > lapidi.body').bind(c.k, JSON.stringify(c.body))); continue; }
+    st.push(DB.prepare(c.base === 0 ? `INSERT INTO guardia (ok) SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM ${T} WHERE ${K} = ?) THEN 1 END` : `INSERT INTO guardia (ok) SELECT CASE WHEN EXISTS (SELECT 1 FROM ${T} WHERE ${K} = ? AND rev = ?) THEN 1 END`).bind(...(c.base === 0 ? [c.k] : [c.k, c.base])));
+    const [ins, bi, upd, bu] = SCRIVI[T]; st.push(c.base === 0 ? DB.prepare(ins(c)).bind(...bi(c)) : DB.prepare(upd(c)).bind(...bu(c))); revs[id] = c.base + 1;
+  }
+  st.push(DB.prepare('INSERT INTO operazioni (opid, client, ts, esito) VALUES (?, ?, ?, ?)').bind(opid, corpo.client, ora(), JSON.stringify({ ok: true, revs })));
+  let res; try { res = await DB.batch(st); } catch (e) {
+    const m = String(e?.message ?? e);
+    if (/operazioni|guardia|UNIQUE|PRIMARY KEY/.test(m)) { const g = await DB.prepare('SELECT esito FROM operazioni WHERE opid = ?').bind(opid).first(); if (g) return risp(200, { ...JSON.parse(g.esito), replay: true }); }
+    if (/guardia/.test(m) || /UNIQUE constraint failed: (viaggi\.id|autisti\.id|strutture\.id|config\.id|viaggi\.uid|assegnazioni\.viaggio_uid)/.test(m)) {
+      const conflitti = []; for (const c of ext) { if (!TAB[c.t] || c.t === 'osservazioni' || c.t === 'lapidi') continue; const r = await leggiRiga(DB, c.t, c.k, N); if (r && r.rev !== c.base) conflitti.push(r); else if (!r && c.base > 0) conflitti.push({ t: c.t, k: c.k.slice(N), rev: 0, eliminato: 1, body: null }); }
+      if (/viaggi\.id/.test(m)) for (const c of ext.filter(x => x.t === 'viaggi')) { const r = await DB.prepare('SELECT * FROM viaggi WHERE id = ? AND eliminato = 0 AND sospeso = 0 AND uid <> ?').bind(c.num, c.k).first(); if (r) conflitti.push({ ...formato('viaggi', r, N), numero: true, per: c.k.slice(N) }); }
+      return risp(409, { errore: 'conflitto di revisione', conflitti });
+    }
+    if (/FOREIGN KEY|CHECK constraint|RAISE|abort|eliminat|UNIQUE/i.test(m)) return risp(422, { errore: 'vincolo di integrità violato', dettaglio: sano(m) });
+    return risp(500, { errore: 'errore interno' });
+  }
+  return risp(200, { ok: true, revs, seq: (await DB.prepare('SELECT COALESCE(MAX(seq), 0) AS s FROM registro').first()).s });
+}
+
+async function pull(env, ses, url) {
+  const { DB } = env, P = ses.scope + '|', N = P.length, da = Math.max(0, parseInt(url.searchParams.get('since') ?? '0', 10) || 0), lim = Math.min(500, Math.max(1, parseInt(url.searchParams.get('limit') ?? '200', 10) || 200)), mem = url.searchParams.get('canale') === 'm';
+  const { results } = await DB.prepare(`SELECT tabella, chiave, MAX(seq) AS seq FROM registro WHERE seq > ? AND substr(chiave, 1, ?) = ? AND tabella ${mem ? '=' : '<>'} 'osservazioni' GROUP BY tabella, chiave ORDER BY seq LIMIT ?`).bind(da, N, P, lim + 1).all();
+  const altri = results.length > lim, pagina = results.slice(0, lim), righe = [];
+  if (pagina.length) { const rr = await DB.batch(pagina.map(x => DB.prepare(`SELECT * FROM ${x.tabella} WHERE ${TAB[x.tabella]} = ?`).bind(x.chiave))); pagina.forEach((x, i) => { const r = rr[i].results[0]; if (r) righe.push({ ...formato(x.tabella, r, N), seq: x.seq }); }); }
+  const noti = new Set(righe.filter(r => r.t === 'viaggi').map(r => r.k)), manca = [...new Set(righe.filter(r => r.t === 'assegnazioni' && !noti.has(r.k)).map(r => r.k))];
+  if (manca.length) { const rr = await DB.batch(manca.map(k => DB.prepare('SELECT * FROM viaggi WHERE uid = ?').bind(P + k))); rr.forEach(x => { if (x.results[0]) righe.push({ ...formato('viaggi', x.results[0], N), seq: 0, contesto: true }); }); }
+  return risp(200, { righe, seq: pagina.length ? pagina[pagina.length - 1].seq : da, altri });
+}
+
+async function tutto(DB, P) { const r = await DB.batch(ORDINE.map(t => DB.prepare(`SELECT * FROM ${t} WHERE substr(${TAB[t]}, 1, ?) = ? ORDER BY ${TAB[t]}`).bind(P.length, P))); return Object.fromEntries(ORDINE.map((t, i) => [t, r[i].results])); }
+export async function riepilogo(DB, scope) {
+  const P = scope + '|', N = P.length, dati = await tutto(DB, P), out = {};
+  for (const t of ORDINE) { const vive = dati[t].filter(r => !r.eliminato).sort((a, b) => (a[TAB[t]] < b[TAB[t]] ? -1 : a[TAB[t]] > b[TAB[t]] ? 1 : 0)); out[t] = { n: vive.length, eliminati: dati[t].length - vive.length, sum: await sha(vive.map(r => r[TAB[t]].slice(N) + '\n' + r.body).join('\n')) }; }
+  return out;
+}
+/** Backup INCREMENTALI: il primo (e uno ogni MAX_CATENA) è completo, gli altri contengono solo le righe modificate dall'ultimo (registro). Ogni parte è un documento JSON autonomo {t, r:[righe]}; la somma copre tutte le parti. Conservate le ultime 2 catene complete. */
+async function creaBackup(DB, scope, motivo, completo = false) {
+  const P = scope + '|', N = P.length, prev = await DB.prepare('SELECT id, a_seq, catena FROM backup WHERE profilo = ? ORDER BY id DESC LIMIT 1').bind(scope).first();
+  const prevOk = prev && !completo && prev.catena < MAX_CATENA ? await anelloOk(DB, prev.id) : false, intero = completo || !prev || !prevOk, aSeq = (await DB.prepare('SELECT COALESCE(MAX(seq), 0) AS s FROM registro').first()).s, da = intero ? 0 : prev.a_seq, parti = []; let righe = 0;
+  for (const t of ORDINE) {
+    const K = TAB[t]; let dopo = '', righeT = [];
+    const chiudi = () => { if (righeT.length) { parti.push(JSON.stringify({ t, r: righeT })); righeT = []; } };
+    for (;;) {
+      const q = intero ? DB.prepare(`SELECT * FROM ${t} WHERE substr(${K}, 1, ?) = ? AND ${K} > ? ORDER BY ${K} LIMIT 500`).bind(N, P, dopo) : DB.prepare(`SELECT * FROM ${t} WHERE ${K} IN (SELECT chiave FROM registro WHERE tabella = ? AND seq > ? AND substr(chiave, 1, ?) = ?) AND ${K} > ? ORDER BY ${K} LIMIT 500`).bind(t, da, N, P, dopo);
+      const { results } = await q.all(); for (const r of results) { righeT.push(r); righe++; if (JSON.stringify(righeT).length > PARTE) { const u = righeT.pop(); chiudi(); righeT.push(u); } } if (results.length < 500) break; dopo = results[results.length - 1][K];
+    }
+    chiudi();
+  }
+  if (!intero && !righe) return { id: prev.id, nessuna_modifica: true, righe: 0, parti: 0, tipo: 'incrementale' };
+  const sum = await sha(parti.join('\n')), r = await DB.prepare('INSERT INTO backup (ts, motivo, sum, righe, parti, profilo, tipo, base_id, da_seq, a_seq, catena) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(ora(), motivo, sum, righe, parti.length, scope, intero ? 'completo' : 'incrementale', intero ? null : prev.id, da, aSeq, intero ? 0 : prev.catena + 1).run(), id = r.meta.last_row_id;
+  try { for (let i = 0; i < parti.length; i += 20) await DB.batch(parti.slice(i, i + 20).map((b, n) => DB.prepare('INSERT INTO backup_parti (backup_id, n, body) VALUES (?, ?, ?)').bind(id, i + n, b))); } catch (e) { await DB.prepare('DELETE FROM backup WHERE id = ?').bind(id).run(); throw e; }
+  const tutti = (await DB.prepare('SELECT id, base_id FROM backup WHERE profilo = ? ORDER BY id').bind(scope).all()).results, radice = new Map(); for (const b of tutti) radice.set(b.id, b.base_id ? radice.get(b.base_id) ?? b.base_id : b.id);
+  const tieni = new Set([...new Set(tutti.map(b => radice.get(b.id)))].sort((a, b) => b - a).slice(0, 2)), via = tutti.filter(b => !tieni.has(radice.get(b.id))).map(b => b.id);
+  for (const x of via) await DB.prepare('DELETE FROM backup WHERE id = ?').bind(x).run();
+  return { id, sum, righe, parti: parti.length, tipo: intero ? 'completo' : 'incrementale', a_seq: aSeq };
+}
+async function anelloOk(DB, id) { const b = await DB.prepare('SELECT parti, sum FROM backup WHERE id = ?').bind(id).first(); if (!b) return false; const { results } = await DB.prepare('SELECT n, body FROM backup_parti WHERE backup_id = ? ORDER BY n').bind(id).all(); return results.length === b.parti && results.every((x, i) => x.n === i) && (await sha(results.map(x => x.body).join('\n'))) === b.sum; }
+/** Catena verificata (radice → backup richiesto): ogni anello deve esistere, essere completo nelle parti e con somma valida. */
+async function catena(DB, scope, id) {
+  const out = []; for (let cur = id; cur; ) {
+    const b = await DB.prepare('SELECT * FROM backup WHERE id = ? AND profilo = ?').bind(cur, scope).first(); if (!b) return { errore: out.length ? 'catena di backup incompleta' : 'backup inesistente' };
+    const { results } = await DB.prepare('SELECT n, body FROM backup_parti WHERE backup_id = ? ORDER BY n').bind(cur).all(); if (results.length !== b.parti || results.some((x, i) => x.n !== i)) return { errore: 'backup incompleto' };
+    if ((await sha(results.map(x => x.body).join('\n'))) !== b.sum) return { errore: 'somma di controllo non valida' };
+    out.unshift({ ...b, nparti: results.length }); cur = b.base_id; if (out.length > 200) return { errore: 'catena troppo lunga' };
+  }
+  return out[0].tipo === 'completo' ? { catena: out } : { errore: 'catena senza backup completo' };
+}
+const STAGE = {
+  viaggi: ["'$.uid'", "json_extract(value, '$.eliminato')", "json_extract(value, '$.sospeso')", "json_extract(value, '$.id')", 'NULL'],
+  assegnazioni: ["'$.viaggio_uid'", "json_extract(value, '$.eliminato')", '0', 'NULL', "json_extract(value, '$.autista_id')"],
+};
+const stageSql = t => { const [k, el, so, nu, au] = STAGE[t] ?? [`'$.${TAB[t]}'`, "COALESCE(json_extract(value, '$.eliminato'), 0)", '0', 'NULL', 'NULL']; return `INSERT INTO staging (rid, tabella, chiave, eliminato, sosp, num, aut, body) SELECT ?1, '${t}', json_extract(value, ${k}), COALESCE(${el}, 0), COALESCE(${so}, 0), ${nu}, ${au}, json_extract(value, '$.body') FROM json_each(?2, '$.r') WHERE substr(json_extract(value, ${k}), 1, ?3) = ?4 ON CONFLICT (rid, tabella, chiave) DO UPDATE SET eliminato = excluded.eliminato, sosp = excluded.sosp, num = excluded.num, aut = excluded.aut, body = excluded.body`; };
+const KW = 6, KS = 2;
+/** Controllo PREVENTIVO delle quote: stima righe scritte/lette del ripristino e le confronta con il margine rimasto oggi (soglia di blocco). */
+async function margine(DB) { const u = await quotaOggi(DB); return { scritte: Math.floor(LIMITI.righe_scritte * SOGLIA_BLOCCO) - u.righe_scritte, lette: Math.floor(LIMITI.righe_lette * SOGLIA_BLOCCO) - u.righe_lette }; }
+const troppo = (st, m) => st.scritte > m.scritte || st.lette > m.lette ? risp(429, { errore: 'quota-insufficiente', stima: st, disponibile: m, nota: 'nessuna modifica eseguita: riprovare quando la quota giornaliera lo consente' }, { 'retry-after': '3600' }) : null;
+async function stimaConvalida(DB, r, P) {
+  const n = async (sql, ...b) => (await DB.prepare(sql).bind(...b).first()).n, N = P.length;
+  const [vc, vd, so, vv, ad] = await Promise.all([
+    n("SELECT COUNT(*) n FROM staging s LEFT JOIN viaggi v ON v.uid = s.chiave WHERE s.rid = ?1 AND s.tabella = 'viaggi' AND (v.uid IS NULL OR v.eliminato <> s.eliminato OR json_remove(v.body, '$.mod') <> json_remove(s.body, '$.mod') OR v.id <> s.num OR v.sospeso <> s.sosp)", r.id),
+    n("SELECT COUNT(*) n FROM viaggi v WHERE substr(v.uid, 1, ?2) = ?3 AND v.eliminato = 0 AND NOT EXISTS (SELECT 1 FROM staging s WHERE s.rid = ?1 AND s.tabella = 'viaggi' AND s.chiave = v.uid)", r.id, N, P),
+    n("SELECT COUNT(*) n FROM staging WHERE rid = ? AND tabella <> 'viaggi'", r.id),
+    n("SELECT COUNT(*) n FROM viaggi WHERE substr(uid, 1, ?1) = ?2", N, P),
+    n("SELECT COUNT(*) n FROM assegnazioni WHERE substr(viaggio_uid, 1, ?1) = ?2 AND eliminato = 0 AND NOT EXISTS (SELECT 1 FROM staging s WHERE s.rid = ?3 AND s.tabella = 'assegnazioni' AND s.chiave = assegnazioni.viaggio_uid)", N, P, r.id)]);
+  const tot = so + (await n('SELECT COUNT(*) n FROM staging WHERE rid = ? AND tabella = \'viaggi\'', r.id));
+  return { viaggi_da_modificare: vc, viaggi_da_eliminare: vd, altre_righe: so, scritte: KW * (vc + vd + so + ad) + tot + 100, lette: 30 * (tot + vv) + 2000 };
+}
+async function ripInizia(env, ses, corpo) {
+  const { DB } = env; if (!Number.isInteger(corpo?.id)) return risp(400, { errore: 'serve {id}' });
+  const c = await catena(DB, ses.scope, corpo.id); if (c.errore) return risp(409, { errore: c.errore });
+  { const righe = c.catena.reduce((a, b) => a + b.righe, 0), rif = troppo({ scritte: KS * righe + 50, lette: 3 * righe + 200 }, await margine(DB)); if (rif) return rif; }
+  const piano = c.catena.flatMap(b => Array.from({ length: b.nparti }, (_, n) => [b.id, n])), seq = (await DB.prepare('SELECT COALESCE(MAX(seq), 0) AS s FROM registro').first()).s;
+  await DB.prepare("UPDATE ripristini SET stato = 'annullato' WHERE profilo = ? AND stato = 'staging'").bind(ses.scope).run();
+  const r = await DB.prepare("INSERT INTO ripristini (profilo, backup_id, seq_inizio, stato, totale, fatti, piano, creato) VALUES (?, ?, ?, 'staging', ?, 0, ?, ?)").bind(ses.scope, corpo.id, seq, piano.length, JSON.stringify(piano), ora()).run();
+  return risp(200, { ok: true, rid: r.meta.last_row_id, blocchi: piano.length, seq_inizio: seq });
+}
+async function ripBlocco(env, ses, corpo) {
+  const { DB } = env, r = await DB.prepare("SELECT * FROM ripristini WHERE id = ? AND profilo = ? AND stato = 'staging'").bind(corpo?.rid, ses.scope).first(); if (!r) return risp(404, { errore: 'ripristino inesistente o chiuso' });
+  if (!Number.isInteger(corpo.i) || corpo.i > r.fatti || corpo.i < 0) return risp(409, { errore: 'blocco fuori sequenza', atteso: r.fatti }); if (corpo.i < r.fatti) return risp(200, { ok: true, replay: true, fatti: r.fatti });
+  const [bid, n] = JSON.parse(r.piano)[corpo.i], p = await DB.prepare('SELECT body FROM backup_parti WHERE backup_id = ? AND n = ?').bind(bid, n).first(); if (!p) return risp(409, { errore: 'parte di backup mancante' });
+  let doc; try { doc = JSON.parse(p.body); } catch { return risp(409, { errore: 'parte non leggibile' }); } if (!TAB[doc.t]) return risp(409, { errore: 'parte non valida' });
+  const P = ses.scope + '|', res = await DB.batch([DB.prepare(stageSql(doc.t)).bind(r.id, p.body, P.length, P), DB.prepare("UPDATE ripristini SET fatti = fatti + 1 WHERE id = ? AND fatti = ?").bind(r.id, corpo.i)]);
+  return risp(200, { ok: true, fatti: corpo.i + 1, righe: res[0].meta.changes ?? 0 });
+}
+/** Applicazione FINALE in un'unica batch atomica, solo set-based: salta le righe toccate dopo l'inizio del ripristino (registro), le lapidi, i numeri già occupati e i genitori mancanti. Prima di essa nulla è visibile. */
+async function ripConvalida(env, ses, corpo) {
+  const { DB } = env, r = await DB.prepare("SELECT * FROM ripristini WHERE id = ? AND profilo = ? AND stato = 'staging'").bind(corpo?.rid, ses.scope).first(); if (!r) return risp(404, { errore: 'ripristino inesistente o chiuso' });
+  if (r.fatti !== r.totale) return risp(409, { errore: 'blocchi incompleti', fatti: r.fatti, totale: r.totale });
+  const stima = await stimaConvalida(DB, r, ses.scope + '|'), rif = troppo(stima, await margine(DB)); if (rif) return rif;
+  const sicurezza = await creaBackup(DB, ses.scope, 'prima-ripristino'), P = ses.scope + '|', N = P.length, nc = (t, ch) => `NOT EXISTS (SELECT 1 FROM registro r WHERE r.seq > ?4 AND r.tabella = '${t}' AND r.chiave = ${ch})`, st = [], tag = [];
+  const aggiungi = (nome, sql, ...extra) => { tag.push(nome); st.push(DB.prepare(sql).bind(r.id, P, N, r.seq_inizio, ...extra)); };
+  st.push(DB.prepare("INSERT INTO guardia (ok) SELECT CASE WHEN EXISTS (SELECT 1 FROM ripristini WHERE id = ?1 AND stato = 'staging' AND fatti = totale) THEN 1 END").bind(r.id)); tag.push('guardia');
+  for (const t of ['assegnazioni', 'viaggi', 'autisti', 'strutture']) { const K = TAB[t]; aggiungi('del:' + t, `UPDATE ${t} SET eliminato = 1, rev = rev + 1 WHERE substr(${K}, 1, ?3) = ?2 AND eliminato = 0 AND NOT EXISTS (SELECT 1 FROM staging s WHERE s.rid = ?1 AND s.tabella = '${t}' AND s.chiave = ${t}.${K}) AND ${nc(t, `${t}.${K}`)}`); }
+  aggiungi('del:lapidi', `UPDATE viaggi SET eliminato = 1, rev = rev + 1 WHERE substr(uid, 1, ?3) = ?2 AND eliminato = 0 AND ?4 >= 0 AND ?1 > 0 AND EXISTS (SELECT 1 FROM lapidi l WHERE l.id = ?2 || 'u:' || substr(viaggi.uid, ?3 + 1))`);
+  const sel = (t, extra = '') => `FROM staging s WHERE s.rid = ?1 AND s.tabella = '${t}' AND ${nc(t, 's.chiave')}${extra}`;
+  for (const t of ['autisti', 'strutture']) aggiungi('up:' + t, `INSERT INTO ${t} (id, rev, eliminato, body) SELECT s.chiave, 1, s.eliminato, s.body ${sel(t)} ON CONFLICT (id) DO UPDATE SET eliminato = excluded.eliminato, body = excluded.body, rev = ${t}.rev + 1 WHERE ${t}.eliminato <> excluded.eliminato OR ${t}.body <> excluded.body`);
+  aggiungi('up:viaggi', `INSERT INTO viaggi (uid, id, sospeso, rev, eliminato, body) SELECT s.chiave, s.num, s.sosp, 1, s.eliminato, json_set(s.body, '$.mod', ?5) ${sel('viaggi', ` AND (s.eliminato = 1 OR NOT EXISTS (SELECT 1 FROM lapidi l WHERE l.id = ?2 || 'u:' || substr(s.chiave, ?3 + 1))) AND (s.eliminato = 1 OR s.sosp = 1 OR NOT EXISTS (SELECT 1 FROM viaggi v WHERE v.id = s.num AND v.eliminato = 0 AND v.sospeso = 0 AND v.uid <> s.chiave))`)} ON CONFLICT (uid) DO UPDATE SET id = excluded.id, sospeso = excluded.sospeso, eliminato = excluded.eliminato, body = excluded.body, rev = viaggi.rev + 1 WHERE viaggi.eliminato <> excluded.eliminato OR json_remove(viaggi.body, '$.mod') <> json_remove(excluded.body, '$.mod') OR viaggi.id <> excluded.id OR viaggi.sospeso <> excluded.sospeso`, ora());
+  aggiungi('up:assegnazioni', `INSERT INTO assegnazioni (viaggio_uid, autista_id, rev, eliminato, body) SELECT s.chiave, s.aut, 1, s.eliminato, s.body ${sel('assegnazioni', ` AND EXISTS (SELECT 1 FROM viaggi v WHERE v.uid = s.chiave AND (s.eliminato = 1 OR v.eliminato = 0)) AND EXISTS (SELECT 1 FROM autisti a WHERE a.id = s.aut AND (s.eliminato = 1 OR a.eliminato = 0))`)} ON CONFLICT (viaggio_uid) DO UPDATE SET autista_id = excluded.autista_id, eliminato = excluded.eliminato, body = excluded.body, rev = assegnazioni.rev + 1 WHERE assegnazioni.eliminato <> excluded.eliminato OR assegnazioni.body <> excluded.body`);
+  aggiungi('up:osservazioni', `INSERT OR IGNORE INTO osservazioni (id, rev, eliminato, body) SELECT s.chiave, 1, 0, s.body FROM staging s WHERE s.rid = ?1 AND s.tabella = 'osservazioni' AND ?4 >= 0`);
+  aggiungi('up:config', `INSERT INTO config (id, rev, body) SELECT s.chiave, 1, s.body ${sel('config')} ON CONFLICT (id) DO UPDATE SET body = excluded.body, rev = config.rev + 1 WHERE config.body <> excluded.body`);
+  aggiungi('up:lapidi', `INSERT INTO lapidi (id, rev, body) SELECT s.chiave, 1, s.body FROM staging s WHERE s.rid = ?1 AND s.tabella = 'lapidi' AND ?4 >= 0 ON CONFLICT (id) DO UPDATE SET body = excluded.body, rev = lapidi.rev + 1 WHERE excluded.body > lapidi.body`);
+  st.push(DB.prepare("UPDATE ripristini SET stato = 'applicato' WHERE id = ?1").bind(r.id)); tag.push('fine'); st.push(DB.prepare('DELETE FROM staging WHERE rid = ?1').bind(r.id)); tag.push('pulizia');
+  let res; try { res = await DB.batch(st); } catch (e) { return risp(422, { errore: 'ripristino annullato (stato invariato)', dettaglio: sano(e?.message), sicurezza: sicurezza.id }); }
+  const conta = {}; tag.forEach((t, i) => { conta[t] = res[i].meta.changes ?? 0; });
+  return risp(200, { ok: true, sicurezza: sicurezza.id, applicate: conta, stima, riepilogo: await riepilogo(DB, ses.scope) });
+}
+async function ripAnnulla(env, ses, corpo) { const { DB } = env; await DB.batch([DB.prepare("UPDATE ripristini SET stato = 'annullato' WHERE id = ? AND profilo = ? AND stato = 'staging'").bind(corpo?.rid, ses.scope), DB.prepare('DELETE FROM staging WHERE rid = ? AND rid IN (SELECT id FROM ripristini WHERE profilo = ? AND stato <> \'staging\')').bind(corpo?.rid, ses.scope)]); return risp(200, { ok: true }); }
+/** Potatura: registro compattato all'ultima voce per chiave (il cursore resta valido e il pull non perde nulla), operazioni vecchie rimosse (l'idempotenza resta garantita dai controlli di revisione), staging e audit scaduti. */
+async function manutenzione(env, ses) {
+  const { DB } = env, P = ses.scope + '|', N = P.length, ts = Date.now(), lim = new Date(ts - OPERAZIONI_GIORNI * 864e5).toISOString();
+  const [a, b, c, d] = await DB.batch([
+    DB.prepare('DELETE FROM registro WHERE substr(chiave, 1, ?1) = ?2 AND seq < (SELECT MAX(r2.seq) FROM registro r2 WHERE r2.tabella = registro.tabella AND r2.chiave = registro.chiave)').bind(N, P),
+    DB.prepare('DELETE FROM operazioni WHERE substr(opid, 1, ?1) = ?2 AND ts < ?3').bind(N, P, lim),
+    DB.prepare("DELETE FROM staging WHERE rid IN (SELECT id FROM ripristini WHERE profilo = ?1 AND (stato <> 'staging' OR creato < ?2))").bind(ses.scope, new Date(ts - 864e5).toISOString()),
+    DB.prepare('DELETE FROM audit WHERE ts < ?1').bind(new Date(ts - 90 * 864e5).toISOString()),
+  ]);
+  await DB.prepare("UPDATE ripristini SET stato = 'annullato' WHERE profilo = ?1 AND stato = 'staging' AND creato < ?2").bind(ses.scope, new Date(ts - 864e5).toISOString()).run();
+  return risp(200, { ok: true, registro: a.meta.changes, operazioni: b.meta.changes, staging: c.meta.changes, audit: d.meta.changes });
+}
+
+/** Contabilità COMPLETA delle quote: ogni istruzione D1 eseguita da una richiesta somma righe lette e scritte (meta di D1), compresi login, sessioni, audit, registro e indici. */
+function contabile(DB, c) {
+  const tot = r => { c.l += r?.meta?.rows_read ?? 0; c.s += r?.meta?.rows_written ?? 0; return r; };
+  const wrap = s => ({ s, bind: (...a) => wrap(s.bind(...a)), run: async () => tot(await s.run()), all: async () => tot(await s.all()), first: async () => (await tot(await s.all())).results[0] ?? null });
+  return { prepare: q => wrap(DB.prepare(q)), batch: async l => { const r = await DB.batch(l.map(x => x.s)); r.forEach(tot); return r; } };
+}
+const SESSIONE_MS = 8 * 3600e3, RIVERIFICA_MS = 10 * 60e3, PROFILO = /^[a-z0-9_-]{1,40}$/, hash = t => sha('lts-d1-sessione:' + t);
+const token = () => { const b = crypto.getRandomValues(new Uint8Array(32)); return [...b].map(x => x.toString(16).padStart(2, '0')).join(''); };
+const audit = (DB, utente, evento, dettaglio = '') => DB.prepare('INSERT INTO audit (ts, utente_id, evento, dettaglio) VALUES (?, ?, ?, ?)').bind(ora(), utente ?? '', evento, sano(dettaglio)).run().catch(() => {});
+/** Verifica presso LTS (sorgente dell'identità e della revoca) il token di accesso personale: amministratore attivo con Authenticator confermato. Nessun segreto condiviso: solo l'identificatore pubblico del gateway. */
+async function verificaLts(env, lts) {
+  if (typeof lts !== 'string' || lts.length < 8 || lts.length > 4096 || !/^[\w.~+/-]+=*$/.test(lts)) return { ok: false, motivo: 'credenziale LTS non valida' };
+  let r, d; try { r = await fetch(env.LTS_AUTH_URL, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json', apikey: env.LTS_AUTH_KEY ?? '', authorization: 'Bearer ' + lts }, body: JSON.stringify({ action: 'session' }), signal: AbortSignal.timeout(8000) }); d = await r.json(); } catch { return { ok: false, motivo: 'LTS non raggiungibile', transitorio: true }; }
+  if (!r.ok || d?.active !== true || d.role !== 'admin' || d.mfa_enrolled !== true || d.mfa_verified !== true || typeof d.user_id !== 'string' || !d.user_id) return { ok: false, motivo: 'sessione LTS non valida o Authenticator non confermato' };
+  return { ok: true, utente: d.user_id };
+}
+async function accedi(env, corpo) {
+  const { DB } = env, v = await verificaLts(env, corpo?.lts_token); if (!v.ok) return risp(v.transitorio ? 503 : 401, { errore: v.motivo });
+  const prof = String(corpo.profilo || 'base').toLowerCase(), u = await DB.prepare('SELECT id, profili, attivo FROM utenti WHERE id = ?').bind(v.utente).first();
+  if (!u || !u.attivo) { await audit(DB, v.utente, 'accesso-negato', 'utente non abilitato'); return risp(403, { errore: 'utente non abilitato a D1' }); }
+  let profili; try { profili = JSON.parse(u.profili); } catch { profili = []; }
+  if (!PROFILO.test(prof) || !profili.includes(prof)) { await audit(DB, v.utente, 'accesso-negato', 'profilo non consentito'); return risp(403, { errore: 'profilo non consentito' }); }
+  const t = token(), ts = Date.now();
+  await DB.batch([DB.prepare('INSERT INTO sessioni (hash, utente_id, profilo, creata, scade, ultimo_uso, lts_verificato, revocata) VALUES (?, ?, ?, ?, ?, ?, ?, 0)').bind(await hash(t), v.utente, prof, ts, ts + SESSIONE_MS, ts, ts), DB.prepare('DELETE FROM sessioni WHERE scade < ? OR revocata = 1 AND ultimo_uso < ?').bind(ts - 86400e3, ts - 86400e3)]);
+  await audit(DB, v.utente, 'accesso', prof); return risp(200, { ok: true, sessione: t, scade: ts + SESSIONE_MS, profilo: prof, scopo: (await sha('scope|' + v.utente + '|' + prof)).slice(0, 24) });
+}
+/** Sessione individuale: hash del token (mai il token), scadenza, revoca, utente ancora abilitato; ogni RIVERIFICA_MS serve una nuova prova LTS (revoca LTS ⇒ sessione chiusa). */
+async function sessione(env, req) {
+  const a = req.headers.get('authorization') ?? ''; if (!a.startsWith('Bearer ') || a.length < 40 || a.length > 200) return { err: risp(401, { errore: 'non autorizzato' }) };
+  const { DB } = env, h = await hash(a.slice(7)), s = await DB.prepare('SELECT s.*, u.attivo FROM sessioni s JOIN utenti u ON u.id = s.utente_id WHERE s.hash = ?').bind(h).first(), ts = Date.now();
+  if (!s || s.revocata || !s.attivo || s.scade < ts) return { err: risp(401, { errore: 'sessione non valida, scaduta o revocata' }) };
+  if (ts - s.lts_verificato > RIVERIFICA_MS) return { err: risp(401, { errore: 'rinnovo-lts-richiesto' }) };
+  if (ts - s.ultimo_uso > 300e3) await DB.prepare('UPDATE sessioni SET ultimo_uso = ? WHERE hash = ?').bind(ts, h).run();
+  return { s: { hash: h, utente: s.utente_id, profilo: s.profilo, scope: s.utente_id + '|' + s.profilo } };
+}
+async function rinnova(env, req, corpo) {
+  const { DB } = env, a = req.headers.get('authorization') ?? '', h = a.startsWith('Bearer ') ? await hash(a.slice(7)) : '', s = await DB.prepare('SELECT s.*, u.attivo FROM sessioni s JOIN utenti u ON u.id = s.utente_id WHERE s.hash = ?').bind(h).first(), ts = Date.now();
+  if (!s || s.revocata || !s.attivo || s.scade < ts) return risp(401, { errore: 'sessione non valida, scaduta o revocata' });
+  const v = await verificaLts(env, corpo?.lts_token);
+  if (!v.ok || v.utente !== s.utente_id) { if (!v.transitorio) { await DB.prepare('UPDATE sessioni SET revocata = 1 WHERE utente_id = ?').bind(s.utente_id).run(); await audit(DB, s.utente_id, 'revoca-lts', 'verifica LTS fallita'); } return risp(v.transitorio ? 503 : 401, { errore: v.motivo ?? 'identità LTS non corrispondente' }); }
+  await DB.prepare('UPDATE sessioni SET lts_verificato = ?, ultimo_uso = ? WHERE hash = ?').bind(ts, ts, h).run(); return risp(200, { ok: true });
+}
+
+export default {
+  async fetch(req, env0) {
+    if (env0.D1_ATTIVO !== '1') return risp(503, { errore: 'D1 disabilitato: attivazione consentita solo dopo il GO indipendente' });
+    if (!env0.DB || !env0.LTS_AUTH_URL || !/^https:\/\//.test(env0.LTS_AUTH_URL) && !/^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(env0.LTS_AUTH_URL)) return risp(503, { errore: 'configurazione incompleta' });
+    const url = new URL(req.url), origine = req.headers.get('origin'), cors = origine && origine === env0.ORIGINE_CONSENTITA ? { 'access-control-allow-origin': origine, 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST', 'access-control-expose-headers': 'x-d1-righe', vary: 'origin' } : {};
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+    const cnt = { l: 0, s: 0 }, env = { ...env0, DB: contabile(env0.DB, cnt) }, p = url.pathname;
+    const conCors = r => { for (const [k, v] of Object.entries(cors)) r.headers.set(k, v); return r; };
+    let r; try { r = await instrada(req, env, url, p, cnt); } catch (e) { r = risp(500, { errore: 'errore interno' }); }
+    try { await contaQuota(env0.DB, 1, cnt.l, cnt.s + 3); r.headers.set('x-d1-righe', cnt.l + '/' + (cnt.s + 3)); } catch {}
+    return conCors(r);
+  },
+};
+async function instrada(req, env, url, p) {
+  let corpo = null; if (req.method === 'POST') { const testo = await req.text(); if (testo.length > MAX_CORPO) return risp(413, { errore: 'corpo troppo grande' }); try { corpo = JSON.parse(testo); } catch { return risp(400, { errore: 'JSON non valido' }); } }
+  if (req.method === 'POST' && p === '/v1/auth/login') return accedi(env, corpo);
+  if (req.method === 'POST' && p === '/v1/auth/rinnova') return rinnova(env, req, corpo);
+  const { s: ses, err } = await sessione(env, req); if (err) return err; const DB = env.DB;
+  if (req.method === 'POST' && p === '/v1/auth/logout') { await DB.prepare('UPDATE sessioni SET revocata = 1 WHERE hash = ?').bind(ses.hash).run(); await audit(DB, ses.utente, 'uscita'); return risp(200, { ok: true }); }
+  const q = perc(await quotaOggi(DB)), scrittura = req.method === 'POST' && !['/v1/ripristino/annulla', '/v1/manutenzione'].includes(p);
+  if (scrittura && (q.righe_scritte >= SOGLIA_BLOCCO || q.richieste >= SOGLIA_BLOCCO)) return risp(429, { errore: 'quota gratuita quasi esaurita: scritture sospese', quota: q }, { 'retry-after': '3600' });
+  if (req.method === 'GET' && (p === '/v1/pull' || p === '/v1/riepilogo') && q.righe_lette >= SOGLIA_BLOCCO) return risp(429, { errore: 'quota gratuita quasi esaurita: letture sospese', quota: q }, { 'retry-after': '3600' });
+  if (req.method === 'GET') {
+    if (p === '/v1/pull') return pull(env, ses, url);
+    if (p === '/v1/riepilogo') return risp(200, await riepilogo(DB, ses.scope));
+    if (p === '/v1/quota') { const u = await quotaOggi(DB), pc = perc(u), b = await archivioByte(DB); return risp(200, { giorno: oggi(), usati: u, limiti: LIMITI, percentuali: pc, archivio_byte: b, archivio_perc: b == null ? null : +(b / LIMITI.archivio_byte).toFixed(6), stato: statoQuota(pc) }); }
+    if (p === '/v1/backup') return risp(200, (await DB.prepare('SELECT id, ts, motivo, sum, righe, parti, tipo, base_id, a_seq FROM backup WHERE profilo = ? ORDER BY id DESC').bind(ses.scope).all()).results);
+    const m = /^\/v1\/backup\/(\d+)\/verifica$/.exec(p); if (m) { const c = await catena(DB, ses.scope, +m[1]); return c.errore ? risp(409, { ok: false, errore: c.errore }) : risp(200, { ok: true, anelli: c.catena.length, righe: c.catena.at(-1).righe, sum: c.catena.at(-1).sum }); }
+  } else if (req.method === 'POST') {
+    if (p === '/v1/push') return push(env, ses, corpo);
+    if (p === '/v1/backup') return risp(200, { ok: true, ...(await creaBackup(DB, ses.scope, 'manuale', corpo?.completo === true)) });
+    if (p === '/v1/ripristino/inizia') { await audit(DB, ses.utente, 'ripristino-inizio', String(corpo?.id)); return ripInizia(env, ses, corpo); }
+    if (p === '/v1/ripristino/blocco') return ripBlocco(env, ses, corpo);
+    if (p === '/v1/ripristino/convalida') { await audit(DB, ses.utente, 'ripristino-convalida', String(corpo?.rid)); return ripConvalida(env, ses, corpo); }
+    if (p === '/v1/ripristino/annulla') return ripAnnulla(env, ses, corpo);
+    if (p === '/v1/manutenzione') return manutenzione(env, ses);
+  }
+  return risp(404, { errore: 'percorso inesistente' });
+}

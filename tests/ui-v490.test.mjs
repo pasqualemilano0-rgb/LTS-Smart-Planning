@@ -20,9 +20,9 @@ async function open(dev, scheme = 'light') {
   const T = { page, errs, close: () => ctx.close(),
     click: sel => page.evaluate(s => document.querySelector(s).click(), sel),
     nuovo: async () => { await T.click('#newbtn'); await page.waitForSelector('#tf'); },
-    go: async t => { await page.evaluate(t => [...document.querySelectorAll('#subtabs [data-t],#tabs [data-t],#more [data-t]')].find(x => x.dataset.t === t).click(), t); await page.waitForTimeout(150); },
-    next: async () => { await page.click('#vnext'); },
-    step: async s => { await page.click(`.stp [data-go=${s}]`); },
+    go: async t => { await page.evaluate(t => window.__ltsGo(t), t); await page.waitForTimeout(150); },
+    next: async () => {},
+    step: async () => {},
     text: () => page.locator('main').innerText(),
     pick: async n => { const v = await page.$$eval(`#tf [name=${n}] option`, os => os.filter(o => o.value).map(o => o.value)); assert.ok(v.length, 'nessuna opzione per ' + n); await page.selectOption(`#tf [name=${n}]`, v[0]); return v[0]; },
     site: async (cli, citta, ind) => { await page.click('#ns-open'); await page.fill('#ns-c', cli); await page.fill('#ns-t', citta); await page.fill('#ns-a', ind); await page.click('#ns-save'); await page.waitForTimeout(250); } };
