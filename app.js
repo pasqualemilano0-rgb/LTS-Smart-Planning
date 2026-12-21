@@ -85,7 +85,7 @@ async function imparaCombo(t) {
 }
 const STATO_AGG_LAB = 'AGGANCIO DA CONFERMARE';
 let coda = Promise.resolve(); const inCoda = f => (coda = coda.then(f).catch(() => {}));
-const dimenticaRaw = ids => dimenticaAtomico(MEM, ids);
+const dimenticaRaw = async ids => { if (!ids.length) return; if (memSalvata && SES.archivio) { await SES.oblio(ids); await MEM.sync?.(); } else await dimenticaAtomico(MEM, ids); };
 const pota = () => inCoda(() => potaOrfane(MEM, S));
 const oid = t => (wkMarca(S), t.uid ?? t.id);
 const chiaviDi = ids => [...new Set(ids.flatMap(i => { const t = S.trips.find(x => x.id === i); return t ? chiaviViaggio(t) : [i]; }))];
@@ -100,7 +100,7 @@ const cmpHint = (comp, ex) => {
 };
 function applyMem() { const before = structuredClone(S.locations); applyMemory(S, MEM); restoreHomonyms(S.locations, MEM.catalog('anagrafica', 'lid'), before); S.gone = purgeDeleted(S.locations); seedPorts(S.locations, S.gone); S.drivers = ripristina(S.drivers, autCat()); collegaStorico(S, today()); }
 let legacy = 0, client = null, MEM = null, ltsState = 'non connesso';
-const SES = creaSessione({ S, dopoUnione: () => pota(), suAggiornato: m => { if (m) flash = m; invalidatePlan(); render(); } });
+const SES = creaSessione({ S, dopoUnione: () => pota(), suAggiornato: m => { if (m) flash = m; invalidatePlan(); ripristinaPiano(); render(); } });
 addEventListener('pagehide', () => { SES.flush(); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') SES.flush(); else { SES.aggiorna(); MEM?.sync?.().then(pota).catch(() => {}); } });
 const live = () => true;
@@ -133,6 +133,12 @@ const riconosciCompagnia = txt => {
   return m.length === 1 ? m[0] : m.length > 1 && (u[nz(m[0].nome)] || 0) > (u[nz(m[1].nome)] || 0) ? m[0] : null;
 };
 const locOpts = (sel, blank, pred = () => true) => (blank ? '<option value="">—</option>' : '') + S.locations.filter(pred).map(l => `<option value="${esc(l.id)}"${l.id === sel ? ' selected' : ''}>${esc(l.nome)}</option>`).join('');
+/** Piano approvato dopo riapertura/integrazione: ripristinato solo se l'approvazione non è revocata, gli ingressi sono invariati (impronta nella forma persistita) e viaggi/autisti referenziati esistono ancora. */
+function ripristinaPiano() {
+  const P = S.pianoApprovato, a = S.approval, ids = new Set([...S.trips.map(t => t.id), ...Object.keys(P?.derived ?? {})]), dr = new Set(S.drivers.map(d => d.id)); if (S.plan || !P || !a || P.hash !== a.hash || (a.hash !== inHash() && P.hs !== inHashSalvato())) return false;
+  if (!(P.plan?.byDriver ?? []).every(b => dr.has(b.driver?.id) && b.trips.every(t => ids.has(t.id)))) { S.pianoApprovato = null; return false; }
+  S.plan = structuredClone(P.plan); S.derived = structuredClone(P.derived ?? {}); if (a.hash !== inHash()) { a.hash = P.hash = inHash(); P.hs = inHashSalvato(); } return true;
+}
 const locName = id => S.locations.find(l => l.id === id)?.nome || id || '—';
 let inAssist = false;
 const invalidatePlan = () => {
@@ -170,7 +176,9 @@ function tabs() {
   const go = e => { const b = e.target.closest('button[data-t]'); if (b) { tab = b.dataset.t; flash = ''; scrollTo(0, 0); render(); if (b.dataset.sec) document.getElementById('sec-' + b.dataset.sec)?.scrollIntoView(); } };
   $('#tabs').onclick = go; $('#more').onclick = go; const st = $('#subtabs'); if (st) st.onclick = go;
 }
-const approva = () => { if (blockers(S).length) { flash = 'Conferma bloccata: ' + blockers(S)[0]; return render(); } if (confirm('Approvare la programmazione? Resta una proposta di lavoro: nessun dato viene inviato ad altri sistemi.')) { S.approval = { hash: inHash(), at: new Date().toISOString() }; S.conf53 = firmeConfermate(PT(), S.assign ?? {}); save(); render(); } };
+const inHashSalvato = () => { const s = wkSnap(S); return hashInputs({ t: s.trips, d: s.drivers, c: s.cfg, l: s.locations, m: s.tt, k: s.locks, a: S.assign }); };
+const approvaOra = () => { S.approval = { hash: inHash(), at: new Date().toISOString() }; S.conf53 = firmeConfermate(PT(), S.assign ?? {}); S.pianoApprovato = { hash: S.approval.hash, hs: inHashSalvato(), plan: structuredClone(S.plan), derived: structuredClone(S.derived ?? {}) }; save(); };
+const approva = () => { if (blockers(S).length) { flash = 'Conferma bloccata: ' + blockers(S)[0]; return render(); } if (confirm('Approvare la programmazione? Resta una proposta di lavoro: nessun dato viene inviato ad altri sistemi.')) { approvaOra(); render(); } };
 const flashMsg = () => (flash ? `<div class="flash" role="status">${ico('info', 16)}<span>${esc(flash)}</span></div>` : '');
 
 function autoValue(t) {
@@ -512,7 +520,7 @@ function bk() {
 let HM = null;
 function bindBk() {
   { const b = $('#hm-run'); if (b) b.onclick = async () => { try { const d = await diagnosi({ S, archivio: SES.archivio, core: SES.core, MEM }); await registraAnomalie(SES.core, d); HM = { d, bk: (await elencaBackup(SES.core)).reverse(), log: (await leggiRegistro(SES.core)).length }; } catch (e) { flash = 'Diagnosi non riuscita: ' + e.message; } render(); }; }
-  document.querySelectorAll('[data-rb]').forEach(b => { b.onclick = async () => { if (!confirm('Ripristinare questo backup? Lo stato attuale viene conservato come backup.')) return; try { await rollback(SES.core, +b.dataset.rb); location.reload(); } catch (e) { flash = 'Ripristino non riuscito: ' + e.message; render(); } }; });
+  document.querySelectorAll('[data-rb]').forEach(b => { b.onclick = async () => { if (!confirm('Ripristinare questo backup? Lo stato attuale viene conservato come backup.')) return; try { await SES.flush(); await rollback(SES.core, +b.dataset.rb, { revAtteso: SES.archivio.cache.rev }); location.reload(); } catch (e) { flash = 'Ripristino non riuscito: ' + e.message; render(); } }; });
   const pg = $('#pwa-go'); if (pg) pg.onclick = async () => { await PWA.install(); render(); };
   const dl = (name, text) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
   $('#mx').onclick = () => dl('memoria-logistica-reale.json', MEM.exportJSON());
@@ -1782,9 +1790,9 @@ net();
 await SES.init();
 await openMem();
 await SES.apri();
-applyMem();
+applyMem(); ripristinaPiano();
 render();
 // <debug>
-window.__lts = { t: { saveCont, CONT, get S() { return S; }, get vw() { return vw; }, R: () => render(), impara, riapprendi, dimenticaViaggio, invalidatePlan, prd: prdCat, cmp: cmpCat, cmb: cmbCat, attendi: () => coda, sync: () => MEM.sync() }, flush: SES.flush, aggiorna: SES.aggiorna, ses: () => ({ rev: SES.archivio?.cache.rev, ...SES.st }), ids: () => S.trips.map(t => [t.id, t.uid]), st: () => ({ trips: S.trips.length, drivers: S.drivers.length, ready: SES.st.ready, err: SES.st.err }) };
+window.__lts = { t: { saveCont, CONT, get S() { return S; }, get vw() { return vw; }, R: () => render(), impara, riapprendi, dimenticaViaggio, invalidatePlan, prd: prdCat, cmp: cmpCat, cmb: cmbCat, attendi: () => coda, sync: () => MEM.sync() }, flush: SES.flush, aggiorna: SES.aggiorna, mem: () => MEM, gen: () => { generate(); }, appr: approvaOra, hash: () => inHash(), ses: () => ({ rev: SES.archivio?.cache.rev, ...SES.st }), ids: () => S.trips.map(t => [t.id, t.uid]), st: () => ({ trips: S.trips.length, drivers: S.drivers.length, ready: SES.st.ready, err: SES.st.err }) };
 // </debug>
 if ('serviceWorker' in navigator) { const reg = () => navigator.serviceWorker.register('sw.js').catch(() => {}); document.readyState === 'complete' ? reg() : addEventListener('load', reg); }

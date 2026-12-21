@@ -33,17 +33,17 @@ export const tomba = (S, tipo, chiave, id) => { const ora = new Date().toISOStri
 
 /** Istantanea dei soli dati locali: i dati LTS vengono tolti (viaggi che li toccano → `sospesi`, senza nomi dei clienti LTS). */
 /** Programmazione approvata: approvazione + assegnazioni + firme confermate. Prevale l'approvazione più recente; una revoca (`revocata`) invalida le approvazioni non successive. Si limita ai viaggi vivi: i riferimenti a dati rimossi (anche per revoca LTS) cadono. */
-const progDi = (S, lite) => { const ids = new Set(lite.trips.map(t => t.id)), dr = new Set(lite.drivers.map(d => d.id)), rev = String(S.revocata ?? ''); let persi = 0; const as = Object.fromEntries(Object.entries(obj(S.assign)).filter(([k, d]) => { const ok = ids.has(k) && dr.has(d); if (!ok && ids.has(k) !== false) persi++; return ok; })), cf = Object.fromEntries(Object.entries(obj(S.conf53)).filter(([k]) => ids.has(k))); const ok = S.approval && typeof S.approval.hash === 'string' && rev < String(S.approval.at ?? '') && !persi; return { approval: ok ? { hash: S.approval.hash, at: String(S.approval.at ?? '') } : null, assign: structuredClone(as), conf53: structuredClone(cf), revocata: rev }; };
-export const sanProg = p => { const o = obj(p), a = o.approval && typeof o.approval.hash === 'string' ? { hash: o.approval.hash, at: String(o.approval.at ?? '') } : null; return { approval: a, assign: structuredClone(obj(o.assign)), conf53: structuredClone(obj(o.conf53)), revocata: typeof o.revocata === 'string' ? o.revocata : '' }; };
+const progDi = (S, lite) => { const ids = new Set(lite.trips.map(t => t.id)), dr = new Set(lite.drivers.map(d => d.id)), rev = String(S.revocata ?? ''); let persi = 0; const as = Object.fromEntries(Object.entries(obj(S.assign)).filter(([k, d]) => { const ok = ids.has(k) && dr.has(d); if (!ok && ids.has(k) !== false) persi++; return ok; })), cf = Object.fromEntries(Object.entries(obj(S.conf53)).filter(([k]) => ids.has(k))); const ok = S.approval && typeof S.approval.hash === 'string' && rev < String(S.approval.at ?? '') && !persi; return { approval: ok ? { hash: S.approval.hash, at: String(S.approval.at ?? '') } : null, assign: structuredClone(as), conf53: structuredClone(cf), revocata: rev, piano: ok && S.pianoApprovato?.hash === S.approval.hash && S.pianoApprovato.plan ? structuredClone(S.pianoApprovato) : null }; };
+export const sanProg = p => { const o = obj(p), a = o.approval && typeof o.approval.hash === 'string' ? { hash: o.approval.hash, at: String(o.approval.at ?? '') } : null; return { approval: a, assign: structuredClone(obj(o.assign)), conf53: structuredClone(obj(o.conf53)), revocata: typeof o.revocata === 'string' ? o.revocata : '', piano: a && o.piano?.hash === a.hash && o.piano.plan && typeof o.piano.plan === 'object' ? structuredClone(o.piano) : null }; };
 /** Revoca dell'approvazione (rigenerazione o modifica): le conferme per viaggio restano; le approvazioni non successive alla revoca non rinascono da altre schede. */
-export const revocaApprovazione = (S, ora = new Date().toISOString()) => { S.revocata = ora; S.approval = null; };
+export const revocaApprovazione = (S, ora = new Date().toISOString()) => { S.revocata = ora; S.approval = null; S.pianoApprovato = null; };
 function unisciProg(S, p) {
   p = sanProg(p); const ids = new Set([...S.trips, ...(S.sospesi ?? [])].map(t => t.id)), f = o => Object.fromEntries(Object.entries(o).filter(([k]) => ids.has(k)));
   const primo = !S.approval && !Object.keys(S.conf53 ?? {}).length && !S.assign;
   if (String(p.revocata) > String(S.revocata ?? '')) S.revocata = p.revocata;
-  if (S.approval && String(S.revocata ?? '') >= String(S.approval.at ?? '')) S.approval = null;
+  if (S.approval && String(S.revocata ?? '') >= String(S.approval.at ?? '')) { S.approval = null; S.pianoApprovato = null; }
   const piuNuova = p.approval && String(p.approval.at) > String(S.revocata ?? '') && (!S.approval || String(p.approval.at) > String(S.approval.at));
-  if (piuNuova) { S.approval = p.approval; S.assign = f(p.assign); S.conf53 = f(p.conf53); } else if (primo) { if (Object.keys(p.assign).length) S.assign = f(p.assign); S.conf53 = f(p.conf53); }
+  if (piuNuova) { S.approval = p.approval; S.assign = f(p.assign); S.conf53 = f(p.conf53); S.pianoApprovato = p.piano; } else if (primo) { if (Object.keys(p.assign).length) S.assign = f(p.assign); S.conf53 = f(p.conf53); }
 }
 export function snapshot(S) {
   marca(S);
@@ -123,7 +123,7 @@ export function idbWork(nome = 'lts-sp-work') {
   const apri = () => aperto ??= new Promise((res, rej) => { const r = indexedDB.open(nome, 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => { db = r.result; db.onclose = () => { db = null; aperto = null; }; db.onversionchange = () => { db.close(); db = null; aperto = null; }; res(db); }; r.onerror = () => { aperto = null; rej(r.error); }; });
   const scrivi = (d, voci) => new Promise((res, rej) => { const t = d.transaction('kv', 'readwrite'); for (const [k, v] of voci) t.objectStore('kv').put(v, k); t.oncomplete = () => res(); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error ?? new Error('transazione annullata')); });
   /** Transazione unica di lettura+scrittura: `fn(leggi)` riceve i valori correnti (chiavi richieste) e restituisce le voci da scrivere (o null). Atomica rispetto alle altre schede. */
-  const tx = (chiavi, fn) => apri().then(d => new Promise((res, rej) => { const t = d.transaction('kv', 'readwrite'), os = t.objectStore('kv'), cur = {}; let n = chiavi.length, out; const fine = () => { out = fn(cur); if (out) for (const [k, v] of out) os.put(v, k); }; for (const k of chiavi) { const r = os.get(k); r.onsuccess = () => { cur[k] = r.result; if (!--n) fine(); }; } t.oncomplete = () => res(out ?? null); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error ?? new Error('transazione annullata')); }));
+  const tx = (chiavi, fn) => apri().then(d => new Promise((res, rej) => { const t = d.transaction('kv', 'readwrite'), os = t.objectStore('kv'), cur = {}; let n = chiavi.length, out; const fine = () => { try { out = fn(cur); if (out) for (const [k, v] of out) os.put(v, k); } catch (e) { try { t.abort(); } catch {} rej(e); } }; for (const k of chiavi) { const r = os.get(k); r.onsuccess = () => { cur[k] = r.result; if (!--n) fine(); }; } t.oncomplete = () => res(out ?? null); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error ?? new Error('transazione annullata')); }));
   return { apri, tx, get: async k => { const d = await apri(); return new Promise((res, rej) => { const r = d.transaction('kv').objectStore('kv').get(k); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }, put: voci => db ? scrivi(db, voci) : apri().then(d => scrivi(d, voci)) };
 }
 /** Riserva se IndexedDB non è disponibile (navigazione privata): localStorage. */
@@ -132,16 +132,16 @@ const ordinato = (v) => (Array.isArray(v) ? v.map(ordinato) : v && typeof v === 
 /** Contenuto di un documento per il confronto «è cambiato?»: indipendente dall'ordine di viaggi/autisti/strutture e delle chiavi (altrimenti schede con ordine diverso si riscrivono a vicenda all'infinito). */
 const contenuto = o => { const s = sanitize({ ...o, sum: undefined }); return JSON.stringify(ordinato({ ...s, trips: [...s.trips].sort(perChiave(t => t.uid ?? t.id)), sospesi: [...s.sospesi].sort(perChiave(t => t.uid ?? t.id)), drivers: [...s.drivers].sort(perChiave(d => d.id)), locations: [...s.locations].sort(perChiave(l => l.id)), ...Object.fromEntries(META.map(k => [k, ''])) })); };
 /** Salvataggio con revisioni e confronto-e-scrittura in UNA transazione: se un'altra scheda ha scritto una revisione più recente di quella vista da questa, NON si scrive e si restituisce `{ conflitto }` (l'istantanea più recente) da unire. `cache` = { cur, rev, writer }. Precedente e ultima copia con dati ruotano nella stessa transazione. */
-export async function salva(store, snap, cache) {
-  if (cache.cur && contenuto(cache.cur) === contenuto(snap)) return false;
+export async function salva(store, snap, cache, extra = null) {
+  if (cache.cur && contenuto(cache.cur) === contenuto(snap)) { if (extra) await store.tx(extra.chiavi, cur => extra.fn(cur)); return false; }
   cache.writer ??= (crypto.randomUUID?.() ?? String(Math.random()));
   let scritto = null, conflitto = null;
-  await store.tx([CHIAVI.stato, CHIAVI.prec, CHIAVI.nonvuoto], cur => {
+  await store.tx([CHIAVI.stato, CHIAVI.prec, CHIAVI.nonvuoto, ...(extra?.chiavi ?? [])], cur => {
     const st = sanitize(cur[CHIAVI.stato]), rv = st?.rev ?? 0;
     if (cur[CHIAVI.stato] && st && rv > (cache.rev ?? 0) && st.writer !== cache.writer) { conflitto = st; return null; }
     const nuovo = conMeta(snap, { rev: Math.max(rv, cache.rev ?? 0) + 1, writer: cache.writer }), voci = [];
     if (st) { voci.push([CHIAVI.prec, cur[CHIAVI.stato]]); if (haContenuto(st)) voci.push([CHIAVI.nonvuoto, cur[CHIAVI.stato]]); }
-    voci.push([CHIAVI.stato, nuovo]); scritto = nuovo; return voci;
+    voci.push([CHIAVI.stato, nuovo]); scritto = nuovo; if (extra) voci.push(...(extra.fn(cur) ?? [])); return voci;
   });
   if (conflitto) return { conflitto };
   cache.cur = scritto; cache.rev = scritto.rev; return true;

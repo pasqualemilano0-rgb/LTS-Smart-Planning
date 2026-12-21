@@ -71,6 +71,6 @@ test('rollback verificato: ripristina il backup, conserva lo stato precedente co
   const core = memCore(), a = new Archivio(core, { writer: 'A' }); await core.put([[K.stato, stato(5, 7)]]); await backup(core, stato(2, 3), 'vecchio'); await backup(core, stato(3, 4), 'v2');
   const r = await rollback(core, 0); assert.equal(r.viaggi, 2); const st = valido(await core.get(K.stato)); assert.equal(st.trips.length, 2); assert.ok(st.rev > 7); const e = await elencaBackup(core); assert.ok(e.some(x => x.motivo === 'prima-rollback' && x.viaggi === 5));
   const ring = await core.get(K.anello); ring[1].snap.trips[0].cliente = 'MANOMESSO'; await core.put([[K.anello, ring]]); await assert.rejects(rollback(core, 1), /alterato/);
-  let letture = 0; const prima = await core.get(K.stato), bad = { ...core, get: async k => (k === K.stato && ++letture === 2 ? { v: 2, trips: [] } : core.get(k)) }; await assert.rejects(rollback(bad, 0), /verifica del rollback/);
+  let letture = 0; const prima = await core.get(K.stato), bad = { ...core, get: async k => (k === K.stato && ++letture === 1 ? { v: 2, trips: [] } : core.get(k)) }; await assert.rejects(rollback(bad, 0), /verifica del rollback/);
   assert.deepEqual(await core.get(K.stato), prima, 'stato precedente ripristinato'); await assert.rejects(rollback(core, 99), /inesistente/);
 });
