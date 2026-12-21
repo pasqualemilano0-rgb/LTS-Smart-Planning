@@ -30,9 +30,23 @@ export async function riepilogoLocale(ent) {
   const out = {}; for (const t of ORDINE) { const vive = Object.values(ent).filter(e => e.t === t).sort((a, b) => (a.k < b.k ? -1 : a.k > b.k ? 1 : 0)); out[t] = { n: vive.length, sum: await sha256(vive.map(e => e.k + '\n' + canon(e.body)).join('\n')) }; }
   return out;
 }
-export const httpTrasporto = (base, token, f = fetch) => {
-  const ch = async (m, p, corpo) => { try { const r = await f(base + p, { method: m, headers: { authorization: 'Bearer ' + token, ...(corpo ? { 'content-type': 'application/json' } : {}) }, body: corpo ? JSON.stringify(corpo) : undefined }); return { stato: r.status, json: await r.json().catch(() => ({})) }; } catch (e) { return { stato: 0, json: { errore: String(e?.message ?? e) } }; } };
-  return { push: c => ch('POST', '/v1/push', c), pull: (da, lim = 200) => ch('GET', `/v1/pull?since=${da}&limit=${lim}`), riepilogo: () => ch('GET', '/v1/riepilogo'), quota: () => ch('GET', '/v1/quota'), backup: () => ch('POST', '/v1/backup', {}), verificaBackup: id => ch('GET', `/v1/backup/${id}/verifica`), ripristina: id => ch('POST', '/v1/ripristino', { id, conferma: true }) };
+/** Trasporto con sessione individuale: `credenziale()` restituisce il token LTS PERSONALE dell'utente (solo in memoria, mai salvato); il Worker lo verifica presso LTS e rilascia un token di sessione opaco, tenuto qui solo in memoria. Nessun segreto condiviso nel frontend. */
+export const httpTrasporto = (base, { credenziale, profilo = 'base' }, f = fetch) => {
+  let sess = null, rinnovo = 0;
+  const raw = async (m, p, corpo, tok) => { try { const r = await f(base + p, { method: m, headers: { ...(tok ? { authorization: 'Bearer ' + tok } : {}), ...(corpo ? { 'content-type': 'application/json' } : {}) }, body: corpo ? JSON.stringify(corpo) : undefined }); return { stato: r.status, json: await r.json().catch(() => ({})) }; } catch (e) { return { stato: 0, json: { errore: String(e?.message ?? e) } }; } };
+  const lts = async () => { try { return (await credenziale())?.access ?? null; } catch { return null; } };
+  const accedi = async () => { const t = await lts(); if (!t) return { stato: 401, json: { errore: 'accesso LTS con Authenticator richiesto' } }; const r = await raw('POST', '/v1/auth/login', { lts_token: t, profilo }); if (r.stato === 200) { sess = r.json.sessione; rinnovo = Date.now(); } return r; };
+  const ch = async (m, p, corpo, tentativo = 0) => {
+    if (!sess) { const r = await accedi(); if (r.stato !== 200) return r; }
+    const r = await raw(m, p, corpo, sess);
+    if (r.stato === 401 && tentativo === 0) {
+      if (r.json.errore === 'rinnovo-lts-richiesto') { const t = await lts(); if (!t) { sess = null; return r; } const q = await raw('POST', '/v1/auth/rinnova', { lts_token: t }, sess); if (q.stato !== 200) { sess = null; return q; } return ch(m, p, corpo, 1); }
+      sess = null; return ch(m, p, corpo, 1);
+    }
+    return r;
+  };
+  return { push: c => ch('POST', '/v1/push', c), pull: (da, lim = 200) => ch('GET', `/v1/pull?since=${da}&limit=${lim}`), riepilogo: () => ch('GET', '/v1/riepilogo'), quota: () => ch('GET', '/v1/quota'), elenco: () => ch('GET', '/v1/backup'), backup: () => ch('POST', '/v1/backup', {}), verificaBackup: id => ch('GET', `/v1/backup/${id}/verifica`), ripristina: id => ch('POST', '/v1/ripristino', { id, conferma: true }),
+    async esci() { const s = sess; sess = null; if (s) await raw('POST', '/v1/auth/logout', {}, s); }, attiva: () => !!sess };
 };
 
 export function creaD1(core, { trasporto, client = uuid() } = {}) {

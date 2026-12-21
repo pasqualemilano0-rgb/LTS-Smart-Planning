@@ -1,0 +1,44 @@
+/** LTS Smart Planning V6.1.1 — integrazione di D1 con l'interfaccia. DISATTIVATA per impostazione predefinita: senza URL configurato e senza attivazione esplicita non parte alcuna richiesta di rete. */
+import { creaD1, httpTrasporto, righeASnap } from './client.mjs';
+import { snapshot } from '../lavoro.js';
+export const D1_URL = '';
+const nomeProfilo = p => String(p || 'base').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 40) || 'base';
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+/** `ctx`: { S, ses (sessione), mem() (memoria), cliente() (client LTS corrente), unisci, dopo() (aggiorna la vista), render, url, f (fetch) }. */
+export function creaIntegrazioneD1(ctx) {
+  const url = ctx.url ?? D1_URL, f = ctx.f ?? ((...a) => fetch(...a)); let tr = null, D = null, attivo = false, msg = '', occupato = false, ancora = false, timer = 0, ultimo = null;
+  const core = () => ctx.ses.core, profilo = () => nomeProfilo(ctx.ses.st?.profilo), loggato = () => !!ctx.cliente?.()?.authenticated;
+  const crea = () => { if (!url || !core()) return null; tr ??= httpTrasporto(url, { credenziale: () => ctx.cliente().provaD1(), profilo: profilo() }, f); return D ??= creaD1(core(), { trasporto: tr }); };
+  const leggi = async () => { const d = crea(); attivo = !!d && !!(await core().get('d1:attivo')); return attivo; };
+  const obsLocali = async () => { const out = []; for (const k of await core().chiavi()) if (/^m:.+:obs$/.test(k)) out.push(...((await core().get(k)) ?? []).filter(o => o && typeof o.id === 'string')); return out; };
+  /** Righe del server → stato locale: unione additiva (le modifiche locali non vengono sovrascritte) e osservazioni nella memoria, in una transazione. */
+  async function applica(righe) {
+    if (!righe.length) return; const { snap, obs } = righeASnap(righe), ha = k => righe.some(r => r.t === 'config' && r.k === k);
+    if (!ha('flags')) for (const k of ['learn', 'adv', 'etaQ']) delete snap[k]; if (!ha('prog')) delete snap.prog; if (!ha('seq')) delete snap.seq;
+    ctx.unisci(ctx.S, snap);
+    if (obs.length) { const K = 'm:' + (ctx.ses.archivio?.mem ?? 'reale') + ':obs'; await core().tx([K], cur => { const a = cur[K] ?? [], ids = new Set(a.map(o => o.id)), nuove = obs.filter(o => !ids.has(o.id)); return nuove.length ? [[K, [...a, ...nuove]]] : null; }); await ctx.mem?.()?.sync?.(); }
+    ctx.dopo?.();
+  }
+  async function sincronizza() {
+    if (occupato) { ancora = true; return { fermo: 'occupato' }; } if (!(await leggi())) return { fermo: 'disattivato' };
+    if (!loggato()) { await tr?.esci(); return { fermo: 'non-autenticato' }; }
+    occupato = true; try { await ctx.ses.flush(); ultimo = await D.sincronizza(snapshot(ctx.S), await obsLocali(), applica); return ultimo; } catch (e) { return { fermo: 'errore', errore: String(e?.message ?? e) }; } finally { occupato = false; if (ancora) { ancora = false; programma(); } }
+  }
+  const programma = () => { clearTimeout(timer); timer = setTimeout(() => { sincronizza().then(() => ctx.rinfresca?.()); }, 1500); };
+  const dopoCommit = () => { if (!url || !D) { if (!url) return; crea(); } core()?.get('d1:attivo').then(a => { if (a) programma(); }).catch(() => {}); };
+  async function attiva() {
+    if (!url) return 'D1 non configurato in questa installazione.'; if (!loggato()) return 'Accedi prima a LTS con password e Authenticator.'; const d = crea(); if (!d) return 'Archivio locale non pronto.';
+    await d.abilita(true); await ctx.ses.flush(); const m = await d.migra(); if (!m.migrato && m.motivo !== 'già migrata') { await d.abilita(false); return 'Attivazione annullata: ' + m.motivo; }
+    attivo = true; const r = await sincronizza(); return r.fermo && r.fermo !== 'occupato' ? 'Attivo; sincronizzazione sospesa (' + r.fermo + '): le modifiche restano in coda.' : 'Attivo e sincronizzato.';
+  }
+  async function disattiva() { const d = crea(); if (d) await d.abilita(false); attivo = false; clearTimeout(timer); await tr?.esci(); return 'Disattivato. I dati locali sono intatti.'; }
+  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && url) leggi().then(a => { if (a) programma(); }).catch(() => {}); });
+  const carta = () => `<section class="card" id="d1"><h2>Archivio D1</h2><p class="note">Archivio autorevole su Cloudflare D1 con sessione individuale verificata da LTS (Authenticator). Disattivato per impostazione predefinita: i dati restano sul dispositivo finché non lo attivi.</p><p id="d1-st"><b>Stato:</b> ${esc(!url ? 'non configurato' : attivo ? 'attivo' : 'disattivato')}</p><div class="row"><button class="btn" id="d1-on" type="button" disabled>Attiva</button><button class="btn alt" id="d1-sync" type="button" disabled>Sincronizza ora</button><button class="btn alt" id="d1-off" type="button" disabled>Disattiva</button></div><p class="note" id="d1-msg" role="status">${esc(msg)}</p></section>`;
+  async function lega() {
+    const q = s => document.querySelector(s); if (!q('#d1')) return; await leggi().catch(() => {});
+    const q1 = q('#d1-st'), aggiorna = () => { if (!q('#d1')) return; q1.innerHTML = '<b>Stato:</b> ' + esc(!url ? 'non configurato' : attivo ? (loggato() ? 'attivo' : 'attivo, in attesa di accesso LTS') : 'disattivato') + (ultimo?.drena?.fermo ? ' · ' + esc(ultimo.drena.fermo) : ''); q('#d1-on').disabled = !url || attivo; q('#d1-sync').disabled = !attivo; q('#d1-off').disabled = !attivo; q('#d1-msg').textContent = msg; };
+    const az = fn => async () => { try { msg = await fn(); } catch (e) { msg = 'Errore: ' + String(e?.message ?? e).slice(0, 120); } aggiorna(); };
+    q('#d1-on').onclick = az(attiva); q('#d1-off').onclick = az(disattiva); q('#d1-sync').onclick = az(async () => { const r = await sincronizza(); return r.fermo ? 'Sincronizzazione sospesa: ' + r.fermo : 'Sincronizzato.'; }); aggiorna();
+  }
+  return { carta, lega, dopoCommit, sincronizza, attiva, disattiva, attivo: leggi, configurato: () => !!url };
+}

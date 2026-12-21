@@ -9,13 +9,19 @@ import { creaD1, httpTrasporto, entita, righeASnap, riepilogoLocale, NS_D1 } fro
 let Miniflare = null; try { ({ Miniflare } = createRequire(import.meta.url)('miniflare')); } catch {}
 const skip = Miniflare ? false : 'miniflare assente (npm i)';
 const ROOT = new URL('..', import.meta.url).pathname, SCHEMA = readFileSync(ROOT + 'd1/schema.sql', 'utf8').split(/;\s*\n\s*\n/).map(s => s.replace(/^(--.*\n)+/, '').trim()).filter(Boolean);
-const TOKEN = 'token-sintetico-di-prova-0123456789', U = n => '00000000-0000-4000-9000-' + String(n).padStart(12, '0');
-const aperti = [];
-async function nuovo(vars = {}) {
-  const mf = new Miniflare({ workers: [{ name: 'w', modules: true, scriptPath: ROOT + 'd1/worker.mjs', d1Databases: ['DB'], compatibilityDate: '2025-01-01', bindings: { D1_ATTIVO: '1', API_TOKEN: TOKEN, ORIGINE_CONSENTITA: 'https://esempio.test', ...vars } }] });
+const U = n => '00000000-0000-4000-9000-' + String(n).padStart(12, '0');
+const aperti = [], UT = { A: U(901), B: U(902), C: U(903) }, TOK = { A: 'lts-access-A-0123456789abcdef', B: 'lts-access-B-0123456789abcdef', C: 'lts-access-C-0123456789abcdef', X: 'lts-access-X-0123456789abcdef' };
+/** Finto servizio LTS (solo locale): risponde all'azione `session` come il vero gateway. Stato modificabile dai test (revoca, MFA). */
+const lts = { sess: {}, chiamate: [], srv: null, url: '' };
+const reset = () => { lts.sess = { [TOK.A]: { active: true, role: 'admin', mfa_enrolled: true, mfa_verified: true, user_id: UT.A }, [TOK.B]: { active: true, role: 'admin', mfa_enrolled: true, mfa_verified: true, user_id: UT.B }, [TOK.C]: { active: true, role: 'admin', mfa_enrolled: true, mfa_verified: false, user_id: UT.C }, [TOK.X]: { active: true, role: 'admin', mfa_enrolled: true, mfa_verified: true, user_id: U(999) } }; lts.chiamate = []; };
+if (!skip) { const http = await import('node:http'); await new Promise(res => { lts.srv = http.createServer((q, r) => { let b = ''; q.on('data', d => b += d); q.on('end', () => { const tok = (q.headers.authorization ?? '').slice(7); lts.chiamate.push({ tok, apikey: q.headers.apikey, body: b }); const s = lts.sess[tok]; r.writeHead(s ? 200 : 401, { 'content-type': 'application/json' }); r.end(JSON.stringify(s ?? { error: 'no' })); }); }).listen(0, '127.0.0.1', res); }); lts.url = 'http://127.0.0.1:' + lts.srv.address().port + '/session'; }
+async function nuovo(vars = {}, { profilo = 'base', chi = 'A', provisiona = true } = {}) {
+  reset(); const mf = new Miniflare({ workers: [{ name: 'w', modules: true, scriptPath: ROOT + 'd1/worker.mjs', d1Databases: ['DB'], compatibilityDate: '2025-01-01', bindings: { D1_ATTIVO: '1', LTS_AUTH_URL: lts.url, LTS_AUTH_KEY: 'chiave-pubblica-di-prova', ORIGINE_CONSENTITA: 'https://esempio.test', ...vars } }] });
   const db = await mf.getD1Database('DB'); for (const s of SCHEMA) await db.prepare(s).run(); aperti.push(mf);
-  const f = (u, i) => mf.dispatchFetch(u, i), tr = httpTrasporto('http://d1.local', TOKEN, f); return { mf, db, f, tr, base: 'http://d1.local' };
+  if (provisiona) for (const [k, v] of Object.entries(UT)) await db.prepare('INSERT INTO utenti (id, nome, profili, attivo) VALUES (?, ?, ?, 1)').bind(v, 'utente ' + k, JSON.stringify(['base', 'p2'])).run();
+  const f = (u, i) => mf.dispatchFetch(u, i), mk = (c, pr) => httpTrasporto('http://d1.local', { credenziale: async () => ({ access: TOK[c] }), profilo: pr }, f); return { mf, db, f, tr: mk(chi, profilo), mk, base: 'http://d1.local' };
 }
+after(async () => { lts.srv?.close(); });
 after(async () => { for (const m of aperti) await m.dispose(); });
 const viaggio = (n, x = {}) => ({ id: 'V' + String(n).padStart(4, '0'), uid: U(n), uv: 2, cliente: 'C' + n, data: '2027-01-05', ...x });
 const stato = (nT = 3, nD = 2) => { const S = { drivers: Array.from({ length: nD }, (_, i) => ({ id: 'D' + (i + 1), nome: 'Autista ' + (i + 1) })), locations: [{ id: 'L1', nome: 'Porto', tipo: 'porto' }], trips: [], tt: { L1: { L1: 0 } }, locks: {}, sospesi: [], cfg: {}, seq: nT + 1 }; for (let i = 1; i <= nT; i++) S.trips.push(viaggio(i)); S.assign = Object.fromEntries(S.trips.slice(0, 2).map((t, i) => [t.id, 'D' + (1 + (i % nD))])); return S; };
@@ -25,15 +31,46 @@ const T = (n, f) => test(n, { skip, timeout: 120000 }, f);
 const push = (tr, opid, changes, client = 'c1') => tr.push({ client, opid, changes });
 const ch = (t, k, body, base = 0, x = {}) => ({ t, k, op: 'put', base, body, ...x });
 
-T('sicurezza: disabilitato per impostazione predefinita, token obbligatorio, confronto a tempo costante, CORS solo dall’origine consentita', async () => {
+T('sicurezza: disabilitato per impostazione predefinita; nessun token condiviso; senza sessione individuale 401; CORS solo dall’origine consentita; configurazione incompleta rifiutata', async () => {
   const off = await nuovo({ D1_ATTIVO: '0' }); assert.equal((await off.tr.quota()).stato, 503);
-  const { f, base, tr } = await nuovo(); assert.equal((await f(base + '/v1/quota')).status, 401); assert.equal((await f(base + '/v1/quota', { headers: { authorization: 'Bearer sbagliato' } })).status, 401);
-  assert.equal((await tr.quota()).stato, 200); const ok = await f(base + '/v1/quota', { headers: { authorization: 'Bearer ' + TOKEN, origin: 'https://esempio.test' } }); assert.equal(ok.headers.get('access-control-allow-origin'), 'https://esempio.test'); assert.equal(ok.headers.get('cache-control'), 'no-store');
-  const no = await f(base + '/v1/quota', { headers: { authorization: 'Bearer ' + TOKEN, origin: 'https://altro.test' } }); assert.equal(no.headers.get('access-control-allow-origin'), null);
-  assert.equal((await f(base + '/v1/ignoto', { headers: { authorization: 'Bearer ' + TOKEN } })).status, 404);
-  assert.equal((await f(base + '/v1/push', { method: 'POST', headers: { authorization: 'Bearer ' + TOKEN }, body: 'non json' })).status, 400);
-  const debole = await nuovo({ API_TOKEN: 'corto' }); assert.equal((await debole.tr.quota()).stato, 503, 'token debole rifiutato');
+  const { f, base, tr } = await nuovo(); for (const h of [{}, { authorization: 'Bearer sbagliato' }, { authorization: 'Bearer ' + TOK.A }, { authorization: 'Bearer ' + 'a'.repeat(64) }]) assert.equal((await f(base + '/v1/quota', { headers: h })).status, 401);
+  assert.equal((await tr.quota()).stato, 200); const ses = tr.attiva(); assert.ok(ses);
+  const lg = await f(base + '/v1/auth/login', { method: 'POST', headers: { origin: 'https://esempio.test' }, body: JSON.stringify({ lts_token: TOK.A }) }), j = await lg.json(); assert.equal(lg.headers.get('access-control-allow-origin'), 'https://esempio.test'); assert.match(j.sessione, /^[0-9a-f]{64}$/);
+  const H = { authorization: 'Bearer ' + j.sessione }; const no = await f(base + '/v1/quota', { headers: { ...H, origin: 'https://altro.test' } }); assert.equal(no.headers.get('access-control-allow-origin'), null);
+  assert.equal((await f(base + '/v1/ignoto', { headers: H })).status, 404); assert.equal((await f(base + '/v1/push', { method: 'POST', headers: H, body: 'non json' })).status, 400);
+  assert.equal((await (await nuovo({ LTS_AUTH_URL: '' })).tr.quota()).stato, 503, 'senza verifica LTS configurata nessun accesso');
 });
+T('sessioni individuali: serve identità LTS amministratore con MFA confermato e utente abilitato; il token è salvato solo come hash; scadenza, revoca LTS e revoca del titolare', async () => {
+  const { f, base, db, mk } = await nuovo(), login = (tok, profilo) => f(base + '/v1/auth/login', { method: 'POST', body: JSON.stringify({ lts_token: tok, profilo }) });
+  assert.equal((await login(TOK.C)).status, 401, 'MFA non confermato'); assert.equal((await login('lts-access-inesistente-0123456789')).status, 401, 'token LTS sconosciuto');
+  assert.equal((await login(TOK.X)).status, 403, 'utente LTS valido ma non provvisto in D1'); assert.equal((await login(TOK.A, 'altro')).status, 403, 'profilo non consentito');
+  lts.sess[TOK.A].role = 'viewer'; assert.equal((await login(TOK.A)).status, 401, 'ruolo non amministratore'); lts.sess[TOK.A].role = 'admin'; lts.sess[TOK.A].active = false; assert.equal((await login(TOK.A)).status, 401, 'utente LTS non attivo'); lts.sess[TOK.A].active = true;
+  const r = await login(TOK.A), j = await r.json(); assert.equal(r.status, 200); const righe = (await db.prepare('SELECT * FROM sessioni').all()).results; assert.equal(righe.length, 1); assert.ok(!JSON.stringify(righe).includes(j.sessione), 'il token non è memorizzato in chiaro'); assert.equal(righe[0].hash.length, 64);
+  assert.ok(lts.chiamate.every(c => c.apikey === 'chiave-pubblica-di-prova'));
+  const H = { authorization: 'Bearer ' + j.sessione }, usa = () => f(base + '/v1/quota', { headers: H }).then(x => x.status); assert.equal(await usa(), 200);
+  await db.prepare('UPDATE sessioni SET lts_verificato = ?').bind(Date.now() - 11 * 60e3).run(); const sc = await f(base + '/v1/quota', { headers: H }); assert.equal(sc.status, 401); assert.equal((await sc.json()).errore, 'rinnovo-lts-richiesto');
+  assert.equal((await f(base + '/v1/auth/rinnova', { method: 'POST', headers: H, body: JSON.stringify({ lts_token: TOK.B }) })).status, 401, 'il rinnovo con l\'identità di un altro utente è rifiutato'); assert.equal(await usa(), 401, '… e chiude la sessione');
+  const j2 = await (await login(TOK.A)).json(), H2 = { authorization: 'Bearer ' + j2.sessione }; await db.prepare('UPDATE sessioni SET lts_verificato = ? WHERE hash <> ?').bind(Date.now() - 11 * 60e3, '').run();
+  lts.sess[TOK.A].mfa_verified = false; assert.equal((await f(base + '/v1/auth/rinnova', { method: 'POST', headers: H2, body: JSON.stringify({ lts_token: TOK.A }) })).status, 401, 'revoca LTS: rinnovo negato'); assert.equal((await f(base + '/v1/quota', { headers: H2 })).status, 401);
+  lts.sess[TOK.A].mfa_verified = true; const j3 = await (await login(TOK.A)).json(), H3 = { authorization: 'Bearer ' + j3.sessione }; assert.equal((await f(base + '/v1/quota', { headers: H3 })).status, 200);
+  await db.prepare('UPDATE sessioni SET scade = ? WHERE hash <> ?').bind(Date.now() - 1, '').run(); assert.equal((await f(base + '/v1/quota', { headers: H3 })).status, 401, 'sessione scaduta');
+  const j4 = await (await login(TOK.B)).json(), H4 = { authorization: 'Bearer ' + j4.sessione }; assert.equal((await f(base + '/v1/quota', { headers: H4 })).status, 200); await db.prepare('UPDATE utenti SET attivo = 0 WHERE id = ?').bind(UT.B).run(); assert.equal((await f(base + '/v1/quota', { headers: H4 })).status, 401, 'revoca del titolare');
+  const t = mk('A'); assert.equal((await t.quota()).stato, 200); await t.esci(); assert.ok(!t.attiva()); assert.equal((await t.quota()).stato, 200, 'nuovo accesso dopo l\'uscita'); const ev = (await db.prepare('SELECT evento FROM audit').all()).results.map(x => x.evento); assert.ok(ev.includes('accesso') && ev.includes('accesso-negato') && ev.includes('revoca-lts') && ev.includes('uscita'));
+  const tr3 = mk('A'); await tr3.quota(); lts.sess[TOK.A].mfa_verified = false; await db.prepare('UPDATE sessioni SET lts_verificato = 0').run(); assert.equal((await tr3.quota()).stato, 401, 'il trasporto non riesce a rinnovare dopo la revoca LTS');
+});
+T('isolamento dei profili: stessi numeri e chiavi in profili diversi coesistono; nessuna lettura, scrittura, riepilogo, backup o ripristino incrociato; il profilo viene dalla sessione', async () => {
+  const { tr, mk, db } = await nuovo(), p2 = mk('B', 'p2'); const dati = id => [ch('autisti', 'D1', { id: 'D1', nome: id }), ch('viaggi', U(1), { id: 'V0001', uid: U(1), cliente: id }), ch('assegnazioni', U(1), { autista: 'D1' }), ch('osservazioni', 'M1-abcde', { id: 'M1-abcde', tipo: 'ritardo', origine: 'reale', dati: { x: id } })];
+  assert.equal((await push(tr, 'op-profilo-aa1', dati('base'))).stato, 200); assert.equal((await push(p2, 'op-profilo-aa1', dati('p2'))).stato, 200, 'stesso opid, stesse chiavi e stesso numero in un altro profilo');
+  const a = (await tr.pull(0)).json, b = (await p2.pull(0)).json; assert.equal(a.righe.length, 4); assert.equal(b.righe.length, 4); assert.ok(a.righe.every(r => !String(r.k).includes('|') ) && JSON.stringify(a.righe).includes('"cliente":"base"') && !JSON.stringify(a.righe).includes('p2"')); assert.ok(JSON.stringify(b.righe).includes('"cliente":"p2"') && !JSON.stringify(b.righe).includes('"cliente":"base"'));
+  assert.equal((await push(tr, 'op-profilo-bb2', [ch('viaggi', U(2), { id: 'V0001', uid: U(2) })])).stato, 409, 'il numero vivo è univoco DENTRO il profilo'); 
+  const ra = (await tr.riepilogo()).json, rb = (await p2.riepilogo()).json; assert.equal(ra.viaggi.n, 1); assert.equal(rb.viaggi.n, 1); assert.notEqual(ra.viaggi.sum, rb.viaggi.sum);
+  const bk = (await tr.backup()).json; assert.ok(bk.ok); assert.equal(((await p2.verificaBackup(bk.id))).stato, 409, 'backup di un altro profilo non accessibile'); assert.equal((await p2.ripristina(bk.id)).stato, 409);
+  assert.equal(((await mkBackups(p2))).length, 0); assert.equal((await mkBackups(tr)).length, 1);
+  await push(tr, 'op-profilo-cc3', [ch('viaggi', U(1), { id: 'V0001', uid: U(1), cliente: 'mod' }, 1)]); const rip = await tr.ripristina(bk.id); assert.equal(rip.stato, 200); assert.equal((await p2.riepilogo()).json.viaggi.sum, rb.viaggi.sum, 'il ripristino di un profilo non tocca l\'altro');
+  const r1 = (await db.prepare('SELECT COUNT(*) AS n FROM viaggi').first()).n; assert.equal(r1, 2);
+  assert.equal((await push(tr, 'op-lts-viag-01', [ch('strutture', 'LX', { id: 'LX', fonte: 'lts' })])).stato, 400, 'strutture LTS non ammesse'); assert.equal((await push(tr, 'op-lts-viag-02', [ch('viaggi', U(7), { id: 'V9', uid: U(7), vlts: true })])).stato, 400, 'viaggi LTS non ammessi');
+});
+const mkBackups = async tr => (await tr.elenco()).json;
 T('schema: chiavi esterne, CHECK, JSON valido, numero viaggio vivo univoco, assegnazione solo su viaggio e autista vivi', async () => {
   const { db } = await nuovo(), ex = async s => { try { await db.prepare(s).run(); return ''; } catch (e) { return String(e.message); } };
   assert.match(await ex(`INSERT INTO assegnazioni (viaggio_uid, autista_id, rev, body) VALUES ('${U(1)}', 'D1', 1, '{}')`), /FOREIGN KEY/);
@@ -53,7 +90,7 @@ T('transazione atomica: un cambiamento in conflitto o un vincolo violato annulla
 T('idempotenza: lo stesso opid ripetuto (anche in parallelo) produce una sola scrittura; 10 scrittori concorrenti sulla stessa chiave: ne vince uno solo', async () => {
   const { tr, db } = await nuovo(), c = [ch('autisti', 'D1', { id: 'D1' })]; const a = await push(tr, 'op-ripetuta-01', c), b = await push(tr, 'op-ripetuta-01', c); assert.equal(a.stato, 200); assert.equal(b.json.replay, true); assert.equal((await db.prepare('SELECT rev FROM autisti').first()).rev, 1);
   const par = await Promise.all(Array.from({ length: 10 }, (_, i) => push(tr, 'op-parallela-' + i, [ch('autisti', 'DX', { id: 'DX', i })], 'c' + i))); assert.equal(par.filter(r => r.stato === 200).length, 1); assert.equal(par.filter(r => r.stato === 409).length, 9);
-  const stessa = await Promise.all(Array.from({ length: 6 }, () => push(tr, 'op-stesso-opid1', [ch('autisti', 'DY', { id: 'DY' })]))); assert.ok(stessa.every(r => r.stato === 200)); assert.equal((await db.prepare(`SELECT COUNT(*) n FROM autisti WHERE id = 'DY'`).first()).n, 1);
+  const stessa = await Promise.all(Array.from({ length: 6 }, () => push(tr, 'op-stesso-opid1', [ch('autisti', 'DY', { id: 'DY' })]))); assert.ok(stessa.every(r => r.stato === 200)); assert.equal((await db.prepare(`SELECT COUNT(*) n FROM autisti WHERE id = 'base|DY'`).first()).n, 1);
 });
 T('sincronizzazione incrementale: pull per seq con paginazione, eliminazioni propagate come righe eliminate', async () => {
   const { tr } = await nuovo(); for (let i = 1; i <= 30; i++) await push(tr, 'op-ins-' + String(i).padStart(4, '0'), [ch('viaggi', U(i), viaggio(i), 0, { sosp: 0 })]);
@@ -100,7 +137,7 @@ T('backup e recupero verificabili: somma di controllo, backup alterato rifiutato
   const { tr, db } = await nuovo(), core = memCore(), D = creaD1(core, { trasporto: tr, client: 'A' }); await D.abilita(); const S = stato(8, 3); await D.accoda(snapshot(S), obsN(5)); await D.drena();
   const b1 = (await tr.backup()).json; assert.ok(b1.ok); assert.equal((await tr.verificaBackup(b1.id)).json.ok, true); const prima = (await tr.riepilogo()).json;
   S.trips[0].cliente = 'CAMBIATO'; S.trips.pop(); S.drivers.push({ id: 'D9', nome: 'Nuovo' }); await D.accoda(snapshot(S), obsN(5)); await D.drena(); assert.notDeepEqual((await tr.riepilogo()).json.viaggi, prima.viaggi);
-  await db.prepare(`INSERT OR IGNORE INTO lapidi (id, rev, body) VALUES ('u:${U(2)}', 1, '"2027-02-01T00:00:00.000Z"')`).run();
+  await db.prepare(`INSERT OR IGNORE INTO lapidi (id, rev, body) VALUES ('base|u:${U(2)}', 1, '"2027-02-01T00:00:00.000Z"')`).run();
   const b2 = (await tr.backup()).json; await db.prepare('UPDATE backup_parti SET body = ? WHERE backup_id = ? AND n = 0').bind('{"manomesso":1}', b2.id).run(); assert.equal((await tr.verificaBackup(b2.id)).stato, 409); assert.equal((await tr.ripristina(b2.id)).stato, 409);
   const corrente = (await tr.riepilogo()).json; assert.deepEqual(corrente, (await tr.riepilogo()).json, 'stato invariato dopo il rifiuto');
   const r = await tr.ripristina(b1.id); assert.equal(r.stato, 200, JSON.stringify(r.json)); const dopo = r.json.riepilogo;
@@ -122,7 +159,10 @@ T('integrazione con il Data Core: stato con piano approvato e apprendimento migr
   const pag = (await tr.pull(0, 500)).json.righe, ritorno = righeASnap(pag), stored = core.m.get('w:state'); assert.equal(ritorno.snap.prog.approval.hash, 'h'); assert.deepEqual(ritorno.snap.prog.piano.plan, S.pianoApprovato.plan); assert.deepEqual(ritorno.snap.prog.conf53, { V0001: 'firma' });
   assert.ok(contenutoUguale({ ...stored, v: 2 }, { ...stored, ...{ v: 2 } })); assert.equal(ritorno.obs.length, 2);
 });
-T('D1 non è attivato da nessun file dell’applicazione: nessun import da app.js/sessione, configurazione segnaposto, nessun cron', () => {
-  const app = readFileSync(ROOT + 'app.js', 'utf8') + readFileSync(ROOT + 'sessione60.mjs', 'utf8') + readFileSync(ROOT + 'sw.js', 'utf8'); assert.doesNotMatch(app, /d1\/|D1_ATTIVO|creaD1/);
-  const w = readFileSync(ROOT + 'd1/wrangler.toml', 'utf8'); assert.match(w, /D1_ATTIVO = "0"/); assert.match(w, /00000000-0000-0000-0000-000000000000/); assert.doesNotMatch(w, /\[triggers\]|crons|API_TOKEN\s*=/); assert.doesNotMatch(readFileSync(ROOT + 'd1/worker.mjs', 'utf8'), /scheduled\s*\(|crons/);
+T('D1 resta disattivato per impostazione predefinita: URL vuoto, nessun creaD1 fuori dall’integrazione, nessun segreto condiviso né nel frontend né nel repository, nessun cron', () => {
+  const app = readFileSync(ROOT + 'app.js', 'utf8'), ses = readFileSync(ROOT + 'sessione60.mjs', 'utf8'), sw = readFileSync(ROOT + 'sw.js', 'utf8'), integ = readFileSync(ROOT + 'd1/integrazione.mjs', 'utf8');
+  assert.match(integ, /export const D1_URL = '';/); assert.doesNotMatch(app + ses + sw, /creaD1|httpTrasporto|D1_ATTIVO|API_TOKEN/); assert.match(app, /creaIntegrazioneD1/);
+  assert.doesNotMatch(integ + readFileSync(ROOT + 'd1/client.mjs', 'utf8') + app + ses, /API_TOKEN|localStorage\.setItem\([^)]*(sess|token)|sessionStorage/i);
+  const w = readFileSync(ROOT + 'd1/wrangler.toml', 'utf8'); assert.match(w, /D1_ATTIVO = "0"/); assert.match(w, /00000000-0000-0000-0000-000000000000/); assert.doesNotMatch(w, /\[triggers\]|crons|API_TOKEN/);
+  const wk = readFileSync(ROOT + 'd1/worker.mjs', 'utf8'); assert.doesNotMatch(wk, /scheduled\s*\(|crons|env\.API_TOKEN|env\.SEGRETO/); assert.match(w, /LTS_AUTH_KEY = "sb_publishable_/, 'solo l’identificatore pubblico del gateway');
 });

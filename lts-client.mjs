@@ -267,6 +267,8 @@ export function createClient(config = LTS_ENDPOINTS, fetchImpl = globalThis.fetc
         pending?.controller.abort();
       }
     },
+    /** Credenziale personale per D1: token di accesso LTS corrente (rinnovato se serve), solo in memoria. */
+    async provaD1() { const e = epoch; await ensureSession(); assertEpoch(e); return { access: token, userId: user.id }; },
     need() { if (!this.authenticated) throw new Error('Accesso amministratore con Authenticator richiesto.'); },
     cloudPage(version = null, after = null) {
       return authorized('cloud', { p_version: version, p_after: after });

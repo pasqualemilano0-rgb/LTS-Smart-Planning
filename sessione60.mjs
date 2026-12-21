@@ -6,7 +6,7 @@ import { idbStore } from './memory.js';
 import { registra } from './health60.mjs';
 
 const LEG = 'lts-smart-planning-v1', pulisciNome = v => String(v || '').replace(/[^a-z0-9_-]/gi, '').slice(0, 40);
-export function creaSessione({ S, dopoUnione = () => {}, suAggiornato = () => {} }) {
+export function creaSessione({ S, dopoUnione = () => {}, suAggiornato = () => {}, dopoCommit = () => {} }) {
   const st = { ready: false, err: '', saved: '', msg: '', memoriaSalvata: true, profilo: '', recupero: null }; let core = null, arch = null, bc = null, ancora = false;
   const esiste = async n => { try { const l = await indexedDB.databases?.(); return l ? l.some(d => d.name === n) : true; } catch { return true; } };
   /** Vecchi archivi (solo se esistono: nessun database vuoto creato in una installazione nuova). */
@@ -18,7 +18,7 @@ export function creaSessione({ S, dopoUnione = () => {}, suAggiornato = () => {}
     for (const mk of [() => idbCore(), () => lsCore()]) { try { const c = mk(); await c.apri(); await c.get(NS.meta + 'mig'); core = c; break; } catch {} }
     if (!core) { st.err = 'Salvataggio locale non disponibile su questo browser: i dati inseriti si perdono alla chiusura.'; return false; }
     arch = new Archivio(core, { log }).attacca(S, { dopoUnisci: u => unito(u, 'Salvataggio da due schede') });
-    arch.suCommit = () => { st.saved = arch.ultimo || st.saved; bc?.postMessage(arch.cache.rev); backup(core, null, 'auto', { auto: true }).catch(() => {}); };
+    arch.suCommit = () => { st.saved = arch.ultimo || st.saved; bc?.postMessage(arch.cache.rev); backup(core, null, 'auto', { auto: true }).catch(() => {}); try { dopoCommit(); } catch {} };
     try {
       let prof = await core.get(NS.meta + 'profile'); if (prof === undefined) { prof = ''; if (await esiste('lts-sp-meta')) { try { prof = (await idbStore('lts-sp-meta').get('profile')) || ''; const th = await idbStore('lts-sp-meta').get('theme'); await core.put([[NS.meta + 'profile', prof], ...(th ? [[NS.meta + 'theme', th]] : [])]); } catch { prof = ''; } } }
       st.profilo = pulisciNome(prof); const rep = await migra(core, await sorgenti(st.profilo)); if (rep.scartati.length) log({ area: 'persistenza', codice: 'migrazione-scartati', n: rep.scartati.length });
