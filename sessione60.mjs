@@ -11,7 +11,7 @@ export function creaSessione({ S, dopoUnione = () => {}, suAggiornato = () => {}
   const esiste = async n => { try { const l = await indexedDB.databases?.(); return l ? l.some(d => d.name === n) : true; } catch { return true; } };
   /** Vecchi archivi (solo se esistono: nessun database vuoto creato in una installazione nuova). */
   const sorgenti = async profilo => { if (!st.base) return { lavoro: null, memorie: {}, ls: () => null, daLegacy }; const m = 'lts-sp-memory-real' + (profilo ? '-' + profilo : ''); return { lavoro: (await esiste('lts-sp-work')) ? idbWork('lts-sp-work') : null, memorie: (await esiste(m)) ? { ['reale' + (profilo ? '-' + profilo : '')]: idbStore(m) } : {}, ls: () => localStorage.getItem(LEG), daLegacy }; };
-  const log = e => { if (core) registra(core, e).catch(() => {}); };
+  const log = e => { if (core) registra(core, e).catch(g => blocca('Scrittura del diario non riuscita: ' + (g?.message ?? g))); };
   /** FAIL-SAFE: un guasto dell'archivio blocca visualizzazione, scrittura e sincronizzazione; nessun ripiego su un altro archivio. Si esce solo riaprendo l'archivio corretto (ricarica). */
   const blocca = motivo => { if (!st.bloccato) { st.bloccato = String(motivo || 'archivio non disponibile').slice(0, 200); st.ready = false; try { suBlocco(st.bloccato); } catch {} } return false; };
   const meta = { get: async k => core?.get(NS.meta + k), set: async (k, v) => { await core?.put([[NS.meta + k, v]]); } };
@@ -21,7 +21,7 @@ export function creaSessione({ S, dopoUnione = () => {}, suAggiornato = () => {}
     try { if ((await reg.get(NS.meta + 'profile')) === undefined) { let prof = ''; if (await esiste('lts-sp-meta')) { try { prof = (await idbStore('lts-sp-meta').get('profile')) || ''; const th = await idbStore('lts-sp-meta').get('theme'); await reg.put([[NS.meta + 'profile', prof], ...(th ? [[NS.meta + 'theme', th]] : [])]); } catch { prof = ''; } } else await reg.put([[NS.meta + 'profile', '']]); } } catch {}
     try { const a = await apriAmbito(reg, n => idbCore(n)); core = a.core; st.base = a.base; st.account = a.ambito.account; st.profilo = a.ambito.profilo; st.id = a.id; } catch (e) { return blocca('Archivio dell\'account o del profilo attivo non apribile: ' + (e?.message ?? e)); }
     arch = new Archivio(core, { log }).attacca(S, { dopoUnisci: u => unito(u, 'Salvataggio da due schede') });
-    arch.suCommit = () => { st.saved = arch.ultimo || st.saved; bc?.postMessage(arch.cache.rev); backup(core, null, 'auto', { auto: true }).catch(() => {}); try { dopoCommit(); } catch {} };
+    arch.suCommit = () => { st.saved = arch.ultimo || st.saved; bc?.postMessage(arch.cache.rev); backup(core, null, 'auto', { auto: true }).catch(e => blocca('Backup automatico non riuscito: ' + (e?.message ?? e))); try { dopoCommit(); } catch {} };
     try { if (st.base) { const rep = await migra(core, await sorgenti(st.profilo)); if (rep.scartati.length) log({ area: 'persistenza', codice: 'migrazione-scartati', n: rep.scartati.length }); } else st.haLocale = await adottabile(); } catch (e) { log({ area: 'persistenza', codice: 'migrazione-errore' }); }
     return true;
   }
@@ -66,7 +66,7 @@ export function creaSessione({ S, dopoUnione = () => {}, suAggiornato = () => {}
       const rec = await recupera(core); const mr = await recuperaMemoria(core).catch(() => []); if (mr.length) log({ area: 'persistenza', codice: 'recupero-memoria', n: mr.length }); await ripulisci(w).catch(() => {}); if (rec.riparato) { st.recupero = rec.origine; log({ area: 'persistenza', codice: 'recupero-' + (rec.origine.startsWith('backup') ? 'backup' : rec.origine) }); }
       let snap = await arch.leggi(); if (!snap && st.base) { const lg = localStorage.getItem(LEG); if (lg) snap = daLegacy(lg); } ripristina(S, snap);
       const di = await daIntegrare(core, await sorgenti(st.profilo)); if (di.stato) { unisci(S, di.stato); log({ area: 'sincronizzazione', codice: 'integrati-vecchi-archivi' }); const rc = await arch.salva(S, { dopoUnisci: u => unito(u, 'Salvataggio da due schede'), extra: di.conferma }); if (!rc.ok) throw new Error('integrazione dei vecchi archivi non committata'); }
-      st.saved = snap?.salvato ?? ''; st.ready = true; canale(); if (snap) backup(core, null, 'avvio', { auto: true }).catch(() => {}); 
+      st.saved = snap?.salvato ?? ''; st.ready = true; canale(); if (snap) backup(core, null, 'avvio', { auto: true }).catch(e => blocca('Backup automatico non riuscito: ' + (e?.message ?? e))); 
     } catch (e) { log({ area: 'persistenza', codice: 'lettura-errore' }); blocca('Lettura dei dati salvati non riuscita (' + e.message + ')'); }
   }
   const unito = (u, quando) => { dopoUnione(); if (u.conflitti.length || u.rinumerati.length) st.msg = quando + ': ' + u.conflitti.length + ' conflitti risolti (vince la modifica più recente), ' + u.rinumerati.length + ' viaggi rinumerati' + (quando === 'Salvataggio da due schede' ? '; nessun dato perso.' : '.'); };
