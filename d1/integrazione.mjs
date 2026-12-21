@@ -8,10 +8,10 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 export function creaIntegrazioneD1(ctx) {
   const url = ctx.url ?? D1_URL, f = ctx.f ?? ((...a) => fetch(...a)); let tr = null, D = null, attivo = false, msg = '', occupato = false, ancora = false, timer = 0, ultimo = null;
   const core = () => ctx.ses.core, profilo = () => nomeProfilo(ctx.ses.st?.profilo), loggato = () => !!ctx.cliente?.()?.authenticated;
-  const crea = () => { if (!url || !core()) return null; tr ??= httpTrasporto(url, { credenziale: () => ctx.cliente().provaD1(), profilo: profilo() }, f); return D ??= creaD1(core(), { trasporto: tr }); };
+  let firma = ''; const crea = () => { if (!url || !core()) return null; const fm = profilo(); if (D && fm !== firma) { tr?.esci().catch(() => {}); tr = D = null; } firma = fm; tr ??= httpTrasporto(url, { credenziale: () => ctx.cliente().provaD1(), profilo: profilo() }, f); return D ??= creaD1(core(), { trasporto: tr }); };
   const leggi = async () => { const d = crea(); attivo = !!d && !!(await core().get('d1:attivo')); return attivo; };
-  const obsLocali = async () => { const out = []; for (const k of await core().chiavi()) if (/^m:.+:obs$/.test(k)) out.push(...((await core().get(k)) ?? []).filter(o => o && typeof o.id === 'string')); return out; };
   const chiaveMem = () => 'm:' + (ctx.ses.archivio?.mem ?? 'reale') + ':obs';
+  const obsLocali = async () => ((await core().get(chiaveMem())) ?? []).filter(o => o && typeof o.id === 'string');
   /** Adattatore verso lo stato dell'app: ogni ricezione salva dati e cursore nella STESSA transazione (Archivio.salva con `extra`). */
   const host = {
     snapshot: () => snapshot(ctx.S), obsLocali,

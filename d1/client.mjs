@@ -32,11 +32,12 @@ export async function riepilogoLocale(ent) {
 }
 /** Trasporto con sessione individuale: `credenziale()` restituisce il token LTS PERSONALE (solo in memoria); il Worker lo verifica presso LTS e rilascia un token opaco, tenuto qui solo in memoria. */
 export const httpTrasporto = (base, { credenziale, profilo = 'base' }, f = fetch) => {
-  let sess = null, scopo = null;
+  let sess = null, scopo = null, tok = null;
   const raw = async (m, p, corpo, tok) => { try { const r = await f(base + p, { method: m, headers: { ...(tok ? { authorization: 'Bearer ' + tok } : {}), ...(corpo ? { 'content-type': 'application/json' } : {}) }, body: corpo ? JSON.stringify(corpo) : undefined }); return { stato: r.status, json: await r.json().catch(() => ({})) }; } catch (e) { return { stato: 0, json: { errore: String(e?.message ?? e) } }; } };
   const lts = async () => { try { return (await credenziale())?.access ?? null; } catch { return null; } };
-  const accedi = async () => { const t = await lts(); if (!t) return { stato: 401, json: { errore: 'accesso LTS con Authenticator richiesto' } }; const r = await raw('POST', '/v1/auth/login', { lts_token: t, profilo }); if (r.stato === 200) { sess = r.json.sessione; scopo = r.json.scopo; } return r; };
+  const accedi = async () => { const t = await lts(); if (!t) return { stato: 401, json: { errore: 'accesso LTS con Authenticator richiesto' } }; const r = await raw('POST', '/v1/auth/login', { lts_token: t, profilo }); if (r.stato === 200) { sess = r.json.sessione; scopo = r.json.scopo; tok = t; } return r; };
   const ch = async (m, p, corpo, tentativo = 0) => {
+    if (sess) { const t = await lts(); if (t !== tok) sess = null; }
     if (!sess) { const r = await accedi(); if (r.stato !== 200) return r; }
     const r = await raw(m, p, corpo, sess);
     if (r.stato === 401 && tentativo === 0) {
@@ -52,7 +53,7 @@ export const httpTrasporto = (base, { credenziale, profilo = 'base' }, f = fetch
     return ch('POST', '/v1/ripristino/convalida', { rid });
   };
   return { push: c => ch('POST', '/v1/push', c), pull: (da, lim = 200, canale = 'd') => ch('GET', `/v1/pull?since=${da}&limit=${lim}&canale=${canale}`), riepilogo: () => ch('GET', '/v1/riepilogo'), quota: () => ch('GET', '/v1/quota'), elenco: () => ch('GET', '/v1/backup'), backup: (completo = false) => ch('POST', '/v1/backup', { completo }), verificaBackup: id => ch('GET', `/v1/backup/${id}/verifica`), ripristina, manutenzione: () => ch('POST', '/v1/manutenzione', {}),
-    async scopo() { if (!sess) { const r = await accedi(); if (r.stato !== 200) return null; } return scopo; },
+    async scopo() { if (sess) { const t = await lts(); if (t !== tok) sess = null; } if (!sess) { const r = await accedi(); if (r.stato !== 200) return null; } return scopo; },
     async esci() { const s = sess; sess = null; if (s) await raw('POST', '/v1/auth/logout', {}, s); }, attiva: () => !!sess };
 };
 
@@ -62,7 +63,7 @@ export function creaD1(core, { trasporto, client = uuid() } = {}) {
   const K = (c, n) => `d1:${scope}:${c}:${n}`, attivo = async () => !!(await core.get(NS_D1.attivo));
   /** Associa il dispositivo a un solo utente+profilo e ne restituisce l'identificativo; `fermo` se l'accesso manca o il dispositivo appartiene ad altri. */
   async function pronto() {
-    if (!(await attivo())) return { fermo: 'disattivato' }; const legato = await core.get(NS_D1.legato); if (!scope) { const s = (await trasporto.scopo?.().catch(() => null)) ?? legato; if (!s) return { fermo: 'non-autorizzato' }; scope = s; }
+    if (!(await attivo())) return { fermo: 'disattivato' }; const legato = await core.get(NS_D1.legato); { const s = (await trasporto.scopo?.().catch(() => null)) ?? legato; if (!s) return { fermo: 'non-autorizzato' }; scope = s; }
     if (!legato) await core.tx([NS_D1.legato], cur => (cur[NS_D1.legato] ? null : [[NS_D1.legato, scope]])); else if (legato !== scope) return { fermo: 'dispositivo-di-altro-utente' };
     return null;
   }

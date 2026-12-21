@@ -118,9 +118,25 @@ const STAGE = {
   assegnazioni: ["'$.viaggio_uid'", "json_extract(value, '$.eliminato')", '0', 'NULL', "json_extract(value, '$.autista_id')"],
 };
 const stageSql = t => { const [k, el, so, nu, au] = STAGE[t] ?? [`'$.${TAB[t]}'`, "COALESCE(json_extract(value, '$.eliminato'), 0)", '0', 'NULL', 'NULL']; return `INSERT INTO staging (rid, tabella, chiave, eliminato, sosp, num, aut, body) SELECT ?1, '${t}', json_extract(value, ${k}), COALESCE(${el}, 0), COALESCE(${so}, 0), ${nu}, ${au}, json_extract(value, '$.body') FROM json_each(?2, '$.r') WHERE substr(json_extract(value, ${k}), 1, ?3) = ?4 ON CONFLICT (rid, tabella, chiave) DO UPDATE SET eliminato = excluded.eliminato, sosp = excluded.sosp, num = excluded.num, aut = excluded.aut, body = excluded.body`; };
+const KW = 6, KS = 2;
+/** Controllo PREVENTIVO delle quote: stima righe scritte/lette del ripristino e le confronta con il margine rimasto oggi (soglia di blocco). */
+async function margine(DB) { const u = await quotaOggi(DB); return { scritte: Math.floor(LIMITI.righe_scritte * SOGLIA_BLOCCO) - u.righe_scritte, lette: Math.floor(LIMITI.righe_lette * SOGLIA_BLOCCO) - u.righe_lette }; }
+const troppo = (st, m) => st.scritte > m.scritte || st.lette > m.lette ? risp(429, { errore: 'quota-insufficiente', stima: st, disponibile: m, nota: 'nessuna modifica eseguita: riprovare quando la quota giornaliera lo consente' }, { 'retry-after': '3600' }) : null;
+async function stimaConvalida(DB, r, P) {
+  const n = async (sql, ...b) => (await DB.prepare(sql).bind(...b).first()).n, N = P.length;
+  const [vc, vd, so, vv, ad] = await Promise.all([
+    n("SELECT COUNT(*) n FROM staging s LEFT JOIN viaggi v ON v.uid = s.chiave WHERE s.rid = ?1 AND s.tabella = 'viaggi' AND (v.uid IS NULL OR v.eliminato <> s.eliminato OR json_remove(v.body, '$.mod') <> json_remove(s.body, '$.mod') OR v.id <> s.num OR v.sospeso <> s.sosp)", r.id),
+    n("SELECT COUNT(*) n FROM viaggi v WHERE substr(v.uid, 1, ?2) = ?3 AND v.eliminato = 0 AND NOT EXISTS (SELECT 1 FROM staging s WHERE s.rid = ?1 AND s.tabella = 'viaggi' AND s.chiave = v.uid)", r.id, N, P),
+    n("SELECT COUNT(*) n FROM staging WHERE rid = ? AND tabella <> 'viaggi'", r.id),
+    n("SELECT COUNT(*) n FROM viaggi WHERE substr(uid, 1, ?1) = ?2", N, P),
+    n("SELECT COUNT(*) n FROM assegnazioni WHERE substr(viaggio_uid, 1, ?1) = ?2 AND eliminato = 0 AND NOT EXISTS (SELECT 1 FROM staging s WHERE s.rid = ?3 AND s.tabella = 'assegnazioni' AND s.chiave = assegnazioni.viaggio_uid)", N, P, r.id)]);
+  const tot = so + (await n('SELECT COUNT(*) n FROM staging WHERE rid = ? AND tabella = \'viaggi\'', r.id));
+  return { viaggi_da_modificare: vc, viaggi_da_eliminare: vd, altre_righe: so, scritte: KW * (vc + vd + so + ad) + tot + 100, lette: 30 * (tot + vv) + 2000 };
+}
 async function ripInizia(env, ses, corpo) {
   const { DB } = env; if (!Number.isInteger(corpo?.id)) return risp(400, { errore: 'serve {id}' });
   const c = await catena(DB, ses.scope, corpo.id); if (c.errore) return risp(409, { errore: c.errore });
+  { const righe = c.catena.reduce((a, b) => a + b.righe, 0), rif = troppo({ scritte: KS * righe + 50, lette: 3 * righe + 200 }, await margine(DB)); if (rif) return rif; }
   const piano = c.catena.flatMap(b => Array.from({ length: b.nparti }, (_, n) => [b.id, n])), seq = (await DB.prepare('SELECT COALESCE(MAX(seq), 0) AS s FROM registro').first()).s;
   await DB.prepare("UPDATE ripristini SET stato = 'annullato' WHERE profilo = ? AND stato = 'staging'").bind(ses.scope).run();
   const r = await DB.prepare("INSERT INTO ripristini (profilo, backup_id, seq_inizio, stato, totale, fatti, piano, creato) VALUES (?, ?, ?, 'staging', ?, 0, ?, ?)").bind(ses.scope, corpo.id, seq, piano.length, JSON.stringify(piano), ora()).run();
@@ -138,6 +154,7 @@ async function ripBlocco(env, ses, corpo) {
 async function ripConvalida(env, ses, corpo) {
   const { DB } = env, r = await DB.prepare("SELECT * FROM ripristini WHERE id = ? AND profilo = ? AND stato = 'staging'").bind(corpo?.rid, ses.scope).first(); if (!r) return risp(404, { errore: 'ripristino inesistente o chiuso' });
   if (r.fatti !== r.totale) return risp(409, { errore: 'blocchi incompleti', fatti: r.fatti, totale: r.totale });
+  const stima = await stimaConvalida(DB, r, ses.scope + '|'), rif = troppo(stima, await margine(DB)); if (rif) return rif;
   const sicurezza = await creaBackup(DB, ses.scope, 'prima-ripristino'), P = ses.scope + '|', N = P.length, nc = (t, ch) => `NOT EXISTS (SELECT 1 FROM registro r WHERE r.seq > ?4 AND r.tabella = '${t}' AND r.chiave = ${ch})`, st = [], tag = [];
   const aggiungi = (nome, sql, ...extra) => { tag.push(nome); st.push(DB.prepare(sql).bind(r.id, P, N, r.seq_inizio, ...extra)); };
   st.push(DB.prepare("INSERT INTO guardia (ok) SELECT CASE WHEN EXISTS (SELECT 1 FROM ripristini WHERE id = ?1 AND stato = 'staging' AND fatti = totale) THEN 1 END").bind(r.id)); tag.push('guardia');
@@ -153,7 +170,7 @@ async function ripConvalida(env, ses, corpo) {
   st.push(DB.prepare("UPDATE ripristini SET stato = 'applicato' WHERE id = ?1").bind(r.id)); tag.push('fine'); st.push(DB.prepare('DELETE FROM staging WHERE rid = ?1').bind(r.id)); tag.push('pulizia');
   let res; try { res = await DB.batch(st); } catch (e) { return risp(422, { errore: 'ripristino annullato (stato invariato)', dettaglio: sano(e?.message), sicurezza: sicurezza.id }); }
   const conta = {}; tag.forEach((t, i) => { conta[t] = res[i].meta.changes ?? 0; });
-  return risp(200, { ok: true, sicurezza: sicurezza.id, applicate: conta, riepilogo: await riepilogo(DB, ses.scope) });
+  return risp(200, { ok: true, sicurezza: sicurezza.id, applicate: conta, stima, riepilogo: await riepilogo(DB, ses.scope) });
 }
 async function ripAnnulla(env, ses, corpo) { const { DB } = env; await DB.batch([DB.prepare("UPDATE ripristini SET stato = 'annullato' WHERE id = ? AND profilo = ? AND stato = 'staging'").bind(corpo?.rid, ses.scope), DB.prepare('DELETE FROM staging WHERE rid = ? AND rid IN (SELECT id FROM ripristini WHERE profilo = ? AND stato <> \'staging\')').bind(corpo?.rid, ses.scope)]); return risp(200, { ok: true }); }
 /** Potatura: registro compattato all'ultima voce per chiave (il cursore resta valido e il pull non perde nulla), operazioni vecchie rimosse (l'idempotenza resta garantita dai controlli di revisione), staging e audit scaduti. */
