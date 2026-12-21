@@ -15,4 +15,23 @@ export function costruisci(dir) {
   for (const f of filesDi(sw)) { if (f === 'sw.js') continue; const n = nomeFile(f), p = join(dir, n); if (!existsSync(p)) throw new Error('file del precache assente: ' + n); files[n] = sha256(readFileSync(p)); }
   const out = { v: 1, versione: sw.match(/const V = '([^']+)'/)[1], files }; writeFileSync(join(dir, 'integrity.json'), JSON.stringify(out, null, 1) + '\n'); return out;
 }
-if (import.meta.url === 'file://' + process.argv[1]) { const o = costruisci(process.argv[2] || '_site'); console.log('pacchetto', o.versione, Object.keys(o.files).length, 'file con SHA-256'); }
+export function verificaPacchetto(dir) {
+  const sw = readFileSync(join(dir, 'sw.js'), 'utf8');
+  const manifest = JSON.parse(readFileSync(join(dir, 'integrity.json'), 'utf8'));
+  const nomi = new Set(filesDi(sw).filter(f => f !== 'sw.js').map(nomeFile));
+  if (manifest.v !== 1 || manifest.versione !== sw.match(/const V = '([^']+)'/)[1] || !manifest.files ||
+      typeof manifest.files !== 'object' || Array.isArray(manifest.files) || Object.keys(manifest.files).length !== nomi.size) {
+    throw new Error('manifest di integrità incoerente con il service worker');
+  }
+  for (const nome of nomi) {
+    if (manifest.files[nome] !== sha256(readFileSync(join(dir, nome)))) throw new Error('hash non valido: ' + nome);
+  }
+  if (/__lts\b|__ltsGo/.test(readFileSync(join(dir, 'app.js'), 'utf8'))) throw new Error('funzioni di debug residue nel pacchetto');
+  return manifest;
+}
+
+if (import.meta.url === 'file://' + process.argv[1]) {
+  const dir = process.argv[2] || '_site';
+  const o = process.argv[3] === '--verify' ? verificaPacchetto(dir) : costruisci(dir);
+  console.log('pacchetto', o.versione, Object.keys(o.files).length, 'file con SHA-256');
+}
