@@ -1,0 +1,15 @@
+# LTS Smart Planning V6.1 — configurazione LOCALE. Nessuna risorsa cloud: database_id è un segnaposto e D1_ATTIVO=0.
+# Attivazione (solo dopo il GO indipendente e l'autorizzazione del titolare): creare il database, impostare database_id,
+# D1_ATTIVO="1" e il segreto API_TOKEN (`wrangler secret put API_TOKEN`, mai nel repository). Nessun cron.
+name = "lts-smart-planning-d1"
+main = "worker.mjs"
+compatibility_date = "2025-01-01"
+
+[vars]
+D1_ATTIVO = "0"
+ORIGINE_CONSENTITA = "https://pasqualemilano0-rgb.github.io"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "lts-smart-planning"
+database_id = "00000000-0000-0000-0000-000000000000"

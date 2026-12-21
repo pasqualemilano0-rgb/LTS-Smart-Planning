@@ -84,3 +84,16 @@ test('D6 programmazione approvata: il piano è ripristinato per intero; rispetta
   const M = fresh(); M.trips.push(t); const sv = JSON.parse(JSON.stringify(snapshot(S))); sv.prog.piano.hash = 'ALTRO'; ripristina(M, sv); assert.equal(M.pianoApprovato ?? null, null, 'piano con hash diverso dall’approvazione');
 });
 
+
+test('V6.1 residuo A: l’oblio dell’apprendimento resta in sospeso finché la memoria non è leggibile (mai scartato senza effetto)', async () => {
+  const core = memCore(), A = new Archivio(core, { writer: 'A' }), S = fresh(), t = viaggio(1); S.trips.push(t); A.attacca(S); A.mem = 'reale'; await core.put([[OBS, 'danneggiata']]);
+  tomba(S, 't', t.uid, t.id); S.trips = []; A.oblio.add(t.uid); A.oblio.add(t.id); assert.equal((await A.salva(S)).ok, true);
+  assert.equal(A.oblio.size, 2, 'oblio scartato senza essere applicato');
+  await core.put([[OBS, [nuovaObs('M1', 'did', [t.id])]]]); S.cfg = { x: 1 }; await A.salva(S);
+  assert.equal(A.oblio.size, 0); assert.ok(core.m.get(OBS).some(o => o.dati.es?.length === 0), 'oblio applicato appena la memoria è valida');
+});
+test('V6.1 residuo B: la migrazione della memoria non si blocca per una voce legacy non valida (le valide sono copiate, la voce scartata è contata)', async () => {
+  const core = memCore(), buona = nuovaObs('M1', 'd', []);
+  const f = await R.migraMemoria(core, 'reale', { get: async () => [buona, { senzaId: 1 }] });
+  assert.equal(f, true, 'migrazione bloccata'); assert.deepEqual(core.m.get(OBS).map(o => o.id), ['M1']); assert.equal(core.m.get(NS.meta + 'migm:reale').scartate, 1);
+});

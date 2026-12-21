@@ -1,1 +1,14 @@
-{"name":"lts-smart-planning","version":"1.0.0","private":true,"type":"module","scripts":{"test":"node --test tests/*.test.mjs","simulate:v24":"node tests/simulate-v24.mjs 5000 docs/risultati-simulazioni-v24.json","simulate":"node tests/simulate.mjs 2000 docs/risultati-simulazioni-v22.json"}}
+{
+  "name": "lts-smart-planning",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "simulate:v24": "node tests/simulate-v24.mjs 5000 docs/risultati-simulazioni-v24.json",
+    "simulate": "node tests/simulate.mjs 2000 docs/risultati-simulazioni-v22.json"
+  },
+  "devDependencies": {
+    "miniflare": "^4.0.0"
+  }
+}

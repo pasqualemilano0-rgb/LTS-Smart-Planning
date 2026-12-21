@@ -64,9 +64,9 @@ const MM = n => NS.meta + 'migm:' + n, OBS = n => NS.memoria + n + ':obs', obsVa
 /** Memoria logistica di un profilo: copia atomica (osservazioni e marcatore nella STESSA transazione) dal vecchio archivio, senza modificarlo. Se la lettura fallisce o il contenuto non è valido NON si scrive alcun marcatore: la migrazione sarà ritentata. Se la memoria nuova esiste già, le osservazioni legacy sono unite (mai scartate). */
 export async function migraMemoria(core, nome, store) {
   if (await core.get(MM(nome))) return false; let o; try { o = await store.get('obs'); } catch { return false; }
-  if (o !== undefined && o !== null && !obsValide(o)) return false; const v = obsValide(o) ?? []; if (v.length !== (o ?? []).length) return false;
+  if (o !== undefined && o !== null && !Array.isArray(o)) return false; const v = obsValide(o) ?? [], scartate = (o ?? []).length - v.length;
   let fatto = false; await core.tx([MM(nome), OBS(nome)], cur => { if (cur[MM(nome)]) return null; const att = cur[OBS(nome)], out = [], uni = Array.isArray(att) ? [...att, ...v.filter(x => !att.some(y => y.id === x.id))] : v;
-    if (v.length && (!Array.isArray(att) || uni.length !== att.length)) out.push([OBS(nome), uni]); out.push([MM(nome), { v: 1, t: ora(), ids: v.map(x => x.id) }]); fatto = true; return out; }); return fatto;
+    if (v.length && (!Array.isArray(att) || uni.length !== att.length)) out.push([OBS(nome), uni]); out.push([MM(nome), { v: 1, t: ora(), ids: v.map(x => x.id), scartate }]); fatto = true; return out; }); return fatto;
 }
 /** Migrazione dai vecchi archivi (lts-sp-work, lts-sp-memory-*): una sola volta, atomica (anche con più schede), non distruttiva. `sorgenti = { lavoro: store con get, memorie: { nome: store con get }, ls: () => testo|null, daLegacy }`. */
 export async function migra(core, sorgenti) {

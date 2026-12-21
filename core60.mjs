@@ -72,12 +72,12 @@ export class Archivio {
         if (i > 3) await new Promise(r => setTimeout(r, Math.random() * 8 * Math.min(i, 10)));
         const sn = snapshot(S), r0 = ripara(sn), viol = verifica(r0.snap); rep.rimossi += r0.rimossi; rep.violazioni = viol;
         if (viol.length) { this.log({ area: 'persistenza', codice: 'invarianti', n: viol.length }); rep.bloccato = true; return rep; }
-        const nome = obs?.nome ?? this.mem, ob = [...this.oblio], K = nome && NS.memoria + nome + ':obs';
-        const extra = K && (obs || ob.length) ? { chiavi: [K], fn: cur => { let o = cur[K]; if (ob.length && Array.isArray(o)) o = dimenticaInObs(o, ob, Date.now()); if (obs) { o = obs.f(o); const vm = verificaMemoria(o); if (vm.length) { rep.violazioni = vm; rep.bloccato = true; throw new Error('commit bloccato: ' + vm[0]); } } rep.out = o; return o === cur[K] ? null : [[K, o]]; } } : null;
+        let applicato = false; const nome = obs?.nome ?? this.mem, ob = [...this.oblio], K = nome && NS.memoria + nome + ':obs';
+        const extra = K && (obs || ob.length) ? { chiavi: [K], fn: cur => { let o = cur[K]; if (ob.length) { if (Array.isArray(o)) { o = dimenticaInObs(o, ob, Date.now()); applicato = true; } else if (o === undefined) applicato = true; } if (obs) { o = obs.f(o); const vm = verificaMemoria(o); if (vm.length) { rep.violazioni = vm; rep.bloccato = true; throw new Error('commit bloccato: ' + vm[0]); } } rep.out = o; return o === cur[K] ? null : [[K, o]]; } } : null;
         let r; try { r = await salva(this._unita(), r0.snap, this.cache, extra); } catch (e) { if (rep.bloccato) { this.log({ area: 'persistenza', codice: 'invarianti-memoria' }); return rep; } throw e; }
         if (r?.conflitto) { const u = unisci(S, r.conflitto); dopoUnisci(u); rep.conflitti += u.conflitti.length; rep.rinumerati += u.rinumerati.length; this.cache.rev = r.conflitto.rev; this.cache.cur = r.conflitto; continue; }
         if (r) { this.ultimo = sn.salvato; rep.snap = r0.snap; rep.scritto = true; }
-        if (extra && ob.length) for (const x of ob) this.oblio.delete(x);
+        if (extra && ob.length && applicato) for (const x of ob) this.oblio.delete(x);
         rep.ok = true; if (rep.scritto) this.suCommit(rep); return rep;
       }
       this.log({ area: 'sincronizzazione', codice: 'conflitto-persistente' }); return rep;
