@@ -19,6 +19,8 @@ export function entita(snap, obs = []) {
   return m;
 }
 /** Inverso: righe del server (non eliminate) → { snap, obs }. */
+/** Base comune per la fusione per campo della configurazione: l'ultima versione del server nota a questo dispositivo (`ack`, letto PRIMA di applicare la ricezione). */
+export const baseComune = ack => { const a = ack?.['config|cfg']; return a?.b && !a.e ? { cfg: JSON.parse(a.b) } : null; };
 export function righeASnap(righe0) {
   const ult = new Map(); for (const r of righe0) { const id = kk(r.t, r.k); if (!ult.has(id) || r.rev >= ult.get(id).rev) ult.set(id, r); } const righe = [...ult.values()];
   const v = righe.filter(r => !r.eliminato), per = t => v.filter(r => r.t === t), cfg = Object.fromEntries(per('config').map(r => [r.k, r.body])), trips = per('viaggi').filter(r => !r.sosp).map(r => r.body), idDi = new Map(per('viaggi').map(r => [r.k, r.body.id]));
@@ -108,8 +110,10 @@ export function creaD1(core, { trasporto, client = uuid() } = {}) {
       for (const c of op.changes) {
         if (c.t === 'viaggi' && num.has(c.k) || c.t === 'assegnazioni' && num.has(c.k)) { rinumera = true; continue; }
         const s = per.get(kk(c.t, c.k)); if (!s) { tieni.push(c); continue; }
-        const l = a[kk(c.t, c.k)]?.l ?? 0; a[kk(c.t, c.k)] = { rev: s.rev, b: s.body ? canon(s.body) : '', e: s.eliminato ? 1 : 0, s: s.sosp ?? 0, l };
+        const id = kk(c.t, c.k), prima = a[id], l = prima?.l ?? 0; a[id] = { rev: s.rev, b: s.body ? canon(s.body) : '', e: s.eliminato ? 1 : 0, s: s.sosp ?? 0, l };
         if (!s.eliminato && c.op !== 'del' && s.body && canon(c.body) === canon(s.body)) continue;
+        /** V6.1.7 configurazione: revisione e configurazione comune originarie CONSERVATE; nessuna sovrascrittura né scarto. La ricezione successiva fonde per campo (base comune → locale + server) e l'invio riparte dalla revisione del server. */
+        if (c.t === 'config' && c.k === 'cfg' && !s.eliminato && s.body) { if (prima) a[id] = prima; else delete a[id]; continue; }
         const locale = !s.eliminato && (c.op === 'del' || piuRecente(c.body, s.body)); if (locale) tieni.push(c); else sc.push({ opid: op.opid, motivo: s.eliminato ? 'eliminato-sul-server' : 'modifica-piu-recente-sul-server', t: c.t, k: c.k });
       }
       const nuova = tieni.length && op.tentativi + 1 < MAX_TENTATIVI ? [{ ...op, opid: uuid(), tentativi: op.tentativi + 1, changes: tieni }] : []; if (tieni.length && !nuova.length) sc.push({ opid: op.opid, motivo: 'troppi-conflitti' });

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { memCore, Archivio } from '../core60.mjs';
 import { snapshot, unisci, tomba } from '../lavoro.js';
-import { creaD1, httpTrasporto, righeASnap } from '../d1/client.mjs';
+import { creaD1, httpTrasporto, righeASnap, baseComune } from '../d1/client.mjs';
 const req = createRequire(import.meta.url); let Miniflare = null; try { ({ Miniflare } = req('miniflare')); } catch {}
 export const haMiniflare = !!Miniflare;
 const ROOT = new URL('..', import.meta.url).pathname, SCHEMA = readFileSync(ROOT + 'd1/schema.sql', 'utf8').split(/;\s*\n\s*\n/).map(s => s.replace(/^(--.*\n)+/, '').trim()).filter(Boolean);
@@ -30,7 +30,7 @@ export function dispositivo(nome, { trasporto, S0 } = {}) {
   const KO = 'm:reale:obs', falli = { dati: 0, mem: 0 };
   const host = {
     snapshot: () => snapshot(S), obsLocali: async () => (await core.get(KO)) ?? [],
-    async applicaDati(righe, agg) { if (falli.dati-- > 0) throw new Error('guasto-iniettato'); if (righe.length) { const { snap } = righeASnap(righe); for (const k of ['learn', 'adv', 'etaQ', 'prog', 'seq']) if (!righe.some(r => r.t === 'config' && (r.k === k || (k !== 'prog' && k !== 'seq' && r.k === 'flags')))) delete snap[k]; unisci(S, snap); } const rc = await arch.salva(S, { extra: agg }); if (!rc.ok) throw new Error('salvataggio non riuscito'); },
+    async applicaDati(righe, agg, ack) { if (falli.dati-- > 0) throw new Error('guasto-iniettato'); if (righe.length) { const { snap } = righeASnap(righe); for (const k of ['learn', 'adv', 'etaQ', 'prog', 'seq']) if (!righe.some(r => r.t === 'config' && (r.k === k || (k !== 'prog' && k !== 'seq' && r.k === 'flags')))) delete snap[k]; unisci(S, snap, baseComune(ack)); } const rc = await arch.salva(S, { extra: agg }); if (!rc.ok) throw new Error('salvataggio non riuscito'); },
     async applicaMem(righe, agg) { if (falli.mem-- > 0) throw new Error('guasto-memoria'); const obs = righeASnap(righe).obs; await core.tx([KO, ...agg.chiavi], cur => { const a = cur[KO] ?? [], ids = new Set(a.map(o => o.id)), nuove = obs.filter(o => !ids.has(o.id)); return [...(nuove.length ? [[KO, [...a, ...nuove]]] : []), ...agg.fn(cur)]; }); },
   };
   const num = () => { const v = Math.max(+S.seq || 1, ...S.trips.map(t => (/^V(\d+)$/.exec(t.id) ? +RegExp.$1 + 1 : 0))); S.seq = v + 1; return 'V' + String(v).padStart(5, '0'); };

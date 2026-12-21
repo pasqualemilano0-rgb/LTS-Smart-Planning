@@ -1,5 +1,5 @@
 /** LTS Smart Planning V6.1.1 — integrazione di D1 con l'interfaccia. DISATTIVATA per impostazione predefinita: senza URL configurato e senza attivazione esplicita non parte alcuna richiesta di rete. */
-import { creaD1, httpTrasporto, righeASnap } from './client.mjs';
+import { creaD1, httpTrasporto, righeASnap, baseComune } from './client.mjs';
 export const D1_URL = '';
 const nomeProfilo = p => String(p || 'base').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 40) || 'base';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -21,7 +21,7 @@ export function creaIntegrazioneD1(ctx) {
     /** Solo lo stato SALVATO nell'archivio locale viene confrontato e inviato: mai modifiche in memoria non ancora salvate. */
     snapshot: () => { const c = ctx.ses.archivio?.cache.cur; if (!c) throw new Error('nessuno stato salvato da inviare'); return c; }, obsLocali,
     async applicaDati(righe, agg, ack = {}) {
-      if (righe.length) { const { snap } = righeASnap(righe), ha = k => righe.some(r => r.t === 'config' && r.k === k), bc = ack['config|cfg']; if (!ha('flags')) for (const k of ['learn', 'adv', 'etaQ']) delete snap[k]; if (!ha('prog')) delete snap.prog; if (!ha('seq')) delete snap.seq; ctx.unisci(ctx.S, snap, bc?.b && !bc.e ? { cfg: JSON.parse(bc.b) } : null); }
+      if (righe.length) { const { snap } = righeASnap(righe), ha = k => righe.some(r => r.t === 'config' && r.k === k); if (!ha('flags')) for (const k of ['learn', 'adv', 'etaQ']) delete snap[k]; if (!ha('prog')) delete snap.prog; if (!ha('seq')) delete snap.seq; ctx.unisci(ctx.S, snap, baseComune(ack)); }
       if (bloccato()) throw new Error('archivio bloccato'); const rc = await ctx.ses.archivio.salva(ctx.S, { extra: agg }).catch(e => { throw guasto('Salvataggio dei dati ricevuti non riuscito', e); }); if (!rc.ok) throw new Error('salvataggio dei dati ricevuti non riuscito'); if (righe.length) ctx.dopo?.();
     },
     async applicaMem(righe, agg) { const obs = righeASnap(righe).obs, K = chiaveMem(); await core().tx([K, ...agg.chiavi], cur => { const a = cur[K] ?? [], ids = new Set(a.map(o => o.id)), nuove = obs.filter(o => !ids.has(o.id)); return [...(nuove.length ? [[K, [...a, ...nuove]]] : []), ...agg.fn(cur)]; }); if (obs.length) await ctx.mem?.()?.sync?.(); },
