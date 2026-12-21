@@ -11,24 +11,28 @@ export function creaIntegrazioneD1(ctx) {
   const crea = () => { if (!url || !core()) return null; tr ??= httpTrasporto(url, { credenziale: () => ctx.cliente().provaD1(), profilo: profilo() }, f); return D ??= creaD1(core(), { trasporto: tr }); };
   const leggi = async () => { const d = crea(); attivo = !!d && !!(await core().get('d1:attivo')); return attivo; };
   const obsLocali = async () => { const out = []; for (const k of await core().chiavi()) if (/^m:.+:obs$/.test(k)) out.push(...((await core().get(k)) ?? []).filter(o => o && typeof o.id === 'string')); return out; };
-  /** Righe del server → stato locale: unione additiva (le modifiche locali non vengono sovrascritte) e osservazioni nella memoria, in una transazione. */
-  async function applica(righe) {
-    if (!righe.length) return; const { snap, obs } = righeASnap(righe), ha = k => righe.some(r => r.t === 'config' && r.k === k);
-    if (!ha('flags')) for (const k of ['learn', 'adv', 'etaQ']) delete snap[k]; if (!ha('prog')) delete snap.prog; if (!ha('seq')) delete snap.seq;
-    ctx.unisci(ctx.S, snap);
-    if (obs.length) { const K = 'm:' + (ctx.ses.archivio?.mem ?? 'reale') + ':obs'; await core().tx([K], cur => { const a = cur[K] ?? [], ids = new Set(a.map(o => o.id)), nuove = obs.filter(o => !ids.has(o.id)); return nuove.length ? [[K, [...a, ...nuove]]] : null; }); await ctx.mem?.()?.sync?.(); }
-    ctx.dopo?.();
-  }
+  const chiaveMem = () => 'm:' + (ctx.ses.archivio?.mem ?? 'reale') + ':obs';
+  /** Adattatore verso lo stato dell'app: ogni ricezione salva dati e cursore nella STESSA transazione (Archivio.salva con `extra`). */
+  const host = {
+    snapshot: () => snapshot(ctx.S), obsLocali,
+    async applicaDati(righe, agg) {
+      if (righe.length) { const { snap } = righeASnap(righe), ha = k => righe.some(r => r.t === 'config' && r.k === k); if (!ha('flags')) for (const k of ['learn', 'adv', 'etaQ']) delete snap[k]; if (!ha('prog')) delete snap.prog; if (!ha('seq')) delete snap.seq; ctx.unisci(ctx.S, snap); }
+      const rc = await ctx.ses.archivio.salva(ctx.S, { extra: agg }); if (!rc.ok) throw new Error('salvataggio dei dati ricevuti non riuscito'); if (righe.length) ctx.dopo?.();
+    },
+    async applicaMem(righe, agg) { const obs = righeASnap(righe).obs, K = chiaveMem(); await core().tx([K, ...agg.chiavi], cur => { const a = cur[K] ?? [], ids = new Set(a.map(o => o.id)), nuove = obs.filter(o => !ids.has(o.id)); return [...(nuove.length ? [[K, [...a, ...nuove]]] : []), ...agg.fn(cur)]; }); if (obs.length) await ctx.mem?.()?.sync?.(); },
+  };
+  /** Una volta al giorno: potatura dei registri e backup incrementale (sul server). */
+  async function giornaliero() { const ora = Date.now(), u = (await core().get('d1:giorno')) ?? 0; if (ora - u < 864e5) return; await core().put([['d1:giorno', ora]]); await tr.manutenzione(); await tr.backup(); }
   async function sincronizza() {
     if (occupato) { ancora = true; return { fermo: 'occupato' }; } if (!(await leggi())) return { fermo: 'disattivato' };
     if (!loggato()) { await tr?.esci(); return { fermo: 'non-autenticato' }; }
-    occupato = true; try { await ctx.ses.flush(); ultimo = await D.sincronizza(snapshot(ctx.S), await obsLocali(), applica); return ultimo; } catch (e) { return { fermo: 'errore', errore: String(e?.message ?? e) }; } finally { occupato = false; if (ancora) { ancora = false; programma(); } }
+    occupato = true; try { await ctx.ses.flush(); ultimo = await D.sincronizza(host); if (!ultimo.fermo) await giornaliero(); return ultimo; } catch (e) { return { fermo: 'errore', errore: String(e?.message ?? e) }; } finally { occupato = false; if (ancora) { ancora = false; programma(); } }
   }
   const programma = () => { clearTimeout(timer); timer = setTimeout(() => { sincronizza().then(() => ctx.rinfresca?.()); }, 1500); };
   const dopoCommit = () => { if (!url || !D) { if (!url) return; crea(); } core()?.get('d1:attivo').then(a => { if (a) programma(); }).catch(() => {}); };
   async function attiva() {
     if (!url) return 'D1 non configurato in questa installazione.'; if (!loggato()) return 'Accedi prima a LTS con password e Authenticator.'; const d = crea(); if (!d) return 'Archivio locale non pronto.';
-    await d.abilita(true); await ctx.ses.flush(); const m = await d.migra(); if (!m.migrato && m.motivo !== 'già migrata') { await d.abilita(false); return 'Attivazione annullata: ' + m.motivo; }
+    await d.abilita(true); await ctx.ses.flush(); const m = await d.migra(host); if (!m.migrato && m.motivo !== 'già migrata') { await d.abilita(false); return 'Attivazione annullata: ' + m.motivo; }
     attivo = true; const r = await sincronizza(); return r.fermo && r.fermo !== 'occupato' ? 'Attivo; sincronizzazione sospesa (' + r.fermo + '): le modifiche restano in coda.' : 'Attivo e sincronizzato.';
   }
   async function disattiva() { const d = crea(); if (d) await d.abilita(false); attivo = false; clearTimeout(timer); await tr?.esci(); return 'Disattivato. I dati locali sono intatti.'; }
@@ -36,7 +40,7 @@ export function creaIntegrazioneD1(ctx) {
   const carta = () => `<section class="card" id="d1"><h2>Archivio D1</h2><p class="note">Archivio autorevole su Cloudflare D1 con sessione individuale verificata da LTS (Authenticator). Disattivato per impostazione predefinita: i dati restano sul dispositivo finché non lo attivi.</p><p id="d1-st"><b>Stato:</b> ${esc(!url ? 'non configurato' : attivo ? 'attivo' : 'disattivato')}</p><div class="row"><button class="btn" id="d1-on" type="button" disabled>Attiva</button><button class="btn alt" id="d1-sync" type="button" disabled>Sincronizza ora</button><button class="btn alt" id="d1-off" type="button" disabled>Disattiva</button></div><p class="note" id="d1-msg" role="status">${esc(msg)}</p></section>`;
   async function lega() {
     const q = s => document.querySelector(s); if (!q('#d1')) return; await leggi().catch(() => {});
-    const q1 = q('#d1-st'), aggiorna = () => { if (!q('#d1')) return; q1.innerHTML = '<b>Stato:</b> ' + esc(!url ? 'non configurato' : attivo ? (loggato() ? 'attivo' : 'attivo, in attesa di accesso LTS') : 'disattivato') + (ultimo?.drena?.fermo ? ' · ' + esc(ultimo.drena.fermo) : ''); q('#d1-on').disabled = !url || attivo; q('#d1-sync').disabled = !attivo; q('#d1-off').disabled = !attivo; q('#d1-msg').textContent = msg; };
+    const q1 = q('#d1-st'), aggiorna = () => { if (!q('#d1')) return; q1.innerHTML = '<b>Stato:</b> ' + esc(!url ? 'non configurato' : attivo ? (loggato() ? 'attivo' : 'attivo, in attesa di accesso LTS') : 'disattivato') + (ultimo?.fermo ? ' · ' + esc(ultimo.fermo) : ''); q('#d1-on').disabled = !url || attivo; q('#d1-sync').disabled = !attivo; q('#d1-off').disabled = !attivo; q('#d1-msg').textContent = msg; };
     const az = fn => async () => { try { msg = await fn(); } catch (e) { msg = 'Errore: ' + String(e?.message ?? e).slice(0, 120); } aggiorna(); };
     q('#d1-on').onclick = az(attiva); q('#d1-off').onclick = az(disattiva); q('#d1-sync').onclick = az(async () => { const r = await sincronizza(); return r.fermo ? 'Sincronizzazione sospesa: ' + r.fermo : 'Sincronizzato.'; }); aggiorna();
   }

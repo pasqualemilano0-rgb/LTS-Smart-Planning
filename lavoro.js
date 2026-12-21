@@ -4,7 +4,7 @@ export const VERSIONE = 2, VERSIONI = [1, 2], CHIAVI = { stato: 'state', prec: '
 const arr = v => (Array.isArray(v) ? v : []), obj = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
 const SALVA_CFG = c => structuredClone(obj(c));
 const uuid = () => crypto.randomUUID?.() ?? 'u-' + Date.now().toString(36) + Math.random().toString(36).slice(2);
-const hashObj = o => { const j = JSON.stringify(o); let h = 0x811c9dc5; for (let i = 0; i < j.length; i++) { h ^= j.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16); };
+const ordina = (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map(y => [y, x[y]])) : x), hashObj = o => { const j = JSON.stringify(o, ordina); let h = 0x811c9dc5; for (let i = 0; i < j.length; i++) { h ^= j.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16); };
 const hashTrip = t => { const { uid, uv, lu, mod, _h, ...r } = t; return hashObj(r); };
 /** Identità canonica dei viaggi LEGACY (senza marcatore `uv`): uid = f(uid grezzo, numerazione), dipende SOLO da quei due valori, mai dall'ordine o dalla composizione dello snapshot; l'uid grezzo resta in `lu` per tradurre le vecchie lapidi. Idempotente (il marcatore evita una seconda derivazione). */
 const canonUid = (raw, id) => uuidDa('L|' + (raw ?? '') + '|' + id);
