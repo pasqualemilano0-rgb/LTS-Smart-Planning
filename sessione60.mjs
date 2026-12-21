@@ -25,7 +25,7 @@ export function creaSessione({ S, dopoUnione = () => {}, suAggiornato = () => {}
     try { if (st.base) { const rep = await migra(core, await sorgenti(st.profilo)); if (rep.scartati.length) log({ area: 'persistenza', codice: 'migrazione-scartati', n: rep.scartati.length }); } else st.haLocale = await adottabile(); } catch (e) { log({ area: 'persistenza', codice: 'migrazione-errore' }); }
     return true;
   }
-  const memStore = () => { if (!arch) return null; arch.mem = 'reale' + (st.profilo ? '-' + st.profilo : ''); return arch.memoria(arch.mem); };
+  const memStore = () => { if (!arch) return null; arch.mem = 'reale' + (st.profilo ? '-' + st.profilo : ''); const m = arch.memoria(arch.mem), g = f => async (...a) => { if (st.bloccato) throw new Error('archivio bloccato: ' + st.bloccato); try { return await f(...a); } catch (e) { if (!/commit bloccato/.test(e?.message)) blocca('Salvataggio locale non riuscito: ' + (e?.message ?? e)); throw e; } }; return { ...m, update: g(m.update), set: g(m.set) }; };
   /** Apprendimento da dimenticare per viaggi eliminati: scritto nella STESSA transazione dello stato (eliminazione + oblio tutto-o-niente). Torna a commit avvenuto. */
   const oblio = async ids => { if (!arch) return false; for (const i of ids) arch.oblio.add(i); await flush(); return !ids.some(i => arch.oblio.has(i)); };
   /** Cambio di ambito (account e/o profilo): l'archivio attivo viene salvato e chiuso, l'ambito scelto è registrato e il chiamante ricarica l'applicazione (nessun dato passa da un ambito all'altro). */
@@ -73,7 +73,7 @@ export function creaSessione({ S, dopoUnione = () => {}, suAggiornato = () => {}
   /** Salvataggio coalescente: le richieste ravvicinate producono al massimo un salvataggio in corso e uno in coda. */
   let incorso = null, sospeso = 0;
   /** Transazione di interfaccia: il salvataggio automatico dello stato è sospeso finché `f` non termina; `f` scrive la memoria in un lotto unico (tutto o niente con lo stato). */
-  async function transazione(f) { if (!arch || !st.ready) return f(); sospeso++; try { return await arch.eseguiLotto(S, f); } finally { if (!--sospeso) queue(); } }
+  async function transazione(f) { if (st.bloccato) throw new Error('archivio bloccato: ' + st.bloccato); if (!arch || !st.ready) return f(); sospeso++; try { return await arch.eseguiLotto(S, f); } catch (e) { log({ area: 'persistenza', codice: 'salvataggio-errore' }); blocca('Salvataggio locale non riuscito: ' + (e?.message ?? e)); throw e; } finally { if (!--sospeso) queue(); } }
   function flush() {
     if (!st.ready || !arch || sospeso) return Promise.resolve(); ancora = true;
     return incorso ??= (async () => {

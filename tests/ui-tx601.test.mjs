@@ -24,9 +24,15 @@ const ctxNuovo = () => browser.newContext({ viewport: { width: 1366, height: 820
 const arma = (p, n, modo) => p.evaluate(({ n, modo }) => { const o = window.__po ??= IDBObjectStore.prototype.put; let c = 0; window.__guasti = 0; IDBObjectStore.prototype.put = function (v, k) { if (this.transaction.db.name === 'lts-sp-core' && ++c === n) { window.__guasti++; if (modo === 'abort') { this.transaction.abort(); throw new DOMException('interrotta', 'AbortError'); } throw new DOMException('non clonabile', 'DataCloneError'); } return o.call(this, v, k); }; }, { n, modo });
 const disarma = p => p.evaluate(() => { if (window.__po) IDBObjectStore.prototype.put = window.__po; return window.__guasti; });
 const core = (p, k) => kv(p, 'lts-sp-core', 'get', k);
+/** V6.1.5: un guasto in scrittura blocca l'app (nessun salvataggio né sincronizzazione); la ripresa avviene ricaricando, poi l'utente ripete l'azione. */
+const ripresa = async (p, guasti, ctx, errs, rifai, id) => {
+  const bloccata = await p.evaluate(() => !!document.getElementById('blocco')); if (guasti) assert.ok(bloccata, 'guasto in scrittura: applicazione bloccata');
+  if (bloccata) { errs.push(...p.errs); await p.close(); p = await boot(ctx); await p.evaluate(rifai, id); }
+  await p.evaluate(async () => { await window.__lts.flush(); await window.__lts.t.sync(); }); return p;
+};
 
 for (const modo of ['abort', 'throw']) T(`guasti reali in IndexedDB (${modo}): completamento+apprendimento ed eliminazione+oblio sono tutto-o-niente a ogni passo della transazione, e il ritentativo converge`, async () => {
-  const ctx = await ctxNuovo(), p = await boot(ctx);
+  const ctx = await ctxNuovo(), errs = []; let p = await boot(ctx);
   for (let n = 1; n <= 5; n++) {
     const id = 'V90' + n;
     await p.evaluate(async id => { const { S } = window.__lts.t; S.trips.push({ id, cliente: 'X' + id, data: '2027-01-05' }); await window.__lts.flush(); }, id);
@@ -35,7 +41,7 @@ for (const modo of ['abort', 'throw']) T(`guasti reali in IndexedDB (${modo}): c
     const g = await disarma(p), stato = await core(p, 'w:state'), obs = (await core(p, 'm:reale:obs')) ?? [];
     const completato = stato.trips.find(t => t.id === id).esec === 'completato', appreso = obs.some(o => o.sito === 'S' + id);
     assert.equal(completato, appreso, `${modo} n=${n}: completamento e apprendimento devono essere atomici (guasti ${g}, errore "${err}")`); if (n <= 4) assert.equal(g, 1, 'guasto iniettato');
-    await p.evaluate(async () => { await window.__lts.flush(); await window.__lts.t.sync(); });
+    p = await ripresa(p, g, ctx, errs, id => { const { S } = window.__lts.t; if (S.trips.find(t => t.id === id).esec !== 'completato') { S.trips.find(t => t.id === id).esec = 'completato'; return window.__lts.mem().add({ tipo: 'ritardo', origine: 'reale', sito: 'S' + id, minuti: 5 }); } }, id);
     const s2 = await core(p, 'w:state'), o2 = await core(p, 'm:reale:obs'); assert.equal(s2.trips.find(t => t.id === id).esec, 'completato', 'il ritentativo converge: viaggio'); assert.ok(o2.some(o => o.sito === 'S' + id), 'il ritentativo converge: apprendimento');
     // eliminazione + oblio
     await p.evaluate(async id => { const M = window.__lts.mem(); await M.add({ tipo: 'profilo', origine: 'reale', did: 'd' + id, dati: { cmb: true, es: [{ id }] } }); await window.__lts.flush(); }, id);
@@ -44,10 +50,10 @@ for (const modo of ['abort', 'throw']) T(`guasti reali in IndexedDB (${modo}): c
     const g2 = await disarma(p), st3 = await core(p, 'w:state'), ob3 = await core(p, 'm:reale:obs');
     const tombato = Object.keys(st3.tomb).some(k => k.startsWith('i:') && k.slice(2) === id), dimenticato = ob3.some(o => o.did === 'd' + id && o.dati.es?.length === 0);
     assert.equal(tombato, dimenticato, `${modo} n=${n}: eliminazione e oblio devono essere atomici (guasti ${g2})`);
-    await p.evaluate(async () => { await window.__lts.flush(); await window.__lts.t.sync(); });
+    p = await ripresa(p, g2, ctx, errs, async id => { const { S } = window.__lts.t, { tomba } = await import('./lavoro.js'), v = S.trips.find(t => t.id === id); if (v) { tomba(S, 't', v.uid, v.id); S.trips.splice(S.trips.indexOf(v), 1); } await window.__lts.t.dimenticaViaggio([id]); }, id);
     const st4 = await core(p, 'w:state'), ob4 = await core(p, 'm:reale:obs'); assert.ok(Object.keys(st4.tomb).some(k => k === 'i:' + id), 'ritentativo: lapide'); assert.ok(ob4.some(o => o.did === 'd' + id && o.dati.es?.length === 0), 'ritentativo: apprendimento dimenticato');
   }
-  assert.deepEqual(p.errs.filter(e => !/interrotta|non clonabile|annullata/i.test(e)), []); await ctx.close();
+  assert.deepEqual([...errs, ...p.errs].filter(e => !/interrotta|non clonabile|annullata/i.test(e)), []); await ctx.close();
 });
 
 T('interruzione brusca della scheda durante la scrittura: nessuna osservazione senza viaggio completato, nessun marcatore o dato a metà', async () => {
