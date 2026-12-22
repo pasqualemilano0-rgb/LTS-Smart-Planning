@@ -819,7 +819,7 @@ function bindLts() {
     return busy(c, async () => {
       await c.verifyTotp(code);
       if (client !== c) return;
-      await activateLts(); if (client !== c) return;
+      CN.programma(); await activateLts(); if (client !== c) return;
       msg('Connessione verificata. Sincronizzazione automatica ogni 15 minuti.');
     });
   };

@@ -91,3 +91,8 @@ test('modifica di un viaggio: solo i campi cambiati tornano dopo la ricarica; st
     const q = await b.ctx.newPage(); q.setDefaultTimeout(9000); q.on('pageerror', e => b.s.errs.push(e.message)); await q.addInitScript(() => Object.defineProperty(window, 'sessionStorage', { get() { throw new DOMException('negato', 'SecurityError'); } })); await q.goto(url); await pronta(q); await accedi(q); await go(q, 'lts'); assert.match(await q.innerText('#sync'), /non consente di mantenere la sessione/); await q.reload(); await pronta(q); await pill(q, /non connesso/); assert.deepEqual(b.s.errs, []);
   } finally { await b.chiudi(); }
 });
+test('archivio locale temporaneamente non pronto dopo l’accesso: collegamento completato da solo, mai dichiarato prima', opz, async () => {
+  const b = await banco(); try { const p = await b.apri(); await p.evaluate(() => { const o = IDBDatabase.prototype.transaction, st = window.setTimeout; window.__rotto = false; IDBDatabase.prototype.transaction = function (...a) { if (window.__rotto) throw new DOMException('occupato', 'InvalidStateError'); return o.apply(this, a); }; window.setTimeout = (f, ms, ...a) => st(f, ms === 30000 ? 1500 : ms, ...a); });
+    await go(p, 'lts'); await p.fill('#ph', '1'); await p.fill('#pw', 'x'); await p.click('#l-login'); await p.fill('#otp', '123456'); await p.evaluate(() => { window.__rotto = true; }); await p.click('#l-otp'); await p.waitForTimeout(500); assert.doesNotMatch(await p.innerText('#mode'), /LTS connesso/); await p.evaluate(() => { window.__rotto = false; }); await connesso(p); await dati(p); assert.equal(await p.evaluate(() => window.__lts.ses().account), 'u1');
+  } finally { await b.chiudi(); }
+});

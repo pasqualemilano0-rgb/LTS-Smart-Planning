@@ -64,7 +64,7 @@ export function creaContinuita(X, cassa, doc = document, win = window) {
   const stato = t => { if (X.ltsState === t) return; X.ltsState = t; if (!X.modifica()) return X.render(); const m = q('#mode'); if (m) m.textContent = 'LTS ' + t; const f = q('#foot'); if (f) f.textContent = 'LTS ' + t; };
   const lenta = () => (win.navigator.onLine === false ? 'offline: ripresa automatica' : 'non raggiungibile: ripresa automatica');
 
-  function programma() { clearTimeout(timer); const c = X.client, ms = c?.attesa; if (ms == null || doc.hidden || win.navigator.onLine === false) return; timer = setTimeout(giro, Math.min(2147483647, Math.max(c.authenticated && !attivati.has(c) ? 3000 : 250, ms))); }
+  function programma() { clearTimeout(timer); const c = X.client, ms = c?.attesa; if (ms == null || doc.hidden || win.navigator.onLine === false) return; timer = setTimeout(giro, c.authenticated && !attivati.has(c) ? 30000 : Math.min(2147483647, Math.max(250, ms))); }
   /** Un solo giro alla volta: rinnovo o verifica senza ricostruire la vista. Gli esiti definitivi passano da onExpire del client. */
   async function giro() {
     clearTimeout(timer); const c = X.client; if (!c || c.attesa == null || SES.st.bloccato) return;
@@ -112,7 +112,7 @@ export function creaContinuita(X, cassa, doc = document, win = window) {
   });
 
   return {
-    cassa, giro, salva,
+    cassa, giro, salva, programma,
     /** All'apertura: solo una credenziale dello stesso account a cui appartiene l'archivio attivo; mai un cambio di archivio automatico. */
     async avvio() {
       const r = await cassa.leggi(); if (!r || X.client) return;
