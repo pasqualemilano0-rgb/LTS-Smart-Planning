@@ -8,6 +8,7 @@ import { iso6346Check, normContainer, inventory, recoveries, risk } from '../con
 import { makeEnv, DEFAULTS, planTrips, rng, normalizeTrip, validateTrip } from '../engine.js';
 import { associateContainer } from '../pending.js';
 import { check } from '../v47.js';
+import { entita, righeASnap } from '../d1/client.mjs';
 import { esegui, teste, testa, versione, categoria, saldo, prenotato, attivi, suggerimenti, valutaRiuso, valutaRiconsegna, risparmio, anomalie, filtraImportati, chiudiConViaggio, riapriConViaggio, ordina, ignoti, applica } from '../magazzino64.mjs';
 /** V6.4 Smart Container Pool: dominio, concorrenza, persistenza e simulazione. Solo dati sintetici. */
 const num = i => { const b = 'TSTU' + String(100000 + i); return b + iso6346Check(b); };
@@ -86,6 +87,10 @@ test('doppio clic e due schede: una sola operazione vince, l’altra non scrive 
   await a.op('intento', N, { intento: 'riconsegna', conferma: true }); await b.mem.sync(); const w = versione(a.c(N)); r = await Promise.allSettled([a.op('riconsegna', N, { ...ORA, atteso: w }), a.op('riconsegna', N, { ...ORA, atteso: w }), b.op('riconsegna', N, { ...ORA, atteso: w }), b.op('intento', N, { intento: 'riutilizzo', atteso: w })]); assert.equal(r.filter(x => x.status === 'fulfilled').length, 1);
   const d = await scheda(core); assert.ok(attivi(d.S, N).length <= 1); assert.deepEqual(verifica(snapshot(d.S)), []); assert.deepEqual(anomalie(d.list(), d.S), []);
 });
+test('vista superata e scrittura concorrente del container: ogni difesa rifiuta da sola', async () => {
+  const core = memCore(), a = await scheda(core); await pronto(a, N); const v = versione(a.c(N)), conflitto = p => assert.rejects(p, e => e.mag && e.conflitto === true); await a.op('modifica', N, { ...DATI, condizioni: 'danneggiato' }); await conflitto(a.op('intento', N, { intento: 'riconsegna', atteso: v })); assert.equal(a.c(N).mag.intento, 'riutilizzo');
+  const b = await scheda(core), unita = a.amb.ses.unita; a.amb.ses.unita = async x => { a.amb.ses.unita = unita; await b.op('modifica', N, { ...DATI, scadenzaRiconsegna: '2027-01-22T18:00' }); return unita(x); }; await conflitto(a.op('intento', N, { intento: 'riconsegna' })); await a.mem.sync(); assert.deepEqual([a.c(N).mag.intento, a.c(N).scadenzaRiconsegna], ['riutilizzo', '2027-01-22T18:00']);
+});
 test('due schede sullo stesso ordine: un solo container collegato', async () => {
   const core = memCore(), a = await scheda(core), M = num(2); a.S.trips.push(export1(1)); await pronto(a, N); await pronto(a, M); await a.salva(); const b = await scheda(core); const r = await Promise.allSettled([a.op('riserva', N, { uid: 'u-1' }), b.op('riserva', M, { uid: 'u-1' })]); assert.equal(r.filter(x => x.status === 'fulfilled').length, 1);
   const c = await scheda(core); assert.equal(saldo(c.list(), c.S).riservati, 1); assert.equal(saldo(c.list(), c.S).disponibili, 1);
@@ -106,6 +111,10 @@ test('riapertura, backup, rollback, esportazione e importazione: nessun duplicat
 test('anomalie segnalate e risolte solo con conferma', async () => {
   const s = await scheda(memCore()); s.S.trips.push(export1(1)); await pronto(s, N); await s.op('riserva', N, { uid: 'u-1' }); s.S.trips.push(export1(3, { container: N, mag64: { ciclo: s.c(N).mag.ciclo, tipo: 'riutilizzo', magazzino: 'MAG', ritiroPrima: 'DEP' }, ritiro: 'MAG' })); const a = anomalie(s.list(), s.S); assert.deepEqual(a.map(x => x.uid), ['u-3']); await assert.rejects(s.op('risolvi', N, { uid: 'u-3' }), e => e.conferma); await s.op('risolvi', N, { uid: 'u-3', conferma: true }); assert.deepEqual(anomalie(s.list(), s.S), []); assert.equal(prenotato(s.c(N), s.S).uid, 'u-1');
   s.S.trips[0].formato = '20'; assert.match(anomalie(s.list(), s.S)[0].motivo, /non è più compatibile/);
+});
+test('compatibilità futura D1 (spento): righe → stato senza perdere permanenza, prenotazione e autorizzazione', async () => {
+  const s = await scheda(memCore()); s.S.trips.push(export1(1)); await pronto(s, N); await s.op('riserva', N, { uid: 'u-1' }); const righe = Object.values(entita(snapshot(s.S), s.mem.obs)).map(r => ({ ...JSON.parse(JSON.stringify(r)), rev: 1 })), { snap, obs } = righeASnap(righe);
+  assert.deepEqual(snap.trips[0].mag64, s.S.trips[0].mag64); assert.deepEqual(testa(obs, N), JSON.parse(JSON.stringify(s.c(N)))); assert.equal(prenotato(testa(obs, N), snap).uid, 'u-1');
 });
 test('dati legacy: container senza magazzino invariati; prenotato: modificabile solo la scadenza', async () => {
   const s = await scheda(memCore()), leg = { id: N, numero: N, compagnia: 'MSC', formato: '40', direzione: 'import', pienoVuoto: 'vuoto', stato: 'vuoto_da_riconsegnare', posizione: 'CLI', sganciatoPresso: 'CLI', storico: [] }; await s.mem.setCatalog('container', 'cid', leg, 'reale'); assert.equal(categoria(s.c(N), s.S), null); assert.equal(recoveries(s.list(), 0).length, 1); assert.deepEqual(anomalie(s.list(), s.S), []); assert.equal(saldo(s.list(), s.S).presenti, 0);

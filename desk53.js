@@ -169,7 +169,7 @@ export function creaViste(X) {
     <section class="card"><h2>Backup e ripristino</h2><p class="s6">Controllo integrità e conservazione dati</p>${sv ? chip6('ok', 'Ultimo salvataggio: ' + esc(sv.slice(0, 16).replace('T', ' '))) : chip6('wa', 'Ultimo salvataggio: da verificare')}<p>Ripristino solo dopo conferma</p><button class="btn alt" data-nav="bk">Gestisci backup</button></section></div>
     ${navBox('Dati e collegamenti', [['bk', 'Backup e ripristino'], ['d1', 'Archivio D1'], ['lts', 'Collegamento LTS'], ['imp', 'Configurazione tecnica']])}
     ${navBox('Diagnostica e controlli', [['norm', 'Monitoraggio normativo'], ['reg', 'Arrivo e partenza'], ['stat', 'Statistiche'], ['ind', 'Indicatori avanzati']])}
-    ${navBox('Container e mezzi', [['cont', 'Container'], ['inv', 'Inventario container'], ['recup', 'Recupero e scadenze'], ['risorse', 'Semirimorchi e Drop & Hook'], ['truck', 'Truck Intelligence']])}`;
+    ${navBox('Container e mezzi', [['cont', 'Container'], ['inv', 'Inventario e Magazzino'], ['recup', 'Recupero e scadenze'], ['risorse', 'Semirimorchi e Drop & Hook'], ['truck', 'Truck Intelligence']])}`;
   }
   function compensi53() {
     const c = cfgEff(), T = targets(c), eco = economia({ drivers: S.drivers, trips: doneTrips(), cfg: c, oggi: today() }), p = S.plan;
