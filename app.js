@@ -126,8 +126,8 @@ const generate = (locks = S.locks) => runGen(locks);
 let advOpen = false, tab = 'dash', selDay = null, form = {}, flash = '';
 const PRIM = ['Home', 'Viaggi', 'Programmazione', 'Archivio'];
 const TABS = [['porti', 'Porti'], ['terminal', 'Terminal'], ['truck', 'Truck Intelligence'], ['torre', 'Torre di controllo'], ['inv', 'Inventario container'], ['risorse', 'Semirimorchi e Drop & Hook'], ['cont', 'Container'], ['recup', 'Recupero e scadenze'], ['cal', 'Calendario'], ['mappa', 'Mappa operativa'], ['opt', 'Ottimizzatore'], ['dash', 'Home'], ['viaggi', 'Viaggi'], ['nuovo', 'Nuovo viaggio'], ['comp', 'Compagnie'], ['term', 'Terminal e porti'], ['genera', 'Genera e imprevisti'], ['abbin', 'Abbinamenti'], ['turni', 'Programmazione autisti'], ['econ', 'Monitoraggio economico'], ['norm', 'Monitoraggio normativo'], ['reg', 'Arrivo e partenza'], ['arch', 'Archivio viaggi'], ['clienti', 'Anagrafica clienti'], ['intel', 'Customer Intelligence'], ['memv', 'Memoria logistica'], ['appr', 'Apprendimento e strategie'], ['stat', 'Statistiche'], ['ind', 'Indicatori avanzati'], ['imp', 'Autisti e impostazioni'], ['bk', 'Backup e ripristino'], ['d1', 'Archivio D1'], ['lts', 'Collegamento LTS']];
-const GROUPS = [['house', 'Home', ['dash', 'torre']], ['truck', 'Viaggi', ['viaggi', 'nuovo']], ['calendar-days', 'Programmazione', ['turni', 'cal', 'mappa', 'opt', 'abbin', 'genera']], ['building-2', 'Clienti', ['clitar', 'clienti', 'intel', 'comp']], ['users', 'Autisti', ['aut']], ['anchor', 'Porti', ['porti']], ['container', 'Terminal', ['terminal']]];
-const ALTRO = [['gauge', 'Compensi autisti', ['compensi', 'econ']], ['sparkles', 'Apprendimento', ['appren', 'appr', 'memv', 'stat', 'ind']], ['archive', 'Archivio', ['arch']], ['settings', 'Impostazioni', ['sett', 'imp', 'bk', 'd1', 'lts', 'norm', 'reg', 'cont', 'inv', 'recup', 'risorse', 'truck']]];
+const GROUPS = [['house', 'Dashboard', ['dash', 'torre'], 'Home'], ['truck', 'Viaggi', ['viaggi', 'nuovo'], 'Viaggi'], ['calendar-days', 'Programmazione', ['turni', 'cal', 'mappa', 'opt', 'abbin', 'genera'], 'Piano'], ['users', 'Autisti', ['aut']], ['anchor', 'Porti e terminal', ['term', 'porti', 'terminal']], ['file-text', 'Report', ['ind']]];
+const ALTRO = [['building-2', 'Clienti', ['clitar', 'clienti', 'intel', 'comp']], ['gauge', 'Compensi autisti', ['compensi', 'econ']], ['sparkles', 'Apprendimento', ['appren', 'appr', 'memv', 'stat']], ['archive', 'Archivio', ['arch']], ['settings', 'Impostazioni', ['sett', 'imp', 'bk', 'd1', 'lts', 'norm', 'reg', 'cont', 'inv', 'recup', 'risorse', 'truck']]];
 const companies = () => { const u = carrierUse(), n = [...new Set([...(S.live?.ports?.compagnie ?? []), ...CARR().map(c => c.nome)])]; return n.sort((a, b) => (u[nz(b)] || 0) - (u[nz(a)] || 0) || a.localeCompare(b, 'it')); };
 const riconosciCompagnia = txt => {
   const q = nz(txt); if (!q) return null; const u = carrierUse(); if (u[q]) return null;
@@ -166,14 +166,14 @@ function assist53() {
 
 function tabs() {
   const name = k => TABS.find(t => t[0] === k)?.[1] ?? k, par = [...GROUPS, ...ALTRO].find(g => g[2].includes(tab) && g[2][0] !== tab && !(g[2][0] === 'term')), ag = ALTRO.find(x => x[2].includes(tab));
-  const pb = ([i, n, ks], x) => `<button${x > 4 ? ' class="dsk"' : ''} data-t="${ks[0]}"${ks.includes(tab) ? ' aria-current="page"' : ''}>${ico(i, 20)}<span>${n}</span></button>`;
+  const pb = ([i, n, ks, m]) => `<button${m ? ` data-m="${m}"` : ' class="dsk"'} data-t="${ks[0]}"${ks.includes(tab) ? ' aria-current="page"' : ''}>${ico(i, 20)}<span${m ? ` data-l="${m}"` : ''}>${n}</span></button>`;
   const nb = ([i, n, ks, sec]) => `<button class="sec" data-t="${ks[0]}"${sec ? ` data-sec="${sec}"` : ''}${ks.includes(tab) ? ' aria-current="page"' : ''}>${ico(i, 18)}<span>${n}</span></button>`;
-  $('#tabs').innerHTML = GROUPS.map((g, x) => pb(g, x)).join('') + `<details class="alt"${ag ? ' open' : ''}><summary>${ico('layers', 18)}<span>Altro</span></summary>${ALTRO.map(nb).join('')}</details>`;
-  $('#more').innerHTML = GROUPS.slice(5).map(g => nb(g).replace('class="sec"', 'class="sec dsk"')).join('') + ALTRO.map(nb).join('');
+  $('#tabs').innerHTML = GROUPS.map(pb).join('') + `<button id="menub" type="button" aria-expanded="false" aria-controls="more"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Menu</span></button><details class="alt"${ag ? ' open' : ''}><summary>${ico('layers', 18)}<span>Altro</span></summary>${ALTRO.map(nb).join('')}</details>`;
+  $('#more').innerHTML = GROUPS.slice(3).map(g => nb(g).replace('class="sec"', 'class="sec dsk"')).join('') + ALTRO.map(nb).join('');
   $('#more').hidden = true; $('#morebtn').setAttribute('aria-expanded', 'false');
   $('#subtabs')?.remove();
   if (par) $('#view').insertAdjacentHTML('beforebegin', `<nav id="subtabs" class="subt" aria-label="Indietro"><button data-t="${par[2][0]}">← ${esc(par[1])}</button><span class="note">${esc(name(tab))}</span></nav>`);
-  const go = e => { const b = e.target.closest('button[data-t]'); if (b) { tab = b.dataset.t; flash = ''; scrollTo(0, 0); render(); if (b.dataset.sec) document.getElementById('sec-' + b.dataset.sec)?.scrollIntoView(); } };
+  const go = e => { if (e.target.closest('#menub')) return $('#morebtn').click(); const b = e.target.closest('button[data-t]'); if (b) { tab = b.dataset.t; flash = ''; scrollTo(0, 0); render(); if (b.dataset.sec) document.getElementById('sec-' + b.dataset.sec)?.scrollIntoView(); } };
   $('#tabs').onclick = go; $('#more').onclick = go; const st = $('#subtabs'); if (st) st.onclick = go;
 }
 const inHashSalvato = () => { const s = wkSnap(S); return hashInputs({ t: s.trips, d: s.drivers, c: s.cfg, l: s.locations, m: s.tt, k: s.locks, a: S.assign }); };
@@ -190,16 +190,43 @@ function miniTl(p) {
   const d = Math.floor(Math.min(...st) / 1440), a = d * 1440, z = a + 1440, pos = v => ((v - a) / 14.4).toFixed(2), rows = p.byDriver.filter(b => b.ev.seg.some(s => s.to > a && s.from < z));
   return `<section class="card"><h2>Timeline autisti · ${dayToDate(d)}</h2><div class="mtl">${rows.slice(0, 12).map(b => `<div class="r"><b>${esc(b.driver.nome)}</b><div class="b">${b.ev.seg.filter(s => s.to > a && s.from < z && s.k !== 'servizio').map(s => `<i class="g-${s.k.replace('guida-', '')}" style="left:${pos(Math.max(s.from, a))}%;width:${Math.max(.3, (Math.min(s.to, z) - Math.max(s.from, a)) / 14.4).toFixed(2)}%"></i>`).join('')}</div></div>`).join('')}</div><div class="row"><button class="btn alt" data-t2="turni">Apri timeline interattiva</button></div></section>`;
 }
+const eur = v => '€ ' + (+v).toLocaleString('it-IT', { maximumFractionDigits: 2 });
+const dcls = t => (dirOf(t) === 'export' ? 'ex' : 'im');
+const luogo = id => { const l = S.locations.find(x => x.id === id); return String((l?.cliente && l.citta) || l?.nome || id || '—').replace(/^Porto di /, ''); };
+const itin = t => [t.ritiro, t.destinazione, t.riconsegna !== t.ritiro ? t.riconsegna : ''].filter(Boolean).map(luogo).join(' → ');
+const statoB = k => { const s = stateOf(k); return `<span class="stb ${['ok', 'prog', 'run', 'done'].includes(s.c) ? 'ok' : s.c === 'info' ? 'inf' : 'wa'}" title="${esc(s.d)}">${k === 'programmato' ? 'Assegnato' : esc(s.t)}</span>`; };
+/** Giorno mostrato in dashboard: oggi se ha viaggi, altrimenti il primo giorno successivo con viaggi aperti. */
+const dashDay = () => { const o = today(), g = S.trips.map(t => t.data).filter(d => d >= o).sort(); return g[0] ?? o; };
+const dashLab = d => (d === today() ? 'Oggi' : fdate(d));
+function dashTl(p, giorno) {
+  const d = dayIndex(giorno), d0 = d * 1440, on = x => x.end > d0 && x.begin < d0 + 1440, rows = (p?.byDriver ?? []).map(b => ({ b, per: b.ev.per.filter(on) })).filter(r => r.per.length);
+  const W = dayWindow(rows.flatMap(r => r.per.map(x => ({ from: x.begin, to: x.end }))), d0); W.a = Math.min(W.a, d0 + 360); W.z = Math.max(W.z, d0 + 1140); const w = W.z - W.a, step = Math.max(60, Math.ceil(w / 240) * 60), ticks = Array.from({ length: Math.ceil(w / step) }, (_, i) => i * step);
+  const pos = (v, z) => `left:${((Math.max(v, W.a) - W.a) / w * 100).toFixed(2)}%;width:${((Math.min(z, W.z) - Math.max(v, W.a)) / w * 100).toFixed(2)}%`, ora = (a, z) => hd(a) + '–' + hd(z);
+  return `<section class="card dtl"><div class="dh3"><h2>Timeline operativa</h2><small>${esc(dashLab(giorno))}</small></div>${rows.length ? `<div class="dscr"><div class="dtr dax" aria-hidden="true"><span></span><div>${ticks.map(k => `<i style="left:${(k / w * 100).toFixed(2)}%">${hd(W.a + k)}</i>`).join('')}</div></div>${rows.map(({ b, per }) => `<div class="dtr"><span>${esc(b.driver.nome)}</span><div class="dbar" style="--st:${(step / w * 100).toFixed(3)}%">${b.ev.seg.filter(g => (g.k === 'attesa' || g.k === 'pausa') && g.to > W.a && g.from < W.z).map(g => { const l = g.k === 'attesa' ? 'ATTESA' : 'PAUSA'; return `<i class="wt" role="img" aria-label="${l} ${ora(g.from, g.to)}" title="${l} ${ora(g.from, g.to)}" style="${pos(g.from, g.to)}">${l}</i>`; }).join('')}${per.map(x => { const t = tripOf(x.id), l = `${DIRL[dirOf(t)]} ${ora(x.begin, x.end)} ${t.cliente}`; return `<i class="${dcls(t)}" role="img" aria-label="${esc(l)}" title="${esc(l)}" style="${pos(x.begin, x.end)}">${DIRL[dirOf(t)]}</i>`; }).join('')}</div></div>`).join('')}</div>` : '<p class="note">Genera la programmazione per vedere viaggi, attese e assegnazioni.</p>'}</section>`;
+}
+function dashEco(p, giorno) {
+  const T = targets(cfgEff()).feriale, d = dayIndex(giorno), n = S.drivers.length, ok = p ? p.byDriver.filter(b => dayEarn(b.ev.per, id => tripOf(id)?.valore, b.ev.navs, d, p.cfg.navettaValue) >= T).length : null;
+  return `<section class="card deco"><h2>Equità economica</h2><small>Obiettivo per autista</small><p class="dob"><b>${eur(T)}</b> / giorno</p><progress max="${n || 1}" value="${ok ?? 0}" aria-label="Autisti in obiettivo"></progress><p><span>In obiettivo</span><b class="g">${ok == null ? '—' : ok + ' / ' + n}</b></p><p><span>Da riequilibrare</span><b>${ok == null ? '—' : n - ok}</b></p></section>`;
+}
+function dashTrips(L) {
+  return `<section class="card dtb"><div class="dh3"><h2>Viaggi in programma</h2><button class="lnk" data-t2="viaggi">Vedi tutti →</button></div>${L.length ? `<table><thead><tr><th>Tipo</th><th>Cliente</th><th>Itinerario</th><th>Ora</th><th>Stato</th></tr></thead><tbody>${L.slice(0, 8).map(t => `<tr><td><span class="dtag ${dcls(t)}">${DIRL[dirOf(t)]}</span></td><td><button class="dop" data-open="${esc(t.id)}">${esc(t.cliente)}</button></td><td>${esc(itin(t))}</td><td>${esc(t.ora)}</td><td>${statoB(tripStateP(t, trCtx(t)))}</td></tr>`).join('')}</tbody></table>` : '<p class="note">Nessun viaggio inserito. Premi <b>Nuovo viaggio</b> per iniziare.</p>'}</section>`;
+}
 function home3() {
   const p = S.plan, st = status(), bl = p ? blockers(S) : [], A = alerts().filter(a => a.lv !== 'ok'), open = S.trips.filter(t => t.esec !== 'completato');
   const toPlan = open.filter(t => !S.assign?.[t.id]).length, free = driversFree(S.drivers, vw.date).length, cd = inventory(CONT(), nowMin()).oggi.length, urg = urgentAcceptances(Object.values(NAVI()), nowMin(), tsOf).length;
   const stat = (b, l, go, w, sub = '') => `<button class="hs${w ? ' w' : ''}" data-t2="${go}"><small>${l}</small><b>${b}${sub ? ` <i>${sub}</i>` : ''}</b></button>`;
   const al = a => `<div class="al ${a.lv}">${ico('triangle-alert', 18)}<span><b>${esc(a.msg)}</b><small>${esc(a.cat)}</small></span><button class="btn alt sm" data-t2="${a.go}">Apri</button></div>`;
   const items = [...(bl.length ? [{ lv: 'bad', msg: 'Approvazione bloccata: ' + bl[0], cat: 'Programmazione', go: 'turni' }] : []), ...A];
-  return `${flashMsg()}<div class="pg"><h1>Home</h1></div><p class="psub">${esc(fdate(vw.date))} · ${S.trips.length} viaggi inseriti${p ? ' · programmazione ' + status() : ''}</p>
+  const g = dashDay(), L = S.trips.filter(t => t.data === g).sort((x, y) => x.ora.localeCompare(y.ora)), as = p ? L.filter(t => S.assign?.[t.id]).length : 0, lib = driversFree(S.drivers, g).length;
+  const k4 = (l, v, sub, ok) => `<div><dt>${l}</dt><dd>${v}<small${ok ? ' class="g"' : ''}>${sub}</small></dd></div>`;
+  return `<div class="pg dhd"><div><h1>Pianificazione ${g === today() ? 'di oggi' : esc(fdate(g))}</h1><p class="psub">Riepilogo operativo e assegnazioni della flotta</p></div><button class="btn pri" data-t2="nuovo">+ Nuovo viaggio</button></div>${flashMsg()}
   ${S.drivers.length || S.live ? '' : `<p class="al warn">${ico('info', 18)}<span><b>Nessun dato caricato.</b><small>Collega LTS (Altro → Sistema) o inserisci autisti, tariffe e percorrenze a mano.</small></span></p>`}
+  <dl class="kpi4">${k4('Viaggi totali', L.length, esc(dashLab(g)))}${k4('Assegnati', p ? as : '—', p && L.length ? (as / L.length * 100).toLocaleString('it-IT', { maximumFractionDigits: 1 }) + '% del totale' : 'Da programmare', p && L.length)}${k4('Autisti', lib, 'Disponibili')}${k4('Media autista', p ? eur(p.kpi.avgDayPerDriver.toFixed(1)) : '—', 'Obiettivo ' + eur(targets(cfgEff()).feriale), true)}</dl>
+  <div class="dgrid">${dashTl(p, g)}${dashEco(p, g)}</div>
+  ${dashTrips(L)}
+  <h3 class="l">Azioni e indicatori operativi</h3>
+  <div class="hact"><button class="btn ok" id="gen2"${S.trips.length ? '' : ' disabled'}>${ico('zap', 16)} Genera programmazione</button>${p && st !== 'approvata' ? `<button class="btn alt" id="apr2">${ico('circle-check', 16)} Approva</button>` : ''}<span class="note">${S.trips.length} viaggi inseriti${p ? ' · programmazione ' + st : ''}</span></div>
   <div class="hstat">${stat(toPlan, 'Viaggi da programmare', 'viaggi')}${stat(free, 'Autisti disponibili', 'imp', 0, '/ ' + S.drivers.length)}${stat(cd, 'Container disponibili', 'inv')}${stat(urg, 'Accettazioni urgenti', 'viaggi', urg)}${stat(A.length, 'Criticità', 'torre', A.length)}</div>
-  <div class="hact"><button class="btn ok" id="gen2"${S.trips.length ? '' : ' disabled'}>${ico('zap', 16)} Genera programmazione</button>${p && st !== 'approvata' ? `<button class="btn alt" id="apr2">${ico('circle-check', 16)} Approva</button>` : ''}</div>
   <h3 class="l">Richiede attenzione</h3>${items.slice(0, 6).map(al).join('') || '<p class="empty">Nessuna criticità rilevata.</p>'}${items.length > 6 ? `<p><button class="btn alt sm" data-t2="torre">Vedi tutte (${items.length})</button></p>` : ''}`;
 }
 function dash() { return home3(); }
@@ -210,7 +237,7 @@ function dash0() {
   <section class="card" style="margin-top:14px"><div class="big"><button class="btn bigbtn" data-t2="viaggi">${ico('plus', 16)} Nuovo viaggio</button><button class="btn bigbtn" data-t2="turni">${ico('calendar-days', 16)} Timeline autisti</button><button class="btn bigbtn" data-t2="comp">${ico('ship', 16)} Compagnie</button><button class="btn bigbtn" data-t2="term">⚓ Terminal e porti</button></div></section>
   <section class="card" style="margin-top:14px"><h2>Conformità normativa</h2>${p ? `<p><span class="tag ok">nessuna violazione nelle parti verificabili</span> motore normativo ${esc(p.legal.versione)}</p><p class="note">${p.legal.nonVerificabili.length} controlli non verificabili: vedi Monitoraggio normativo.</p>` : '<p class="note">Genera una programmazione per vedere lo stato.</p>'}<p class="note">Stato fonti: ${esc(RULES.stato)}.</p></section>`;
 }
-function bindDash() { const g2 = $('#gen2'); if (g2) g2.onclick = () => $('#genbtn').click(); const a2 = $('#apr2'); if (a2) a2.onclick = approva; document.querySelectorAll('[data-t2]').forEach(b => b.onclick = () => { tab = b.dataset.t2; render(); }); }
+function bindDash() { document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { const t = S.trips.find(x => x.id === b.dataset.open); if (!t) return; vw.open.add(t.id); vw.date = t.data; vw.mode = 'giorno'; vw.f = vw.q = ''; tab = 'viaggi'; scrollTo(0, 0); render(); }); const g2 = $('#gen2'); if (g2) g2.onclick = () => $('#genbtn').click(); const a2 = $('#apr2'); if (a2) a2.onclick = approva; document.querySelectorAll('[data-t2]').forEach(b => b.onclick = () => { tab = b.dataset.t2; render(); }); }
 const MK = { compatibile: '✓ ', incompatibile: '✕ ', 'non verificato': '? ' };
 function compMarks(nome) { const car = CARR().find(c => nz(c.nome) === nz(nome)); return car ? Object.fromEntries(suggest(car, S.locations).map(x => [x.id, x.stato])) : {}; }
 const ensureDraft = () => { if (!form.dataIt) { form.dataIt = isoToIt(today()); (form.prov ||= {}).data = 'suggerito'; } };
@@ -641,22 +668,24 @@ function lts() {
   ].map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join('') : '';
   const badge = ltsState === 'connesso' ? 'ok' : 'warn';
   const disabled = ltsBusy ? ' disabled' : '';
-  return `<section class="card lts-connect">
-  <div class="lts-connect-head">
+  const testa = `<div class="lts-connect-head">
     <span class="lts-connect-icon" aria-hidden="true">${ico('lock', 24)}</span>
     <div><h2>Collegamento LTS Registro Viaggi</h2><p>Accesso amministratore · Sola lettura</p></div>
     <span class="tag ${badge}">${esc(ltsState)}</span>
-  </div>
+  </div>`;
+  return `<section class="card lts-connect${c ? '' : ' lts-login'}">
+  ${c ? testa : '<header class="lg-hero"><img src="icons/smart-planning-logo.png" alt="LTS Smart Planning" width="480" height="169"><h1>Bentornato</h1><p>Accedi al tuo spazio operativo.</p></header>'}
   ${c ? `<div class="row"><button class="btn alt" id="l-prev"${cloudMode ? ' hidden' : disabled}>Anteprima importazione</button>
     <button class="btn alt" id="l-out">Esci</button></div>`
     : client ? `<form class="lts-access" id="l-mfa" autocomplete="off">
     <label>Codice Authenticator<input id="otp" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label>
     <div class="row"><button class="btn" type="submit" id="l-otp"${disabled}>Verifica codice</button><button type="button" class="btn alt" id="l-out">Annulla accesso</button></div></form>`
     : `<form class="lts-access" id="l-signin" autocomplete="off">
-    <div class="lts-access-fields"><label>Telefono amministratore<input id="ph" type="tel" autocomplete="off" required></label>
+    <div class="lts-access-fields"><label>Telefono<input id="ph" type="tel" placeholder="+39" autocomplete="off" required></label>
     <label>Password<input id="pw" type="password" autocomplete="off" required></label></div>
     <div class="row"><button class="btn" type="submit" id="l-login"${disabled}>Accedi</button></div></form>`}
   <p id="lmsg" role="status">${esc(ltsMsg)}</p>
+  ${c ? '' : `<p class="lg-ft">Accesso sicuro · LTS Smart Planning</p><p class="lg-ft"><button class="lnk" type="button" data-nav="sett">← Torna alle impostazioni</button></p>${testa}`}
   <details class="lts-endpoints"><summary>4 endpoint ufficiali preconfigurati</summary>
     <ul>${Object.values(LTS_ENDPOINTS).map(url => `<li><code>${esc(new URL(url).pathname.split('/').pop())}</code></li>`).join('')}</ul>
   </details></section>
@@ -1453,8 +1482,8 @@ const keyLine = (t, c) => `<span class="tag ${pendingContainer(t) ? 'warn' : 'ok
 function tCard(t, c, H, S0) {
   const car = CARR().find(x => nz(x.nome) === nz(t.compagnia)), st = stateOf(S0), sel = vw.sel.has(t.id), d = dirOf(t), k = d === 'export' ? 'ex' : 'im', op = vw.open.has(t.id), q = [t.id, t.cliente, t.compagnia, t.booking, t.container, t.sigillo, t.note].filter(Boolean).join(' ').toLowerCase();
   const av = c.issues.length ? ['warn', ico('triangle-alert', 16), c.issues.length + (c.issues.length === 1 ? ' criticità' : ' criticità')] : t.operazione === 'carico' ? (c.nave?.cutoff ? ['ok', ico('circle-check', 16), 'Cut-off ' + dt(c.nave.cutoff).slice(11, 16)] : ['warn', ico('triangle-alert', 16), 'Accettazione n.d.']) : (c.cont?.dispConfermata ? ['ok', ico('circle-check', 16), 'Disponibile'] : ['warn', ico('triangle-alert', 16), 'Non confermata']);
-  return `<article class="vc ${k}${op ? ' open' : ''}" data-vq="${esc(q)}" data-id="${esc(t.id)}"><div class="vh2"><label class="ck"><input type="checkbox" data-sel="${esc(t.id)}"${sel ? ' checked' : ''} aria-label="Seleziona ${esc(t.id)}"></label><button class="vhb" data-tg="${esc(t.id)}" aria-expanded="${op}"><span class="tm">${esc(t.ora)}<small>${esc(fdate(t.data))}</small></span><span class="mn"><b>${esc(t.cliente)}</b><small>${aggAttesa(t) ? STATO_AGG_LAB : esc(t.compagnia || 'compagnia n.d.') + ' · ' + esc(t.formato) + ' · ' + (isDhTrip(t) ? 'Sgancio e aggancio' : 'Diretto')}</small></span><span class="dtag ${k}">${aggAttesa(t) ? 'AGGANCIO' : DIRL[d]}</span><span class="av ${av[0]}">${av[1]}<span>${esc(av[2])}</span></span>${ico('chevron-down', 18)}</button></div>
-  <div class="rw">${routeG(t)}</div><div class="vkeys"><span class="vst c-${st.c}" title="${esc(st.d)}">${sIco(st.k)} ${esc(st.t)}</span>${keyLine(t, c)}${c.driver ? `<span>${esc(c.driver)}</span>` : ''}${H.slice(0, 2).map(h => `<span class="hc ${h.lv}" title="${esc(h.txt)}">${ico('lightbulb', 13)} ${esc(h.txt.length > 46 ? h.txt.slice(0, 44) + '…' : h.txt)}</span>`).join('')}</div>
+  return `<article class="vc ${k}${op ? ' open' : ''}" data-vq="${esc(q)}" data-id="${esc(t.id)}"><div class="vh2"><label class="ck"><input type="checkbox" data-sel="${esc(t.id)}"${sel ? ' checked' : ''} aria-label="Seleziona ${esc(t.id)}"></label><button class="vhb" data-tg="${esc(t.id)}" aria-expanded="${op}"><span class="tm">${esc(t.ora)}<small>${esc(fdate(t.data))}</small></span><span class="mn"><b>${esc(t.cliente)}</b><small>${aggAttesa(t) ? STATO_AGG_LAB : esc(t.compagnia || 'compagnia n.d.') + ' · ' + esc(t.formato) + ' · ' + (isDhTrip(t) ? 'Sgancio e aggancio' : 'Diretto')}</small></span><span class="dtag ${k}">${aggAttesa(t) ? 'AGGANCIO' : DIRL[d]}</span><span class="av ${av[0]}">${av[1]}<span>${esc(av[2])}</span></span><span class="itn">${esc(itin(t))}</span><span class="cli">${esc([t.cliente, /^\d+$/.test(t.formato) ? t.formato + '’' : t.formato, t.container].filter(Boolean).join(' · '))}</span><span class="ft"><span>${esc(c.driver || 'Da assegnare')}</span>${statoB(S0)}</span>${ico('chevron-down', 18)}</button></div>
+  <div class="rw">${routeG(t)}</div><div class="vkeys">${t.container ? `<span class="cnum">${esc(t.container)}</span>` : ''}<span class="vst c-${st.c}" title="${esc(st.d)}">${sIco(st.k)} ${esc(st.t)}</span>${keyLine(t, c)}${c.driver ? `<span>${esc(c.driver)}</span>` : ''}${H.slice(0, 2).map(h => `<span class="hc ${h.lv}" title="${esc(h.txt)}">${ico('lightbulb', 13)} ${esc(h.txt.length > 46 ? h.txt.slice(0, 44) + '…' : h.txt)}</span>`).join('')}</div>
   <div class="vdw">${detail(t, c, H)}</div></article>`;
 }
 function importPanel() {
@@ -1474,19 +1503,21 @@ function viaggi34() {
   const days = [...new Set(list.map(t => t.data))];
   const grp = d => { const L = list.filter(t => t.data === d), R = t => ({ c: C.get(t.id), H: HF(t), S0: SO(t) }); return `${vw.mode !== 'giorno' ? `<h3 class="dh">${esc(fdate(d))} <small>${L.length} viaggi</small></h3>` : ''}${`<div class="vcards">${L.map(t => { const r = R(t); return tCard(t, r.c, r.H, r.S0); }).join('')}</div>`}`; };
   const sn = vw.sel.size, others = all.length - base.length;
-  return `${flashMsg()}<div class="pg"><h1>Viaggi</h1></div>${isDirty(form) ? `<section class="card draft" role="status"><b>Bozza di viaggio in corso</b><span class="note">${esc(form.cliente || 'cliente non indicato')}</span><span class="row"><button class="btn sm" id="dr-go">Riprendi</button><button class="btn alt sm" id="dr-del">Scarta</button></span></section>` : ''}<section class="card vh"><div class="vh-top"><h2>Viaggi</h2><div class="dsel"><button data-vd="-1" aria-label="Precedente">‹</button><input type="date" id="vdate" value="${esc(vw.date)}" aria-label="Data"><button data-vd="1" aria-label="Successivo">›</button><button data-vd="0">Oggi</button></div><div class="seg" role="group" aria-label="Vista">${['giorno', 'settimana', 'tutti'].map(m => `<button data-vm="${m}" aria-pressed="${vw.mode === m}">${m[0].toUpperCase() + m.slice(1)}</button>`).join('')}</div></div>
+  const oggiV = vw.mode === 'giorno' && vw.date === today();
+  return `<div class="pg vhd"><h1>Viaggi${oggiV ? ' di oggi' : ''}</h1><button id="vflt" class="ic" type="button" aria-expanded="${!!vw.ctl}" aria-controls="vctl" aria-label="Cerca, filtra e azioni">${ico('search', 20)}</button></div>${flashMsg()}<div class="fseg" role="group" aria-label="Tipo di viaggio">${chip('', 'Tutti', base.length)}${chip('q:import', 'IMPORT')}${chip('q:export', 'EXPORT')}</div>${isDirty(form) ? `<section class="card draft" role="status"><b>Bozza di viaggio in corso</b><span class="note">${esc(form.cliente || 'cliente non indicato')}</span><span class="row"><button class="btn sm" id="dr-go">Riprendi</button><button class="btn alt sm" id="dr-del">Scarta</button></span></section>` : ''}<section class="card vh${vw.ctl || sn || vw.imp ? ' on' : ''}" id="vctl"><div class="vh-top"><h2>Viaggi</h2><div class="dsel"><button data-vd="-1" aria-label="Precedente">‹</button><input type="date" id="vdate" value="${esc(vw.date)}" aria-label="Data"><button data-vd="1" aria-label="Successivo">›</button><button data-vd="0">Oggi</button></div><div class="seg" role="group" aria-label="Vista">${['giorno', 'settimana', 'tutti'].map(m => `<button data-vm="${m}" aria-pressed="${vw.mode === m}">${m[0].toUpperCase() + m.slice(1)}</button>`).join('')}</div></div>
   <div class="vh-act"><input type="search" id="vq" placeholder="Cerca cliente, booking, container…" value="${esc(vw.q)}" aria-label="Ricerca istantanea"><button class="btn ex" id="vnew">${ico('plus', 16)} Nuovo viaggio</button><button class="btn alt" id="vimp">${ico('upload', 16)} Importa</button><button class="btn ok" id="vgen"${all.length ? '' : ' disabled'}>${ico('zap', 16)} Genera programmazione</button></div>
-  <div class="fchips" aria-label="Filtri rapidi">${chip('', 'Tutti', base.length)}${STATES.filter(s => cnt[s.k] || vw.f === 's:' + s.k).map(s => chip('s:' + s.k, esc(s.t), cnt[s.k])).join('')}<span class="sepv"></span>${chip('q:export', 'EXPORT')}${chip('q:import', 'IMPORT')}${chip('q:senza_autista', 'Senza autista')}${chip('q:combinazioni', 'Combinazioni')}${chip('q:urgenti', 'Urgenti / a rischio')}${chip('q:dh', 'Sgancio + aggancio')}</div></section>
+  <div class="fchips" aria-label="Filtri rapidi">${STATES.filter(s => cnt[s.k] || vw.f === 's:' + s.k).map(s => chip('s:' + s.k, esc(s.t), cnt[s.k])).join('')}<span class="sepv"></span>${chip('q:senza_autista', 'Senza autista')}${chip('q:combinazioni', 'Combinazioni')}${chip('q:urgenti', 'Urgenti / a rischio')}${chip('q:dh', 'Sgancio + aggancio')}</div></section>
   ${vw.imp ? importPanel() : ''}
   ${sn ? `<section class="card bulk" role="region" aria-label="Selezione multipla"><b>${sn} selezionati</b><button class="btn alt sm" data-b="-1">−1 giorno</button><button class="btn alt sm" data-b="1">+1 giorno</button><input type="date" id="bdate" aria-label="Nuova data"><button class="btn sm" data-b="date">Sposta alla data</button><button class="btn alt sm" data-b="dup">Duplica</button><button class="btn alt sm" data-b="del">Elimina</button><button class="btn alt sm" data-b="none">Deseleziona</button></section>` : ''}
-  ${combosPanel(list)}
-  <p class="note" id="vcount" role="status">${list.length} viaggi${a ? ' · ' + (vw.mode === 'giorno' ? fdate(a) : fdate(a) + ' – ' + fdate(z)) : ''}${vw.f || vw.q ? ' (filtrati)' : ''}</p>
   ${list.length ? days.map(grp).join('') : `<section class="card"><p>${all.length ? 'Nessun viaggio per questa selezione.' + (others ? ` ${others} viaggi sono in altre date.` : '') : 'Nessun viaggio inserito.'}</p>${others || vw.f || vw.q ? '<div class="row"><button class="btn alt" id="vall">Mostra tutti</button></div>' : ''}</section>`}
+  <p class="note" id="vcount" role="status">${list.length} viaggi${a ? ' · ' + (vw.mode === 'giorno' ? fdate(a) : fdate(a) + ' – ' + fdate(z)) : ''}${vw.f || vw.q ? ' (filtrati)' : ''}</p>
+  ${combosPanel(list)}
   <details class="adv"><summary>Altre azioni</summary><div class="row"><button class="btn alt" id="vclr">Svuota elenco viaggi</button></div></details><p class="note">Stati: ${STATES.map(s => s.t).join(' · ')}. Disponibilità prevista e confermata sono sempre distinte; la prevista non conferma mai un ritiro. Una sola trasferta per sgancio e aggancio combinato; la navetta non è cumulabile.</p>`;
 }
 function bindViaggi34() {
   const dg = $('#dr-go'); if (dg) dg.onclick = () => { tab = 'nuovo'; render(); }; const dd = $('#dr-del'); if (dd) dd.onclick = () => { form = {}; flash = 'Bozza scartata.'; render(); };
   const R = () => { vw.sel = new Set([...vw.sel].filter(id => S.trips.some(t => t.id === id))); render(); };
+  $('#vflt').onclick = () => { vw.ctl = !vw.ctl; $('#vctl').classList.toggle('on', vw.ctl); $('#vflt').setAttribute('aria-expanded', String(vw.ctl)); if (vw.ctl) $('#vq').focus(); };
   $('#vnew').onclick = () => { tab = 'nuovo'; scrollTo(0, 0); render(); }; const n2 = $('#vnew2'); if (n2) n2.onclick = () => { tab = 'nuovo'; render(); };
   $('#vimp').onclick = () => { vw.imp = !vw.imp; R(); }; $('#vgen').onclick = () => $('#genbtn').click();
   document.querySelectorAll('[data-vd]').forEach(b => b.onclick = () => { const k = +b.dataset.vd; vw.date = k === 0 ? today() : shiftDate(vw.date, k * (vw.mode === 'settimana' ? 7 : 1)); R(); });
@@ -1669,7 +1700,7 @@ function settm53() {
   const days = planDays(p, p.unassigned.map(u => dayIndex(TF(y => y.id === u.id)?.data))); if (!days.length) return '';
   const d0 = form.wk != null ? +form.wk : weekKey(days[0]), wd = Array.from({ length: 7 }, (_, i) => d0 + i), tf = id => TF(y => y.id === id);
   const rows = p.byDriver, nn = p.unassigned.filter(u => wd.includes(dayIndex(tf(u.id)?.data)));
-  const cell = (b, d) => { const v = b.ev.per.filter(x => Math.floor(x.begin / 1440) === d).sort((x, y) => x.begin - y.begin); return `<td>${v.length ? v.map(x => `<div class="wc"><b>${hm(x.begin)}</b> ${esc(tf(x.id)?.cliente ?? x.id)}${tf(x.id)?.pernotto ? ' <span class="tag ok">pernotto</span>' : ''}</div>`).join('') + `<small>${dayEarn(b.ev.per, id => tf(id)?.valore, b.ev.navs, d, p.cfg.navettaValue).toFixed(0)} €</small>` : '<span class="note">·</span>'}</td>`; };
+  const cell = (b, d) => { const v = b.ev.per.filter(x => Math.floor(x.begin / 1440) === d).sort((x, y) => x.begin - y.begin); return `<td>${v.length ? v.map(x => `<div class="wc"><b>${hd(x.begin)}</b> ${esc(tf(x.id)?.cliente ?? x.id)}${tf(x.id)?.pernotto ? ' <span class="tag ok">pernotto</span>' : ''}</div>`).join('') + `<small>${dayEarn(b.ev.per, id => tf(id)?.valore, b.ev.navs, d, p.cfg.navettaValue).toFixed(0)} €</small>` : '<span class="note">·</span>'}</td>`; };
   const sug = (S.pdProp ?? []).map((x, i) => ({ x, i })).filter(({ x }) => x.consiglio && x.consiglio !== 'rientro');
   return `<section class="card" id="wk53"><div class="row" style="justify-content:space-between"><h2>Settimana ${esc(dayToDate(d0).slice(5))} → ${esc(dayToDate(d0 + 6).slice(5))}</h2><span><button class="btn alt sm" data-wk="-7" aria-label="Settimana precedente">‹</button> <button class="btn alt sm" data-wk="7" aria-label="Settimana successiva">›</button></span></div>
   ${tbl(['Autista', ...wd.map(d => dayToDate(d).slice(5))], rows.map(b => `<tr><td><b>${esc(b.driver.nome)}</b></td>${wd.map(d => cell(b, d)).join('')}</tr>`), 'Nessun viaggio assegnato in questa settimana.')}
@@ -1754,19 +1785,20 @@ const VIEWS = { d1: () => D1.carta(), aut: () => autisti() + sost53(), clitar: c
 const BIND = { d1: () => D1.lega(), aut() { bindAutisti(); bindSost(); }, clitar: bindClienti, compensi() {}, appren() {}, sett() {}, arch: bindArch, ind: bindDash, nuovo() { bindViaggi(); bindViaggi30(); }, truck: bindTruck, inv: bindDash, viaggi: bindViaggi34, risorse: bindRisorse, torre: bindTorre, cont: bindCont, recup: bindRecup, cal: bindCal, mappa() {}, opt: bindOpt,  dash() { bindDash(); bindTorre(); }, comp: bindComp, term: bindTerm, porti: bindTerm, terminal: bindTerm, genera: bindGenera, abbin: bindAbbin, turni() { bindTurni(); bindMd53(); bindPd53(); bindSett53(); },  econ: bindEcon, norm: bindNorm, reg: bindReg, clienti: bindClienti, intel: bindIntel, memv() { $('#pf-go').onclick = async () => { const v = $('#pf').value.replace(/[^a-z0-9_-]/gi, '').slice(0, 40); const rp = await SES.impostaProfilo(v); if (rp?.ricarica) return location.reload(); PROFILE = SES.st.profilo; await openMem(); applyMem(); invalidatePlan(); flash = 'Profilo memoria: ' + (v || 'predefinito'); render(); }; const b = $('#leg-del'); if (b) b.onclick = async () => { if (confirm('Eliminare definitivamente la memoria dimostrativa simulata? La memoria reale non viene toccata.')) { await idbStore('lts-sp-memory-demo').del('obs'); legacy = 0; render(); } }; }, stat() {}, appr: bindAppr, imp: bindImp, bk: bindBk, lts: bindLts };
 function render() {
   if (SES.st.bloccato) return; queueMicrotask(per.wake);
-  tabs(); document.body.dataset.tab = tab;
+  tabs(); document.body.dataset.tab = tab; document.body.classList.toggle('login', tab === 'lts' && !client?.authenticated);
   const v = $('#view'); v.onchange = null;
   v.innerHTML = VIEWS[tab]();
   BIND[tab]();
   const m = $('#mode'); if (m) { m.textContent = 'LTS ' + ltsState + (sync.info().lastOk ? ' · agg. ' + ltsStamp() : '') + (memSalvata ? ' · memoria salvata' : ' · memoria solo sessione'); m.title = 'Sincronizzazione LTS e salvataggio della memoria logistica su questo dispositivo'; m.className = 'pill ' + (ltsState === 'connesso' ? '' : 'liv'); }
   SES.queue();
-  const b = $('#banner'); if (b) { b.className = 'banner' + (ltsState === 'connesso' && !SES.st.err ? '' : ' on'); b.innerHTML = SES.st.err ? esc(SES.st.err) : ltsState === 'connesso' ? '' : 'LTS ' + esc(ltsState) + ' · dati reali da inserire a mano o importare (Altro → Sistema → Collegamento LTS).'; }
+  const b = $('#banner'); if (b) { b.className = 'banner' + (SES.st.err ? ' on ko' : ltsState === 'connesso' ? '' : ' on'); $('#foot').textContent = 'Amministratore · LTS ' + ltsState; b.innerHTML = SES.st.err ? esc(SES.st.err) : ltsState === 'connesso' ? '' : 'LTS ' + esc(ltsState) + ' · dati reali da inserire a mano o importare (Altro → Sistema → Collegamento LTS).'; }
 }
 $('#genbtn').innerHTML = ico('zap', 16) + ' Genera programmazione'; $('#newbtn').innerHTML = ico('plus', 16) + ' Nuovo viaggio'; $('#newbtn').setAttribute('aria-label', 'Nuovo viaggio'); $('#fab').innerHTML = ico('plus', 24); $('#morebtn').innerHTML = ico('ellipsis', 20);
 const goNew = () => { tab = 'nuovo'; scrollTo(0, 0); render(); }; $('#newbtn').onclick = goNew; $('#fab').onclick = goNew;
-$('#morebtn').onclick = () => { const m = $('#more'); m.hidden = !m.hidden; $('#morebtn').setAttribute('aria-expanded', String(!m.hidden)); if (!m.hidden) $('#more button')?.focus(); };
-addEventListener('pointerdown', e => { const m = $('#more'); if (!m.hidden && !m.contains(e.target) && !e.target.closest('#morebtn')) { m.hidden = true; $('#morebtn').setAttribute('aria-expanded', 'false'); } });
-addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#more').hidden) { $('#more').hidden = true; $('#morebtn').setAttribute('aria-expanded', 'false'); $('#morebtn').focus(); } });
+$('#morebtn').onclick = () => { const m = $('#more'); m.hidden = !m.hidden; menuAria(); if (!m.hidden) $('#more button')?.focus(); };
+const menuAria = () => { for (const k of ['#morebtn', '#menub']) $(k)?.setAttribute('aria-expanded', String(!$('#more').hidden)); };
+addEventListener('pointerdown', e => { const m = $('#more'); if (!m.hidden && !m.contains(e.target) && !e.target.closest('#morebtn, #menub')) { m.hidden = true; menuAria(); } });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#more').hidden) { $('#more').hidden = true; menuAria(); ($('#menub')?.offsetParent ? $('#menub') : $('#morebtn')).focus(); } });
 $('#genbtn').onclick = () => { if (!S.trips.length) { flash = 'Nessun viaggio: inseriscili a mano.'; tab = 'viaggi'; return render(); } generate(); flash = 'Programmazione generata.'; if (S.drivers.length) { try { runAssist(); flash = 'Programmazione generata e autisti suggeriti: bozza da approvare.'; try { S.pdProp = analizzaPiano({ plan: S.plan, drivers: DR(), env: env(), cfg: cfgEff(), extras: S.live?.idx?.extras, da: refDate(), fattore: fattoreUI() }); } catch { S.pdProp = null; } } catch {} } tab = 'turni'; render(); };
 const setTheme = t => { document.documentElement.dataset.theme = t; document.querySelector('meta[name=theme-color]').content = t === 'dark' ? '#0d1626' : '#0b2a5b'; $('#theme').innerHTML = ico(t === 'dark' ? 'sun' : 'moon', 18); $('#theme').setAttribute('aria-pressed', String(t === 'dark')); };
 setTheme(matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
