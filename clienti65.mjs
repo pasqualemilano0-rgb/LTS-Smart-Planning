@@ -105,7 +105,7 @@ export function carta({ loc, ass, comp, tmp, mat, cat, verificato, avviso, eur, 
 /** Collegamento con lo stato dell'app: nessun archivio proprio; le conferme locali contengono solo id di sede. */
 export function creaClienti(X) {
   const { S, blocchi, nome, eur, esc, chip6, form, render } = X;
-  const conferme = () => X.MEM.catalog('config', 'cid').find(c => c.id === 'ci65')?.sedi ?? {}, scheda = l => associa(l, S.live?.catalogo, conferme());
+  const conferme = () => X.MEM.catalog('config', 'cid').find(c => c.id === 'ci65')?.sedi ?? {}, scheda = l => { const a = associa(l, S.live?.catalogo); return ['catalogo', 'non disponibile'].includes(a.stato) ? a : associa(l, S.live.catalogo, conferme()); };
   const compensoDi = l => compenso(l, S.live, S.live ? scheda(l).riga : null);
   const diViaggio = t => { const l = [t.ritiro, t.destinazione].map(id => S.locations.find(x => x.id === id)).find(x => x?.cliente); return l ? compensoDi(l) : { stato: 'non collegata', euro: null }; };
   const scelta = () => (S.locations.find(l => l.id === form().ci) ?? S.locations.find(l => l.tipo === 'cliente') ?? S.locations[0])?.id;
