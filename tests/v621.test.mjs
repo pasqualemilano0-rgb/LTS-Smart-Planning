@@ -96,3 +96,26 @@ T('integrità del ripristino: blocco alterato rifiutato (stato invariato); caten
   assert.equal(JSON.stringify(c.json.riepilogo), prima, 'contenuto ripristinato identico all\'originale (somme per tabella)');
   const ok = await chiama(b, tok, 'POST', '/v1/backup', {}); assert.equal(ok.stato, 200); assert.ok(ok.q <= 50);
 });
+T('risposta persa: convalida del ripristino, backup e login ritentati restituiscono l\'esito originale verificabile senza duplicare operazioni', async () => {
+  const b = await nuovo(), perdi = new Set(), visti = [];
+  const fx = async (u, i) => { const p = new URL(u).pathname; visti.push(p); const r = await b.f(u, i); if (perdi.delete(p)) throw new Error('risposta persa: ' + p); return r; };
+  const tr = httpTrasporto('http://d1.local', { credenziale: async () => ({ access: 'lts-token-A-0123456789' }), attesa: async () => {} }, fx);
+  // login: risposta persa ⇒ nuovo accesso; la sessione orfana non è mai stata consegnata e scade; nessun dato toccato
+  perdi.add('/v1/auth/login'); for (let k = 0; k < 1600; k += 200) assert.equal((await tr.push({ client: 'pc', opid: 'op-persa-' + k, changes: Array.from({ length: 200 }, (_, i) => viaggio(k + i + 1)) })).stato, 200);
+  assert.equal(visti.filter(p => p === '/v1/auth/login').length, 2); assert.equal(await b.db.prepare('SELECT COUNT(*) n FROM sessioni').first('n'), 2); assert.equal(await b.db.prepare('SELECT COUNT(*) n FROM viaggi').first('n'), 1600, 'nessun duplicato');
+  // backup completo: risposta persa ⇒ stesso backup, nessun secondo backup
+  perdi.add('/v1/backup'); const bk = await tr.backup(true); assert.equal(bk.stato, 200); assert.equal(bk.json.replay, true); assert.equal(visti.filter(p => p === '/v1/backup').length, 2);
+  assert.equal(await b.db.prepare('SELECT COUNT(*) n FROM backup').first('n'), 1, 'un solo backup'); assert.equal((await tr.verificaBackup(bk.json.id)).json.sum, bk.json.sum);
+  const atteso = (await tr.riepilogo()).json;
+  await tr.push({ client: 'pc', opid: 'op-persa-dopo', changes: [{ ...viaggio(1), base: 1, body: { ...viaggio(1).body, cliente: 'MODIFICATO' } }] });
+  // convalida: applicata sul server, risposta persa ⇒ esito originale, nessun secondo backup di sicurezza né seconda applicazione
+  perdi.add('/v1/ripristino/convalida'); const c = await tr.ripristina(bk.json.id); assert.equal(c.stato, 200, JSON.stringify(c.json)); assert.equal(c.json.replay, true);
+  assert.equal(visti.filter(p => p === '/v1/ripristino/convalida').length, 2); assert.deepEqual(Object.keys(c.json.riepilogo).map(t => c.json.riepilogo[t].n), Object.keys(atteso).map(t => atteso[t].n)); assert.equal(JSON.parse(await b.db.prepare('SELECT body FROM viaggi WHERE uid LIKE ?').bind('%|' + U(1)).first('body')).cliente, 'C1', 'contenuto del backup ripristinato');
+  assert.deepEqual((await tr.riepilogo()).json, c.json.riepilogo, 'esito verificabile sullo stato del server'); assert.ok(c.json.applicate['up:viaggi'] >= 1, JSON.stringify(c.json.applicate));
+  assert.equal(await b.db.prepare("SELECT COUNT(*) n FROM backup WHERE motivo = 'prima-ripristino'").first('n'), 1, 'un solo backup di sicurezza');
+  const rev = await b.db.prepare("SELECT rev FROM viaggi WHERE uid LIKE ?").bind('%|' + U(1)).first('rev'); assert.equal(rev, 3, 'riga applicata una sola volta');
+  // terzo tentativo esplicito: stesso esito, nessuna scrittura
+  const again = await chiama(b, await sessione(b), 'POST', '/v1/ripristino/convalida', { rid: c.json.rid });
+  assert.equal(again.stato, 200); assert.deepEqual(again.json, { ...c.json }, 'stesso esito originale');
+  assert.equal(await b.db.prepare("SELECT COUNT(*) n FROM backup WHERE motivo = 'prima-ripristino'").first('n'), 1); assert.equal(await b.db.prepare("SELECT rev FROM viaggi WHERE uid LIKE ?").bind('%|' + U(1)).first('rev'), 3, 'nessuna nuova applicazione');
+});

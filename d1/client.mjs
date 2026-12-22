@@ -56,7 +56,7 @@ export const httpTrasporto = (base, { credenziale, profilo = 'base', attesa = ms
     const { rid, blocchi } = i.json; for (let n = 0; n < blocchi; n++) { const b = await ch('POST', '/v1/ripristino/blocco', { rid, i: n }); if (b.stato !== 200) { await ch('POST', '/v1/ripristino/annulla', { rid }); return b; } await dopoBlocco?.(n, blocchi); }
     return ch('POST', '/v1/ripristino/convalida', { rid });
   };
-  return { push: c => ch('POST', '/v1/push', c), pull: (da, lim = 200, canale = 'd') => ch('GET', `/v1/pull?since=${da}&limit=${lim}&canale=${canale}`), riepilogo: () => ch('GET', '/v1/riepilogo'), quota: () => ch('GET', '/v1/quota'), elenco: () => ch('GET', '/v1/backup'), backup: (completo = false) => ch('POST', '/v1/backup', { completo }), verificaBackup: id => ch('GET', `/v1/backup/${id}/verifica`), ripristina, manutenzione: () => ch('POST', '/v1/manutenzione', {}),
+  return { push: c => ch('POST', '/v1/push', c), pull: (da, lim = 200, canale = 'd') => ch('GET', `/v1/pull?since=${da}&limit=${lim}&canale=${canale}`), riepilogo: () => ch('GET', '/v1/riepilogo'), quota: () => ch('GET', '/v1/quota'), elenco: () => ch('GET', '/v1/backup'), backup: (completo = false) => ch('POST', '/v1/backup', { completo, opid: 'bk-' + crypto.randomUUID() }), verificaBackup: id => ch('GET', `/v1/backup/${id}/verifica`), ripristina, manutenzione: () => ch('POST', '/v1/manutenzione', {}),
     async scopo() { if (sess) { const t = await lts(); if (t !== tok) sess = null; } if (!sess) { const r = await accedi(); if (r.stato !== 200) return null; } return scopo; },
     /** Ultimo accesso rifiutato (per distinguere D1 disabilitato, quota, rete e autorizzazione). */
     ultimoRifiuto: () => ko,

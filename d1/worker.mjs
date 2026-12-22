@@ -157,8 +157,12 @@ async function ripBlocco(env, ses, corpo) {
   return risp(200, { ok: true, fatti: corpo.i + 1, righe: res[0].meta.changes ?? 0 });
 }
 /** Applicazione FINALE in un'unica batch atomica, solo set-based: salta le righe toccate dopo l'inizio del ripristino (registro), le lapidi, i numeri già occupati e i genitori mancanti. Prima di essa nulla è visibile. */
+/** V6.2.1: esito della convalida registrato in `operazioni` NELLA STESSA batch atomica dell'applicazione: un nuovo tentativo dopo una risposta persa restituisce l'esito originale (somme per tabella verificabili con `GET /v1/riepilogo`) senza ripetere backup di sicurezza né applicazione. */
+const opRip = rid => '#ripristino|' + rid;
+async function esitoRip(DB, r) { if (r?.stato !== 'applicato') return null; const g = await DB.prepare('SELECT esito FROM operazioni WHERE opid = ?').bind(opRip(r.id)).first(); return risp(200, { ...(g ? JSON.parse(g.esito) : { ok: true }), replay: true }); }
 async function ripConvalida(env, ses, corpo) {
-  const { DB } = env, r = await DB.prepare("SELECT * FROM ripristini WHERE id = ? AND profilo = ? AND stato = 'staging'").bind(corpo?.rid, ses.scope).first(); if (!r) return risp(404, { errore: 'ripristino inesistente o chiuso' });
+  const { DB } = env, leggi = () => DB.prepare('SELECT * FROM ripristini WHERE id = ? AND profilo = ?').bind(corpo?.rid, ses.scope).first(), r = await leggi();
+  { const g = await esitoRip(DB, r); if (g) return g; } if (r?.stato !== 'staging') return risp(404, { errore: 'ripristino inesistente o chiuso' });
   if (r.fatti !== r.totale) return risp(409, { errore: 'blocchi incompleti', fatti: r.fatti, totale: r.totale });
   const stima = await stimaConvalida(DB, r, ses.scope + '|'), rif = troppo(stima, await margine(DB)); if (rif) return rif;
   const sicurezza = await creaBackup(DB, ses.scope, 'prima-ripristino'), P = ses.scope + '|', N = P.length, nc = (t, ch) => `NOT EXISTS (SELECT 1 FROM registro r WHERE r.seq > ?4 AND r.tabella = '${t}' AND r.chiave = ${ch})`, st = [], tag = [];
@@ -174,9 +178,10 @@ async function ripConvalida(env, ses, corpo) {
   aggiungi('up:config', `INSERT INTO config (id, rev, body) SELECT s.chiave, 1, s.body ${sel('config')} ON CONFLICT (id) DO UPDATE SET body = excluded.body, rev = config.rev + 1 WHERE config.body <> excluded.body`);
   aggiungi('up:lapidi', `INSERT INTO lapidi (id, rev, body) SELECT s.chiave, 1, s.body FROM staging s WHERE s.rid = ?1 AND s.tabella = 'lapidi' AND ?4 >= 0 ON CONFLICT (id) DO UPDATE SET body = excluded.body, rev = lapidi.rev + 1 WHERE excluded.body > lapidi.body`);
   st.push(DB.prepare("UPDATE ripristini SET stato = 'applicato' WHERE id = ?1").bind(r.id)); tag.push('fine'); st.push(DB.prepare('DELETE FROM staging WHERE rid = ?1').bind(r.id)); tag.push('pulizia');
-  let res; try { res = await DB.batch(st); } catch (e) { return risp(422, { errore: 'ripristino annullato (stato invariato)', dettaglio: sano(e?.message), sicurezza: sicurezza.id }); }
-  const conta = {}; tag.forEach((t, i) => { conta[t] = res[i].meta.changes ?? 0; });
-  return risp(200, { ok: true, sicurezza: sicurezza.id, applicate: conta, stima, riepilogo: await riepilogo(DB, ses.scope) });
+  st.push(DB.prepare("INSERT INTO operazioni (opid, client, ts, esito) VALUES (?, 'ripristino', ?, ?)").bind(opRip(r.id), ora(), JSON.stringify({ ok: true, sicurezza: sicurezza.id, stima }))); tag.push('esito');
+  let res; try { res = await DB.batch(st); } catch (e) { const g = await esitoRip(DB, await leggi()); return g ?? risp(422, { errore: 'ripristino annullato (stato invariato)', dettaglio: sano(e?.message), sicurezza: sicurezza.id }); }
+  const conta = {}; tag.forEach((t, i) => { conta[t] = res[i].meta.changes ?? 0; }); const esito = { ok: true, rid: r.id, sicurezza: sicurezza.id, applicate: conta, stima, riepilogo: await riepilogo(DB, ses.scope) };
+  await DB.prepare('UPDATE operazioni SET esito = ? WHERE opid = ?').bind(JSON.stringify(esito), opRip(r.id)).run(); return risp(200, esito);
 }
 async function ripAnnulla(env, ses, corpo) { const { DB } = env; await DB.batch([DB.prepare("UPDATE ripristini SET stato = 'annullato' WHERE id = ? AND profilo = ? AND stato = 'staging'").bind(corpo?.rid, ses.scope), DB.prepare('DELETE FROM staging WHERE rid = ? AND rid IN (SELECT id FROM ripristini WHERE profilo = ? AND stato <> \'staging\')').bind(corpo?.rid, ses.scope)]); return risp(200, { ok: true }); }
 /** Potatura: registro compattato all'ultima voce per chiave (il cursore resta valido e il pull non perde nulla), operazioni vecchie rimosse (l'idempotenza resta garantita dai controlli di revisione), staging e audit scaduti. */
@@ -266,7 +271,11 @@ async function instrada(req, env, url, p) {
     const m = /^\/v1\/backup\/(\d+)\/verifica$/.exec(p); if (m) { const c = await catena(DB, ses.scope, +m[1]); return c.errore ? risp(409, { ok: false, errore: c.errore }) : risp(200, { ok: true, anelli: c.catena.length, righe: c.catena.at(-1).righe, sum: c.catena.at(-1).sum }); }
   } else if (req.method === 'POST') {
     if (p === '/v1/push') return push(env, ses, corpo);
-    if (p === '/v1/backup') return risp(200, { ok: true, ...(await creaBackup(DB, ses.scope, 'manuale', corpo?.completo === true)) });
+    if (p === '/v1/backup') {
+      /** V6.2.1: con `opid` il backup è idempotente: un nuovo tentativo dopo una risposta persa restituisce lo stesso backup invece di crearne un altro. */
+      const op = typeof corpo?.opid === 'string' && corpo.opid.length >= 8 && corpo.opid.length <= 60 ? ses.scope + '|backup:' + corpo.opid : null, gia = op && await DB.prepare('SELECT esito FROM operazioni WHERE opid = ?').bind(op).first(); if (gia) return risp(200, { ...JSON.parse(gia.esito), replay: true });
+      const e = { ok: true, ...(await creaBackup(DB, ses.scope, 'manuale', corpo?.completo === true)) }; if (op) await DB.prepare("INSERT OR IGNORE INTO operazioni (opid, client, ts, esito) VALUES (?, 'backup', ?, ?)").bind(op, ora(), JSON.stringify(e)).run(); return risp(200, e);
+    }
     if (p === '/v1/ripristino/inizia') { await audit(DB, ses.utente, 'ripristino-inizio', String(corpo?.id)); return ripInizia(env, ses, corpo); }
     if (p === '/v1/ripristino/blocco') return ripBlocco(env, ses, corpo);
     if (p === '/v1/ripristino/convalida') { await audit(DB, ses.utente, 'ripristino-convalida', String(corpo?.rid)); return ripConvalida(env, ses, corpo); }
