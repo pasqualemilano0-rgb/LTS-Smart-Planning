@@ -4,7 +4,7 @@ import { memCore, Archivio, verifica } from '../core60.mjs';
 import { MemoriaAtomica } from '../memoria53.mjs';
 import { backup, elencaBackup, rollback } from '../recovery60.mjs';
 import { snapshot, sanitize, ripristina, tomba } from '../lavoro.js';
-import { iso6346Check, normContainer, inventory, recoveries, risk } from '../containers.js';
+import { iso6346Check, normContainer, inventory, recoveries, recoveryTrip, risk } from '../containers.js';
 import { makeEnv, DEFAULTS, planTrips, rng, normalizeTrip, validateTrip } from '../engine.js';
 import { associateContainer } from '../pending.js';
 import { check } from '../v47.js';
@@ -145,6 +145,23 @@ test('V6.4.1: la prenotazione impossibile non si conferma nemmeno forzando; quel
 test('V6.4.1 riconsegna: chiusura all’arrivo o al termine, orari ignoti e scadenza sull’arrivo', async () => {
   const s = await scheda(memCore()); await pronto(s, N); await s.op('intento', N, { intento: 'riconsegna' }); const V = (a, c = {}, p = {}) => valutaRiconsegna({ ...s.c(N), ...c }, { ...ORA, ...a }, s.S, { ...s.x(), env: makeEnv(LOC.map(l => (l.id === 'DEP' ? { ...l, ...p } : l)), TT) });
   assert.deepEqual([V({}).blocchi, V({}).avvisi], [[], []]); assert.match(V({ ora: '17:30' }).blocchi.join(), /fuori orario/); assert.match(V({ ora: '07:00' }).blocchi.join(), /fuori orario/); assert.match(V({}, {}, { chiusure: [{ data: ORA.data }] }).blocchi.join(), /chiusura/); assert.match(V({}, {}, { orari: undefined }).avvisi.join(), /orari di Deposito vuoti non disponibili/); assert.match(V({}, { scadenzaRiconsegna: ORA.data + 'T10:39' }).avvisi.join(), /arrivo a Deposito vuoti alle 10:40 oltre la scadenza/); assert.match(V({ data: '2027-01-02' }).avvisi.join(), /già trascorso/);
+});
+test('V6.4.2 sgancio: tappa cliente distinta dal futuro viaggio al porto, senza inventare riconsegne', async () => {
+  const s = await scheda(memCore()), G = '2027-01-11T', nave = cutoff => ({ navi: { BK1: { apertura: '2027-01-01T00:00', cutoff } } }); s.S.trips.push(export1(1, { tipo: 'sgancio', riconsegna: '' })); await pronto(s, N); const V = (x = {}, c = {}, t = {}) => valutaRiuso({ ...s.c(N), ...c }, { ...s.S.trips[0], ...t }, s.S, { ...s.x(), ...x }), B = r => r.blocchi.join(' | '), A = r => r.avvisi.join(' | ');
+  // caso segnalato: 09:00 + 40 + 15 di sgancio = 09:55, scadenza 09:10
+  assert.match(B(V({}, { scadenzaRiconsegna: G + '09:10' })), /scadenza \(riconsegna\) non rispettabile: sgancio terminato alle 09:55/); assert.match(B(V({}, { scadenzaPortuale: G + '09:54' })), /scadenza portuale/); assert.match(B(V(nave(G + '09:54'))), /cut-off della nave non rispettabile/);
+  for (const t of [{}, { riconsegna: 'NA' }]) { const r = V({}, {}, t); assert.equal(B(r), ''); assert.match(A(r), t.riconsegna ? /viaggio futuro verso Porto NA da programmare; arrivo, orari e cut-off non verificati/ : /viaggio futuro senza terminal indicato, da programmare/); assert.equal(r.patch.riconsegna, undefined); }
+  // terminal noto: minimo teorico 09:55 + 40 = 10:35; senza terminal resta solo da verificare
+  assert.match(B(V(nave(G + '10:34'), {}, { riconsegna: 'NA' })), /arrivo a Porto NA non prima delle 10:35/); assert.equal(B(V(nave(G + '10:35'), {}, { riconsegna: 'NA' })), ''); assert.equal(B(V(nave(G + '10:34'))), ''); assert.match(A(V({ navi: {} })), /cut-off della nave non noto/);
+  // l'apertura dell'accettazione riguarda il porto, non lo sgancio; la chiusura del cliente sì
+  assert.equal(B(V({ navi: { BK1: { apertura: '2027-01-13T08:00', cutoff: '2027-01-14T18:00' } } })), ''); const cli = o => ({ env: makeEnv(LOC.map(l => (l.id === 'CLI' ? { ...l, orari: { '*': [o] } } : l)), TT) }); assert.match(B(V(cli([600, 1080]))), /Cliente: fuori orario/); assert.match(A(V(cli([480, 585]))), /Cliente fino alle 09:55/); const ig = structuredClone(TT); delete ig.MAG.CLI; delete ig.CLI.MAG; assert.match(A(V({ env: makeEnv(LOC, ig) })), /viaggio futuro.*percorrenza non definita/);
+  assert.match(B(V(nave(G + '09:10'), {}, { tipo: 'diretto', riconsegna: 'NA' })), /riconsegna oltre il cut-off/, 'il diretto resta bloccato');
+  await assert.rejects(s.op('riserva', N, { uid: 'u-1' }), e => e.conferma && /viaggio futuro/.test(e.message)); await s.op('riserva', N, { uid: 'u-1', conferma: true }); const t = s.S.trips[0]; assert.deepEqual([t.riconsegna, t.tipo], ['', 'sgancio']);
+  // completamento: container dal cliente, non riconsegnato; scadenza ancora attiva; recupero senza terminal inventato
+  const prima = s.c(N); t.esec = 'completato'; const f = JSON.parse(JSON.stringify(chiudiConViaggio(prima, t))); assert.deepEqual([f.stato, f.direzione, f.sganciatoPresso, f.riconsegnaA, f.mag.fase], ['sganciato_cliente', 'export', 'CLI', undefined, 'uscito']); assert.deepEqual(normContainer(f).errori, []); assert.equal(risk({ ...f, scadenzaRiconsegna: '2020-01-01T00:00' }, 3e7).level, 'bad'); assert.equal(recoveries([f], 0).length, 1); assert.equal(categoria(f, s.S), 'usciti');
+  const r = recoveryTrip(f, 9, { data: '2027-01-12', ora: '09:00' }); assert.deepEqual([r.operazione, r.ritiro, r.riconsegna, r.booking], ['carico', 'CLI', undefined, 'BK1']); assert.equal(chiudiConViaggio(prima, { ...t, riconsegna: 'NA' }).riconsegnaA, 'NA');
+  const g = riapriConViaggio(f, t); assert.deepEqual([g.stato, g.direzione, g.riconsegnaA, g.sganciatoPresso, g.posizione, g.mag.fase, g.mag.booking], ['vuoto_disponibile', 'import', 'DEP', undefined, undefined, 'vuoto', undefined]); assert.equal(riapriConViaggio({ ...f, stato: 'riconsegnato' }, t), null, 'recupero già concluso: non si riapre'); const { riconsegnaA, ...senza } = prima; assert.equal(riapriConViaggio(JSON.parse(JSON.stringify(chiudiConViaggio(senza, { ...t, riconsegna: 'NA' }))), t).riconsegnaA, undefined);
+  assert.equal(chiudiConViaggio(prima, { ...t, tipo: 'diretto', riconsegna: 'NA' }).stato, 'riconsegnato');
 });
 test('dati legacy: container senza magazzino invariati; prenotato: modificabile solo la scadenza', async () => {
   const s = await scheda(memCore()), leg = { id: N, numero: N, compagnia: 'MSC', formato: '40', direzione: 'import', pienoVuoto: 'vuoto', stato: 'vuoto_da_riconsegnare', posizione: 'CLI', sganciatoPresso: 'CLI', storico: [] }; await s.mem.setCatalog('container', 'cid', leg, 'reale'); assert.equal(categoria(s.c(N), s.S), null); assert.equal(recoveries(s.list(), 0).length, 1); assert.deepEqual(anomalie(s.list(), s.S), []); assert.equal(saldo(s.list(), s.S).presenti, 0);

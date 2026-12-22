@@ -62,7 +62,7 @@ export function recoveries(list, nowMin, locName = x => x) {
 }
 /** Viaggio di recupero: ritiro presso il cliente (aggancio) → riconsegna al terminal/deposito indicato. Nessun dato inventato: mancanti = null. */
 export function recoveryTrip(c, n, { data, ora }) {
-  return { id: 'R' + String(n).padStart(4, '0'), cliente: c.sganciatoPresso, compagnia: c.compagnia, formato: c.formato, data, ora, tipo: 'diretto', operazione: c.direzione === 'import' ? 'scarico' : 'carico', priorita: 'alta', ritiro: c.sganciatoPresso || c.posizione, destinazione: c.riconsegnaA, riconsegna: c.riconsegnaA, valore: null, container: c.numero, recupero: true };
+  return { id: 'R' + String(n).padStart(4, '0'), cliente: c.sganciatoPresso, compagnia: c.compagnia, formato: c.formato, data, ora, tipo: 'diretto', operazione: c.direzione === 'import' ? 'scarico' : 'carico', priorita: 'alta', ritiro: c.sganciatoPresso || c.posizione, destinazione: c.riconsegnaA, riconsegna: c.riconsegnaA, valore: null, container: c.numero, ...(c.mag?.booking ? { booking: c.mag.booking } : {}), recupero: true };
 }
 export function tripFromContainer(c, n, { data, ora, destinazione }) {
   const imp = c.direzione === 'import';
