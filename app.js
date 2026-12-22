@@ -10,7 +10,7 @@ import { diagnosi, registraAnomalie, leggiRegistro } from './health60.mjs'; impo
 import { dimenticaAtomico, potaOrfane, chiaviViaggio } from './appr53.mjs';
 import { createClient, LTS_ENDPOINTS, retryAfterMs } from './lts-client.mjs'; import { creaIntegrazioneD1 } from './d1/integrazione.mjs';
 import { readCloud, cloudImport } from './cloud51.mjs'; import { cloudCoverage } from './memory-bridge.mjs';
-import { createSync, createPeriodic, stateSig, previewFresh, suspendReason } from './sync49.mjs';
+import { createSync, createPeriodic, stateSig, previewFresh, suspendReason } from './sync49.mjs'; import { createLogisticMemory, memoriaHtml } from './memoria67.mjs';
 import { tripValue, navettaCandidate, portsInfo } from './lts-adapter.mjs'; import { searchCustomers } from './customer-search.mjs';
 import { applyCalibration } from './calibration.js';
 import { buildDriver, parts, profilo, ripristina, vincoliSemirimorchio, completaPiano, violazioni, collegaStorico, haSemirimorchio } from './autisti.js';
@@ -602,7 +602,7 @@ const PORT_URLS = { conateco: 'conateco.json', sct: 'sct.json', tfg: 'tfg_schedu
 const PORTI_BASE = 'https://pasqualemilano0-rgb.github.io/LTS-Registro-Viaggi/porti/data/';
 let ltsMsg = '', ltsBusy = false, ltsPrev = null, ltsRes = null, loginRetryAt = 0;
 let cloudMode = false, cloudSnapshot = null, cloudApplied = false, cloudRetryAt = 0;
-const sync = createSync();
+const sync = createSync(), MEM67 = createLogisticMemory();
 const editing = () => !!($('#tf') || vw.edit || vw.panel || document.activeElement?.matches('input, textarea, select:not(#l-per)'));
 const pause = (busy = ltsBusy) => suspendReason({ offline: navigator.onLine === false, hidden: document.hidden, editing: editing(), busy });
 const per = createPeriodic({ available: () => !pause(), wait: () => cloudMode ? Math.max(0, cloudRetryAt - Date.now()) : sync.info().wait });
@@ -612,7 +612,7 @@ const stamp = () => ({ sig: stateSig(S), t: Date.now(), n: sync.info().syncs });
 const ltsStamp = () => { const i = sync.info(); return i.lastOk ? new Date(i.lastOk).toLocaleTimeString('it-IT') : 'mai'; };
 const ltsWipe = (why) => {
   if ($('#tf')) form = { ...form, ...Object.fromEntries(new FormData($('#tf'))) };
-  per.stop(); sync.wipe(); ltsRes = null; cloudMode = cloudApplied = false; cloudSnapshot = null; cloudRetryAt = 0; ltsBusy = false; client?.abort(); client = null; ltsPrev = null; const info = impWipe(S); ltsState = why; invalidatePlan();
+  per.stop(); sync.wipe(); ltsRes = null; MEM67.wipe(); cloudMode = cloudApplied = false; cloudSnapshot = null; cloudRetryAt = 0; ltsBusy = false; client?.abort(); client = null; ltsPrev = null; const info = impWipe(S); ltsState = why; invalidatePlan();
   form = scrubForm(form, info); flash = ''; ltsMsg = ''; selTrip = null; vw.q = ''; vw.edit = null; vw.panel = false;
   vw.sel = new Set([...vw.sel].filter(id => S.trips.some(t => t.id === id))); vw.open = new Set([...vw.open].filter(id => S.trips.some(t => t.id === id)));
   info.drivers.forEach(d => dcOpen.delete(d)); SES.flush().then(() => SES.work && wkRipulisci(SES.work)).catch(() => {});
@@ -653,7 +653,7 @@ function lts() {
     <ul>${Object.values(LTS_ENDPOINTS).map(url => `<li><code>${esc(new URL(url).pathname.split('/').pop())}</code></li>`).join('')}</ul>
   </details></section>
   ${cloudCard(c)}
-  ${cloudMode ? '' : syncCard(c)}
+  ${cloudMode ? '' : syncCard(c) + memoriaHtml(MEM67.summary(), esc, MEM?.obs?.filter(o => o.origine === 'reale').length ?? 0)}
   ${ltsPrev ? ltsPreview() : ''}
   ${L ? `<section class="card"><h2>Dati recuperati</h2><div class="tw"><table><thead><tr><th>Dato</th><th>Esito</th><th>Fonte</th></tr></thead><tbody>${rows}</tbody></table></div>
   <p class="note"><b>Non presenti in LTS</b> (da inserire a mano, mai stimati): percorrenze tra luoghi, formato container e compagnia per viaggio, orari dei viaggi, formati/compagnie dei mezzi, orari dei terminal, disponibilità autisti, tempi di attesa, navetta (valore candidato: SABATO TRASFERTA = ${navettaCandidate(L.idx) ?? 'n/d'} €, da confermare).</p>
@@ -752,7 +752,7 @@ async function doSync(auto = false) {
     const res = await sync.run(c, S, () => ltsExtra(c), { auto, usati: () => idUsati(S, MEM.obs) });
     if (client !== c || c.epoch !== res.epoch) return;
     if (auto && pause(false)) { ltsMsg = 'Sincronizzazione rinviata durante la modifica o la disconnessione.'; return false; }
-    ltsState = 'connesso';
+    ltsState = 'connesso'; MEM67.sync(res.snap.arch, !res.delta.archivi.failed && !res.delta.archivi.storico && !res.limited);
     ltsRes = { delta: res.delta, anomalies: res.anomalies };
     if (res.blocked) ltsMsg = 'Sincronizzazione bloccata da conflitti o riduzione anomala. I dati precedenti sono disponibili.';
     else if (res.partial && (S.live || sync.info().syncs || res.limited)) {

@@ -1,0 +1,105 @@
+/** V6.7 Logistic Memory (Fase A): memoria statistica dei viaggi registrati in LTS, solo in sessione.
+ *  Fonte: archivi autorizzati già letti dalla sincronizzazione. Nessuna rete, nessuna persistenza, nessun tempo o percorso dedotto. */
+const KEYS = ['facchinaggioBilico', 'facchinaggioReefer', 'reefer', 'adr', 'pernotto', 'sabatoPorto', 'sabatoTrasferta', 'preOrario'];
+const SAT = 'sabatoTrasferta', DAY = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+export const OBIETTIVO = { giorno: 3500, mese: 98000 };
+const norm = v => String(v ?? '').normalize('NFC').trim().replace(/\s+/gu, ' ').toLocaleUpperCase('it-IT');
+const cents = v => v === null || v === undefined ? null : Number.isSafeInteger(v) && v >= 0 ? v : NaN;
+const bump = (m, k, d) => { const v = (m.get(k) ?? 0) + d; if (v) m.set(k, v); else m.delete(k); };
+
+/** Importi come il Registro (calculateTripAmounts): snapshot registrati, null ≠ 0, SABATO TRASFERTA una volta per autista e giorno. */
+function importo(t, conSabato) {
+  const second = !!t.secondCity && t.sumPickupFares !== false;
+  let tot = (t.fareCents ?? 0) + (second ? t.secondFareCents ?? 0 : 0), manca = t.fareCents == null || (second && t.secondFareCents == null);
+  for (const s of t.services) { if (s === SAT && !conSabato) continue; const c = t.extraCents?.[s]; tot += c ?? 0; manca ||= c == null; }
+  return { tot, manca };
+}
+function valido(t) {
+  if (!t || typeof t.id !== 'string' || !t.id || t.id.length > 200 || !DAY.test(t.date ?? '') || new Date(Date.parse(t.date + 'T00:00:00Z') || 0).toISOString().slice(0, 10) !== t.date || !norm(t.client) || !norm(t.city)) return false;
+  if (!Array.isArray(t.services ?? []) || (t.services ?? []).some(s => !KEYS.includes(s))) return false;
+  if ([t.fareCents, t.secondFareCents].some(v => Number.isNaN(cents(v)))) return false;
+  return (t.services ?? []).every(s => !Number.isNaN(cents(t.extraCents?.[s])));
+}
+/** Proiezione minima: data, cliente/località (e seconda presa), servizi, importo registrato. Esclusi note, container, telefono, timestamp. */
+function proietta(trips) {
+  const ok = [], visti = new Set(); let scartati = 0;
+  for (const t of trips) { if (!valido(t) || visti.has(t.id)) { scartati++; continue; } visti.add(t.id); ok.push({ ...t, services: [...new Set(t.services ?? [])] }); }
+  const owner = new Map(), known = t => t.extraCents?.[SAT] != null;
+  for (const t of ok) if (t.services.includes(SAT)) {
+    const o = owner.get(t.date);
+    if (!o || (known(t) !== known(o) ? known(t) : String(t.createdAt ?? '') !== String(o.createdAt ?? '') ? String(t.createdAt ?? '') < String(o.createdAt ?? '') : t.id < o.id)) owner.set(t.date, t);
+  }
+  return { scartati, eventi: ok.map(t => {
+    const { tot, manca } = importo(t, !t.services.includes(SAT) || owner.get(t.date) === t);
+    const p = { id: t.id, d: t.date, c: norm(t.client), l: norm(t.city), c2: t.secondCity ? norm(t.secondClient) : '', l2: t.secondCity ? norm(t.secondCity) : '', s: t.services.slice().sort(), tot, manca };
+    return [p, JSON.stringify(p)];
+  }) };
+}
+const settimana = d => { const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + 3 - (t.getUTCDay() + 6) % 7); const y = t.getUTCFullYear(); return y + '-W' + String(1 + Math.floor((t - Date.UTC(y, 0, 1)) / 6048e5)).padStart(2, '0'); };
+
+export function createLogisticMemory({ now = () => Date.now() } = {}) {
+  let ev, drv, A, tot;
+  const reset = () => {
+    ev = new Map(); drv = new Map(); tot = { nuovi: 0, aggiornati: 0, revocati: 0, ignorati: 0, ultimo: null, ultimoCompleto: null };
+    A = { giorno: new Map(), mese: new Map(), sett: new Map(), wd: new Map(), sede: new Map(), loc: new Map(), coppia: new Map(), servizi: new Map(), dd: new Map(), ddCent: new Map(), mmCent: new Map(), cent: 0, mancanti: 0 };
+  };
+  reset();
+  function contributo(drvId, p, k) {
+    const dd = drvId + '|' + p.d, mm = drvId + '|' + p.d.slice(0, 7);
+    bump(A.giorno, p.d, k); bump(A.mese, p.d.slice(0, 7), k); bump(A.sett, settimana(p.d), k); bump(A.wd, new Date(p.d + 'T00:00:00Z').getUTCDay(), k);
+    for (const [c, l] of [[p.c, p.l], ...(p.l2 ? [[p.c2, p.l2]] : [])]) { bump(A.sede, c + ' — ' + l, k); bump(A.loc, l, k); }
+    if (p.l2) bump(A.coppia, p.c + ' — ' + p.l + ' → ' + p.c2 + ' — ' + p.l2, k);
+    for (const s of p.s) bump(A.servizi, s, k);
+    bump(A.dd, dd, k); bump(A.ddCent, dd, k * p.tot); bump(A.mmCent, mm, k * p.tot);
+    A.cent += k * p.tot; if (p.manca) A.mancanti += k;
+  }
+  return {
+    /** Archivio di un autista letto con successo. Revisioni precedenti ignorate; revoche solo da elenco viaggi completo. */
+    ingest(drvId, archive) {
+      const rev = Number.isSafeInteger(archive?.revision) ? archive.revision : null, trips = archive?.state?.trips, prev = drv.get(drvId);
+      const out = { nuovi: 0, aggiornati: 0, revocati: 0, scartati: 0, esito: 'applicato' };
+      if (!Array.isArray(trips)) { out.esito = 'incompleto'; tot.ignorati++; return out; }
+      if (prev && rev !== null && prev.rev !== null && rev < prev.rev) { out.esito = 'revisione precedente'; tot.ignorati++; return out; }
+      if (prev && rev !== null && rev === prev.rev) { out.esito = 'invariato'; return out; }
+      const { scartati, eventi } = proietta(trips), chiavi = new Set();
+      // Un archivio più che dimezzato si applica solo se la stessa revisione si ripresenta a una lettura successiva.
+      if (prev && prev.keys.size >= 10 && eventi.length < prev.keys.size * 0.5 && (rev === null || prev.pend !== rev)) { prev.pend = rev; out.esito = 'riduzione anomala'; tot.ignorati++; return out; }
+      for (const [p, fp] of eventi) {
+        const k = drvId + '\u0000' + p.id, old = ev.get(k); chiavi.add(k);
+        if (old?.fp === fp) continue;
+        if (old) { contributo(drvId, old.p, -1); out.aggiornati++; } else out.nuovi++;
+        ev.set(k, { p, fp }); contributo(drvId, p, 1);
+      }
+      for (const k of prev?.keys ?? []) if (!chiavi.has(k)) { contributo(drvId, ev.get(k).p, -1); ev.delete(k); out.revocati++; }
+      drv.set(drvId, { rev, keys: chiavi, scartati });
+      out.scartati = scartati; tot.nuovi += out.nuovi; tot.aggiornati += out.aggiornati; tot.revocati += out.revocati; tot.ultimo = now();
+      return out;
+    },
+    /** Esito di una sincronizzazione: archivi letti (Map id → {state, rev}); ultimo aggiornamento completo solo senza letture fallite. */
+    sync(arch, completa) {
+      const r = { nuovi: 0, aggiornati: 0, revocati: 0, scartati: 0 };
+      for (const [id, a] of arch ?? []) { const x = this.ingest(id, { revision: a.rev, state: a.state }); for (const k in r) r[k] += x[k]; }
+      if (completa) tot.ultimoCompleto = now();
+      return r;
+    },
+    wipe: reset,
+    get size() { return ev.size; },
+    summary(top = 5) {
+      const giorni = [...A.giorno.keys()].sort(), dd = [...A.ddCent.values()], mm = [...A.mmCent.values()], scartati = [...drv.values()].reduce((s, d) => s + d.scartati, 0);
+      const clienti = new Set([...A.sede.keys()].map(k => k.slice(0, k.lastIndexOf(' — ')))), sorted = m => [...m].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]), 'it')).slice(0, top);
+      return { viaggi: ev.size, scartati, autisti: [...drv.values()].filter(d => d.keys.size).length, dal: giorni[0] ?? null, al: giorni.at(-1) ?? null, giorniConDati: giorni.length,
+        autistaGiorni: A.dd.size, clienti: clienti.size, localita: A.loc.size, importoRegistrato: A.cent, importiMancanti: A.mancanti,
+        mediaGiornoAutista: dd.length ? Math.round(A.cent / dd.length) : null, giorniObiettivo: dd.filter(c => c >= OBIETTIVO.giorno).length,
+        mesiObiettivo: mm.filter(c => c >= OBIETTIVO.mese).length, autistaMesi: mm.length, sedi: sorted(A.sede), coppie: sorted(A.coppia), servizi: sorted(A.servizi, 8),
+        perGiornoSettimana: [1, 2, 3, 4, 5, 6, 0].map(g => A.wd.get(g) ?? 0), mesi: [...A.mese].sort(), minutiDedotti: 0, ...tot };
+    },
+  };
+}
+const eur = c => c == null ? 'n/d' : (c / 100).toLocaleString('it-IT', { style: 'currency', currency: 'EUR' });
+/** Riquadro «Memoria logistica»: solo aggregati, nessun numero dimostrativo, testo sempre escapato. */
+export function memoriaHtml(m, esc, reali = 0) {
+  const r = (k, v) => `<tr><td>${esc(k)}</td><td>${esc(String(v))}</td></tr>`, ora = t => t ? new Date(t).toLocaleString('it-IT') : 'mai';
+  if (!m.viaggi && !m.ultimo) return `<section class="card" id="mem67"><h2>Memoria logistica</h2><p class="note">In attesa della prima lettura completa degli archivi LTS autorizzati.</p></section>`;
+  return `<section class="card" id="mem67"><h2>Memoria logistica</h2><p class="note">Apprendimento attivo solo durante la sessione autorizzata: si azzera all’uscita e si ricostruisce dagli archivi LTS al nuovo accesso. Nessun apprendimento a pagina chiusa.</p>
+  <div class="tw"><table><tbody>${r('Ultimo aggiornamento completo', ora(m.ultimoCompleto))}${r('Periodo', m.dal ? m.dal + ' → ' + m.al : 'n/d')}${r('Viaggi unici validi / scartati', m.viaggi + ' / ' + m.scartati)}${r('Autisti · clienti · località', m.autisti + ' · ' + m.clienti + ' · ' + m.localita)}${r('Nuovi · aggiornati · revocati', m.nuovi + ' · ' + m.aggiornati + ' · ' + m.revocati)}${r('Giorni con dati · giornate autista', m.giorniConDati + ' · ' + m.autistaGiorni)}${r('Importo registrato (snapshot)', eur(m.importoRegistrato) + (m.importiMancanti ? ' · ' + m.importiMancanti + ' viaggi con importo mancante' : ''))}${r('Media per giornata autista (obiettivo 35 €)', eur(m.mediaGiornoAutista) + ' · ' + m.giorniObiettivo + ' giornate a obiettivo')}${r('Mesi autista a 980 €', m.mesiObiettivo + ' su ' + m.autistaMesi)}${r('Sedi più frequenti', m.sedi.map(([k, n]) => k + ' (' + n + ')').join('; ') || 'n/d')}${r('Prese abbinate registrate', m.coppie.map(([k, n]) => k + ' (' + n + ')').join('; ') || 'nessuna')}${r('Tempi e percorsi', 'non dedotti dal Registro · ' + reali + ' misure reali operative')}</tbody></table></div></section>`;
+}
