@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** Prove V6.4.0 su motore WebKit reale (WebKitGTK, non Safari/iOS). Richiede: webkit2gtk-driver, xvfb. Uso: xvfb-run -a node scripts/webkit63.mjs [cartella screenshot] */
+/** Prove V6.4.1 su motore WebKit reale (WebKitGTK, non Safari/iOS). Richiede: webkit2gtk-driver, xvfb. Uso: xvfb-run -a node scripts/webkit63.mjs [cartella screenshot] */
 import { spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -19,7 +19,7 @@ const fino = async (f, ...a) => { for (let i = 0; i < 60; i++) { try { const v =
 const vai = u => w('POST', `/session/${id}/url`, { url: u }), scatto = async n => { if (foto) writeFileSync(join(foto, n + '.png'), Buffer.from(await w('GET', `/session/${id}/screenshot`), 'base64')); };
 try {
   await attesa(800); id = (await w('POST', '/session', { capabilities: { alwaysMatch: { 'webkitgtk:browserOptions': { binary: BIN, args: ['--automation'] } } } })).sessionId; await w('POST', `/session/${id}/window/rect`, { width: 1440, height: 950 });
-  // 1. pacchetti reali: V6.3.0 → V6.4.0 (magazzino) → offline → rollback → V6.4.0
+  // 1. pacchetti reali: V6.3.0 → V6.4.1 (magazzino) → offline → rollback → V6.4.1
   const A = join(base, 'a'), B = join(base, 'b'), v = [pacchetto(V63, A).versione, pacchetto('HEAD', B).versione], stato = { dir: A }; let srv = servi(stato); const porta = await ascolta(srv), url = `http://localhost:${porta}/`;
   const pronta = () => fino(() => !!document.querySelector('#view h1')), carica = async () => { await vai(url); await pronta(); await attesa(700); };
   const apri = t => js(t => { [...document.querySelectorAll('[data-t]')].find(x => x.dataset.t === t).click(); return true; }, t), scrivi = o => js(o => { for (const [s, x] of Object.entries(o)) { const e = document.querySelector(s); e.value = x; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); } }, o), clic = s => js(s => { document.querySelector(s).click(); }, s);
@@ -30,7 +30,7 @@ try {
   await apri('clitar'); await scrivi({ '#sf [name=cliente]': 'Alfa', '#sf [name=citta]': 'Nola', '#sf [name=indirizzo]': 'Via Uno 1' }); await clic('#s-save'); await attesa(400);
   await apri('aut'); await scrivi({ '#df [name=nome]': 'Luca', '#df [name=cognome]': 'Rossi', '#df [name=targa]': 'ab123cd', '#df [name=semirimorchio]': 'si' }); await clic('#d-add'); await attesa(1200); await carica(); const a = await archivio();
   ok(a.drivers === 1 && a.dati.includes('Alfa'), 'dati inseriti in V6.3.0');
-  ok(await passa(B, v[1]), 'aggiornata a ' + v[1]); ok(await js(() => document.title) === 'LTS Smart Planning V6.4.0', 'titolo V6.4.0'); ok((await archivio()).dati === a.dati, 'archivio IndexedDB identico dopo l’aggiornamento');
+  ok(await passa(B, v[1]), 'aggiornata a ' + v[1]); ok(await js(() => document.title) === 'LTS Smart Planning V6.4.1', 'titolo V6.4.1'); ok((await archivio()).dati === a.dati, 'archivio IndexedDB identico dopo l’aggiornamento');
   const man = JSON.parse(readFileSync(join(B, 'integrity.json'))).files, h = await js(async () => { const c = await caches.open((await caches.keys())[0]), o = {}; for (const r of await c.keys()) o[new URL(r.url).pathname.slice(1) || 'index.html'] = [...new Uint8Array(await crypto.subtle.digest('SHA-256', await (await c.match(r)).arrayBuffer()))].map(x => x.toString(16).padStart(2, '0')).join(''); return o; }), n = Object.keys(man);
   ok(n.length === 64 && n.every(f => h[f] === man[f]), `hash in cache ${n.filter(f => h[f] === man[f]).length}/${n.length}`);
   const N = 'TSTU2000013', inv = async () => { await apri('sett'); await clic('[data-nav=inv]'); await fino(() => !!document.querySelector('#mz')); }, carta = () => js(n => document.querySelector(`[data-mzc="${n}"]`)?.innerText ?? '', N), premi = (s, re) => clic(`[data-mzc="${N}"] ${s}`).then(() => fino((n, re) => new RegExp(re).test(document.querySelector(`[data-mzc="${n}"]`)?.innerText), N, re));

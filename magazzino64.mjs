@@ -1,8 +1,8 @@
 /** V6.4 SMART CONTAINER POOL — dominio del Magazzino (funzioni pure, nessuna posizione né GPS). Il container resta UNO nel catalogo esistente: `mag` = permanenza corrente {ciclo, n, rev, fase, intento, pren}, `magCicli` = permanenze chiuse. Stato fisico, intenzione, prenotazione e autorizzazione sono distinti; la prenotazione vale solo se il viaggio vivo la conferma. */
 import { validateIso6346, normContainer, addEvent, setStato, recoveryTrip, risk, tsOf, inMagazzino } from './containers.js';
 import { reuseEval, dirOf } from './flow.js';
-import { travel, normalizeTrip, validateTrip, compat, legs, DEFAULTS } from './engine.js';
-import { isOpen } from './terminals.js';
+import { travel, normalizeTrip, validateTrip, compat, evaluate, hm, DEFAULTS } from './engine.js';
+import { isOpen, isStruct } from './terminals.js';
 import { tomba } from './lavoro.js';
 import { routeCost } from './truck.js';
 
@@ -97,17 +97,31 @@ export const riapriConViaggio = (c, t, now = Date.now()) => (c.mag?.ciclo !== t.
 const bloccato = (S, t) => !!(S.locks?.[t.id] || (S.approval && S.conf53?.[t.id])), motivi = e => e.map(x => x[1]);
 const autisti = (t, x) => (!x.drivers?.length ? ['nessun autista in anagrafica'] : !x.drivers.some(d => compat({ ...d, formati: d.formati ?? [] }, t)) ? ['nessun autista abilitato a formato e compagnia'] : []);
 const magOk = (x, b) => { const l = x.magazzino && x.env.loc[x.magazzino]; if (!l) b.push('riferimento del magazzino non configurato'); return l; };
+/** Tempi reali delle tappe con il motore del pianificatore (stesse regole e pause), nel caso più favorevole: autista già in magazzino. Arrivo impossibile = blocco; dato mancante o operazione che termina oltre = conferma. */
+function tempi(n, x, scad, tardi) {
+  const b = [], av = [], cfg = x.cfg ?? DEFAULTS, ora = Math.floor(x.now / 6e4) - new Date(x.now).getTimezoneOffset(), z = n.acc?.z, fine = x.env.loc[n.riconsegna], e = evaluate({ base: x.magazzino, formati: [n.formato] }, [n], x.env, cfg);
+  if (n.start < ora) av.push('orario di partenza già trascorso'); if (z != null && z < ora) b.push('cut-off della nave già scaduto');
+  if (!e.ok) { (e.code === 'PERCORRENZA' ? av : b).push(e.reason.replace(/ \+\d+g/g, '') + (e.code === 'PERCORRENZA' ? ': arrivo, orari e scadenze non verificabili' : '')); for (const [k, v] of [['cut-off della nave', z], ...scad]) if (v != null && n.start > v) b.push('partenza oltre: ' + k); return { b, av }; }
+  const arrivi = e.seg.filter(s => s.k.startsWith('guida')).map(s => [s.b, s.to]), arrivo = arrivi.at(-1)?.[1] ?? n.start, termine = e.per[0].end;
+  for (const [id, m] of arrivi) { const l = x.env.loc[id]; if (id !== x.magazzino && isStruct(l) && (l.orari ? isOpen(l, m).noData : !cfg.portHours?.[l.porto])) av.push('orari di ' + l.nome + ' non disponibili'); }
+  for (const s of e.seg) if (s.k === 'servizio') { const l = x.env.loc[s.a], o = isOpen(l, s.to); if (!o.ok) av.push(`operazione presso ${l.nome} fino alle ${hm(s.to % 1440)}: ${o.why}`); }
+  if (z != null && termine > z) av.push(`consegna a ${fine.nome} completata alle ${hm(termine % 1440)}, dopo il cut-off`);
+  for (const [k, v] of scad) if (v != null) { if (arrivo > v) tardi(b, av).push(`arrivo a ${fine.nome} alle ${hm(arrivo % 1440)} oltre la scadenza (${k})`); else if (termine > v) av.push(`consegna a ${fine.nome} completata oltre la scadenza (${k})`); }
+  return { b, av: [...new Set(av)] };
+}
+/** Accettazione nave: per ogni campo prevale il dato del booking, poi quello del viaggio. */
+const accettazione = (t, x) => { const v = x.navi?.[t.booking], a = { apertura: v?.apertura || t.accettazione?.apertura || null, cutoff: v?.cutoff || t.accettazione?.cutoff || null }; return a.apertura || a.cutoff ? a : null; };
 /** Riutilizzo su un ordine EXPORT esistente: stesse regole Street Turn, con autorizzazione reale obbligatoria. */
 export function valutaRiuso(c, t, S, x) {
-  const b = [], av = [], start = normalizeTrip(t).start; magOk(x, b);
+  const b = [], av = [], acc = accettazione(t, x); magOk(x, b);
   if (!inMagazzino(c) || c.mag.fase !== 'vuoto') b.push('container non ancora vuoto'); else if (c.mag.intento !== 'riutilizzo') b.push('container destinato alla riconsegna');
   const occ = consumato(c, S) ?? attivi(S, c.numero)[0]; if (occ) b.push('container già nel viaggio ' + occ.id);
   if (t.esec) b.push('viaggio già iniziato'); if (t.container) b.push('viaggio con container già assegnato'); if (bloccato(S, t)) b.push('ordine confermato: sbloccalo o rigenera la programmazione');
   b.push(...reuseEval({ operazione: 'scarico', container: c.numero, compagnia: c.compagnia, formato: c.formato }, t, { byNum: { [c.numero]: c }, carrierAllows: x.carrierAllows }).motivi.filter(m => !/dei due viaggi/.test(m)));
-  for (const [k, n] of [['scadenzaRiconsegna', 'riconsegna'], ['scadenzaPortuale', 'scadenza portuale']]) { const z = minDi(c[k]); if (z != null && start != null && start > z) b.push('viaggio oltre la scadenza (' + n + ')'); } if (!c.scadenzaRiconsegna) av.push('scadenza di riconsegna non nota');
-  const cut = minDi(x.navi?.[t.booking]?.cutoff ?? t.accettazione?.cutoff); if (cut != null && start != null && start > cut) b.push('oltre il cut-off della nave');
-  const patch = { container: c.numero, ritiro: x.magazzino, mag64: { ciclo: c.mag?.ciclo, tipo: 'riutilizzo', magazzino: x.magazzino, ritiroPrima: t.ritiro } }, n = normalizeTrip({ ...t, ...patch });
-  if (x.env.loc[x.magazzino]) { b.push(...motivi(validateTrip(n, x.env))); const L = legs(n, x.env, x.cfg ?? DEFAULTS); if (L.err) av.push(L.err); }
+  if (!c.scadenzaRiconsegna) av.push('scadenza di riconsegna non nota'); if (!acc?.cutoff) av.push('cut-off della nave non noto'); if (!acc?.apertura) av.push('apertura accettazione non nota');
+  const patch = { container: c.numero, ritiro: x.magazzino, mag64: { ciclo: c.mag?.ciclo, tipo: 'riutilizzo', magazzino: x.magazzino, ritiroPrima: t.ritiro } }, n = normalizeTrip({ ...t, ...patch, accettazione: acc });
+  if ((acc?.apertura && n.acc.a == null) || (acc?.cutoff && n.acc.z == null)) b.push('finestra di accettazione non leggibile');
+  if (x.env.loc[x.magazzino]) { const v = motivi(validateTrip(n, x.env)); b.push(...v); if (!v.length) { const r = tempi(n, x, [['riconsegna', minDi(c.scadenzaRiconsegna)], ['scadenza portuale', minDi(c.scadenzaPortuale)]], b => b); b.push(...r.b); av.push(...r.av); } }
   const a = autisti(n, x); (x.drivers?.length ? b : av).push(...a);
   return { t, blocchi: [...new Set(b)], avvisi: av, patch, ...risparmio(c, t, x) };
 }
@@ -130,7 +144,7 @@ export function valutaRiconsegna(c, a, S, x) {
   if (!T) b.push('terminal o deposito di restituzione da confermare'); else if (!L) b.push('terminal di restituzione non in anagrafica'); if (c.depositiAutorizzati?.length && T && !c.depositiAutorizzati.includes(T)) b.push('deposito non autorizzato per il container');
   if (!a.data || !a.ora || start == null) b.push('data e ora da indicare');
   const trip = { ...recoveryTrip(c, 0, { data: a.data, ora: a.ora }), cliente: M?.cliente || M?.nome || '', ritiro: x.magazzino, destinazione: T, riconsegna: T, mag64: { ciclo: c.mag?.ciclo, tipo: 'riconsegna', magazzino: x.magazzino } };
-  if (M && L && start != null) { b.push(...motivi(validateTrip(normalizeTrip(trip), x.env))); const m = travel(x.env, x.magazzino, T); if (m == null) av.push('percorrenza dal magazzino non nota: orario di arrivo non verificabile'); else { const o = isOpen(L, start + m); if (!o.ok) b.push(L.nome + ' all’arrivo: ' + o.why); else if (o.noData) av.push('orari di ' + L.nome + ' non disponibili'); } if (z != null && start + (m ?? 0) > z) av.push('arrivo oltre la scadenza di riconsegna'); if (!(L.compagnie ?? []).some(q => nz(q) === nz(c.compagnia)) && !c.depositiAutorizzati?.length) av.push('deposito non verificato come autorizzato per la compagnia'); av.push(...autisti(trip, x)); }
+  if (M && L && start != null) { const n = normalizeTrip(trip), v = motivi(validateTrip(n, x.env)); b.push(...v); if (!v.length) { const r = tempi(n, x, [['riconsegna', z]], (b, av) => av); b.push(...r.b); av.push(...r.av); } if (!(L.compagnie ?? []).some(q => nz(q) === nz(c.compagnia)) && !c.depositiAutorizzati?.length) av.push('deposito non verificato come autorizzato per la compagnia'); av.push(...autisti(trip, x)); }
   if (z == null) av.push('scadenza di riconsegna non nota');
   return { blocchi: [...new Set(b)], avvisi: av, trip };
 }
