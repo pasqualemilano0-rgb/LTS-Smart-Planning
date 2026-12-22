@@ -63,7 +63,7 @@ export function createSync({ now = () => Date.now(), cfg = {} } = {}) {
         if (prev && prev.nt >= 10 && nt < prev.nt * C.shrink) data.issues.push({ code: 'RIDUZIONE_ANOMALA', msg: 'Tariffe scese da ' + prev.nt + ' a ' + nt + ': sincronizzazione bloccata, nulla applicato.', blocking: true });
         if (prev && prev.nd >= 4 && nd < prev.nd * C.shrink) data.issues.push({ code: 'RIDUZIONE_ANOMALA', msg: 'Autisti scesi da ' + prev.nd + ' a ' + nd + ': sincronizzazione bloccata, nulla applicato.', blocking: true });
         const nc = data.catalogo?.righe.length;
-        if (prev?.catalogo?.size >= 10 && nc < prev.catalogo.size * C.shrink) data.issues.push({ code: 'RIDUZIONE_ANOMALA', msg: 'Catalogo clienti sceso da ' + prev.catalogo.size + ' a ' + nc + ' schede: sincronizzazione bloccata, nulla applicato.', blocking: true });
+        if (prev?.catalogo?.size >= 10 && nc < prev.catalogo.size * C.shrink || prev?.catalogo?.size && nc === 0) data.issues.push({ code: 'RIDUZIONE_ANOMALA', msg: 'Catalogo clienti sceso da ' + prev.catalogo.size + ' a ' + nc + ' schede: sincronizzazione bloccata, nulla applicato.', blocking: true });
         data.blocked = data.issues.some(i => i.blocking);
         const cur = { fares: data.idx.fares, extras: new Map(Object.entries(data.idx.extras)), drivers: new Map(data.driversNew.map(d => [d.ref, d.nome])), sites: new Map(data.locationsNew.filter(l => l.tipo === 'cliente').map(l => [l.id, { n: l.cliente, c: l.citta, a: l.indirizzo }])), hist: data.history ? new Map(data.history.drivers.map(d => [d.ref, [data.history.mese, d.giorni, d.viaggi, d.totale, d.tariffeMancanti]])) : null, ports: data.ports ? new Set([...(data.ports.compagnie ?? []).map(n => 'C:' + n), ...(data.ports.depositi ?? []).map(n => 'D:' + n)]) : null, catalogo: data.catalogo ? new Map(data.catalogo.righe.map(r => [r.id, [r.mapsUrl, r.link, r.source]])) : null, nt, nd };
         const old = prev ?? { fares: new Map(), extras: new Map(), drivers: new Map(), sites: new Map(), hist: null, ports: null };
@@ -77,7 +77,7 @@ export function createSync({ now = () => Date.now(), cfg = {} } = {}) {
           for (const [k, a, b] of delta.drivers.changed) an.push({ sev: 'warn', code: 'AUTISTA_RINOMINATO', msg: a + ' → ' + b + ' (stesso id LTS, nessuna associazione per nome)' });
           for (const k of delta.drivers.removed) an.push({ sev: 'warn', code: 'AUTISTA_NON_PIU_ATTIVO', msg: old.drivers.get(k) + ': escluso dalla programmazione, viaggi conservati' });
           const key = x => normKey(x.n) + '|' + normKey(x.c), added = delta.sites.added.map(id => ({ id, ...cur.sites.get(id) })), gone = delta.sites.removed.map(id => ({ id, ...old.sites.get(id) }));
-          for (const g of gone) { const m = added.find(x => key(x) === key(g)); an.push(m ? { sev: 'warn', code: 'INDIRIZZO_VARIATO', msg: g.n + ' — ' + g.c + ': «' + g.a + '» → «' + m.a + '». La sede precedente resta (viaggi intatti): verifica il duplicato.' } : { sev: 'info', code: 'SEDE_NON_PIU_IN_LTS', msg: g.n + ' — ' + g.c + ': conservata nella pianificazione, non rimossa.' }); }
+          for (const g of gone) { const m = added.find(x => key(x) === key(g)); an.push(m ? { sev: 'warn', code: 'INDIRIZZO_VARIATO', msg: g.n + ' — ' + g.c + ': «' + g.a + '» → «' + m.a + '». La sede precedente resta (viaggi intatti): verifica il duplicato.' } : { sev: 'info', code: 'SEDE_NON_PIU_IN_LTS', msg: g.n + ' — ' + g.c + ': ' + (data.catalogo && !data.partial ? 'non più proposta; conservata se ha viaggi o storico.' : 'conservata nella pianificazione, non rimossa.') }); }
           for (const [k, a, b] of delta.history.changed) an.push({ sev: 'info', code: 'STORICO_VARIATO', msg: 'autista ' + (cur.drivers.get(k) ?? k.slice(-6)) + ': ' + a.join('/') + ' → ' + b.join('/') + ' (mese/giorni/viaggi/totale/tariffe mancanti)' });
           for (const k of delta.history.added) if (prev.hist) an.push({ sev: 'info', code: 'STORICO_VARIATO', msg: 'nuova riga storico: ' + (cur.drivers.get(k) ?? k.slice(-6)) });
           for (const k of delta.ports.added) if (prev.ports) an.push({ sev: 'info', code: k[0] === 'C' ? 'COMPAGNIA_NUOVA' : 'DEPOSITO_NUOVO', msg: k.slice(2) });
@@ -125,11 +125,12 @@ export function createPeriodic({ now = () => Date.now(), setT = setTimeout, clea
     if (!task || running || !available() || now() < due || wait() > 0) { wake(); return; }
     running = true;
     due = now() + SYNC.intervalMs;
-    try { await task(); } finally { running = false; wake(); }
+    // Rinviata durante una modifica: riprova appena possibile, non al ciclo successivo.
+    try { if (await task() === false) due = now() + SYNC.minMs; } finally { running = false; wake(); }
   }
   return {
     get active() { return task !== null; },
-    start(fn) { task = fn; due = now() + SYNC.intervalMs; wake(); },
+    start(fn, subito = false) { task = fn; due = now() + (subito ? 0 : SYNC.intervalMs); wake(); },
     stop() { task = null; wake(); },
     wake,
   };

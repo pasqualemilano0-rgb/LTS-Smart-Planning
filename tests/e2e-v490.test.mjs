@@ -59,6 +59,7 @@ async function boot(dev) {
     if (a === 'list' && w.expireRead) { w.expireRead = false; return J({}, 401); }
     if (w.f429.has(a === 'read' ? 'read' : u.split('/').pop())) return J({}, 429);
     if (a === 'list' && u.endsWith('tariffs')) return J({ tariffs: w.tariffs, extraRates: EXTRAS });
+    if (a === 'list' && u.endsWith('shared-maps')) return J({ customers: [] });
     if (a === 'list') return J({ drivers: w.drivers });
     if (a === 'read') return J({ archive: { state: { customers: w.arch[b.driverId] ?? [] } } });
     return J({ drivers: [], month: '2026-12' });
@@ -66,13 +67,13 @@ async function boot(dev) {
   await p.route(/porti\/data\//, r => { w.log.push('porti'); r.fulfill({ status: w.ports, headers: CORS(), contentType: 'application/json', body: '{}' }); });
   await p.clock.install(); await p.reload(); await p.waitForSelector('#view h1'); await T.go('lts');
   await p.fill('#ph', '3331234567'); await p.fill('#pw', 'x'); await T.click('#l-login'); await p.waitForSelector('#l-otp:not([disabled])');
-  await p.fill('#otp', '123456'); await T.click('#l-otp'); await p.waitForSelector('#l-sync:not([disabled])');
+  await p.fill('#otp', '123456'); await T.click('#l-otp'); await until(p, /Sincronizzazione completata/); await p.waitForSelector('#l-sync:not([disabled])');
   return { T, w, p };
 }
 const cell = async (p, label) => (await p.locator('#view tr', { hasText: label }).first().locator('td').nth(1).innerText());
 const until = async (p, re) => { for (let i = 0; i < 60; i++) { if (re.test(await p.locator('#lmsg').innerText())) return; await p.waitForTimeout(100); } assert.fail('messaggio atteso: ' + re + ' — trovato: ' + await p.locator('#lmsg').innerText()); };
 const settle = p => p.waitForTimeout(400);
-async function first(p, T) { await T.click('#l-sync'); await p.waitForSelector('#l-apply'); await T.click('#l-apply'); await p.waitForSelector('#l-sync:not([disabled])'); await settle(p); }
+async function first(p) { assert.equal(await p.locator('#l-apply').count(), 0, 'importazione all’accesso senza conferme'); await settle(p); await p.evaluate(() => { document.querySelector('#lmsg').textContent = ''; }); }
 
 for (const dev of ['desktop', 'android', 'iphone']) test('E2E ' + dev + ': sincronizzazione periodica applica effettivamente i dati nuovi', { skip }, async () => {
   const { T, w, p } = await boot(dev); await first(p, T);

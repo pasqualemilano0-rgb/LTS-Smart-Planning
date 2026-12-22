@@ -52,7 +52,7 @@ export function associa(loc, cat, conferme = {}) {
   const candidate = cat.righe.filter(r => r.via && !scelta.diverse?.includes(r.id) && (r.cliente === cliente || (v && r.citta === citta && r.via === v)));
   if (candidate.length) return { stato: 'da confermare', candidate };
   const solo = cat.righe.find(r => !r.via && r.cliente === cliente);
-  return solo ? { stato: 'cliente', riga: solo } : { stato: 'assente' };
+  return solo ? { stato: 'cliente', riga: solo } : { stato: loc.rimossa ? 'rimossa' : 'assente' };
 }
 
 /** Compenso previsto da tariffa LTS. Solo 'valida' alimenta i calcoli; 0 € è un importo valido. */
@@ -62,7 +62,7 @@ export function compenso(loc, live, riga = null, ora = Date.now()) {
   const k = chiavi.find(x => live.idx.fares.has(x)) ?? chiavi[0], c = live.idx.fares.get(k) ?? null, m = live.tariffe?.meta.get(k) ?? {};
   const stato = m.conflitto ? 'in conflitto' : c === null ? (live.tariffe?.parziale ? 'non verificabile' : 'mancante')
     : ora - Date.parse(live.verificato ?? live.importedAt) > VALIDITA_MS ? 'non aggiornata' : 'valida';
-  return { stato, euro: c === null ? null : c / 100, revisione: m.revision ?? null, aggiornata: m.updatedAt ?? null };
+  return { stato, euro: c === null ? null : c / 100, revisione: m.revision ?? null, aggiornata: m.updatedAt ?? null, firma: m.firma ?? null };
 }
 
 const riassumi = (oss, mem) => { const s = wstats(oss, mem.now(), 90, mem.prolungata), ts = Math.max(...oss.map(o => o.ts)); return { n: oss.length, basta: oss.length >= mem.minN, da: s.mediana, a: s.p90, attendibilita: s.attendibilita, ultima: ts, vecchia: mem.now() - ts > 180 * 86400000 }; };
@@ -83,8 +83,8 @@ export function maturato(trips, id) {
 /** Viaggi da eseguire con compenso preso da una tariffa LTS non più affidabile. */
 export const inaffidabili = (trips, stato) => trips.filter(t => t.vlts && t.valore != null && t.esec !== 'completato' && !['valida', 'non collegata'].includes(stato(t)));
 
-const FONTE = { catalogo: ['ok', 'Catalogo aziendale'], confermata: ['ok', 'Catalogo aziendale · associata da te'], cliente: ['te', 'Cliente nel catalogo, sede non specificata'], 'da confermare': ['wa', 'Da confermare'], assente: ['gy', 'Non presente nel catalogo aziendale'], 'non disponibile': ['wa', 'Catalogo aziendale non disponibile'] };
-export function carta({ loc, ass, comp, tmp, mat, cat, verificato, avviso, eur, nome, esc, chip6 }) {
+const FONTE = { catalogo: ['ok', 'Catalogo aziendale'], confermata: ['ok', 'Catalogo aziendale · associata da te'], cliente: ['te', 'Cliente nel catalogo, sede non specificata'], 'da confermare': ['wa', 'Da confermare'], assente: ['gy', 'Non presente nel catalogo aziendale'], rimossa: ['wa', 'Rimossa dal catalogo aziendale'], 'non disponibile': ['wa', 'Catalogo aziendale non disponibile'] };
+export function carta({ loc, ass, comp, tmp, mat, cat, verificato, statoSync, eur, nome, esc, chip6 }) {
   const r = ass.riga, p = (k, v) => `<div><small>${k}</small>${v}</div>`, giorno = t => new Date(t).toLocaleDateString('it-IT');
   const archivio = loc.fonte === 'lts' ? 'Archivio autisti (fonte secondaria)' : 'Inserita a mano';
   const link = r?.mapsUrl ? `<a href="${esc(r.mapsUrl)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Apri in Google Maps</a>` : r?.link === 'non valido' ? 'Link ricevuto non valido: non apribile' : r?.link === 'in conflitto' ? 'Link diversi per la stessa sede: correggere in LTS' : 'Non disponibile';
@@ -97,7 +97,7 @@ export function carta({ loc, ass, comp, tmp, mat, cat, verificato, avviso, eur, 
   ${p('Fonte', (['catalogo', 'confermata', 'cliente'].includes(ass.stato) ? 'Catalogo aziendale LTS' : archivio) + (verificato ? ' · verificata ' + esc(new Date(verificato).toLocaleString('it-IT')) : '') + (cat?.stato === 'parziale' ? ` · catalogo parziale (${cat.scartate} schede non valide)` : ''))}
   ${tmp.righe.map(x => p(nomeT(x), T(x))).join('') || p('Tempi', 'Nessuna misura reale registrata')}
   ${p('Import/export', `Osservati: ${tmp.imp} import, ${tmp.exp} export · compatibilità dichiarata: non presente nelle fonti`)}</div>
-  ${avviso ? `<p class="err">${esc(avviso)}</p>` : ''}${comp.stato === 'valida' || comp.stato === 'non collegata' ? '' : '<p class="err">Tariffa non affidabile: il compenso non viene proposto nei viaggi.</p>'}
+  ${statoSync}${comp.stato === 'valida' || comp.stato === 'non collegata' ? '' : '<p class="err">Tariffa non affidabile: il compenso non viene proposto nei viaggi.</p>'}
   ${ass.candidate ? `<h3>È la stessa sede?</h3><ul class="slist">${ass.candidate.map(c => `<li><div class="sn"><b>${esc(c.name)}</b><small class="note">${esc([c.address, c.city].join(', '))}</small></div><div class="row"><button type="button" class="btn alt sm" data-ci-si="${esc(c.id)}">Stessa sede</button><button type="button" class="btn alt sm" data-ci-no="${esc(c.id)}">Sede diversa</button></div></li>`).join('')}</ul>` : ''}
   <p class="note">Intervalli prudenziali: mediana–P90 delle misure reali. Lo storico osservato non è un’autorizzazione. Il catalogo LTS non fornisce identificativi né coordinate.</p></section>`;
 }
@@ -109,14 +109,25 @@ export function creaClienti(X) {
   const compensoDi = l => compenso(l, S.live, S.live ? scheda(l).riga : null);
   const diViaggio = t => { const l = [t.ritiro, t.destinazione].map(id => S.locations.find(x => x.id === id)).find(x => x?.cliente); return l ? compensoDi(l) : { stato: 'non collegata', euro: null }; };
   const scelta = () => (S.locations.find(l => l.id === form().ci) ?? S.locations.find(l => l.tipo === 'cliente') ?? S.locations[0])?.id;
+  /** Ultimo aggiornamento completo e dati da verificare. */
+  function stato() {
+    const L = S.live, u = 'Ultimo aggiornamento completo: <b>' + (X.ultimo ? esc(new Date(X.ultimo).toLocaleString('it-IT')) : 'mai') + '</b>';
+    if (!L) return `<p class="note" id="ci-stato">${u} · catalogo aziendale non caricato, dati da verificare: accedi a LTS per aggiornarlo.</p>`;
+    const i = X.sync.info(), incompleta = L.partial || (!X.sync.busy && (i.lastTry ?? 0) > Date.parse(L.verificato));
+    const sedi = S.locations.filter(l => l.tipo === 'cliente' && (['da confermare', 'rimossa', 'non disponibile'].includes(scheda(l).stato) || compensoDi(l).stato !== 'valida')).length, importi = S.trips.filter(t => t.tfirma && t.valore == null).length;
+    const perche = X.offline ? 'Offline' : incompleta ? 'Ultima sincronizzazione non completa' : '', parti = [sedi && sedi + ' sedi da verificare', importi && importi + ' viaggi con tariffa applicata da verificare'].filter(Boolean);
+    return `<p class="${perche ? 'err' : 'note'}" id="ci-stato">${u}${perche ? ' · ' + perche + ': dati da verificare' : ''}${parti.length ? ' · ' + parti.join(' · ') : ''}</p>`;
+  }
   return {
-    compensoDi, scelta,
+    compensoDi, scelta, stato,
     autoValue: t => { const c = diViaggio(t); return c.stato === 'valida' ? c.euro : null; },
+    /** Compila il compenso ricordando quale revisione è stata applicata (impronta, non importo). */
+    applica(t) { const c = diViaggio(t); delete t.vlts; delete t.tfirma; t.valore = null; if (c.stato === 'valida') { t.valore = c.euro; t.vlts = true; if (c.firma) t.tfirma = c.firma; } },
     blockers: s => { const b = blocchi(s), n = inaffidabili(s.trips, t => diViaggio(t).stato).length; return n ? [...b, n + ' viaggi con tariffa LTS in conflitto, mancante o non aggiornata: sincronizza LTS o correggi il compenso.'] : b; },
     carta() {
       const loc = S.locations.find(l => l.id === scelta()); if (loc?.tipo !== 'cliente') return '';
-      const i = X.sync.info(), ass = scheda(loc), L = S.live;
-      return carta({ loc, ass, comp: compenso(loc, L, ass.riga), tmp: tempi(X.MEM, loc.id), mat: maturato(S.trips, loc.id), cat: L?.catalogo, verificato: ass.riga ? L.catalogoAl : L?.verificato, avviso: L && (i.lastErr || (i.lastPartial ?? 0) > (i.lastOk ?? 0)) ? 'Ultimo aggiornamento LTS non completo: dati precedenti.' : '', eur, nome, esc, chip6 });
+      const ass = scheda(loc), L = S.live;
+      return carta({ loc, ass, comp: compenso(loc, L, ass.riga), tmp: tempi(X.MEM, loc.id), mat: maturato(S.trips, loc.id), cat: L?.catalogo, verificato: ass.riga ? L.catalogoAl : L?.verificato, statoSync: stato(), eur, nome, esc, chip6 });
     },
     lega() {
       const decidi = async (id, si) => { const c = conferme(), s = scelta(); await X.MEM.setCatalog('config', 'cid', { id: 'ci65', sedi: { ...c, [s]: si ? { uguale: id } : { diverse: [...(c[s]?.diverse ?? []), id] } } }, 'reale'); render(); };

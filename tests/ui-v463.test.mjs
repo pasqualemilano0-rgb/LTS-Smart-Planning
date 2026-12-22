@@ -35,6 +35,7 @@ async function rig(opts = {}) {
     if (opts.expire) return send({}, 401);
     const a = owner[auth]; if (!a || !/2$/.test(auth)) return send({}, 428);
     if (u.endsWith('lts-company-tariffs')) return send({ tariffs: [{ id: U(1), client: a.cli, city: 'Nola', cents: 4500, revision: 1 }], extraRates: opts.extras ?? [{ serviceKey: 'sabatoTrasferta', cents: 1200, revision: 1 }] });
+    if (u.endsWith('lts-shared-maps')) return send({ customers: [] });
     if (u.endsWith('lts-admin-records')) return bd.action === 'list' ? send({ drivers: [{ id: a.did, name: a.drv, status: 'active', counts: {} }] }) : send({ archive: { state: { customers: [{ name: a.cli, city: 'Nola', address: 'Via X 1' }] } } });
     return send({});
   });

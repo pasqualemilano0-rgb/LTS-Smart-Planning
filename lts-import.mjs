@@ -14,7 +14,7 @@ export const depotId = n => 'D:' + shash(normKey(n));
 
 export function cleanTariffs(resp) {
   const issues = [], seen = new Map();
-  const list = Array.isArray(resp?.tariffs) ? resp.tariffs : (issues.push({ code: 'TARIFFE_FORMATO', msg: 'Risposta tariffe non valida.' }), []);
+  const list = Array.isArray(resp?.tariffs) ? resp.tariffs : (issues.push({ code: 'TARIFFE_FORMATO', msg: 'Risposta tariffe non valida.', partial: true }), []);
   if (list.length >= LIMITS.tariffs) issues.push({ code: 'TARIFFE_TRONCATE', msg: 'Raggiunto il limite di ' + LIMITS.tariffs + ' tariffe: elenco possibilmente incompleto.', partial: true });
   const cmp = (a, b) => (Number.isSafeInteger(a.revision) && Number.isSafeInteger(b.revision) && a.revision !== b.revision ? Math.sign(a.revision - b.revision) : (typeof a.updatedAt === 'string' && typeof b.updatedAt === 'string' && a.updatedAt !== b.updatedAt ? (a.updatedAt > b.updatedAt ? 1 : -1) : 0));
   const bad = new Set();
@@ -51,7 +51,7 @@ export function cleanTariffs(resp) {
 export function cleanDrivers(resp) {
   const issues = [], out = [], ids = new Set(), activeRefs = new Set();
   let complete = Array.isArray(resp?.drivers);
-  const list = complete ? resp.drivers : (issues.push({ code: 'AUTISTI_FORMATO', msg: 'Elenco autisti non valido.' }), []);
+  const list = complete ? resp.drivers : (issues.push({ code: 'AUTISTI_FORMATO', msg: 'Elenco autisti non valido.', partial: true }), []);
   if (list.length > LIMITS.drivers) { complete = false; issues.push({ code: 'AUTISTI_TRONCATI', msg: 'Oltre ' + LIMITS.drivers + ' autisti: elenco incompleto, nessun autista disattivato.', partial: true }); }
   for (const d of list.slice(0, LIMITS.drivers)) {
     if (!UUID.test(d?.id || '')) { if (d?.status === 'active') issues.push({ code: 'AUTISTA_SCARTATO', msg: 'Autista senza identificativo valido.' }); complete = false; continue; }
@@ -118,11 +118,11 @@ export function collect({ tariffs, drivers, states, archiveErrors = 0, report = 
   const t = cleanTariffs(tariffs), d = cleanDrivers(drivers), s = cleanSites(catalogo ? [...states, { customers: catalogo.varianti }] : states, ports?.depositi ?? [], catalogo, usati), h = cleanHistory(report);
   const issues = [...t.issues, ...d.issues, ...s.issues, ...h.issues];
   if (archiveErrors > 0) issues.push({ code: 'ARCHIVI_NON_LETTI', msg: archiveErrors + ' archivi autista non letti: clienti/destinazioni incompleti.', partial: true });
-  if (risposta !== undefined && !catalogo) issues.push({ code: 'CATALOGO_NON_DISPONIBILE', msg: 'Catalogo clienti aziendale non letto, non valido o oltre ' + LIMITE + ' schede: sedi ricavate dai soli archivi autista.' });
-  if (catalogo?.scartate) issues.push({ code: 'CATALOGO_PARZIALE', msg: catalogo.scartate + ' schede del catalogo aziendale non valide: elenco incompleto.' });
+  if (risposta !== undefined && !catalogo) issues.push({ code: 'CATALOGO_NON_DISPONIBILE', msg: 'Catalogo clienti aziendale non letto, non valido o oltre ' + LIMITE + ' schede: sedi ricavate dai soli archivi autista.', partial: true });
+  if (catalogo?.scartate) issues.push({ code: 'CATALOGO_PARZIALE', msg: catalogo.scartate + ' schede del catalogo aziendale non valide: elenco incompleto.', partial: true });
   if (catalogo?.linkNonValidi) issues.push({ code: 'LINK_MAPS_NON_VALIDO', msg: catalogo.linkNonValidi + ' link Google Maps scartati.' });
   const conflitti = new Set(t.issues.map(i => i.k).filter(Boolean));
-  const tariffe = { parziale: t.issues.some(i => ['TARIFFE_FORMATO', 'TARIFFE_TRONCATE'].includes(i.code)), meta: new Map(t.fares.map(f => [f.k, { revision: Number.isSafeInteger(f.revision) ? f.revision : null, updatedAt: typeof f.updatedAt === 'string' ? f.updatedAt : null, conflitto: conflitti.has(f.k) }])) };
+  const tariffe = { parziale: t.issues.some(i => ['TARIFFE_FORMATO', 'TARIFFE_TRONCATE'].includes(i.code)), meta: new Map(t.fares.map(f => [f.k, { revision: Number.isSafeInteger(f.revision) ? f.revision : null, updatedAt: typeof f.updatedAt === 'string' ? f.updatedAt : null, conflitto: conflitti.has(f.k), firma: Number.isSafeInteger(f.revision) ? shash(f.id + ':' + f.revision) : null }])) };
   const idx = { fares: new Map(t.fares.map(f => [f.k, f.cents])), extras: t.extras };
   return { idx, driversNew: d.drivers, activeRefs: d.activeRefs, driversComplete: d.complete, locationsNew: s.locations, history: h.history, ports, catalogo, tariffe, issues, partial: issues.some(i => i.partial), blocked: issues.some(i => i.blocking), importedAt: new Date().toISOString() };
 }
@@ -148,7 +148,27 @@ export function plan(S, data) {
 }
 /** Rilettura riuscita: aggiorna solo ciò che è stato letto; un catalogo mancato conserva l'ultimo valido della sessione. */
 export const verifica = (S, data) => { if (S.live) Object.assign(S.live, { tariffe: data.tariffe, verificato: data.importedAt }, data.catalogo ? { catalogo: data.catalogo, catalogoAl: data.importedAt } : {}); };
-export function apply(S, data) {
+const RIMOSSA = 'Sede rimossa dal catalogo';
+/** Solo da lettura completa: le sedi sparite si tolgono se nulla le cita, altrimenti restano segnate; i viaggi sospesi su sedi sparite tornano visibili con lo stesso id. */
+function propagaRimozioni(S, data, obs) {
+  const nuove = new Map(data.locationsNew.map(l => [l.id, l])), citati = JSON.stringify([S.trips, S.sospesi, S.drivers, S.inattivi, S.priv, S.pianoApprovato, obs]), via = new Set();
+  for (const l of S.locations) {
+    if (l.fonte !== 'lts' || l.tipo !== 'cliente') continue;
+    if (nuove.has(l.id)) { if (l.rimossa) { delete l.rimossa; Object.assign(l, nuove.get(l.id)); } } else if (citati.includes(l.id)) l.rimossa = true; else via.add(l.id);
+  }
+  S.locations = S.locations.filter(l => !via.has(l.id));
+  for (const [k, r] of Object.entries(S.tt)) { if (via.has(k)) delete S.tt[k]; else for (const j of Object.keys(r)) if (via.has(j)) delete r[j]; }
+  for (const id of new Set((S.sospesi ?? []).flatMap(ids))) if (/^K:/.test(id ?? '') && !S.locations.some(l => l.id === id)) S.locations.push({ ...sede(id, RIMOSSA + ' · ' + id.slice(2, 8), '', ''), cliente: '', rimossa: true });
+}
+/** Dopo un nuovo accesso l'importo torna solo se la tariffa applicata è ancora quella: mai una più recente su un viaggio già valorizzato. */
+function ripristinaImporti(S, data) {
+  for (const t of S.trips) {
+    if (!t.tfirma || t.valore != null) continue;
+    const l = [t.ritiro, t.destinazione].map(id => S.locations.find(x => x.id === id)).find(x => x?.cliente), k = l && normKey(l.cliente) + '|' + normKey(l.citta);
+    if (data.tariffe.meta.get(k)?.firma === t.tfirma) { t.valore = data.idx.fares.get(k) / 100; t.vlts = true; }
+  }
+}
+export function apply(S, data, obs = []) {
   if (data.blocked) throw new Error('Importazione bloccata: conflitti non risolvibili.');
   const p = plan(S, data), before = S.trips.length; S.inattivi ??= []; S.priv ??= { loc: {}, tt: {}, prof: {} };
   for (const { n, d } of p.drv.back) { S.inattivi = S.inattivi.filter(x => x !== d); S.drivers.push(d); p.drv.update.push({ n, d }); }
@@ -159,6 +179,7 @@ export function apply(S, data) {
   for (const k of Object.keys(S.locks ?? {})) if (off.has(S.locks[k])) delete S.locks[k];
   for (const { n } of p.loc.amb) S.locations.push({ ...n, nome: n.nome + ' — ' + (n.indirizzo || 'sede ' + n.id.slice(2, 8)) + ' [LTS]' });
   for (const { n } of p.loc.add) S.locations.push(n);
+  if (data.catalogo && !data.partial) propagaRimozioni(S, data, obs);
   for (const l of S.locations) if (l.fonte === 'lts' && S.priv.loc[l.id]) Object.assign(l, S.priv.loc[l.id]);
   for (const [k, m] of Object.entries(S.priv.tt)) { const [a, b] = k.split('|'); if (S.locations.some(l => l.id === a) && S.locations.some(l => l.id === b)) { (S.tt[a] ||= {})[b] = m; (S.tt[b] ||= {})[a] = m; } }
   for (const d of S.drivers) if (d.ref && S.priv.prof[d.id]) { const q = S.priv.prof[d.id]; d.formati = q.formati; d.compagnie = q.compagnie; if (!q.base || S.locations.some(l => l.id === q.base)) d.base = q.base; }
@@ -167,9 +188,15 @@ export function apply(S, data) {
   const sp = S.sospesi ?? []; S.sospesi = [];
   for (const t of sp) {
     if (!ids(t).every(x => S.locations.some(l => l.id === x))) { S.sospesi.push(t); continue; }
-    if (t._ch !== undefined) { const c = ids(t).map(x => S.locations.find(l => l.id === x)?.cliente).find(c => c && shash(normKey(c)) === t._ch); t.cliente = c ?? ''; delete t._ch; }
     S.trips.push(t);
   }
+  for (const t of S.trips) {
+    if (t._ch === undefined) continue;
+    const L = ids(t).map(x => S.locations.find(l => l.id === x)), c = L.map(l => l?.cliente).find(c => c && shash(normKey(c)) === t._ch);
+    if (c) t.cliente = c;
+    if (c || !L.some(l => l?.rimossa)) delete t._ch;
+  }
+  ripristinaImporti(S, data);
   if (S.trips.length < before) throw new Error('Invariante violata: viaggi persi.');
   return p;
 }

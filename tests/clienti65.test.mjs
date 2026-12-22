@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createClient, checkConfig, LTS_ENDPOINTS, PINNED } from '../lts-client.mjs';
 import { linkMaps, pulisciCatalogo, chiaveSede, associa, compenso, tempi, maturato, inaffidabili, creaClienti, LIMITE, VALIDITA_MS } from '../clienti65.mjs';
 import { collect, plan, apply, wipe, siteId, idUsati, cleanSites } from '../lts-import.mjs';
-import { createSync } from '../sync49.mjs';
+import { createSync, createPeriodic } from '../sync49.mjs';
 import { snapshot } from '../lavoro.js';
 import { Memory, memStore } from '../memory.js';
 /** Dati interamente sintetici: nessuna chiamata di rete. */
@@ -118,6 +118,27 @@ test('client: endpoint in sola lettura, configurazioni precedenti compatibili, h
   await c.login('1', 'x'); await c.customers(); const r = log.at(-1); assert.deepEqual(r.b, { action: 'list' }); assert.deepEqual([r.o.credentials, r.o.redirect, r.o.cache, r.o.method], ['omit', 'error', 'no-store', 'POST']);
   assert.deepEqual(log.filter(x => x.url === sharedMapsEndpoint).map(x => x.b.action), ['list']);
 });
+test('rimozioni: solo da lettura completa; sedi usate conservate e segnate, viaggi e id intatti, ritorno riconosciuto', () => {
+  const S = fresh(), A = R('ALFA', 'NOLA'), B = R('BETA', 'NOLA'), C = R('GAMMA', 'NOLA'), D = R('DELTA', 'NOLA'); apply(S, imp(S, [A, B, C, D])); const id = n => siteId(n, 'NOLA', 'Via Uno 1'), nomi = () => clienti(S).map(l => l.cliente + (l.rimossa ? '*' : '')).sort();
+  S.locations.push({ id: 'M1', tipo: 'cliente', nome: 'Manuale', cliente: 'Manuale', citta: 'Nola' }); S.tt = { NA: { [id('BETA')]: 5, [id('ALFA')]: 6 }, [id('BETA')]: { NA: 5 } }; S.trips.push({ id: 'T1', ritiro: 'NA', destinazione: id('ALFA'), riconsegna: 'NA', cliente: 'ALFA', valore: 9 });
+  apply(S, imp(S, [A, { ...B, source: 'x' }])); assert.equal(clienti(S).length, 5, 'catalogo parziale: nessuna rimozione'); apply(S, imp(S, null)); apply(S, collect({ tariffs: { tariffs: [], extraRates: [] }, drivers: drv, states: [], archiveErrors: 1, catalogo: { customers: [] } })); assert.equal(clienti(S).length, 5);
+  apply(S, imp(S, [D]), [{ sito: id('GAMMA') }]); assert.deepEqual(nomi(), ['ALFA*', 'DELTA', 'GAMMA*', 'Manuale']); assert.deepEqual(S.tt, { NA: { [id('ALFA')]: 6 } }); assert.deepEqual([S.trips[0].destinazione, S.trips[0].valore], [id('ALFA'), 9]);
+  assert.equal(associa(S.locations.find(l => l.cliente === 'ALFA'), { righe: [] }).stato, 'rimossa');
+  wipe(S); assert.equal(S.trips.length, 0); apply(S, imp(S, [D])); assert.deepEqual([S.trips.length, S.sospesi.length, S.trips[0].destinazione, S.trips[0].cliente], [1, 0, id('ALFA'), '']); assert.match(S.locations.find(l => l.id === id('ALFA')).nome, /^Sede rimossa dal catalogo/);
+  apply(S, imp(S, [A, D])); assert.deepEqual([S.trips[0].cliente, S.locations.find(l => l.id === id('ALFA')).rimossa, S.locations.find(l => l.id === id('ALFA')).nome], ['ALFA', undefined, 'ALFA — NOLA']);
+});
+test('tariffa applicata: mai sostituita da una più recente, nemmeno dopo disconnessione', () => {
+  const S = fresh(), t = (cents, revision) => [T(1, 'ALFA', 'NOLA', cents, { revision })], c = [R('ALFA', 'NOLA')]; apply(S, imp(S, c, { tariffs: t(100, 1) }));
+  const CI = creaClienti({ S, esc: String, MEM: { catalog: () => [] }, sync: { info: () => ({}) }, form: () => ({}) }), v = { id: 'T1', ritiro: 'NA', destinazione: clienti(S)[0].id, riconsegna: 'NA', cliente: 'ALFA', esec: 'completato' }; CI.applica(v); S.trips.push(v, { ...v, id: 'T2', valore: 7, vlts: undefined, tfirma: undefined }); assert.deepEqual([v.valore, v.vlts], [1, true]);
+  apply(S, imp(S, c, { tariffs: t(200, 2) })); assert.equal(S.trips[0].valore, 1, 'nella sessione');
+  wipe(S); assert.equal(S.sospesi[0].valore, null); assert.ok(S.sospesi[0].tfirma); const b = structuredClone(S);
+  apply(S, imp(S, c, { tariffs: t(200, 2) })); assert.deepEqual(S.trips.map(x => x.valore), [null, 7]); assert.match(CI.stato(), /1 viaggi con tariffa applicata da verificare/);
+  apply(b, imp(b, c, { tariffs: t(100, 1) })); assert.deepEqual([b.trips[0].valore, b.trips[0].vlts], [1, true], 'stessa revisione: importo ripristinato');
+});
+test('periodico: primo ciclo subito, poi ogni 15 minuti; ripresa rapida se rinviato', async () => {
+  let ora = 0, coda = null, esito = false; const giri = [], p = createPeriodic({ now: () => ora, setT: (f, ms) => (coda = { f, t: ora + ms }), clearT: () => { coda = null; } }), passo = async () => { ora = coda.t; await coda.f(); };
+  p.start(async () => { giri.push(ora); return esito; }, true); await passo(); esito = undefined; await passo(); await passo(); assert.deepEqual(giri, [0, 30000, 930000]); p.stop(); assert.equal(coda, null);
+});
 test('client: nessun metodo pubblico invia azioni di scrittura', async () => {
   const { c, log } = rig(() => Response.json({ customers: [] })); await c.login('1', 'x');
   for (const k of ['customers', 'tariffs', 'drivers', 'checkSession']) await c[k]({ action: 'save-priced' }, 'save-manual').catch(() => {}); await c.archive('x').catch(() => {}); await c.report('2037-01').catch(() => {});
@@ -138,6 +159,8 @@ test('sincronizzazione: catalogo assente, parziale o ridotto non sostituisce l�
   elenco = elenco.map((r, i) => (i ? r : { ...r, mapsUrl: M + '2' })); const r2 = await gira(); assert.equal(r2.unchanged, false); assert.equal(r2.delta.catalogo.changed.length, 1); apply(S, r2.data); s.commit(r2, x.c);
   const tutti = elenco; elenco = null; const r3 = await gira(); assert.equal(r3.partial, true); assert.equal(s.commit(r3, x.c), false); assert.ok(r3.anomalies.some(a => a.code === 'CATALOGO_ASSENTE')); apply(S, r3.data); assert.equal(S.live.catalogo.righe.length, 12);
   elenco = tutti.slice(0, 3); const r4 = await gira(); assert.equal(r4.blocked, true); assert.throws(() => apply(S, r4.data), /bloccata/); assert.equal(S.live.catalogo.righe.length, 12);
+  for (const n of [7, 4, 0]) { elenco = tutti.slice(0, n); const r = await gira(); assert.equal(!!r.blocked, n === 0, 'elenco svuotato: bloccato ' + n); if (n) { apply(S, r.data); s.commit(r, x.c); } } assert.equal(S.live.catalogo.righe.length, 4);
+  for (const x of [{ tariffs: {}, drivers: drv }, { tariffs: { tariffs: [] }, drivers: {} }]) assert.equal(collect({ ...x, states: [] }).partial, true, 'risposta malformata = incompleta');
   const N = fresh(), d = collect({ tariffs: { tariffs: [], extraRates: [] }, drivers: drv, states: arch({ name: 'Alfa', city: 'Nola', address: '' }), catalogo: null }); assert.ok(d.issues.some(i => i.code === 'CATALOGO_NON_DISPONIBILE')); assert.equal(plan(N, d).loc.add.length, 1); assert.equal(d.catalogo, null);
   assert.equal(cleanSites(arch({ name: 'Alfa', city: 'Nola' })).locations.length, 1);
 });
