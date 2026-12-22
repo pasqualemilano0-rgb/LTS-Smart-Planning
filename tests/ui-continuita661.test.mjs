@@ -103,3 +103,11 @@ test('senza ricarica: dopo la revoca la bozza torna completa allo stesso account
     await compila(p); assert.ok(await bozze()); await go(p, 'lts'); await p.click('#l-out'); await pill(p, /non connesso/); assert.deepEqual(await p.evaluate(() => Object.keys(sessionStorage)), [], 'uscita: nessuna bozza'); assert.deepEqual(b.s.errs, []);
   } finally { await b.chiudi(); }
 });
+test('viaggio completato e salvato dopo la revoca: al nuovo accesso la bozza non lo duplica', opz, async () => {
+  const b = await banco(); try { const p = await b.apri(); await p.evaluate(async () => { const S = window.__lts.t.S; S.locations.push({ id: 'MIA', nome: 'MIO CLIENTE', cliente: 'MIO CLIENTE', citta: 'NOLA', tipo: 'cliente' }); await window.__lts.flush(); }); await accedi(p); await compila(p);
+    for (const x of b.s.sess.values()) x.viva = false; await p.evaluate(() => { const o = Date.now; Date.now = () => o() + 400000; dispatchEvent(new Event('pageshow')); }); await pill(p, /sessione terminata/); assert.ok(await p.evaluate(() => sessionStorage.getItem('lts-sp-bozze-v1')));
+    await go(p, 'nuovo'); await p.fill('#tf [name=cliente]', 'MIO CLIENTE'); await p.press('#tf [name=cliente]', 'Tab');
+    await p.evaluate(() => { const S = window.__lts.t.S, r = S.locations.find(l => l.tipo === 'porto').id; for (const a of S.locations) for (const z of S.locations) if (a !== z) (S.tt[a.id] ||= {})[z.id] = 30; for (const [n, x] of [['destinazione', 'MIA'], ['ritiro', r], ['riconsegna', r]]) { const e = document.querySelector(`#tf [name=${n}]`); if (![...e.options].some(o => o.value === x)) e.add(new Option(x, x)); e.value = x; } document.querySelector('#add').click(); });
+    assert.deepEqual(await p.evaluate(() => [document.querySelector('#terr')?.textContent ?? '', window.__lts.t.S.trips.map(t => t.booking)]), ['', ['BK77']]); assert.equal(await p.evaluate(() => sessionStorage.getItem('lts-sp-bozze-v1')), null); await accedi(p); await p.waitForTimeout(200); assert.deepEqual(await p.evaluate(() => [window.__lts.t.S.trips.length, !!document.querySelector('#tf')]), [1, false]); assert.deepEqual(b.s.errs, []);
+  } finally { await b.chiudi(); }
+});
