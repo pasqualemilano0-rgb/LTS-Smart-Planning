@@ -90,4 +90,5 @@ T(`ripristino di un backup storico divergente (${N} viaggi): quote verificate pr
   const cl = (d, u) => d.S.trips.find(t => t.uid === u)?.cliente; assert.equal(cl(A, prot.uid), 'CONCORRENTE'); assert.equal(cl(B, prot.uid), 'CONCORRENTE'); for (const d of [A, B, C]) { for (const i of [0, 1, nMod - 1].filter(i => T0[i].uid !== prot.uid)) assert.equal(cl(d, T0[i].uid), origine.get(T0[i].uid), `riportato al backup (${d.nome}, ${i})`); }
   assert.equal(cl(C, uC.uid), origine.get(uC.uid), 'la modifica offline più vecchia del ripristino non lo sovrascrive'); assert.equal(await conta(b, 'SELECT COUNT(*) n FROM backup WHERE motivo = ?', 'prima-ripristino'), 1, 'backup di sicurezza creato');
   console.log(`# RISULTATO ripristino ${N} viaggi: staging ${totStaging} righe; convalida letture/scritture ${reale.l}/${reale.s} (stima ${r.json.stima.lette}/${r.json.stima.scritte}); ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+  assert.ok(b.conta.qmax <= 50, `limite Free di 50 query per invocazione rispettato: massimo ${b.conta.qmax} (${b.conta.qper})`); console.log(`# RISULTATO query D1 per invocazione: massimo ${b.conta.qmax} (${b.conta.qper})`);
 });

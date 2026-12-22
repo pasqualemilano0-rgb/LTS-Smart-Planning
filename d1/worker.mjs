@@ -1,8 +1,9 @@
 /** LTS Smart Planning V6.1 — Worker API protetta su Cloudflare D1 (archivio autorevole). DISABILITATO finché D1_ATTIVO !== '1'. Nessun cron, nessuna risorsa creata da questo file. */
 const TAB = { viaggi: 'uid', autisti: 'id', strutture: 'id', assegnazioni: 'viaggio_uid', osservazioni: 'id', config: 'id', lapidi: 'id' };
 const ORDINE = ['autisti', 'strutture', 'viaggi', 'assegnazioni', 'osservazioni', 'config', 'lapidi'];
-export const LIMITI = { richieste: 100000, righe_lette: 5000000, righe_scritte: 100000, archivio_byte: 5e9 };
-const SOGLIA_ATTENZIONE = 0.8, SOGLIA_BLOCCO = 0.9, MAX_CORPO = 1 << 20, MAX_CAMBI = 200, MAX_BODY = 256 * 1024, PARTE = 90000, MAX_CATENA = 7, OPERAZIONI_GIORNI = 30;
+/** Piano Workers Free: 100.000 richieste, 5 M righe lette, 100.000 righe scritte al giorno; 500 MB per database (5 GB è il totale dell'account); 50 query per invocazione (una `DB.batch()` conta come una). */
+export const LIMITI = { richieste: 100000, righe_lette: 5000000, righe_scritte: 100000, archivio_byte: 500e6, query_invocazione: 50 };
+const PAGINA = 2000, SOGLIA_ATTENZIONE = 0.8, SOGLIA_BLOCCO = 0.9, MAX_CORPO = 1 << 20, MAX_CAMBI = 200, MAX_BODY = 256 * 1024, PARTE = 90000, MAX_CATENA = 7, OPERAZIONI_GIORNI = 30;
 const enc = new TextEncoder(), hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
 export const sha = async t => hex(await crypto.subtle.digest('SHA-256', enc.encode(t)));
 const risp = (stato, o, extra = {}) => new Response(JSON.stringify(o), { status: stato, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...extra } });
@@ -30,9 +31,11 @@ async function quotaOggi(DB) { return (await DB.prepare('SELECT richieste, righe
 const perc = u => Object.fromEntries(['richieste', 'righe_lette', 'righe_scritte'].map(k => [k, +(u[k] / LIMITI[k]).toFixed(4)]));
 const statoQuota = p => { const m = Math.max(...Object.values(p)); return m >= SOGLIA_BLOCCO ? 'critico' : m >= SOGLIA_ATTENZIONE ? 'attenzione' : 'ok'; };
 const contaQuota = (DB, richieste, lette, scritte) => DB.prepare('INSERT INTO quota (giorno, richieste, righe_lette, righe_scritte) VALUES (?, ?, ?, ?) ON CONFLICT(giorno) DO UPDATE SET richieste = richieste + excluded.richieste, righe_lette = righe_lette + excluded.righe_lette, righe_scritte = righe_scritte + excluded.righe_scritte').bind(oggi(), richieste, lette, scritte).run().catch(() => {});
-async function archivioByte(DB) { try { const r = await DB.prepare('SELECT (SELECT page_count FROM pragma_page_count) * (SELECT page_size FROM pragma_page_size) AS b').first(); return r?.b ?? null; } catch { return null; } }
+/** Limite di spazio applicato: 500 MB per database; un ambiente di prova può solo ABBASSARLO (LIMITE_ARCHIVIO_BYTE), mai alzarlo. */
+const limiteArchivio = env => Math.min(+env.LIMITE_ARCHIVIO_BYTE || LIMITI.archivio_byte, LIMITI.archivio_byte);
+/** Dimensione del database da `meta.size_after` di D1 (PRAGMA page_count non è autorizzato in D1: restituiva sempre null). */
+async function archivioByte(DB) { try { return (await DB.prepare('SELECT 1').run())?.meta?.size_after ?? null; } catch { return null; } }
 
-async function leggiRiga(DB, t, k, n = 0) { const r = await DB.prepare(`SELECT * FROM ${t} WHERE ${TAB[t]} = ?`).bind(k).first(); return r && formato(t, r, n); }
 const formato = (t, r, n = 0) => ({ t, k: r[TAB[t]].slice(n), rev: r.rev, eliminato: r.eliminato ?? 0, ...(t === 'viaggi' ? { sosp: r.sospeso } : {}), body: JSON.parse(r.body) });
 
 async function push(env, ses, corpo) {
@@ -55,8 +58,11 @@ async function push(env, ses, corpo) {
     const m = String(e?.message ?? e);
     if (/operazioni|guardia|UNIQUE|PRIMARY KEY/.test(m)) { const g = await DB.prepare('SELECT esito FROM operazioni WHERE opid = ?').bind(opid).first(); if (g) return risp(200, { ...JSON.parse(g.esito), replay: true }); }
     if (/guardia/.test(m) || /UNIQUE constraint failed: (viaggi\.id|autisti\.id|strutture\.id|config\.id|viaggi\.uid|assegnazioni\.viaggio_uid)/.test(m)) {
-      const conflitti = []; for (const c of ext) { if (!TAB[c.t] || c.t === 'osservazioni' || c.t === 'lapidi') continue; const r = await leggiRiga(DB, c.t, c.k, N); if (r && r.rev !== c.base) conflitti.push(r); else if (!r && c.base > 0) conflitti.push({ t: c.t, k: c.k.slice(N), rev: 0, eliminato: 1, body: null }); }
-      if (/viaggi\.id/.test(m)) for (const c of ext.filter(x => x.t === 'viaggi')) { const r = await DB.prepare('SELECT * FROM viaggi WHERE id = ? AND eliminato = 0 AND sospeso = 0 AND uid <> ?').bind(c.num, c.k).first(); if (r) conflitti.push({ ...formato('viaggi', r, N), numero: true, per: c.k.slice(N) }); }
+      /** V6.2.1: righe in conflitto lette in UNA `DB.batch()` (una sola query per il limite di 50 per invocazione, qualunque sia il numero di cambiamenti). */
+      const conflitti = [], cc = ext.filter(c => TAB[c.t] && c.t !== 'osservazioni' && c.t !== 'lapidi'), cv = /viaggi\.id/.test(m) ? ext.filter(x => x.t === 'viaggi') : [];
+      const rr = await DB.batch([...cc.map(c => DB.prepare(`SELECT * FROM ${c.t} WHERE ${TAB[c.t]} = ?`).bind(c.k)), ...cv.map(c => DB.prepare('SELECT * FROM viaggi WHERE id = ? AND eliminato = 0 AND sospeso = 0 AND uid <> ?').bind(c.num, c.k))]);
+      cc.forEach((c, i) => { const x = rr[i].results[0], r = x && formato(c.t, x, N); if (r && r.rev !== c.base) conflitti.push(r); else if (!r && c.base > 0) conflitti.push({ t: c.t, k: c.k.slice(N), rev: 0, eliminato: 1, body: null }); });
+      cv.forEach((c, i) => { const r = rr[cc.length + i].results[0]; if (r) conflitti.push({ ...formato('viaggi', r, N), numero: true, per: c.k.slice(N) }); });
       return risp(409, { errore: 'conflitto di revisione', conflitti });
     }
     if (/FOREIGN KEY|CHECK constraint|RAISE|abort|eliminat|UNIQUE/i.test(m)) return risp(422, { errore: 'vincolo di integrità violato', dettaglio: sano(m) });
@@ -85,21 +91,19 @@ export async function riepilogo(DB, scope) {
 async function creaBackup(DB, scope, motivo, completo = false) {
   const P = scope + '|', N = P.length, prev = await DB.prepare('SELECT id, a_seq, catena FROM backup WHERE profilo = ? ORDER BY id DESC LIMIT 1').bind(scope).first();
   const prevOk = prev && !completo && prev.catena < MAX_CATENA ? await anelloOk(DB, prev.id) : false, intero = completo || !prev || !prevOk, aSeq = (await DB.prepare('SELECT COALESCE(MAX(seq), 0) AS s FROM registro').first()).s, da = intero ? 0 : prev.a_seq, parti = []; let righe = 0;
-  for (const t of ORDINE) {
-    const K = TAB[t]; let dopo = '', righeT = [];
-    const chiudi = () => { if (righeT.length) { parti.push(JSON.stringify({ t, r: righeT })); righeT = []; } };
-    for (;;) {
-      const q = intero ? DB.prepare(`SELECT * FROM ${t} WHERE substr(${K}, 1, ?) = ? AND ${K} > ? ORDER BY ${K} LIMIT 500`).bind(N, P, dopo) : DB.prepare(`SELECT * FROM ${t} WHERE ${K} IN (SELECT chiave FROM registro WHERE tabella = ? AND seq > ? AND substr(chiave, 1, ?) = ?) AND ${K} > ? ORDER BY ${K} LIMIT 500`).bind(t, da, N, P, dopo);
-      const { results } = await q.all(); for (const r of results) { righeT.push(r); righe++; if (JSON.stringify(righeT).length > PARTE) { const u = righeT.pop(); chiudi(); righeT.push(u); } } if (results.length < 500) break; dopo = results[results.length - 1][K];
-    }
-    chiudi();
+  /** V6.2.1: letture a pagine di PAGINA righe per tabella, tutte le tabelle ancora aperte in UNA `DB.batch()` per giro (≈ righe/PAGINA query, entro il limite di 50 per invocazione anche con 18.200 viaggi). */
+  const stato = Object.fromEntries(ORDINE.map(t => [t, { dopo: '', righe: [] }])), chiudi = t => { const x = stato[t]; if (x.righe.length) { parti.push(JSON.stringify({ t, r: x.righe })); x.righe = []; } };
+  for (let aperte = [...ORDINE]; aperte.length; ) {
+    const rr = await DB.batch(aperte.map(t => { const K = TAB[t]; return intero ? DB.prepare(`SELECT * FROM ${t} WHERE substr(${K}, 1, ?) = ? AND ${K} > ? ORDER BY ${K} LIMIT ${PAGINA}`).bind(N, P, stato[t].dopo) : DB.prepare(`SELECT * FROM ${t} WHERE ${K} IN (SELECT chiave FROM registro WHERE tabella = ? AND seq > ? AND substr(chiave, 1, ?) = ?) AND ${K} > ? ORDER BY ${K} LIMIT ${PAGINA}`).bind(t, da, N, P, stato[t].dopo); }));
+    aperte = aperte.filter((t, i) => { const { results } = rr[i], x = stato[t]; for (const r of results) { x.righe.push(r); righe++; if (JSON.stringify(x.righe).length > PARTE) { const u = x.righe.pop(); chiudi(t); x.righe.push(u); } } if (results.length < PAGINA) { chiudi(t); return false; } x.dopo = results[results.length - 1][TAB[t]]; return true; });
   }
   if (!intero && !righe) return { id: prev.id, nessuna_modifica: true, righe: 0, parti: 0, tipo: 'incrementale' };
   const sum = await sha(parti.join('\n')), r = await DB.prepare('INSERT INTO backup (ts, motivo, sum, righe, parti, profilo, tipo, base_id, da_seq, a_seq, catena) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(ora(), motivo, sum, righe, parti.length, scope, intero ? 'completo' : 'incrementale', intero ? null : prev.id, da, aSeq, intero ? 0 : prev.catena + 1).run(), id = r.meta.last_row_id;
   try { for (let i = 0; i < parti.length; i += 20) await DB.batch(parti.slice(i, i + 20).map((b, n) => DB.prepare('INSERT INTO backup_parti (backup_id, n, body) VALUES (?, ?, ?)').bind(id, i + n, b))); } catch (e) { await DB.prepare('DELETE FROM backup WHERE id = ?').bind(id).run(); throw e; }
-  const tutti = (await DB.prepare('SELECT id, base_id FROM backup WHERE profilo = ? ORDER BY id').bind(scope).all()).results, radice = new Map(); for (const b of tutti) radice.set(b.id, b.base_id ? radice.get(b.base_id) ?? b.base_id : b.id);
-  const tieni = new Set([...new Set(tutti.map(b => radice.get(b.id)))].sort((a, b) => b - a).slice(0, 2)), via = tutti.filter(b => !tieni.has(radice.get(b.id))).map(b => b.id);
-  for (const x of via) await DB.prepare('DELETE FROM backup WHERE id = ?').bind(x).run();
+  const [qb, qr] = await DB.batch([DB.prepare('SELECT id, base_id FROM backup WHERE profilo = ? ORDER BY id').bind(scope), DB.prepare("SELECT piano FROM ripristini WHERE profilo = ? AND stato = 'staging'").bind(scope)]), tutti = qb.results, radice = new Map(); for (const b of tutti) radice.set(b.id, b.base_id ? radice.get(b.base_id) ?? b.base_id : b.id);
+  /** Conservate le ultime 2 catene e, sempre, quelle di un ripristino in corso (le sue parti non spariscono a metà). */
+  const inUso = new Set(qr.results.flatMap(r => JSON.parse(r.piano).map(([b]) => radice.get(b)))), tieni = new Set([...[...new Set(tutti.map(b => radice.get(b.id)))].sort((a, b) => b - a).slice(0, 2), ...inUso]), via = tutti.filter(b => !tieni.has(radice.get(b.id))).map(b => b.id);
+  if (via.length) await DB.batch(via.map(x => DB.prepare('DELETE FROM backup WHERE id = ?').bind(x)));
   return { id, sum, righe, parti: parti.length, tipo: intero ? 'completo' : 'incrementale', a_seq: aSeq };
 }
 async function anelloOk(DB, id) { const b = await DB.prepare('SELECT parti, sum FROM backup WHERE id = ?').bind(id).first(); if (!b) return false; const { results } = await DB.prepare('SELECT n, body FROM backup_parti WHERE backup_id = ? ORDER BY n').bind(id).all(); return results.length === b.parti && results.every((x, i) => x.n === i) && (await sha(results.map(x => x.body).join('\n'))) === b.sum; }
@@ -109,7 +113,7 @@ async function catena(DB, scope, id) {
     const b = await DB.prepare('SELECT * FROM backup WHERE id = ? AND profilo = ?').bind(cur, scope).first(); if (!b) return { errore: out.length ? 'catena di backup incompleta' : 'backup inesistente' };
     const { results } = await DB.prepare('SELECT n, body FROM backup_parti WHERE backup_id = ? ORDER BY n').bind(cur).all(); if (results.length !== b.parti || results.some((x, i) => x.n !== i)) return { errore: 'backup incompleto' };
     if ((await sha(results.map(x => x.body).join('\n'))) !== b.sum) return { errore: 'somma di controllo non valida' };
-    out.unshift({ ...b, nparti: results.length }); cur = b.base_id; if (out.length > 200) return { errore: 'catena troppo lunga' };
+    out.unshift({ ...b, nparti: results.length, hp: await Promise.all(results.map(x => sha(x.body))) }); cur = b.base_id; if (out.length > 200) return { errore: 'catena troppo lunga' };
   }
   return out[0].tipo === 'completo' ? { catena: out } : { errore: 'catena senza backup completo' };
 }
@@ -137,7 +141,7 @@ async function ripInizia(env, ses, corpo) {
   const { DB } = env; if (!Number.isInteger(corpo?.id)) return risp(400, { errore: 'serve {id}' });
   const c = await catena(DB, ses.scope, corpo.id); if (c.errore) return risp(409, { errore: c.errore });
   { const righe = c.catena.reduce((a, b) => a + b.righe, 0), rif = troppo({ scritte: KS * righe + 50, lette: 3 * righe + 200 }, await margine(DB)); if (rif) return rif; }
-  const piano = c.catena.flatMap(b => Array.from({ length: b.nparti }, (_, n) => [b.id, n])), seq = (await DB.prepare('SELECT COALESCE(MAX(seq), 0) AS s FROM registro').first()).s;
+  const piano = c.catena.flatMap(b => Array.from({ length: b.nparti }, (_, n) => [b.id, n, b.hp[n]])), seq = (await DB.prepare('SELECT COALESCE(MAX(seq), 0) AS s FROM registro').first()).s;
   await DB.prepare("UPDATE ripristini SET stato = 'annullato' WHERE profilo = ? AND stato = 'staging'").bind(ses.scope).run();
   const r = await DB.prepare("INSERT INTO ripristini (profilo, backup_id, seq_inizio, stato, totale, fatti, piano, creato) VALUES (?, ?, ?, 'staging', ?, 0, ?, ?)").bind(ses.scope, corpo.id, seq, piano.length, JSON.stringify(piano), ora()).run();
   return risp(200, { ok: true, rid: r.meta.last_row_id, blocchi: piano.length, seq_inizio: seq });
@@ -145,7 +149,9 @@ async function ripInizia(env, ses, corpo) {
 async function ripBlocco(env, ses, corpo) {
   const { DB } = env, r = await DB.prepare("SELECT * FROM ripristini WHERE id = ? AND profilo = ? AND stato = 'staging'").bind(corpo?.rid, ses.scope).first(); if (!r) return risp(404, { errore: 'ripristino inesistente o chiuso' });
   if (!Number.isInteger(corpo.i) || corpo.i > r.fatti || corpo.i < 0) return risp(409, { errore: 'blocco fuori sequenza', atteso: r.fatti }); if (corpo.i < r.fatti) return risp(200, { ok: true, replay: true, fatti: r.fatti });
-  const [bid, n] = JSON.parse(r.piano)[corpo.i], p = await DB.prepare('SELECT body FROM backup_parti WHERE backup_id = ? AND n = ?').bind(bid, n).first(); if (!p) return risp(409, { errore: 'parte di backup mancante' });
+  const [bid, n, hp] = JSON.parse(r.piano)[corpo.i], p = await DB.prepare('SELECT body FROM backup_parti WHERE backup_id = ? AND n = ?').bind(bid, n).first(); if (!p) return risp(409, { errore: 'parte di backup mancante' });
+  /** V6.2.1: ogni blocco deve avere l'hash verificato all'inizio (catena integra): una parte alterata o sostituita annulla il ripristino. */
+  if (!hp || (await sha(p.body)) !== hp) return risp(409, { errore: 'parte di backup alterata: integrità non verificata' });
   let doc; try { doc = JSON.parse(p.body); } catch { return risp(409, { errore: 'parte non leggibile' }); } if (!TAB[doc.t]) return risp(409, { errore: 'parte non valida' });
   const P = ses.scope + '|', res = await DB.batch([DB.prepare(stageSql(doc.t)).bind(r.id, p.body, P.length, P), DB.prepare("UPDATE ripristini SET fatti = fatti + 1 WHERE id = ? AND fatti = ?").bind(r.id, corpo.i)]);
   return risp(200, { ok: true, fatti: corpo.i + 1, righe: res[0].meta.changes ?? 0 });
@@ -188,9 +194,9 @@ async function manutenzione(env, ses) {
 
 /** Contabilità COMPLETA delle quote: ogni istruzione D1 eseguita da una richiesta somma righe lette e scritte (meta di D1), compresi login, sessioni, audit, registro e indici. */
 function contabile(DB, c) {
-  const tot = r => { c.l += r?.meta?.rows_read ?? 0; c.s += r?.meta?.rows_written ?? 0; return r; };
-  const wrap = s => ({ s, bind: (...a) => wrap(s.bind(...a)), run: async () => tot(await s.run()), all: async () => tot(await s.all()), first: async () => (await tot(await s.all())).results[0] ?? null });
-  return { prepare: q => wrap(DB.prepare(q)), batch: async l => { const r = await DB.batch(l.map(x => x.s)); r.forEach(tot); return r; } };
+  const tot = r => { c.l += r?.meta?.rows_read ?? 0; c.s += r?.meta?.rows_written ?? 0; return r; }, q = f => (...a) => { c.q = (c.q ?? 0) + 1; return f(...a); };
+  const wrap = s => ({ s, bind: (...a) => wrap(s.bind(...a)), run: q(async () => tot(await s.run())), all: q(async () => tot(await s.all())), first: q(async () => (await tot(await s.all())).results[0] ?? null) });
+  return { prepare: sql => wrap(DB.prepare(sql)), batch: q(async l => { const r = await DB.batch(l.map(x => x.s)); r.forEach(tot); return r; }) };
 }
 const SESSIONE_MS = 8 * 3600e3, RIVERIFICA_MS = 10 * 60e3, PROFILO = /^[a-z0-9_-]{1,40}$/, hash = t => sha('lts-d1-sessione:' + t);
 const token = () => { const b = crypto.getRandomValues(new Uint8Array(32)); return [...b].map(x => x.toString(16).padStart(2, '0')).join(''); };
@@ -233,12 +239,12 @@ export default {
   async fetch(req, env0) {
     if (env0.D1_ATTIVO !== '1') return risp(503, { errore: 'D1 disabilitato: attivazione consentita solo dopo il GO indipendente' });
     if (!env0.DB || !env0.LTS_AUTH_URL || !/^https:\/\//.test(env0.LTS_AUTH_URL) && !/^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(env0.LTS_AUTH_URL)) return risp(503, { errore: 'configurazione incompleta' });
-    const url = new URL(req.url), origine = req.headers.get('origin'), cors = origine && origine === env0.ORIGINE_CONSENTITA ? { 'access-control-allow-origin': origine, 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST', 'access-control-expose-headers': 'x-d1-righe', vary: 'origin' } : {};
+    const url = new URL(req.url), origine = req.headers.get('origin'), cors = origine && origine === env0.ORIGINE_CONSENTITA ? { 'access-control-allow-origin': origine, 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST', 'access-control-expose-headers': 'x-d1-righe, x-d1-query, retry-after', vary: 'origin' } : {};
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
-    const cnt = { l: 0, s: 0 }, env = { ...env0, DB: contabile(env0.DB, cnt) }, p = url.pathname;
+    const cnt = { l: 0, s: 0, q: 0 }, env = { ...env0, DB: contabile(env0.DB, cnt) }, p = url.pathname;
     const conCors = r => { for (const [k, v] of Object.entries(cors)) r.headers.set(k, v); return r; };
     let r; try { r = await instrada(req, env, url, p, cnt); } catch (e) { r = risp(500, { errore: 'errore interno' }); }
-    try { await contaQuota(env0.DB, 1, cnt.l, cnt.s + 3); r.headers.set('x-d1-righe', cnt.l + '/' + (cnt.s + 3)); } catch {}
+    try { await contaQuota(env0.DB, 1, cnt.l, cnt.s + 3); r.headers.set('x-d1-righe', cnt.l + '/' + (cnt.s + 3)); r.headers.set('x-d1-query', String(cnt.q + 1)); } catch {}
     return conCors(r);
   },
 };
@@ -250,11 +256,12 @@ async function instrada(req, env, url, p) {
   if (req.method === 'POST' && p === '/v1/auth/logout') { await DB.prepare('UPDATE sessioni SET revocata = 1 WHERE hash = ?').bind(ses.hash).run(); await audit(DB, ses.utente, 'uscita'); return risp(200, { ok: true }); }
   const q = perc(await quotaOggi(DB)), scrittura = req.method === 'POST' && !['/v1/ripristino/annulla', '/v1/manutenzione'].includes(p);
   if (scrittura && (q.righe_scritte >= SOGLIA_BLOCCO || q.richieste >= SOGLIA_BLOCCO)) return risp(429, { errore: 'quota gratuita quasi esaurita: scritture sospese', quota: q }, { 'retry-after': '3600' });
+  if (scrittura) { const b = await archivioByte(DB); if (b != null && b >= limiteArchivio(env) * SOGLIA_BLOCCO) return risp(507, { errore: 'archivio D1 quasi pieno (limite 500 MB per database): scritture sospese', archivio_byte: b }); }
   if (req.method === 'GET' && (p === '/v1/pull' || p === '/v1/riepilogo') && q.righe_lette >= SOGLIA_BLOCCO) return risp(429, { errore: 'quota gratuita quasi esaurita: letture sospese', quota: q }, { 'retry-after': '3600' });
   if (req.method === 'GET') {
     if (p === '/v1/pull') return pull(env, ses, url);
     if (p === '/v1/riepilogo') return risp(200, await riepilogo(DB, ses.scope));
-    if (p === '/v1/quota') { const u = await quotaOggi(DB), pc = perc(u), b = await archivioByte(DB); return risp(200, { giorno: oggi(), usati: u, limiti: LIMITI, percentuali: pc, archivio_byte: b, archivio_perc: b == null ? null : +(b / LIMITI.archivio_byte).toFixed(6), stato: statoQuota(pc) }); }
+    if (p === '/v1/quota') { const u = await quotaOggi(DB), pc = perc(u), b = await archivioByte(DB); return risp(200, { giorno: oggi(), usati: u, limiti: LIMITI, percentuali: pc, archivio_byte: b, archivio_limite: limiteArchivio(env), archivio_perc: b == null ? null : +(b / limiteArchivio(env)).toFixed(6), stato: statoQuota(b == null ? pc : { ...pc, archivio: b / limiteArchivio(env) }) }); }
     if (p === '/v1/backup') return risp(200, (await DB.prepare('SELECT id, ts, motivo, sum, righe, parti, tipo, base_id, a_seq FROM backup WHERE profilo = ? ORDER BY id DESC').bind(ses.scope).all()).results);
     const m = /^\/v1\/backup\/(\d+)\/verifica$/.exec(p); if (m) { const c = await catena(DB, ses.scope, +m[1]); return c.errore ? risp(409, { ok: false, errore: c.errore }) : risp(200, { ok: true, anelli: c.catena.length, righe: c.catena.at(-1).righe, sum: c.catena.at(-1).sum }); }
   } else if (req.method === 'POST') {

@@ -27,13 +27,22 @@ export function creaIntegrazioneD1(ctx) {
     async applicaMem(righe, agg) { const obs = righeASnap(righe).obs, K = chiaveMem(); await core().tx([K, ...agg.chiavi], cur => { const a = cur[K] ?? [], ids = new Set(a.map(o => o.id)), nuove = obs.filter(o => !ids.has(o.id)); return [...(nuove.length ? [[K, [...a, ...nuove]]] : []), ...agg.fn(cur)]; }); if (obs.length) await ctx.mem?.()?.sync?.(); },
   };
   /** Una volta al giorno: potatura dei registri e backup incrementale (sul server). */
-  async function giornaliero() { const ora = Date.now(), u = (await core().get('d1:giorno')) ?? 0; if (ora - u < 864e5) return; await core().put([['d1:giorno', ora]]); await tr.manutenzione(); await tr.backup(); }
+  /** V6.2.1: il giorno è segnato SOLO dopo manutenzione e backup riusciti e verificati sul server (catena integra); un errore (429, 503, rete) lascia il backup da rifare al ciclo successivo. */
+  async function giornaliero() {
+    const ora = Date.now(), u = (await core().get('d1:giorno')) ?? 0; if (ora - u < 864e5) return null;
+    const m = await tr.manutenzione(); if (m.stato !== 200) return { backup: 'rinviato', stato: m.stato, ritenta: m.ritenta };
+    const b = await tr.backup(); if (b.stato !== 200 || !b.json?.ok) return { backup: 'rinviato', stato: b.stato, ritenta: b.ritenta };
+    const v = await tr.verificaBackup(b.json.id); if (v.stato !== 200 || !v.json?.ok || (b.json.sum && v.json.sum !== b.json.sum && !b.json.nessuna_modifica)) return { backup: 'non-verificato', stato: v.stato };
+    await core().put([['d1:giorno', ora]]); return { backup: 'ok', id: b.json.id };
+  }
   async function sincronizza() {
     if (ctx.ses.st?.bloccato) return { fermo: 'archivio-bloccato' }; if (occupato) { ancora = true; return { fermo: 'occupato' }; } if (!(await leggi())) return { fermo: 'disattivato' };
     if (!loggato()) { await tr?.esci(); return { fermo: 'non-autenticato' }; }
-    occupato = true; try { await ctx.ses.flush(); if (bloccato()) return { fermo: 'archivio-bloccato' }; ultimo = await D.sincronizza(host); if (bloccato()) return (ultimo = { ...ultimo, fermo: 'archivio-bloccato' }); if (!ultimo.fermo) await giornaliero(); return ultimo; } catch (e) { return { fermo: 'errore', errore: String(e?.message ?? e) }; } finally { occupato = false; if (ancora) { ancora = false; programma(); } }
+    occupato = true; try { await ctx.ses.flush(); if (bloccato()) return { fermo: 'archivio-bloccato' }; ultimo = await D.sincronizza(host); if (bloccato()) return (ultimo = { ...ultimo, fermo: 'archivio-bloccato' }); if (!ultimo.fermo) { const g = await giornaliero(); if (g) ultimo = { ...ultimo, giornaliero: g }; if (g?.backup && g.backup !== 'ok') riprova(g.ritenta); } else riprova(ultimo.ritenta, ultimo.fermo); return ultimo; } catch (e) { return { fermo: 'errore', errore: String(e?.message ?? e) }; } finally { occupato = false; if (ancora) { ancora = false; programma(); } }
   }
-  const programma = () => { clearTimeout(timer); timer = setTimeout(() => { sincronizza().then(() => ctx.rinfresca?.()); }, 1500); };
+  const programma = (ms = 1500) => { clearTimeout(timer); timer = setTimeout(() => { sincronizza().then(() => ctx.rinfresca?.()); }, ms); timer?.unref?.(); };
+  /** Nuovo tentativo programmato: Retry-After del server (429/503), altrimenti 60 s per rete e servizio non disponibile; mai per D1 disabilitato o autorizzazione. */
+  const riprova = (sec, fermo = '') => { if (['disabilitato', 'non-autorizzato', 'non-autenticato', 'disattivato', 'occupato', 'archivio-bloccato', 'spazio'].includes(fermo)) return; if (sec || ['rete', 'non-disponibile', 'errore-server', 'quota', ''].includes(fermo)) programma(Math.min(Math.max(+sec || 60, 5), 3600) * 1000); };
   const dopoCommit = () => { if (ctx.ses.st?.bloccato) return; if (!url || !D) { if (!url) return; crea(); } core()?.get('d1:attivo').then(a => { if (a) programma(); }).catch(() => {}); };
   async function attiva() {
     if (!url) return 'D1 non configurato in questa installazione.'; if (!loggato()) return 'Accedi prima a LTS con password e Authenticator.'; const d = crea(); if (!d) return 'Archivio locale non pronto.';
