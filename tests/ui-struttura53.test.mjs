@@ -30,10 +30,14 @@ test('struttura: sette sezioni dirette su PC, resto in Altro', { skip }, async (
     assert.deepEqual(p.errs, []);
   } finally { await ctx.close(); }
 });
-for (const d of ['android', 'iphone']) test(`struttura [${d}]: barra a 5 voci, Porti e Terminal nel menu ⋯, nessun overflow`, { skip }, async () => {
+for (const d of ['android', 'iphone']) test(`struttura [${d}]: barra Home/Viaggi/Piano/Menu, tutte le sezioni raggiungibili con tocchi reali dal Menu, nessun overflow`, { skip }, async () => {
   const { ctx, p } = await open(d); try {
-    assert.deepEqual(await p.$$eval('#tabs > button:not(.dsk)', b => b.map(x => x.textContent.trim())), ['Home', 'Viaggi', 'Programmazione', 'Clienti', 'Autisti']);
-    await p.click('#morebtn'); await p.waitForSelector('#more:not([hidden])'); const t = await p.locator('#more').innerText(); assert.match(t, /Porti/); assert.match(t, /Terminal/);
+    const barra = p.locator('#tabs button:visible'), menu = p.locator('#tabs [data-t=menu]'), VOCI = [['Clienti e compagnie', 'clitar'], ['Autisti', 'aut'], ['Porti e terminal', 'terminal'], ['Risorse e container', 'risorse'], ['Compensi autisti', 'compensi'], ['Apprendimento', 'appren'], ['Archivio viaggi', 'arch'], ['Impostazioni e backup', 'sett'], ['Collegamento LTS', 'lts']];
+    assert.deepEqual(await barra.evaluateAll(b => b.map(x => x.dataset.t)), ['dash', 'viaggi', 'turni', 'menu']);
+    for (const [i, t] of ['dash', 'viaggi', 'turni'].entries()) { await barra.nth(i).tap(); assert.equal(await p.getAttribute('body', 'data-tab'), t); }
+    await menu.tap(); assert.deepEqual(await p.$$eval('.me6 button', b => b.map(x => x.firstChild.data)), VOCI.map(v => v[0]));
+    for (const [n, t] of VOCI) { await menu.tap(); await p.locator(`.me6 [data-nav=${t}]`).tap(); assert.equal(await p.getAttribute('body', 'data-tab'), t, n); if (t === 'lts') await p.locator('#view [data-nav=sett]').tap(); }
+    await menu.tap(); await p.locator('.me6 button', { hasText: 'Porti e terminal' }).tap(); assert.equal(await p.locator('#sec-v').count(), 1); await p.locator('.pl6 [data-nav=porti]').tap(); assert.equal(await p.getAttribute('body', 'data-tab'), 'porti'); assert.equal(await p.locator('#sec-p').count(), 1);
     for (const k of ['clitar', 'aut', 'porti', 'terminal']) { await go(p, k); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'overflow ' + k); }
     assert.deepEqual(p.errs, []);
   } finally { await ctx.close(); }

@@ -27,7 +27,9 @@ test('V4.1-5: nessuna emoji pittografica residua nell’interfaccia (solo icone 
   assert.equal(m, null, 'emoji trovate: ' + m);
 });
 test('V4.1: versione e cache aggiornate, motore invariato', () => {
-  assert.match(html, /<title>LTS Smart Planning V5.1.0<\/title>/);
-  assert.match(readFileSync('sw.js', 'utf8'), /lts-sp-v5\.1\.0/);
-  assert.match(readFileSync('manifest.json', 'utf8'), /V5.1.0/);
+  const man = JSON.parse(readFileSync('manifest.json', 'utf8')), v = man.name.match(/^LTS Smart Planning V(\d+\.\d+\.\d+)$/)?.[1];
+  assert.equal(v, '6.3.0'); assert.equal(html.match(/<title>(.*?)<\/title>/)[1], man.name);
+  assert.equal(readFileSync('sw.js', 'utf8').match(/^const V = '(lts-sp-v[\d.]+)-pwa\d+';/)?.[1], 'lts-sp-v' + v);
+  assert.deepEqual([man.id, man.start_url, man.scope, man.short_name, man.display], ['./', './', './', 'Smart Planning', 'standalone'], 'identità PWA invariata');
+  assert.match(readFileSync('core60.mjs', 'utf8'), /'lts-sp-core'/, 'archivio IndexedDB invariato');
 });

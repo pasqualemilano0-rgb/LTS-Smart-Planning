@@ -168,3 +168,15 @@ test('V6.1.6 controprova 1 (obbligatoria, mai saltata): assegnazione dello stori
   assert.equal(r.ris.filter(x => !x.errore).length, 1, 'un solo profilo riceve lo storico: ' + JSON.stringify(r.ris)); assert.deepEqual(r.viaggi.filter(n => n).length, 1); assert.equal(r.viaggi[r.v], 2);
   assert.ok(r.ripeti.every(x => x.errore), 'nessuna ripetizione da alcun profilo'); assert.ok(r.ris.filter(x => x.errore).every(x => /altro profilo di questo account/.test(x.errore))); assert.equal(r.d.stato, 'completata'); assert.equal(r.d.account, 'A'); assert.ok(!r.dup);
 });
+T('V6.3.0+D1: la sincronizzazione D1 non interrompe la navigazione né la modifica in corso (modulo, testo digitato, fuoco, scheda); i dati ricevuti appaiono alla vista successiva', async () => {
+  const t = await rig(); await t.login(); await t.go('d1'); await t.page.click('#d1-on'); await t.attendi(async () => /Attivo/.test(await t.page.textContent('#d1-msg')));
+  await t.go('nuovo'); await t.page.fill('#tf input[name=cliente]', 'BOZZA'); await t.page.focus('#tf input[name=cliente]'); await t.page.keyboard.type(' IN CORSO');
+  const altro = httpTrasporto('http://d1.local', { credenziale: async () => ({ access: 'fixture-token-12' }), profilo: 'base' }, (u, i) => t.mf.dispatchFetch(u, i));
+  assert.equal((await altro.push({ client: 'altro-dispositivo', opid: 'op-remota-nav-0001', changes: [{ t: 'viaggi', k: '00000000-0000-4000-9000-000000000088', op: 'put', base: 0, sosp: 0, body: { id: 'V88', uid: '00000000-0000-4000-9000-000000000088', uv: 2, cliente: 'REMOTO DURANTE MODIFICA', data: '2027-03-09', formato: '40' } }] })).stato, 200);
+  await t.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await t.attendi(() => t.page.evaluate(() => window.__lts.t.S.trips.some(x => x.cliente === 'REMOTO DURANTE MODIFICA')));
+  await t.page.waitForTimeout(300);
+  assert.equal(await t.page.evaluate(() => document.body.dataset.tab), 'nuovo', 'scheda invariata');
+  assert.equal(await t.page.inputValue('#tf input[name=cliente]'), 'BOZZA IN CORSO', 'testo digitato conservato');
+  assert.equal(await t.page.evaluate(() => document.activeElement?.getAttribute('name')), 'cliente', 'fuoco conservato');
+  await t.page.evaluate(() => { window.__lts.t.vw.date = '2027-03-09'; }); await t.go('viaggi'); assert.match(await t.page.evaluate(() => document.querySelector('#view').innerText), /REMOTO DURANTE MODIFICA/, 'dati ricevuti visibili alla vista successiva'); assert.deepEqual(t.errs, []);
+});

@@ -95,13 +95,13 @@ test('UI V4.7: aggancio senza container sganciati non propone nulla e tema scuro
     } finally { await T.close(); }
   }
 });
-test('UI V4.7: menu semplificato: 7 voci principali e «Altro» ripiegato, nessun elenco piatto su mobile', { skip }, async () => {
+test('UI V4.7: menu PC a 11 voci sempre visibili (7 + 4), su telefono barra a 4 voci e pagina Menu a 9', { skip }, async () => {
   const T = await open('desktop'); try {
-    const p = T.page; assert.equal(await p.locator('#tabs > button').count(), 7); assert.equal(await p.locator('#tabs details.alt').getAttribute('open'), null);
-    await p.click('#tabs details.alt summary'); assert.ok(await p.locator('#tabs details.alt button').count() >= 4); assert.equal(await p.locator('#tabs h6').count(), 0);
+    const p = T.page; assert.equal(await p.locator('#tabs > button').count(), 7); assert.equal(await p.locator('#tabs button:visible').count(), 11); assert.equal(await p.locator('#tabs details.alt button:visible').count(), 4); assert.equal(await p.locator('#tabs h6').count(), 0);
+    for (const t of await p.$$eval('#tabs button', b => b.map(x => x.dataset.t).filter(x => x !== 'menu'))) { await p.locator(`#tabs [data-t=${t}]`).click(); assert.equal(await p.getAttribute('body', 'data-tab'), t); assert.equal(await p.locator('#tabs [aria-current=page]:visible').count(), 1, t); }
   } finally { await T.close(); }
   const M = await open('iphone'); try {
-    await M.page.click('#morebtn'); await M.page.waitForSelector('#more:not([hidden])'); const vis = await M.page.locator('#more button:visible').count(); assert.ok(vis <= 8, 'voci visibili iniziali: ' + vis);
+    assert.equal(await M.page.locator('#tabs button:visible').count(), 4); await M.page.tap('#tabs [data-t=menu]'); assert.equal(await M.page.locator('.me6 button:visible').count(), 9); assert.equal(await M.page.locator('#more button:visible').count(), 0); assert.equal(await M.page.isVisible('#q'), true, 'ricerca globale nel Menu');
   } finally { await M.close(); }
 });
 
@@ -255,6 +255,7 @@ for (const dev of ['desktop', 'android', 'iphone']) test(`UI V4.7.3-3 [${dev}]: 
   const T = await open(dev); try {
     const p = T.page; await flow(T, { dir: 'scarico', mode: 'sgancio' }); await p.click('#add'); await p.waitForTimeout(300);
     const n = () => p.locator('.vc:visible').count(), sleep = () => p.waitForTimeout(200);
+    if (dev !== 'desktop') { assert.equal(await p.isVisible('#vq'), false); await p.tap('#vflt'); assert.equal(await p.getAttribute('#vflt', 'aria-expanded'), 'true'); }
     await p.fill('#vq', 'SL123456'); await sleep(); assert.equal(await n(), 1);
     await p.evaluate(() => { const i = document.querySelector('#vdate'); i.value = '2027-01-06'; i.dispatchEvent(new Event('change', { bubbles: true })); }); await sleep(); assert.equal(await n(), 0, 'altra data: nessun viaggio');
     await p.evaluate(() => { const i = document.querySelector('#vdate'); i.value = '2027-01-05'; i.dispatchEvent(new Event('change', { bubbles: true })); }); await sleep(); assert.equal(await p.inputValue('#vq'), 'SL123456'); assert.equal(await n(), 1, 'data tornata: ricerca per sigillo ancora valida');
@@ -282,6 +283,7 @@ for (const dev of ['desktop', 'android', 'iphone']) test(`UI V4.7.4 [${dev}]: ca
     const p = T.page, sleep = () => p.waitForTimeout(200), n = () => p.locator('.vc:visible').count(), q = async v => { await p.fill('#vq', v); await sleep(); }, date = async d => { await p.evaluate(d => { const i = document.querySelector('#vdate'); i.value = d; i.dispatchEvent(new Event('change', { bubbles: true })); }, d); await sleep(); };
     for (const [c, d, s, dir] of [['Cli A', '5/1/2027', 'SIGA1111', 'scarico'], ['Cli B', '5/1/2027', 'SIGB2222', 'carico'], ['Cli C', '6/1/2027', 'SIGC3333', 'scarico']]) { await flow(T, { dir, mode: 'sgancio', cliente: c, data: d, sigillo: s }); await p.click('#add'); await p.waitForTimeout(300); }
     const tutti = async () => { await p.getByRole('button', { name: 'Tutti', exact: true }).first().click(); await sleep(); };
+    if (dev !== 'desktop') { assert.equal(await p.isVisible('#vq'), false); await p.tap('#vflt'); assert.equal(await p.getAttribute('#vflt', 'aria-expanded'), 'true'); }
     await tutti(); assert.equal(await n(), 3);
     await q('SIGA'); assert.equal(await n(), 1); await q(''); assert.equal(await n(), 3, 'ricerca cancellata');
     await q('SIG'); assert.equal(await n(), 3); await q('SIGB'); assert.equal(await n(), 1); await q('SIGC3'); assert.equal(await n(), 1); await q('SIGC'); await q('SIG'); assert.equal(await n(), 3, 'ricerca modificata');
