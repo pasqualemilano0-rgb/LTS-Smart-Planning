@@ -68,7 +68,7 @@ function fixture({ override = () => {}, before = () => {}, count = 25 } = {}) {
   return { t, client, requests, revoke: () => { revoked = true; }, status: () => notification };
 }
 
-test('V5.0 — accesso amministratore, Authenticator e quattro endpoint ufficiali', async () => {
+test('V5.0 — accesso amministratore, Authenticator e cinque endpoint ufficiali', async () => {
   const { client, requests } = fixture();
   await assert.rejects(() => client.tariffs(), /Authenticator/);
   assert.deepEqual(await client.login('fixture', 'fixture'), { mfa: false });
@@ -77,6 +77,7 @@ test('V5.0 — accesso amministratore, Authenticator e quattro endpoint ufficial
   assert.equal(client.authenticated, true);
   await client.checkSession();
   await client.tariffs();
+  await client.customers();
   await client.drivers();
   await client.report('2026-12');
   assert.deepEqual(new Set(requests.map(r => r.url)), new Set(Object.values(LTS_ENDPOINTS)));

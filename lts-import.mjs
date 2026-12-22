@@ -1,5 +1,6 @@
 /** Integrazione LTS V4.6: validazione risposte, id stabili, anteprima, applicazione senza perdite, pulizia al logout. Solo dati ricevuti: nessun valore stimato. */
 import { normKey } from './lts-adapter.mjs';
+import { pulisciCatalogo, chiaveSede, chiaveCliente, LIMITE } from './clienti65.mjs';
 export const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 export const EXTRA_KEYS = ['facchinaggioBilico', 'facchinaggioReefer', 'reefer', 'adr', 'pernotto', 'sabatoPorto', 'sabatoTrasferta', 'preOrario'];
 export const LIMITS = { tariffs: 500, drivers: 200 };
@@ -28,7 +29,7 @@ export function cleanTariffs(resp) {
     const d = cmp(e, o);
     if (o.cents === c) { issues.push({ code: 'TARIFFA_DUPLICATA', msg: 'Duplicata: ' + client + ' — ' + city }); if (d > 0) seen.set(k, e); continue; }
     if (d === 0) { seen.delete(k); bad.add(k); issues.push({ code: 'TARIFFA_CONFLITTO_BLOCCANTE', msg: 'Importi diversi senza revisione più recente: ' + client + ' — ' + city + '. Correggere in LTS.', partial: true, blocking: true }); continue; }
-    issues.push({ code: 'TARIFFA_CONFLITTO', msg: 'Importi diversi per ' + client + ' — ' + city + ': usata la revisione più recente.', partial: true });
+    issues.push({ code: 'TARIFFA_CONFLITTO', msg: 'Importi diversi per ' + client + ' — ' + city + ': usata la revisione più recente.', partial: true, k });
     if (d > 0) seen.set(k, e);
   }
   const fares = [...seen.values()];
@@ -66,7 +67,22 @@ export function cleanDrivers(resp) {
   if ([...g.values()].some(n => n > 1)) issues.push({ code: 'AUTISTI_OMONIMI', msg: 'Autisti omonimi: distinti dal codice finale dell’identificativo, nessuna associazione per nome.' });
   return { drivers: out, issues, activeRefs, complete };
 }
-export function cleanSites(states, depots = []) {
+const sede = (id, nome, citta, indirizzo) => ({ id, tipo: 'cliente', nome: nome + (citta ? ' — ' + citta : ''), cliente: nome, citta, indirizzo, porto: null, fonte: 'lts' });
+/** Id locali già referenziati da sedi, viaggi, sospesi, basi, annotazioni e osservazioni: non si sostituiscono mai. */
+export const idUsati = (S, obs = []) => new Set([...S.locations.map(l => l.id), ...[...S.trips, ...(S.sospesi ?? [])].flatMap(ids), ...S.drivers.map(d => d.base), ...Object.keys(S.priv?.loc ?? {}), ...Object.keys(S.priv?.tt ?? {}).flatMap(k => k.split('|')), ...obs.flatMap(o => [o.sito, o.a, o.b])]);
+/** Il catalogo aziendale prevale sulle grafie equivalenti degli archivi; un id già in uso resta quello in uso. */
+function unisciCatalogo(sites, catalogo, usati, issues) {
+  const per = new Map(), clienti = new Set();
+  for (const l of sites.values()) { const k = chiaveSede(l.cliente, l.citta, l.indirizzo); (per.get(k) ?? per.set(k, []).get(k)).push(l.id); if (l.indirizzo) clienti.add(chiaveCliente(l.cliente, l.citta)); }
+  for (const r of catalogo.righe) {
+    r.id = siteId(r.name, r.city, r.address);
+    const gruppo = per.get(r.chiave) ?? [], tenuti = gruppo.filter(id => usati.has(id));
+    if (!gruppo.length && !r.via && clienti.has(r.cliente) && !usati.has(r.id)) continue;
+    if (!sites.has(r.id)) sites.set(r.id, sede(r.id, r.name, r.city, r.address));
+    for (const id of new Set([...gruppo, r.id])) if (tenuti.length || usati.has(r.id) ? !usati.has(id) : id !== r.id) { sites.delete(id); issues.push({ code: 'SEDE_UNIFICATA', msg: 'Grafie equivalenti unite: ' + r.name + ' — ' + r.city }); }
+  }
+}
+export function cleanSites(states, depots = [], catalogo = null, usati = new Set()) {
   const issues = [], sites = new Map();
   for (const st of states) for (const c of st?.customers ?? []) {
     const nome = txt(c?.name, 200); if (!nome) { issues.push({ code: 'CLIENTE_SENZA_NOME', msg: 'Cliente senza nome scartato.' }); continue; }
@@ -74,8 +90,9 @@ export function cleanSites(states, depots = []) {
     if (!citta) issues.push({ code: 'CLIENTE_SENZA_CITTA', msg: 'Città mancante: ' + nome });
     const id = siteId(nome, citta, ind);
     if (sites.has(id)) { issues.push({ code: 'CLIENTE_DUPLICATO', msg: 'Sede duplicata fra archivi: ' + nome + (citta ? ' — ' + citta : '') }); continue; }
-    sites.set(id, { id, tipo: 'cliente', nome: nome + (citta ? ' — ' + citta : ''), cliente: nome, citta, indirizzo: ind, porto: null, fonte: 'lts' });
+    sites.set(id, sede(id, nome, citta, ind));
   }
+  if (catalogo) unisciCatalogo(sites, catalogo, usati, issues);
   const cnt = new Map(); for (const l of sites.values()) cnt.set(normKey(l.nome), (cnt.get(normKey(l.nome)) ?? 0) + 1);
   for (const l of sites.values()) if (cnt.get(normKey(l.nome)) > 1) { l.nome += ' — ' + (l.indirizzo || 'sede ' + l.id.slice(2, 8)); issues.push({ code: 'SEDI_OMONIME', msg: 'Più sedi con stesso cliente e città: distinte per indirizzo (' + l.nome + ').' }); }
   const dep = depots.filter(n => txt(n)).map(n => ({ id: depotId(n), tipo: 'deposito', nome: 'Deposito ' + n, porto: null, fonte: 'lts' }));
@@ -96,12 +113,18 @@ export function cleanHistory(rep) {
 }
 
 /** Raccoglie e valida tutto, senza modificare lo stato. `archiveErrors` = archivi non letti. */
-export function collect({ tariffs, drivers, states, archiveErrors = 0, report = null, ports = null }) {
-  const t = cleanTariffs(tariffs), d = cleanDrivers(drivers), s = cleanSites(states, ports?.depositi ?? []), h = cleanHistory(report);
+export function collect({ tariffs, drivers, states, archiveErrors = 0, report = null, ports = null, catalogo: risposta, usati }) {
+  const catalogo = pulisciCatalogo(risposta);
+  const t = cleanTariffs(tariffs), d = cleanDrivers(drivers), s = cleanSites(catalogo ? [...states, { customers: catalogo.varianti }] : states, ports?.depositi ?? [], catalogo, usati), h = cleanHistory(report);
   const issues = [...t.issues, ...d.issues, ...s.issues, ...h.issues];
   if (archiveErrors > 0) issues.push({ code: 'ARCHIVI_NON_LETTI', msg: archiveErrors + ' archivi autista non letti: clienti/destinazioni incompleti.', partial: true });
+  if (risposta !== undefined && !catalogo) issues.push({ code: 'CATALOGO_NON_DISPONIBILE', msg: 'Catalogo clienti aziendale non letto, non valido o oltre ' + LIMITE + ' schede: sedi ricavate dai soli archivi autista.' });
+  if (catalogo?.scartate) issues.push({ code: 'CATALOGO_PARZIALE', msg: catalogo.scartate + ' schede del catalogo aziendale non valide: elenco incompleto.' });
+  if (catalogo?.linkNonValidi) issues.push({ code: 'LINK_MAPS_NON_VALIDO', msg: catalogo.linkNonValidi + ' link Google Maps scartati.' });
+  const conflitti = new Set(t.issues.map(i => i.k).filter(Boolean));
+  const tariffe = { parziale: t.issues.some(i => ['TARIFFE_FORMATO', 'TARIFFE_TRONCATE'].includes(i.code)), meta: new Map(t.fares.map(f => [f.k, { revision: Number.isSafeInteger(f.revision) ? f.revision : null, updatedAt: typeof f.updatedAt === 'string' ? f.updatedAt : null, conflitto: conflitti.has(f.k) }])) };
   const idx = { fares: new Map(t.fares.map(f => [f.k, f.cents])), extras: t.extras };
-  return { idx, driversNew: d.drivers, activeRefs: d.activeRefs, driversComplete: d.complete, locationsNew: s.locations, history: h.history, ports, issues, partial: issues.some(i => i.partial), blocked: issues.some(i => i.blocking), importedAt: new Date().toISOString() };
+  return { idx, driversNew: d.drivers, activeRefs: d.activeRefs, driversComplete: d.complete, locationsNew: s.locations, history: h.history, ports, catalogo, tariffe, issues, partial: issues.some(i => i.partial), blocked: issues.some(i => i.blocking), importedAt: new Date().toISOString() };
 }
 
 const same = (a, b) => normKey(a) === normKey(b);
@@ -123,6 +146,8 @@ export function plan(S, data) {
   const restored = (S.sospesi ?? []).filter(t => ids(t).every(x => S.locations.some(l => l.id === x) || data.locationsNew.some(l => l.id === x))).length;
   return { drv, loc, restored, trips: S.trips.length, issues: data.issues, partial: data.partial, blocked: data.blocked, tariffs: data.idx.fares.size, extras: Object.values(data.idx.extras).filter(v => v !== null).length };
 }
+/** Rilettura riuscita: aggiorna solo ciò che è stato letto; un catalogo mancato conserva l'ultimo valido della sessione. */
+export const verifica = (S, data) => { if (S.live) Object.assign(S.live, { tariffe: data.tariffe, verificato: data.importedAt }, data.catalogo ? { catalogo: data.catalogo, catalogoAl: data.importedAt } : {}); };
 export function apply(S, data) {
   if (data.blocked) throw new Error('Importazione bloccata: conflitti non risolvibili.');
   const p = plan(S, data), before = S.trips.length; S.inattivi ??= []; S.priv ??= { loc: {}, tt: {}, prof: {} };
@@ -137,7 +162,8 @@ export function apply(S, data) {
   for (const l of S.locations) if (l.fonte === 'lts' && S.priv.loc[l.id]) Object.assign(l, S.priv.loc[l.id]);
   for (const [k, m] of Object.entries(S.priv.tt)) { const [a, b] = k.split('|'); if (S.locations.some(l => l.id === a) && S.locations.some(l => l.id === b)) { (S.tt[a] ||= {})[b] = m; (S.tt[b] ||= {})[a] = m; } }
   for (const d of S.drivers) if (d.ref && S.priv.prof[d.id]) { const q = S.priv.prof[d.id]; d.formati = q.formati; d.compagnie = q.compagnie; if (!q.base || S.locations.some(l => l.id === q.base)) d.base = q.base; }
-  S.live = { idx: data.idx, history: data.history, ports: data.ports, importedAt: data.importedAt, partial: data.partial };
+  S.live = { idx: data.idx, history: data.history, ports: data.ports, importedAt: data.importedAt, partial: data.partial, catalogo: S.live?.catalogo ?? null };
+  verifica(S, data);
   const sp = S.sospesi ?? []; S.sospesi = [];
   for (const t of sp) {
     if (!ids(t).every(x => S.locations.some(l => l.id === x))) { S.sospesi.push(t); continue; }

@@ -1,0 +1,79 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { readFileSync, existsSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { extname, join, normalize } from 'node:path';
+import { LTS_ENDPOINTS } from '../lts-client.mjs';
+/** Flusso reale Clienti → scheda in Chromium, endpoint LTS simulati e dati sintetici. */
+let pw = null; try { pw = createRequire(import.meta.url)('playwright'); } catch {}
+const ROOT = new URL('..', import.meta.url).pathname, HOST = new URL(LTS_ENDPOINTS.loginEndpoint).hostname, U = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png' };
+const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'POST, OPTIONS' };
+const M = 'https://maps.app.goo.gl/Fixture1', ADM = { role: 'admin', user_id: 'uA', mfa_enrolled: true, mfa_verified: true };
+const base = () => ({ stato: 200, sessione: 200, tariffe: [{ id: U(1), client: 'ALFA SRL', city: 'NOLA', cents: 0, revision: 4, updatedAt: '2037-01-02T00:00:00Z' }, { id: U(2), client: 'BETA', city: 'NOLA', cents: 100, revision: 1 }, { id: U(3), client: 'BETA', city: 'NOLA', cents: 7700, revision: 2 }], clienti: [
+  { name: 'ALFA SRL', city: 'NOLA', address: 'VIA UNO 1', mapsUrl: M, source: 'google_maps_link', operationalNotes: '' }, { name: 'BETA', city: 'NOLA', address: 'VIA <IMG SRC=X ONERROR=1>', mapsUrl: 'javascript:alert(1)', source: 'google_maps_link', operationalNotes: '' }, { name: 'GAMMA', city: 'NOLA', address: '', mapsUrl: '', source: 'manual', operationalNotes: '' }] });
+async function rig(dev = {}) {
+  const srv = http.createServer((q, r) => { const f = join(ROOT, normalize(q.url.split('?')[0]).replace(/^\/+$/, 'index.html')), p = existsSync(f) && !f.endsWith('/') ? f : join(ROOT, 'index.html'); r.writeHead(200, { 'content-type': MIME[extname(p)] || 'text/plain' }); r.end(readFileSync(p)); });
+  await new Promise(r => srv.listen(0, r)); srv.unref();
+  const browser = await pw.chromium.launch({ timeout: 15000 }), ctx = await browser.newContext({ serviceWorkers: 'block', ...dev }), page = await ctx.newPage(), d = base(), log = [], errs = [], fuori = []; page.setDefaultTimeout(8000);
+  page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (!/Service Worker registration blocked/.test(m.text())) errs.push('console: ' + m.text()); }); page.on('dialog', x => x.accept()); ctx.on('request', r => { if (!/localhost|supabase\.co|github\.io/.test(r.url())) fuori.push(r.url()); });
+  await ctx.route('https://' + HOST + '/**', async r => {
+    const q = r.request(); if (q.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
+    const b = JSON.parse(q.postData() || '{}'), ep = q.url().split('/').pop(), send = (j, status = 200) => r.fulfill({ status, contentType: 'application/json', headers: cors, body: JSON.stringify(j) }); log.push(ep + ':' + b.action);
+    if (b.action === 'login') return send({ ...ADM, access_token: 'fixture-aal1', mfa_verified: false }); if (b.action === 'mfa-verify') return send({ ...ADM, access_token: 'fixture-aal2', refresh_token: 'fixture-refresh', expires_in: 3600 });
+    if (b.action === 'session') return send({ ...ADM, active: true }); if (b.action === 'logout') return send({ revoked: true }); if (d.sessione !== 200) return send({}, d.sessione);
+    if (ep === 'lts-shared-maps') return send({ customers: d.clienti }, d.stato); if (ep === 'lts-company-tariffs') return send({ tariffs: d.tariffe, extraRates: [] });
+    if (ep === 'lts-admin-records') return b.action === 'list' ? send({ drivers: [{ id: U(11), name: 'Autista Uno', status: 'active', counts: {} }] }) : send({ archive: { state: { customers: [{ name: 'Alfa s.r.l.', city: 'Nola', address: 'Via Uno, 1' }, { name: 'Alfa srl', city: 'Nola', address: 'Via Due 2' }] } } }); return send({});
+  });
+  await ctx.route('https://pasqualemilano0-rgb.github.io/**', r => r.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: '{}' })); await ctx.route('https://maps.app.goo.gl/**', r => r.fulfill({ status: 200, body: 'mappa' }));
+  await page.goto('http://localhost:' + srv.address().port + '/'); await page.waitForFunction(() => window.__lts?.st().ready);
+  const go = async t => { await page.evaluate(t => window.__ltsGo(t), t); await page.waitForTimeout(150); }, testo = () => page.evaluate(() => document.querySelector('#view').innerText);
+  const accedi = async () => { await go('lts'); await page.fill('#ph', '1'); await page.fill('#pw', 'x'); await page.click('#l-login'); await page.fill('#otp', '123456'); await page.click('#l-otp'); await page.waitForSelector('#l-prev'); await page.waitForFunction(() => /Connessione verificata/.test(document.querySelector('#lmsg')?.textContent || '') && !document.querySelector('#l-prev').disabled); };
+  const importa = async () => { await page.click('#l-prev'); await page.click('#l-apply'); await page.waitForFunction(() => !!window.__lts.t.S.live); };
+  const scheda = async n => { await go('clitar'); const id = await page.evaluate(n => window.__lts.t.S.locations.find(l => l.cliente === n || l.indirizzo === n).id, n); await page.click(`[data-ci="${id}"]`); await page.waitForSelector('#ci-card'); return page.locator('#ci-card').innerText(); };
+  const salvato = () => page.evaluate(async () => { await window.__lts.flush?.(); const out = []; for (const { name } of await indexedDB.databases()) { const db = await new Promise((r, k) => { const q = indexedDB.open(name); q.onsuccess = () => r(q.result); q.onerror = () => k(q.error); }); for (const s of db.objectStoreNames) out.push(await new Promise(r => { const q = db.transaction(s).objectStore(s).getAll(); q.onsuccess = () => r(q.result); })); db.close(); } return JSON.stringify([out, { ...localStorage }, { ...sessionStorage }]); });
+  return { page, ctx, d, log, errs, fuori, go, testo, accedi, importa, scheda, salvato, close: async () => { await browser.close(); srv.close(); } };
+}
+const ok = pw ? await pw.chromium.launch({ timeout: 15000 }).then(b => b.close().then(() => true), () => false) : false, skip = ok ? { timeout: 90000 } : { skip: 'Playwright/Chromium non disponibile: non eseguito' };
+const DEV = { PC: {}, Android: pw?.devices['Pixel 7'], iPhone: pw?.devices['iPhone 14'] };
+
+for (const [nome, dev] of Object.entries(DEV)) test('Clienti ' + nome + ': importazione, scheda, link solo su clic, conferma sede, offline e revoca', skip, async () => {
+  const t = await rig(dev);
+  try {
+    await t.accedi(); await t.page.click('#l-prev'); await t.page.waitForSelector('#l-apply'); assert.match(await t.testo(), /Catalogo clienti aziendale\s*3 schede \(completo\)/); await t.page.click('#l-apply'); await t.page.waitForFunction(() => !!window.__lts.t.S.live);
+    assert.deepEqual([...new Set(t.log)].filter(x => x.startsWith('lts-shared')), ['lts-shared-maps:list']);
+    let s = await t.scheda('VIA UNO 1'); assert.match(s, /Catalogo aziendale/); assert.match(s, /€ 0 · tariffa valida · revisione 4 del/); assert.match(s, /Nessuna misura reale registrata/); assert.match(s, /Nessun viaggio completato/); assert.doesNotMatch(s, /undefined|NaN|\bnull\b/);
+    const a = t.page.locator('#ci-card a'); assert.equal(await a.getAttribute('href'), M); assert.match(await a.getAttribute('rel'), /noopener noreferrer/); assert.deepEqual(t.fuori, [], 'nessuna richiesta a Google prima del clic');
+    const [p] = await Promise.all([t.ctx.waitForEvent('page'), a.click()]); await p.waitForLoadState(); assert.equal(p.url(), M); await p.close(); assert.deepEqual(t.fuori, [M]);
+    s = await t.scheda('BETA'); assert.match(s, /Link ricevuto non valido/); assert.match(s, /€ 77 · tariffa in conflitto/); assert.match(s, /compenso non viene proposto/); assert.equal(await t.page.locator('#ci-card a, #ci-card img').count(), 0);
+    await t.go('clitar'); assert.equal(await t.page.locator('[title="Tariffa in conflitto"]').count(), 1); assert.match(await t.testo(), /Da completare/);
+    const due = await t.page.evaluate(() => window.__lts.t.S.locations.find(l => l.indirizzo === 'Via Due 2').id); await t.page.click(`[data-ci="${due}"]`); assert.match(await t.page.locator('#ci-card').innerText(), /Da confermare/); assert.match(await t.page.locator('#ci-card').innerText(), /Non disponibile/);
+    await t.page.click('[data-ci-si]'); await t.page.waitForFunction(() => /associata da te/.test(document.querySelector('#ci-card').innerText)); assert.equal(await t.page.locator('#ci-card a').getAttribute('href'), M);
+    assert.ok(await t.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nessuno scorrimento orizzontale'); assert.deepEqual(await t.page.evaluate(() => [...document.querySelectorAll('#ci-card *')].filter(e => e.getBoundingClientRect().right > innerWidth).map(e => e.outerHTML)), [], 'scheda non tagliata');
+    const prima = await t.page.evaluate(() => [window.__lts.t.S.locations.length, window.__lts.mem().obs.length]);
+    await t.ctx.setOffline(true); assert.match(await t.scheda('BETA'), /tariffa in conflitto/); await t.ctx.setOffline(false); assert.deepEqual(await t.page.evaluate(() => [window.__lts.t.S.locations.length, window.__lts.mem().obs.length]), prima);
+    assert.doesNotMatch(await t.salvato(), /goo\.gl|ALFA SRL|7700|javascript:/, 'nulla di aziendale salvato');
+    await t.go('lts'); await t.page.click('#l-out'); await t.page.waitForTimeout(400); await t.go('intel'); assert.doesNotMatch(await t.page.content(), /goo\.gl|ALFA SRL|BETA/); assert.doesNotMatch(await t.salvato(), /goo\.gl|ALFA SRL/);
+    await t.accedi(); await t.importa(); await t.go('clitar'); await t.page.click(`[data-ci="${due}"]`); assert.match(await t.page.locator('#ci-card').innerText(), /associata da te/, 'la conferma locale resta'); assert.deepEqual(t.errs, []);
+  } finally { await t.close(); }
+});
+test('Clienti: 503 usa gli archivi dichiarandolo; 429 e 403 non lasciano dati a metà', skip, async () => {
+  const t = await rig();
+  try {
+    t.d.stato = 503; await t.accedi(); await t.page.click('#l-prev'); await t.page.waitForSelector('#l-apply'); assert.match(await t.testo(), /non disponibile: sedi dai soli archivi/); assert.match(await t.testo(), /CATALOGO_NON_DISPONIBILE/); await t.page.click('#l-apply'); await t.page.waitForFunction(() => !!window.__lts.t.S.live);
+    let s = await t.scheda('Alfa srl'); assert.match(s, /Catalogo aziendale non disponibile/); assert.match(s, /Archivio autisti \(fonte secondaria\)/); assert.equal(await t.page.locator('#ci-card a').count(), 0);
+    t.d.sessione = 403; await t.go('lts'); await t.page.click('#l-prev'); await t.page.waitForSelector('#l-signin'); assert.equal(await t.page.evaluate(() => window.__lts.t.S.live), null);
+  } finally { await t.close(); }
+  const x = await rig(); try { x.d.stato = 429; await x.accedi(); await x.page.click('#l-prev'); await x.page.waitForFunction(() => /429/.test(document.querySelector('#lmsg').textContent)); assert.equal(await x.page.locator('#l-apply').count(), 0); assert.equal(await x.page.evaluate(() => window.__lts.t.S.live), null); } finally { await x.close(); }
+});
+test('Clienti: tariffa in conflitto o scaduta blocca l’approvazione; backup senza dati aziendali', skip, async () => {
+  const t = await rig();
+  try {
+    await t.accedi(); await t.importa();
+    const r = await t.page.evaluate(() => { const { S } = window.__lts.t, id = c => S.locations.find(l => l.cliente === c).id, p = S.locations.find(l => l.tipo === 'porto').id; S.trips.push({ id: 'T1', cliente: 'ALFA SRL', ritiro: p, destinazione: id('ALFA SRL'), riconsegna: p, data: '2037-01-05', ora: '08:00', operazione: 'scarico', tipo: 'diretto', formato: '40', valore: 0, vlts: true }, { id: 'T2', cliente: 'BETA', ritiro: p, destinazione: id('BETA'), riconsegna: p, data: '2037-01-05', ora: '09:00', operazione: 'scarico', tipo: 'diretto', formato: '40', valore: 77, vlts: true }); window.__ltsGo('turni'); return S.trips.length; }); assert.equal(r, 2);
+    await t.page.evaluate(() => document.querySelector('#genbtn').click()); await t.page.waitForTimeout(500); await t.go('abbin'); await t.go('genera'); assert.match(await t.testo(), /1 viaggi con tariffa LTS in conflitto, mancante o non aggiornata/);
+    await t.page.evaluate(() => { window.__lts.t.S.live.verificato = '2020-01-01T00:00:00Z'; }); await t.go('genera'); assert.match(await t.testo(), /2 viaggi con tariffa LTS/);
+    assert.match(await t.scheda('BETA'), /tariffa in conflitto/); await t.go('bk'); const [dl] = await Promise.all([t.page.waitForEvent('download'), t.page.click('#wk-exp')]); const f = readFileSync(await dl.path(), 'utf8'); assert.doesNotMatch(f, /goo\.gl|ALFA SRL|BETA|javascript:/); assert.match(f, /"T1"/);
+  } finally { await t.close(); }
+});

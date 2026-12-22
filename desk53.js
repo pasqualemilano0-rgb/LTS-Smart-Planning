@@ -10,7 +10,6 @@ import { sectionOf, hoursText } from './ports.js';
 import { isoToIt } from './v47.js';
 import { economia, targets } from './assign53.mjs';
 import { compensi } from './sostituzioni53.mjs';
-import { blockers } from './real.js';
 /** Menu laterale comprimibile (solo presentazione; stato solo in memoria, nessun salvataggio). */
 const b = document.getElementById('navtoggle');
 if (b) { const set = on => { document.body.classList.toggle('nav-min', on); b.setAttribute('aria-expanded', String(!on)); b.title = on ? 'Espandi menu' : 'Comprimi menu'; b.setAttribute('aria-label', b.title); }; b.onclick = () => set(!document.body.classList.contains('nav-min')); set(false); }
@@ -43,7 +42,7 @@ export const menu6 = () => `<nav class="me6" aria-label="Tutte le sezioni">${[['
 
 /** Viste che leggono lo stato dell’app: X espone stato e funzioni di app.js (tab, ltsState e client sempre aggiornati). */
 export function creaViste(X) {
-  const { $, CONT, D1, NAVI, S, SES, alerts, cfgEff, doneTrips, dt, fdate, flashMsg, hd, nowMin, render, replanPanel, status, tbl, today, trCtx, tripOf, vw } = X;
+  const { $, CONT, D1, NAVI, S, SES, alerts, blockers, cfgEff, doneTrips, dt, fdate, flashMsg, hd, nowMin, render, replanPanel, status, tbl, today, trCtx, tripOf, vw } = X;
   /** Schede di sezione: [vista[#ancora], etichetta, etichetta telefono]. */
   const PILLS = {
     turni: [['turni', 'Timeline', 'Piano'], ['cal', 'Calendario'], ['mappa', 'Mappa'], ['opt', 'Ottimizzatore'], ['abbin', 'Abbinamenti'], ['genera', 'Imprevisti']],
