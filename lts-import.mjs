@@ -1,6 +1,6 @@
 /** Integrazione LTS V4.6: validazione risposte, id stabili, anteprima, applicazione senza perdite, pulizia al logout. Solo dati ricevuti: nessun valore stimato. */
 import { normKey } from './lts-adapter.mjs';
-import { pulisciCatalogo, chiaveSede, chiaveCliente, LIMITE } from './clienti65.mjs';
+import { pulisciCatalogo, chiaveSede, chiaveCliente, LIMITE, inCatalogo } from './clienti65.mjs';
 export const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 export const EXTRA_KEYS = ['facchinaggioBilico', 'facchinaggioReefer', 'reefer', 'adr', 'pernotto', 'sabatoPorto', 'sabatoTrasferta', 'preOrario'];
 export const LIMITS = { tariffs: 500, drivers: 200 };
@@ -93,10 +93,13 @@ export function cleanSites(states, depots = [], catalogo = null, usati = new Set
     sites.set(id, sede(id, nome, citta, ind));
   }
   if (catalogo) unisciCatalogo(sites, catalogo, usati, issues);
+  // Solo il catalogo attiva una sede: da catalogo completo quelle dei soli archivi restano storico, altrimenti sono da verificare.
+  const storiche = new Map(), righe = catalogo?.righe ?? [], completo = catalogo && !catalogo.scartate && righe.length > 0;
+  for (const l of [...sites.values()]) if (!inCatalogo(l, righe)) { if (completo) { storiche.set(l.id, l); sites.delete(l.id); } else l.nonVerificata = true; }
   const cnt = new Map(); for (const l of sites.values()) cnt.set(normKey(l.nome), (cnt.get(normKey(l.nome)) ?? 0) + 1);
   for (const l of sites.values()) if (cnt.get(normKey(l.nome)) > 1) { l.nome += ' — ' + (l.indirizzo || 'sede ' + l.id.slice(2, 8)); issues.push({ code: 'SEDI_OMONIME', msg: 'Più sedi con stesso cliente e città: distinte per indirizzo (' + l.nome + ').' }); }
   const dep = depots.filter(n => txt(n)).map(n => ({ id: depotId(n), tipo: 'deposito', nome: 'Deposito ' + n, porto: null, fonte: 'lts' }));
-  return { locations: [...sites.values(), ...dep], issues };
+  return { locations: [...sites.values(), ...dep], storiche, issues };
 }
 export function cleanHistory(rep) {
   if (!rep || !Array.isArray(rep.drivers)) return { history: null, issues: [{ code: 'STORICO_NON_DISPONIBILE', msg: 'Storico compensi non disponibile.' }] };
@@ -118,13 +121,14 @@ export function collect({ tariffs, drivers, states, archiveErrors = 0, report = 
   const t = cleanTariffs(tariffs), d = cleanDrivers(drivers), s = cleanSites(catalogo ? [...states, { customers: catalogo.varianti }] : states, ports?.depositi ?? [], catalogo, usati), h = cleanHistory(report);
   const issues = [...t.issues, ...d.issues, ...s.issues, ...h.issues];
   if (archiveErrors > 0) issues.push({ code: 'ARCHIVI_NON_LETTI', msg: archiveErrors + ' archivi autista non letti: clienti/destinazioni incompleti.', partial: true });
-  if (risposta !== undefined && !catalogo) issues.push({ code: 'CATALOGO_NON_DISPONIBILE', msg: 'Catalogo clienti aziendale non letto, non valido o oltre ' + LIMITE + ' schede: sedi ricavate dai soli archivi autista.', partial: true });
+  if (risposta !== undefined && !catalogo) issues.push({ code: 'CATALOGO_NON_DISPONIBILE', msg: 'Catalogo clienti aziendale non letto, non valido o oltre ' + LIMITE + ' schede: sedi dai soli archivi autista, da verificare e non proposte.', partial: true });
   if (catalogo?.scartate) issues.push({ code: 'CATALOGO_PARZIALE', msg: catalogo.scartate + ' schede del catalogo aziendale non valide: elenco incompleto.', partial: true });
+  if (catalogo && !catalogo.righe.length && s.locations.some(l => l.nonVerificata)) issues.push({ code: 'CATALOGO_VUOTO', msg: 'Catalogo clienti aziendale vuoto ma archivi con clienti: elenco da verificare.', partial: true });
   if (catalogo?.linkNonValidi) issues.push({ code: 'LINK_MAPS_NON_VALIDO', msg: catalogo.linkNonValidi + ' link Google Maps scartati.' });
   const conflitti = new Set(t.issues.map(i => i.k).filter(Boolean));
   const tariffe = { parziale: t.issues.some(i => ['TARIFFE_FORMATO', 'TARIFFE_TRONCATE'].includes(i.code)), meta: new Map(t.fares.map(f => [f.k, { revision: Number.isSafeInteger(f.revision) ? f.revision : null, updatedAt: typeof f.updatedAt === 'string' ? f.updatedAt : null, conflitto: conflitti.has(f.k), firma: Number.isSafeInteger(f.revision) ? shash(f.id + ':' + f.revision) : null }])) };
   const idx = { fares: new Map(t.fares.map(f => [f.k, f.cents])), extras: t.extras };
-  return { idx, driversNew: d.drivers, activeRefs: d.activeRefs, driversComplete: d.complete, locationsNew: s.locations, history: h.history, ports, catalogo, tariffe, issues, partial: issues.some(i => i.partial), blocked: issues.some(i => i.blocking), importedAt: new Date().toISOString() };
+  return { idx, driversNew: d.drivers, activeRefs: d.activeRefs, driversComplete: d.complete, locationsNew: s.locations, storiche: s.storiche, history: h.history, ports, catalogo, tariffe, issues, partial: issues.some(i => i.partial), blocked: issues.some(i => i.blocking), importedAt: new Date().toISOString() };
 }
 
 const same = (a, b) => normKey(a) === normKey(b);
@@ -151,14 +155,15 @@ export const verifica = (S, data) => { if (S.live) Object.assign(S.live, { tarif
 const RIMOSSA = 'Sede rimossa dal catalogo';
 /** Solo da lettura completa: le sedi sparite si tolgono se nulla le cita, altrimenti restano segnate; i viaggi sospesi su sedi sparite tornano visibili con lo stesso id. */
 function propagaRimozioni(S, data, obs) {
-  const nuove = new Map(data.locationsNew.map(l => [l.id, l])), citati = JSON.stringify([S.trips, S.sospesi, S.drivers, S.inattivi, S.priv, S.pianoApprovato, obs]), via = new Set();
+  const nuove = new Map(data.locationsNew.map(l => [l.id, l])), citati = JSON.stringify([S.trips, S.sospesi, S.drivers, S.inattivi, S.priv.loc, S.priv.tt, S.priv.prof, S.pianoApprovato, obs]), via = new Set();
   for (const l of S.locations) {
     if (l.fonte !== 'lts' || l.tipo !== 'cliente') continue;
-    if (nuove.has(l.id)) { if (l.rimossa) { delete l.rimossa; Object.assign(l, nuove.get(l.id)); } } else if (citati.includes(l.id)) l.rimossa = true; else via.add(l.id);
+    if (nuove.has(l.id)) { if (l.rimossa) { delete l.rimossa; Object.assign(l, nuove.get(l.id)); } } else if (!citati.includes(l.id)) via.add(l.id); else if (!inCatalogo(l, data.catalogo.righe)) { l.rimossa = true; delete l.nonVerificata; }
   }
   S.locations = S.locations.filter(l => !via.has(l.id));
   for (const [k, r] of Object.entries(S.tt)) { if (via.has(k)) delete S.tt[k]; else for (const j of Object.keys(r)) if (via.has(j)) delete r[j]; }
-  for (const id of new Set((S.sospesi ?? []).flatMap(ids))) if (/^K:/.test(id ?? '') && !S.locations.some(l => l.id === id)) S.locations.push({ ...sede(id, RIMOSSA + ' · ' + id.slice(2, 8), '', ''), cliente: '', rimossa: true });
+  for (const id of new Set((S.sospesi ?? []).flatMap(ids))) if (/^K:/.test(id ?? '') && !S.locations.some(l => l.id === id)) S.locations.push({ ...(data.storiche.get(id) ?? { ...sede(id, RIMOSSA + ' · ' + id.slice(2, 8), '', ''), cliente: '' }), rimossa: true });
+  S.priv.rimosse = S.locations.filter(l => l.rimossa).map(l => l.id); if (!S.priv.rimosse.length) delete S.priv.rimosse;
 }
 /** Dopo un nuovo accesso l'importo torna solo se la tariffa applicata è ancora quella: mai una più recente su un viaggio già valorizzato. */
 function ripristinaImporti(S, data) {
@@ -179,7 +184,10 @@ export function apply(S, data, obs = []) {
   for (const k of Object.keys(S.locks ?? {})) if (off.has(S.locks[k])) delete S.locks[k];
   for (const { n } of p.loc.amb) S.locations.push({ ...n, nome: n.nome + ' — ' + (n.indirizzo || 'sede ' + n.id.slice(2, 8)) + ' [LTS]' });
   for (const { n } of p.loc.add) S.locations.push(n);
+  const verificate = new Set(data.locationsNew.filter(l => !l.nonVerificata).map(l => l.id));
+  for (const l of S.locations) if (l.nonVerificata && verificate.has(l.id)) delete l.nonVerificata;
   if (data.catalogo && !data.partial) propagaRimozioni(S, data, obs);
+  else for (const l of S.locations) if (S.priv.rimosse?.includes(l.id)) { l.rimossa = true; delete l.nonVerificata; }
   for (const l of S.locations) if (l.fonte === 'lts' && S.priv.loc[l.id]) Object.assign(l, S.priv.loc[l.id]);
   for (const [k, m] of Object.entries(S.priv.tt)) { const [a, b] = k.split('|'); if (S.locations.some(l => l.id === a) && S.locations.some(l => l.id === b)) { (S.tt[a] ||= {})[b] = m; (S.tt[b] ||= {})[a] = m; } }
   for (const d of S.drivers) if (d.ref && S.priv.prof[d.id]) { const q = S.priv.prof[d.id]; d.formati = q.formati; d.compagnie = q.compagnie; if (!q.base || S.locations.some(l => l.id === q.base)) d.base = q.base; }

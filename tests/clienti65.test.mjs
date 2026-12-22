@@ -5,6 +5,7 @@ import { linkMaps, pulisciCatalogo, chiaveSede, associa, compenso, tempi, matura
 import { collect, plan, apply, wipe, siteId, idUsati, cleanSites } from '../lts-import.mjs';
 import { createSync, createPeriodic } from '../sync49.mjs';
 import { snapshot } from '../lavoro.js';
+import { searchCustomers } from '../customer-search.mjs';
 import { Memory, memStore } from '../memory.js';
 /** Dati interamente sintetici: nessuna chiamata di rete. */
 const U = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
@@ -41,9 +42,9 @@ test('catalogo: 500 sedi, nessuna collisione di id e id indipendenti da ordine e
   assert.equal(new Set(d.locationsNew.map(l => l.id)).size, 500); assert.deepEqual(d.locationsNew.map(l => l.id).sort(), e.locationsNew.map(l => l.id).sort());
   assert.equal(d.locationsNew.find(l => l.cliente === 'Cliente 3').id, siteId('cliente 3', 'CITTÀ 3', 'via 3'));
 });
-test('catalogo primario: grafie degli archivi unite, sedi con indirizzo diverso conservate e da confermare', () => {
+test('catalogo primario: grafie degli archivi unite, sedi dei soli archivi mai attive', () => {
   const S = fresh(), d = imp(S, [R('ALFA SRL', 'NOLA', 'VIA UNO 1')], { states: arch({ name: 'Alfa s.r.l.', city: 'Nola', address: 'Via Uno, 1' }, { name: 'Alfa srl', city: 'Nola', address: 'Via Due 2' }) }); apply(S, d);
-  assert.deepEqual(clienti(S).map(l => l.indirizzo).sort(), ['VIA UNO 1', 'Via Due 2']); assert.ok(d.issues.some(i => i.code === 'SEDE_UNIFICATA'));
+  assert.deepEqual(clienti(S).map(l => l.indirizzo), ['VIA UNO 1']); assert.deepEqual([...d.storiche.values()].map(l => l.indirizzo), ['Via Due 2']); S.locations.push(...d.storiche.values()); assert.ok(d.issues.some(i => i.code === 'SEDE_UNIFICATA'));
   const [a, b] = ['VIA UNO 1', 'Via Due 2'].map(x => associa(clienti(S).find(l => l.indirizzo === x), S.live.catalogo));
   assert.equal(a.stato, 'catalogo'); assert.equal(b.stato, 'da confermare'); assert.equal(b.riga, undefined); assert.equal(b.candidate.length, 1);
 });
@@ -126,6 +127,23 @@ test('rimozioni: solo da lettura completa; sedi usate conservate e segnate, viag
   assert.equal(associa(S.locations.find(l => l.cliente === 'ALFA'), { righe: [] }).stato, 'rimossa');
   wipe(S); assert.equal(S.trips.length, 0); apply(S, imp(S, [D])); assert.deepEqual([S.trips.length, S.sospesi.length, S.trips[0].destinazione, S.trips[0].cliente], [1, 0, id('ALFA'), '']); assert.match(S.locations.find(l => l.id === id('ALFA')).nome, /^Sede rimossa dal catalogo/);
   apply(S, imp(S, [A, D])); assert.deepEqual([S.trips[0].cliente, S.locations.find(l => l.id === id('ALFA')).rimossa, S.locations.find(l => l.id === id('ALFA')).nome], ['ALFA', undefined, 'ALFA — NOLA']);
+});
+test('disattivazione: un cliente tolto dal catalogo non torna attivo dagli archivi; riattivazione, riavvio e lettura incompleta', () => {
+  const [A, B, C] = ['ALFA', 'BETA', 'GAMMA'].map(n => R(n, 'NOLA')), states = arch(A, B, C), id = n => siteId(n, 'NOLA', 'Via Uno 1'), I = (S, c) => imp(S, c, { states });
+  const cerca = S => searchCustomers(S.locations, S.live?.idx).map(c => c.cliente), crea = S => creaClienti({ S, esc: String, MEM: { catalog: () => conf }, sync: { info: () => ({}) }, form: () => ({}) }); let conf = [];
+  const L = fresh(); apply(L, I(L, [A, B, C])); assert.deepEqual(cerca(L), ['ALFA', 'BETA', 'GAMMA']); apply(L, I(L, [B, C])); assert.deepEqual(clienti(L).map(l => l.cliente), ['BETA', 'GAMMA'], 'senza riferimenti: sparisce anche se è negli archivi');
+  const S = fresh(); apply(S, I(S, [A, B, C])); const t = { id: 'T1', ritiro: 'NA', destinazione: id('ALFA'), riconsegna: 'NA', cliente: 'ALFA', valore: 9 }; S.trips.push(t, { ...t, id: 'T2', esec: 'completato' }); const CI = crea(S);
+  const rimossa = (S, CI, dove) => { const a = S.locations.find(l => l.id === id('ALFA')); assert.equal(a.rimossa, true, dove); assert.deepEqual([S.trips.map(x => [x.id, x.destinazione, x.cliente, x.valore]), cerca(S), CI.nomi().sort(), CI.attive().some(l => l.id === a.id), S.trips.map(CI.fermo)], [[['T1', a.id, 'ALFA', 9], ['T2', a.id, 'ALFA', 9]], ['BETA', 'GAMMA'], ['BETA', 'GAMMA'], false, [true, false]], dove); };
+  apply(S, I(S, [B, C])); rimossa(S, CI, 'rimozione'); apply(S, I(S, [B, C])); rimossa(S, CI, 'ciclo successivo');
+  conf = [{ id: 'ci65', sedi: { [id('ALFA')]: { uguale: id('BETA') } } }]; assert.equal(CI.fermo(S.trips[0]), false, 'sede confermata come equivalente'); conf = [];
+  const riavvio = () => { const x = structuredClone(S); wipe(x); assert.doesNotMatch(JSON.stringify(x), /ALFA|NOLA/); return x; };
+  const r1 = riavvio(); apply(r1, I(r1, [B, C])); rimossa(r1, crea(r1), 'riavvio'); assert.equal(r1.locations.find(l => l.id === id('ALFA')).nome, 'ALFA — NOLA', 'nome storico dagli archivi');
+  const r2 = riavvio(), d2 = I(r2, null); assert.equal(d2.partial, true); apply(r2, d2); assert.equal(r2.locations.find(l => l.id === id('ALFA')).rimossa, true, 'riavvio e lettura incompleta'); assert.deepEqual(cerca(r2), [], 'dai soli archivi nessun cliente è attivo'); assert.equal(crea(r2).fermo(r2.trips[0]), true);
+  apply(r2, I(r2, [A, B, C])); assert.deepEqual(cerca(r2), ['ALFA', 'BETA', 'GAMMA'], 'verificati dal catalogo completo');
+  const r3 = riavvio(), d3 = I(r3, [A, { ...B, source: 'x' }]); apply(r3, d3); assert.equal(r3.locations.find(l => l.id === id('ALFA')).rimossa, true, 'nessuna riattivazione da catalogo parziale'); assert.deepEqual([cerca(r3), r3.locations.find(l => l.cliente === 'GAMMA').nonVerificata], [[], true]);
+  apply(S, I(S, [{ ...A, source: 'x' }, B, C])); rimossa(S, CI, 'lettura incompleta in sessione');
+  apply(S, I(S, [A, B, C])); assert.deepEqual([cerca(S), CI.fermo(S.trips[0]), S.priv.rimosse, S.trips[0].destinazione, S.trips[0].valore], [['ALFA', 'BETA', 'GAMMA'], false, undefined, id('ALFA'), 9], 'riattivazione');
+  const V = fresh(), v = I(V, []); assert.ok(v.partial && v.issues.some(i => i.code === 'CATALOGO_VUOTO')); assert.ok(v.locationsNew.every(l => l.nonVerificata));
 });
 test('tariffa applicata: mai sostituita da una più recente, nemmeno dopo disconnessione', () => {
   const S = fresh(), t = (cents, revision) => [T(1, 'ALFA', 'NOLA', cents, { revision })], c = [R('ALFA', 'NOLA')]; apply(S, imp(S, c, { tariffs: t(100, 1) }));

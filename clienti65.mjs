@@ -41,6 +41,11 @@ export function pulisciCatalogo(resp) {
   return { righe: [...righe.values()], varianti, scartate, linkNonValidi, stato: scartate ? 'parziale' : 'completo' };
 }
 
+/** Il catalogo elenca questa sede, oppure il suo cliente senza specificare la sede. */
+export const inCatalogo = (l, righe) => { const k = chiaveSede(l.cliente, l.citta, l.indirizzo), c = chiaveCliente(l.cliente, l.citta); return righe.some(r => (r.via ? r.chiave === k : r.cliente === c)); };
+/** Proponibile in ricerca e nuovi viaggi: né rimossa dal catalogo, né nota dai soli archivi. */
+export const sedeAttiva = l => !l.rimossa && !l.nonVerificata;
+
 /** Associa una sede locale al catalogo. Unisce solo grafie equivalenti; ogni altra somiglianza chiede conferma. */
 export function associa(loc, cat, conferme = {}) {
   if (!cat) return { stato: 'non disponibile' };
@@ -114,12 +119,17 @@ export function creaClienti(X) {
     const L = S.live, u = 'Ultimo aggiornamento completo: <b>' + (X.ultimo ? esc(new Date(X.ultimo).toLocaleString('it-IT')) : 'mai') + '</b>';
     if (!L) return `<p class="note" id="ci-stato">${u} · catalogo aziendale non caricato, dati da verificare: accedi a LTS per aggiornarlo.</p>`;
     const i = X.sync.info(), incompleta = L.partial || (!X.sync.busy && (i.lastTry ?? 0) > Date.parse(L.verificato));
-    const sedi = S.locations.filter(l => l.tipo === 'cliente' && (['da confermare', 'rimossa', 'non disponibile'].includes(scheda(l).stato) || compensoDi(l).stato !== 'valida')).length, importi = S.trips.filter(t => t.tfirma && t.valore == null).length;
+    const sedi = S.locations.filter(l => l.tipo === 'cliente' && (!sedeAttiva(l) || ['da confermare', 'non disponibile'].includes(scheda(l).stato) || compensoDi(l).stato !== 'valida')).length, importi = S.trips.filter(t => t.tfirma && t.valore == null).length;
     const perche = X.offline ? 'Offline' : incompleta ? 'Ultima sincronizzazione non completa' : '', parti = [sedi && sedi + ' sedi da verificare', importi && importi + ' viaggi con tariffa applicata da verificare'].filter(Boolean);
     return `<p class="${perche ? 'err' : 'note'}" id="ci-stato">${u}${perche ? ' · ' + perche + ': dati da verificare' : ''}${parti.length ? ' · ' + parti.join(' · ') : ''}</p>`;
   }
   return {
     compensoDi, scelta, stato,
+    /** Sedi e nomi proponibili; un cliente con sole sedi non attive non torna nemmeno dai viaggi passati. */
+    attive: () => S.locations.filter(sedeAttiva),
+    nomi() { const k = s => unito(s), si = S.locations.filter(l => l.cliente && sedeAttiva(l)).map(l => l.cliente), at = new Set(si.map(k)), no = new Set(S.locations.filter(l => l.cliente && !sedeAttiva(l)).map(l => k(l.cliente)).filter(x => !at.has(x))); return [...new Set([...S.trips.map(t => t.cliente), ...si])].filter(c => c && !no.has(k(c))); },
+    /** Viaggio non ancora iniziato su una sede rimossa e non confermata come equivalente: conservato, non assegnabile. */
+    fermo: t => !t.esec && S.locations.some(l => l.rimossa && [t.ritiro, t.destinazione, t.riconsegna].includes(l.id) && scheda(l).stato !== 'confermata'),
     autoValue: t => { const c = diViaggio(t); return c.stato === 'valida' ? c.euro : null; },
     /** Compila il compenso ricordando quale revisione è stata applicata (impronta, non importo). */
     applica(t) { const c = diViaggio(t); delete t.vlts; delete t.tfirma; t.valore = null; if (c.stato === 'valida') { t.valore = c.euro; t.vlts = true; if (c.firma) t.tfirma = c.firma; } },

@@ -25,7 +25,7 @@ import { proposte as proposteMd, abbina, ordinaConApprendimento, registraCombo, 
 import { valida as validaSost, effettivi, parziali, riferimenti, nomeAut, dismessi } from './sostituzioni53.mjs';
 import { RUOLI, RUOLO_LAB, registra, annulla, classifica, suggerimenti, stat as statR } from './apprendimento53.mjs';
 import { suggerisci, economia, bloccaConfermati, firmeConfermate, scostamenti, combinazioniEfficienti, targets } from './assign53.mjs';
-import { UUID, canApply, scrubForm, collect, plan as impPlan, apply as impApply, wipe as impWipe, idUsati, verifica } from './lts-import.mjs'; import { creaClienti } from './clienti65.mjs';
+import { UUID, canApply, scrubForm, collect, plan as impPlan, apply as impApply, wipe as impWipe, idUsati, verifica } from './lts-import.mjs'; import { creaClienti, sedeAttiva } from './clienti65.mjs';
 import { isOpen, carrierProblems, parseIntervals, fmtIntervals, hhmm, pt, normLoc } from './terminals.js';
 import { seedCarriers, search, suggest, carrierMap, norm as nz, sigla } from './carriers.js';
 import { evaluate, compat } from './engine.js';
@@ -147,7 +147,7 @@ const invalidatePlan = () => {
 };
 const doneTrips = () => S.trips.filter(t => t.esec === 'completato');
 function runAssist(prev = S.assign) {
-  const DRV = DR(), lk = { ...S.locks, ...bloccaConfermati(PT(), prev ?? {}, S.conf53 ?? {}) }, vin = vincoliSemirimorchio(PT(), DRV, env(), cfgEff(), lk, SOST()), P = vin.trips, locks = vin.locks;
+  const DRV = DR(), lk = { ...S.locks, ...bloccaConfermati(PT(), prev ?? {}, S.conf53 ?? {}) }, vin = vincoli(DRV, lk), P = vin.trips, locks = vin.locks;
   const r = suggerisci({ trips: P, drivers: DRV, env: env(), cfg: cfgEff(), assign: {}, locks, oggi: today(), tuttiViaggi: doneTrips() }); completaPiano(r.plan, vin);
   S.opt = null; S.derived = Object.fromEntries(P.filter(t => t.accettazione).map(t => [t.id, t])); S.plan = r.plan; S.assign = Object.fromEntries(r.plan.byDriver.flatMap(b => b.trips.map(t => [t.id, b.driver.id]))); wkRevoca(S); S.a53 = r; S.assist53 = true; extraBlock();
 }
@@ -181,7 +181,7 @@ const approva = () => { if (blockers(S).length) { flash = 'Conferma bloccata: ' 
 const flashMsg = () => (flash ? `<div class="flash" role="status">${ico('info', 16)}<span>${esc(flash)}</span></div>` : '');
 
 const eur = v => '€ ' + (+v).toLocaleString('it-IT', { maximumFractionDigits: 2 });
-const CI = creaClienti({ S, get MEM() { return MEM; }, get sync() { return sync; }, get offline() { return navigator.onLine === false; }, get ultimo() { return ultimoLts; }, blocchi, nome: locName, eur, esc, chip6, form: () => form, render }), { autoValue, blockers, compensoDi } = CI;
+const CI = creaClienti({ S, get MEM() { return MEM; }, get sync() { return sync; }, get offline() { return navigator.onLine === false; }, get ultimo() { return ultimoLts; }, blocchi, nome: locName, eur, esc, chip6, form: () => form, render }), { autoValue, blockers, compensoDi, attive, nomi, fermo } = CI;
 function dash() { return home3(); }
 function ind() { return `${flashMsg()}${dash0()}${dash24()}`; }
 function dash0() {
@@ -201,8 +201,8 @@ function viaggi() {
   const f = { compagnia: '', formato: '', ora: '', cliente: '', ritiro: '', destinazione: '', riconsegna: '', priorita: 'normale', valore: '', ...form }, mode = modeOf(f), st = stepsOf(f), C = chk(f);
   const car = CARR().find(c => nz(c.nome) === nz(f.compagnia)), stMap = compMarks(f.compagnia), mk = { compatibile: '✓ ', incompatibile: '✕ ', 'non verificato': '? ' };
   const R0 = roles({ operazione: f.operazione || 'scarico', tipo: mode === 'sgancio' ? 'sgancio' : 'diretto', dh: mode === 'dh' });
-  const opts = (sel, kinds, pred = () => true) => '<option value="">— seleziona —</option>' + S.locations.filter(l => l.id === sel || (!l.rimossa && kinds.includes(l.tipo) && pred(l))).sort((a, b) => ({ compatibile: 0, 'non verificato': 1, incompatibile: 2 }[stMap[a.id] ?? 'non verificato']) - ({ compatibile: 0, 'non verificato': 1, incompatibile: 2 }[stMap[b.id] ?? 'non verificato']) || nz(a.nome).localeCompare(nz(b.nome), 'it')).map(l => `<option value="${esc(l.id)}"${l.id === sel ? ' selected' : ''}>${stMap[l.id] ? mk[stMap[l.id]] : ''}${esc(l.nome)}${['terminal', 'terminal_esterno', 'deposito'].includes(l.tipo) ? ' · ' + KINDS[l.tipo] : ''}${l.tipo === 'terminal' && !l.porto ? ' · porto non assegnato' : ''}${l.tipo === 'cliente' && compensoDi(l).stato === 'valida' ? ' · € ' + compensoDi(l).euro.toFixed(2).replace('.', ',') : ''}</option>`).join('');
-  const P = k => (form.prov?.[k] ? ` data-p="${form.prov[k]}"` : ''), names = [...new Set([...S.trips.map(t => t.cliente), ...S.locations.filter(l => l.cliente).map(l => l.cliente)])].filter(c => c && !structNames(S.locations).has(nz(c)));
+  const opts = (sel, kinds, pred = () => true) => '<option value="">— seleziona —</option>' + S.locations.filter(l => l.id === sel || (sedeAttiva(l) && kinds.includes(l.tipo) && pred(l))).sort((a, b) => ({ compatibile: 0, 'non verificato': 1, incompatibile: 2 }[stMap[a.id] ?? 'non verificato']) - ({ compatibile: 0, 'non verificato': 1, incompatibile: 2 }[stMap[b.id] ?? 'non verificato']) || nz(a.nome).localeCompare(nz(b.nome), 'it')).map(l => `<option value="${esc(l.id)}"${l.id === sel ? ' selected' : ''}>${stMap[l.id] ? mk[stMap[l.id]] : ''}${esc(l.nome)}${['terminal', 'terminal_esterno', 'deposito'].includes(l.tipo) ? ' · ' + KINDS[l.tipo] : ''}${l.tipo === 'terminal' && !l.porto ? ' · porto non assegnato' : ''}${l.tipo === 'cliente' && compensoDi(l).stato === 'valida' ? ' · € ' + compensoDi(l).euro.toFixed(2).replace('.', ',') : ''}</option>`).join('');
+  const P = k => (form.prov?.[k] ? ` data-p="${form.prov[k]}"` : ''), names = nomi().filter(c => !structNames(S.locations).has(nz(c)));
   const sec = (k, h, body) => `<section class="vs" data-s="${k}"><h2>${h}</h2>${body}</section>`, ex = f.operazione === 'carico';
   const rec = mode === 'aggancio' ? recoveries(CONT(), nowMin(), locName) : [];
   const S1 = sec('modo', 'Tipo di viaggio', `<div class="f6"${mode === 'aggancio' ? ' hidden' : ''}><span class="lb6">Tipologia</span><div class="seg dirsel" role="group" aria-label="Import o export"${mode === 'aggancio' ? ' hidden' : ''}><button type="button" class="dir ex${f.operazione === 'carico' ? ' on' : ''}" data-dir="carico" aria-pressed="${f.operazione === 'carico'}">EXPORT<small>carico</small></button><button type="button" class="dir im${f.operazione === 'scarico' ? ' on' : ''}" data-dir="scarico" aria-pressed="${f.operazione === 'scarico'}">IMPORT<small>scarico</small></button></div></div><input type="hidden" name="operazione" value="${esc(f.operazione || '')}"><input type="hidden" name="mode" value="${mode}">
@@ -216,7 +216,7 @@ function viaggi() {
     <div class="row"><button type="button" class="btn alt sm" data-d="0">Oggi</button><button type="button" class="btn alt sm" data-d="1">Domani</button></div><div id="qerr" class="err" role="alert"></div>`);
   const cSel = mode === 'aggancio' ? byNum()[f.cs] : null, RR = recoveryRoles(cSel), rl = cSel && S.locations.find(x => x.id === (cSel.sganciatoPresso || cSel.posizione));
   const S4 = mode === 'aggancio' ? sec('container', 'Container da agganciare', `<div class="grid"><div><label${P('cs')}>Container sganciato<select name="cs"><option value="">— non so ancora quale (da confermare all'arrivo) —</option>${rec.map(x => `<option value="${esc(x.c.numero)}"${x.c.numero === f.cs ? ' selected' : ''}>${esc(x.c.numero)} · ${x.c.direzione === 'import' ? 'IMPORT' : 'EXPORT'} · ${esc(x.c.compagnia)} · ${esc(x.c.formato)} · presso ${esc(x.presso)}</option>`).join('')}</select></label></div>
-    ${cSel ? '' : `<div><label${P('aggsito')}>Stabilimento dove si aggancia<select name="aggsito"><option value="">— seleziona —</option>${S.locations.filter(l => l.tipo === 'cliente').sort((a, b) => nz(a.nome).localeCompare(nz(b.nome), 'it')).map(l => `<option value="${esc(l.id)}"${l.id === f.aggsito ? ' selected' : ''}>${esc(l.nome)}${rec.some(x => (x.c.sganciatoPresso || x.c.posizione) === l.id) ? ' · semirimorchi sganciati' : ''}</option>`).join('')}</select></label><small class="note">Stato: ${STATO_AGG_LAB}. Targa e container si indicano all'arrivo.</small></div>`}
+    ${cSel ? '' : `<div><label${P('aggsito')}>Stabilimento dove si aggancia<select name="aggsito"><option value="">— seleziona —</option>${attive().filter(l => l.tipo === 'cliente').sort((a, b) => nz(a.nome).localeCompare(nz(b.nome), 'it')).map(l => `<option value="${esc(l.id)}"${l.id === f.aggsito ? ' selected' : ''}>${esc(l.nome)}${rec.some(x => (x.c.sganciatoPresso || x.c.posizione) === l.id) ? ' · semirimorchi sganciati' : ''}</option>`).join('')}</select></label><small class="note">Stato: ${STATO_AGG_LAB}. Targa e container si indicano all'arrivo.</small></div>`}
     <div><label${P('riconsegna')}>${cSel ? esc(RR.riconsegna.lab[0].toUpperCase() + RR.riconsegna.lab.slice(1)) : 'Riconsegna'}<select name="riconsegna"${cSel ? (cSel.riconsegnaA ? ' disabled' : '') : ' disabled'}>${cSel ? opts(f.riconsegna || cSel.riconsegnaA || '', RR.riconsegna.k) : '<option value="">— seleziona prima il container —</option>'}</select></label></div></div>${cSel ? `<p class="note">Ritiro presso <b>${esc(rl?.nome || '—')}</b> · ${cSel.direzione === 'import' ? 'IMPORT (riconsegna vuoto)' : 'EXPORT (consegna pieno al terminal)'}</p>` : ''}${rec.length ? '' : '<p class="note">Nessun container sganciato da recuperare.</p>'}`)
     : sec('container', 'Container', `<div class="grid"><div><label${P('formato')}>Formato<select name="formato"><option value="">— seleziona —</option>${FORMATI.map(x => `<option${x === f.formato ? ' selected' : ''}>${x}</option>`).join('')}</select></label></div>
     <div><label>Numero container (vuoto = DA RITIRARE)<input name="container" list="ct-dl" value="${esc(f.container || '')}" autocomplete="off" autocapitalize="characters"></label><span class="tag warn" id="cst" data-cphase="da_ritirare"${String(f.container || '').trim() ? ' hidden' : ''}>DA RITIRARE</span><datalist id="ct-dl">${CONT().filter(c => c.stato !== 'riconsegnato').map(c => `<option value="${esc(c.numero)}">${esc(c.compagnia)}</option>`).join('')}</datalist></div></div>`);
@@ -268,7 +268,7 @@ function bindViaggi() {
     if (n === 'cliente') {
       siteFilter();
       const dsel = f.querySelector('[name=destinazione]'); if (dsel && !dsel.value) { const ok = [...dsel.options].filter(o => o.value && !o.hidden && !o.disabled); if (ok.length === 1) { dsel.value = ok[0].value; form.prov.destinazione = 'suggerito'; } }
-      const pf = prefill(S.trips, S.locations, form.cliente, nz, form.operazione); form.da = pf.da; const applied = {};
+      const pf = prefill(S.trips, attive(), form.cliente, nz, form.operazione); form.da = pf.da; const applied = {};
       for (const [k, val] of Object.entries(pf.values)) { if (k === 'tipo') continue; const el = f.querySelector(`[name=${k}]`); if (!el || !(free(k) || (k === 'destinazione' && pf.prov[k] === 'confermato' && pr[k] !== 'confermato'))) continue; el.value = val; if (el.value !== val) { el.value = ''; continue; } applied[k] = pf.prov[k]; const lb = el.closest('label'); if (lb) lb.dataset.p = pf.prov[k]; }
       if (pr.mode !== 'confermato' && pf.da) { const m = pf.values.tipo === 'sgancio' ? 'sgancio' : isDH(form.cliente) ? 'dh' : 'diretto'; f.querySelector('[name=mode]').value = m; applied.mode = 'suggerito'; }
       form = { ...read(), prov: { ...pr, ...applied } }; form.tipo = form.mode === 'sgancio' ? 'sgancio' : 'diretto';
@@ -301,7 +301,7 @@ function bindViaggi() {
     if (C.mode === 'aggancio' && !form.cs && form.aggsito) { const sx = S.locations.find(l => l.id === form.aggsito); t = { ...nuovoAggancio(S.seq, { sito: form.aggsito, cliente: sx?.cliente || sx?.nome || '', data: C.iso, ora: C.hm, note: form.note?.trim() || undefined, priorita: form.priorita }) }; }
     else if (C.mode === 'aggancio') { const c = byNum()[form.cs]; t = { ...recoveryTrip(c, S.seq, { data: C.iso, ora: C.hm }), ...opt({ note: form.note, priorita: form.priorita }) }; const sx = S.locations.find(l => l.id === t.ritiro); t.cliente = sx?.cliente || sx?.nome || t.cliente; if (!t.riconsegna) t.riconsegna = t.destinazione = form.riconsegna; }
     else t = { id: 'V' + String(S.seq).padStart(4, '0'), cliente: form.cliente.trim(), compagnia: form.compagnia.trim(), formato: form.formato, data: C.iso, ora: C.hm, tipo: C.mode === 'sgancio' ? 'sgancio' : 'diretto', operazione: form.operazione, priorita: form.priorita || 'normale', ritiro: form.ritiro, destinazione: form.destinazione, ...opt({ riconsegna: C.mode === 'sgancio' ? '' : form.riconsegna, booking: form.operazione === 'carico' ? form.booking?.trim() : '', sigillo: form.sigillo?.trim(), note: form.note, container: form.container ? validateIso6346(form.container).numero : '' }), ...(C.mode === 'dh' ? { dh: true } : {}) };
-    if (fin) t.finestra = fin;
+    if (fin) t.finestra = fin; if (fermo(t) || S.locations.some(l => !sedeAttiva(l) && [t.ritiro, t.destinazione].includes(l.id))) return fail(NON_ATTIVA);
     const e = validateTrip(normalizeTrip({ ...(aggAttesa(t) ? vistaMotore(t, { containers: CONT(), trips: S.trips, env: env() }) : t), valore: form.valore }), env()); if (e.length) return fail(e.map(x => x[1]).join('; '));
     const val = num(form.valore), au = val == null && !aggAttesa(t) ? autoValue(t) : null; S.seq++; S.trips.push({ ...t, valore: val ?? au }); if (val === null && au !== null) CI.applica(S.trips.at(-1)); invalidatePlan(); vw.date = t.data;
     if (more && C.mode !== 'aggancio') { const keep = Object.fromEntries(NEWKEEP.filter(k => form[k]).map(k => [k, form[k]])); form = { ...keep, step: 'container', prov: Object.fromEntries(Object.keys(keep).map(k => [k === 'dataIt' ? 'data' : k, 'suggerito'])) }; flash = 'Viaggio ' + t.id + ' salvato: inserisci il successivo.'; }
@@ -424,7 +424,7 @@ function clienti() {
   const pro = (S.cfg.clientiProlungati || ['ACTION', 'MONDO CONVENIENZA']);
   const sedi = tab === 'clienti', L = S.locations.filter(l => l.tipo === 'cliente').slice(0, 500);
   return `${flashMsg()}<input id="q-cli" class="q6" type="search" placeholder="Cerca cliente, città o indirizzo…" autocomplete="off" aria-label="Cerca cliente">${CI.stato()}
-  <section class="card dtb"><h2>${sedi ? 'Stabilimenti' : 'Anagrafica clienti'}</h2>${tb6(sedi ? ['Stabilimento', 'Cliente', 'Indirizzo', 'Origine', 'Stato'] : ['Cliente', 'Stabilimento', 'Tariffa', 'Origine', 'Stato'], L.map(l => { const { stato, euro: tf } = compensoDi(l), or = l.fonte === 'lts' ? chip6('te', 'LTS') : chip6('gy', 'Manuale'), b = v => `<td><b>${esc(v || '—')}</b></td>`, c = v => `<td>${esc(v || '—')}</td>`; return `<tr data-q="${esc(nz([l.cliente, l.nome, l.citta, l.indirizzo].join(' ')))}">${sedi ? b(l.nome) + c(l.cliente) + c([l.indirizzo, l.citta].filter(Boolean).join(', ')) : b(l.cliente) + c(l.citta ? 'Sede ' + l.citta : l.nome) + `<td>${tf == null ? '—' : eur(tf)}</td>`}<td>${or}</td><td>${l.rimossa ? chip6('wa', 'Rimossa da LTS') : tf == null ? '<span class="stb wa" title="Tariffa LTS mancante">Da completare</span>' : stato === 'valida' ? chip6('ok', 'Attivo') : `<span class="stb wa" title="Tariffa ${stato}">Da verificare</span>`} <button class="lnk" data-ci="${esc(l.id)}" aria-label="Scheda ${esc(l.nome)}">Scheda</button>${l.fonte === 'lts' ? '' : ` <button class="lnk" data-site="${esc(l.id)}" aria-label="Modifica ${esc(l.nome)}">Modifica</button>`}</td></tr>`; }), 'Nessun cliente: importali da LTS o inseriscili qui sotto.')}</section>
+  <section class="card dtb"><h2>${sedi ? 'Stabilimenti' : 'Anagrafica clienti'}</h2>${tb6(sedi ? ['Stabilimento', 'Cliente', 'Indirizzo', 'Origine', 'Stato'] : ['Cliente', 'Stabilimento', 'Tariffa', 'Origine', 'Stato'], L.map(l => { const { stato, euro: tf } = compensoDi(l), or = l.fonte === 'lts' ? chip6('te', 'LTS') : chip6('gy', 'Manuale'), b = v => `<td><b>${esc(v || '—')}</b></td>`, c = v => `<td>${esc(v || '—')}</td>`; return `<tr data-q="${esc(nz([l.cliente, l.nome, l.citta, l.indirizzo].join(' ')))}">${sedi ? b(l.nome) + c(l.cliente) + c([l.indirizzo, l.citta].filter(Boolean).join(', ')) : b(l.cliente) + c(l.citta ? 'Sede ' + l.citta : l.nome) + `<td>${tf == null ? '—' : eur(tf)}</td>`}<td>${or}</td><td>${l.rimossa ? chip6('wa', 'Rimossa da LTS') : l.nonVerificata ? chip6('wa', 'Da verificare') : tf == null ? '<span class="stb wa" title="Tariffa LTS mancante">Da completare</span>' : stato === 'valida' ? chip6('ok', 'Attivo') : `<span class="stb wa" title="Tariffa ${stato}">Da verificare</span>`} <button class="lnk" data-ci="${esc(l.id)}" aria-label="Scheda ${esc(l.nome)}">Scheda</button>${l.fonte === 'lts' ? '' : ` <button class="lnk" data-site="${esc(l.id)}" aria-label="Modifica ${esc(l.nome)}">Modifica</button>`}</td></tr>`; }), 'Nessun cliente: importali da LTS o inseriscili qui sotto.')}</section>
   <section class="card"><h2>Compagnie e informazioni cliente</h2><p class="s6">Ricerca compagnie, tariffe, sedi e tempi medi registrati</p><p class="ch6">${chip6('te', 'Origine LTS · sola lettura')}${chip6('gy', 'Modifica solo dati manuali')}</p></section>
   <section class="card"><h2>${form.site ? 'Modifica stabilimento' : 'Nuovo cliente o stabilimento'}</h2><p class="note">Clienti, stabilimenti e tariffe arrivano da LTS Registro Viaggi (sola lettura); quelli inseriti a mano si modificano qui. Porti e Terminal hanno sezioni dedicate.</p>
   <form id="sf" class="grid" novalidate><input type="hidden" name="id" value="${esc(form.site || '')}"><div><label>Cliente<input name="cliente" value="${esc(S.locations.find(l => l.id === form.site)?.cliente || '')}" autocomplete="off"></label></div><div><label>Città<input name="citta" value="${esc(S.locations.find(l => l.id === form.site)?.citta || '')}" autocomplete="off"></label></div><div><label>Indirizzo<input name="indirizzo" value="${esc(S.locations.find(l => l.id === form.site)?.indirizzo || '')}" autocomplete="off"></label></div></form><div id="se" class="err" role="alert"></div><div class="row"><button class="btn ok" id="s-save" type="button">${form.site ? 'Salva modifiche' : 'Aggiungi stabilimento'}</button>${form.site ? '<button class="btn alt" id="s-x" type="button">Annulla modifica</button>' : ''}</div></section>
@@ -472,7 +472,7 @@ function memv() {
 const nv = v => (v == null ? '<span class="tag">non valutabile</span>' : esc(v));
 const attTag = a => `<span class="tag ${a === 'alta' ? 'ok' : a === 'media' ? 'warn' : a === 'bassa' ? 'warn' : ''}">${esc(a)}</span>`;
 const apprCtx = () => ({ locations: S.locations, byNum: byNum(), carrierAllows, navi: NAVI(), isOpen, drivers: S.drivers, cfg: cfgEff(), evaluate: (d, seq) => evaluate(d, seq.map(normalizeTrip), env(), cfgEff()), validate: t => validateTrip(normalizeTrip(t), env()).map(e => e[1]) });
-const apprTrips = () => { const m = {}; for (const b of S.plan?.byDriver || []) for (const t of b.trips) m[t.id] = b.driver.id; return PT().map(t => ({ ...t, autista: m[t.id] })); };
+const apprTrips = () => { const m = {}; for (const b of S.plan?.byDriver || []) for (const t of b.trips) m[t.id] = b.driver.id; return PA().map(t => ({ ...t, autista: m[t.id] })); };
 function appr() {
   const l = learn48(MEM), st = compare48(MEM, apprTrips(), apprCtx()), tot = totaleRisparmio(st), nm = id => esc(S.locations.find(x => x.id === id)?.nome || id), done = completate48(MEM, S.trips, apprCtx());
   const rows = (arr, f) => arr.map(f), li = x => x.length ? `<ul>${x.map(y => `<li>${esc(y)}</li>`).join('')}</ul>` : '';
@@ -612,8 +612,7 @@ const editing = () => !!($('#tf') || vw.edit || vw.panel || document.activeEleme
 const pause = (busy = ltsBusy) => suspendReason({ offline: navigator.onLine === false, hidden: document.hidden, editing: editing(), busy });
 const per = createPeriodic({ available: () => !pause(), wait: () => cloudMode ? Math.max(0, cloudRetryAt - Date.now()) : sync.info().wait });
 const activateLts = async () => { if (SES.st.bloccato) return; try { const r = await SES.passaAccount((await client.provaD1()).userId, () => confirm('Su questo dispositivo ci sono dati locali non assegnati a un account. Assegnarli a questo account? Annulla = l\'account userà un archivio separato; i dati locali restano conservati e assegnabili in seguito.')); if (r?.ricarica) return location.reload(); } catch {} ltsState = 'connesso'; per.start(() => doSync(true), true); };
-let ultimoLts = null;
-const citazioni = () => [...MEM.obs, form], segnaCompleto = () => { ultimoLts = Date.now(); SES.meta.set('ultimoLts', ultimoLts).catch(() => {}); };
+let ultimoLts = null; const citazioni = () => [...MEM.obs, form], segnaCompleto = () => { ultimoLts = Date.now(); SES.meta.set('ultimoLts', ultimoLts).catch(() => {}); };
 const stamp = () => ({ sig: stateSig(S), t: Date.now(), n: sync.info().syncs });
 const ltsStamp = () => { const i = sync.info(); return i.lastOk ? new Date(i.lastOk).toLocaleTimeString('it-IT') : 'mai'; };
 const ltsWipe = (why) => {
@@ -1217,7 +1216,7 @@ function bindTurni() {
 }
 function globalSearch(q, bid = 'sr') {
   const n = nz(q), box = $('#' + bid); if (!n) { box.hidden = true; box.innerHTML = ''; return; }
-  const cl = [...new Set([...S.trips.map(t => t.cliente), ...S.locations.filter(l => l.cliente).map(l => l.cliente)])].filter(x => nz(x).includes(n)).slice(0, 5);
+  const cl = nomi().filter(x => nz(x).includes(n)).slice(0, 5);
   const co = search(CARR(), q, carrierUse()).slice(0, 5), st = structs().filter(l => nz([l.nome, l.indirizzo, l.porto].join(' ')).includes(n)).slice(0, 6);
   const it = [...co.map(c => `<button data-go="comp|${esc(c.id)}">${mono(c)} ${esc(c.nome)} <small>${esc(c.codice || '')}</small></button>`), ...st.map(l => `<button data-go="term|${esc(l.id)}"><span class="mono" style="background:var(--blue)">${esc(l.tipo[0].toUpperCase())}</span> ${esc(l.nome)} <small>${esc(l.tipo)} ${esc(l.porto || '')}</small></button>`), ...cl.map(c => `<button data-go="cli|${esc(c)}"><span class="mono" style="background:var(--teal)">C</span> ${esc(c)} <small>cliente</small></button>`)];
   box.hidden = false; box.innerHTML = it.join('') || '<p class="note" style="padding:8px">Nessun risultato.</p>';
@@ -1237,7 +1236,7 @@ const dt = v => (v ? esc(String(v).replace('T', ' ')) : '—');
 const lvTag = r => `<span class="tag ${r.level === 'ok' ? 'ok' : r.level === 'warn' ? 'warn' : 'bad'}">${r.level === 'ok' ? 'in regola' : r.level === 'warn' ? 'scadenza < 48 h' : 'scaduto / a rischio'}</span>`;
 const applyRes = r => { S.plan = r.plan; S.derived = Object.fromEntries(r.trips.filter(t => t.merged || t.spostatoDa || t.accettazione).map(t => [t.id, t])); S.assign = Object.fromEntries(r.plan.byDriver.flatMap(b => b.trips.map(t => [t.id, b.driver.id]))); wkRevoca(S); };
 function runGen(locks = S.locks) {
-  const DRV = DR(), vin = vincoliSemirimorchio(PT(), DRV, env(), cfgEff(), locks, SOST()), P = vin.trips; locks = vin.locks;
+  const DRV = DR(), vin = vincoli(DRV, locks), P = vin.trips; locks = vin.locks;
   if (S.adv === false) { S.opt = null; S.derived = Object.fromEntries(P.filter(t => t.accettazione).map(t => [t.id, t])); S.plan = completaPiano(planTrips(P, DRV, env(), cfgEff(), { locks }), vin); S.assign = Object.fromEntries(S.plan.byDriver.flatMap(b => b.trips.map(t => [t.id, b.driver.id]))); wkRevoca(S); extraBlock(); return; }
   const R = runStrategies(P, DRV, env(), cfgEff(), ctx24(), { locks }); S.opt = R; applyRes(R.best); completaPiano(S.plan, vin); extraBlock();
 }
@@ -1308,7 +1307,7 @@ function bindCont() {
   $('#cpg').onclick = async () => { if (confirm('Cancellare tutti i container salvati su questo dispositivo? Le versioni della memoria già create restano finché non le elimini.')) { await MEM.purge('container'); form.cs = null; flash = 'Container locali cancellati.'; render(); } };
   document.querySelectorAll('[data-mv]').forEach(b => b.onclick = async () => {
     const c = byNum()[form.cs], s = b.dataset.mv; const extra = {};
-    if (s === 'sganciato_cliente') { const p = prompt('Cliente (ID struttura) dove viene sganciato: ' + S.locations.map(l => l.id + '=' + l.nome).join(', '), c.sganciatoPresso || ''); if (!p || !S.locations.some(l => l.id === p)) return; extra.sganciatoPresso = p; extra.posizione = p; }
+    if (s === 'sganciato_cliente') { const p = prompt('Cliente (ID struttura) dove viene sganciato: ' + attive().map(l => l.id + '=' + l.nome).join(', '), c.sganciatoPresso || ''); if (!p || !attive().some(l => l.id === p)) return; extra.sganciatoPresso = p; extra.posizione = p; }
     if (s === 'riconsegnato' && c.sganciatoPresso) { const g = (nowMin() - ((c.storico || []).filter(e => /sganciato/.test(e.ev)).pop()?.ts ?? nowMin())) / 1440; await MEM.registerRecovery({ cliente: locName(c.sganciatoPresso), giorni: Math.round(g * 10) / 10, container: c.numero }); }
     try { await saveCont(setStato(c, s, extra, '')); } catch (e) { flash = e.message; } render();
   });
@@ -1370,7 +1369,7 @@ const tripOf = id => TF(y => y.id === id);
 function csvImport(text) {
   const P = parseCsv(text), res = { ok: [], err: [], missing: P.missing };
   if (P.missing.length) return res;
-  const L = n => S.locations.find(l => l.id === n || nz(l.nome) === nz(n))?.id;
+  const L = n => attive().find(l => l.id === n || nz(l.nome) === nz(n))?.id;
   P.rows.forEach((r, i) => {
     const t = { id: 'V' + String(S.seq + res.ok.length).padStart(4, '0'), cliente: r.cliente, compagnia: r.compagnia, formato: r.formato, data: r.data, ora: r.ora, tipo: (r.tipo || 'diretto').toLowerCase(), operazione: (r.operazione || 'scarico').toLowerCase(), priorita: (r.priorita || 'normale').toLowerCase(), ritiro: L(r.ritiro), destinazione: L(r.destinazione), riconsegna: r.riconsegna ? L(r.riconsegna) : '', valore: num((r.valore || '').replace(',', '.')) };
     if (r.booking) t.booking = r.booking; if (r.container) t.container = r.container.toUpperCase().replace(/[\s-]/g, '');
@@ -1399,6 +1398,8 @@ function bindViaggi30() {
   document.querySelectorAll('[data-vs]').forEach(b => b.onclick = async () => { const c = vesselCands(form.compagnia || '', '')[+b.dataset.vs]; await MEM.setCatalog('nave', 'cid', { id: form.booking, booking: form.booking, ...c, stato: 'confermato', scelta: nowMin() }, 'reale'); flash = 'Nave selezionata e salvata.'; form.bkFind = 0; render(); });
   const sv = $('#ac-save'); if (sv) sv.onclick = async () => { keep(); const a = $('#ac-a').value, z = $('#ac-z').value, n = $('#ac-n').value.trim(); if (!form.booking) return flash = 'Inserisci il booking.', render(); if (!a && !z) return flash = 'Indica almeno apertura o cut-off.', render(); if (a && z && z < a) return flash = 'Cut-off precedente all’apertura.', render(); await MEM.setCatalog('nave', 'cid', { id: form.booking, booking: form.booking, nave: n, compagnia: form.compagnia, apertura: a || null, cutoff: z || null, terminal: '', stato: 'confermato', scelta: nowMin(), fonte: 'inserimento manuale' }, 'reale'); flash = 'Associazione salvata.'; render(); };
 }
+const PA = () => PT().filter(t => !fermo(t)), NON_ATTIVA = 'Sede rimossa dal catalogo aziendale o da verificare: riattivala in LTS o scegli una sede attiva.', esclusiFermi = () => PT().filter(fermo).map(t => ({ id: t.id, code: 'SEDE_RIMOSSA', reason: 'cliente o sede non più nel catalogo aziendale' }));
+const vincoli = (DRV, lk) => { const no = esclusiFermi(), v = vincoliSemirimorchio(PA(), DRV, env(), cfgEff(), Object.fromEntries(Object.entries(lk).filter(([id]) => !no.some(t => t.id === id))), SOST()); return { ...v, esclusi: [...v.esclusi, ...no] }; };
 const PT = () => S.trips.filter(t => t.esec !== 'completato').map(t => boundTrip(aggAttesa(t) ? vistaMotore(t, { containers: CONT(), trips: S.trips, env: env(), appreso: aggAppreso(t) }) : t));
 const aggBlock = t => {
   if (!t.agg53) return '';
@@ -1418,7 +1419,7 @@ const DOW = ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'];
 const fdate = d => { const t = new Date(d + 'T00:00:00Z'); return DOW[t.getUTCDay()] + ' ' + d.slice(8) + '/' + d.slice(5, 7); };
 function combos6(list) {
   const pOf = id => S.locations.find(l => l.id === id)?.porto || null, E0 = env();
-  return rankCombos(list, { travel: (x, y) => travel(E0, x, y), portOf: pOf, byNum: byNum(), navi: NAVI(), loc: Object.fromEntries(S.locations.map(l => [l.id, l])), carrierAllows });
+  return rankCombos(list.filter(t => !fermo(t)), { travel: (x, y) => travel(E0, x, y), portOf: pOf, byNum: byNum(), navi: NAVI(), loc: Object.fromEntries(S.locations.map(l => [l.id, l])), carrierAllows });
 }
 function combosPanel(list) {
   const cs = combos6(list); if (!cs.length) return '';
@@ -1428,7 +1429,7 @@ function combosPanel(list) {
 function trCtx(t) {
   const cont = t.container ? byNum()[t.container] : null, nave = NAVI()[t.booking], issues = [], ts = tsOf(t.data, t.ora) ?? 0;
   try { validateTrip(normalizeTrip(t), env()).forEach(e => issues.push(e[1])); } catch (e) { issues.push('dati non validi'); }
-  if (t.container && !validateIso6346(t.container).ok) issues.push('numero container non valido');
+  if (t.container && !validateIso6346(t.container).ok) issues.push('numero container non valido'); if (fermo(t)) issues.push('sede rimossa dal catalogo aziendale: non assegnabile');
   if (t.operazione === 'carico' && !t.booking && !t.recupero) issues.push('EXPORT senza booking: accettazione e cut-off non verificabili');
   if (t.operazione === 'carico' && t.booking && !(nave && (nave.cutoff || nave.apertura))) issues.push('booking senza accettazione o cut-off confermati');
   const waiting = !!cont && !cont.dispConfermata && (presumed(cont, ts) || notYetAvailable(cont, ts)), drv = S.assign?.[t.id];
@@ -1448,7 +1449,7 @@ function detail(t, c, H) {
   const E0 = makeEnv(S.locations, S.tt, {}), a = travel(E0, t.ritiro, t.destinazione), b = t.riconsegna ? travel(E0, t.destinazione, t.riconsegna) : null;
   const kms = routeObs().filter(o => o.a === t.ritiro && o.b === t.destinazione).map(o => o.km), km = medianOf(kms), n = c.nave, nx = nextExec(t);
   const row = (k, v) => `<div><small>${k}</small><b>${v}</b></div>`;
-  const ed = vw.edit === t.id, sel = (nm, v, blank) => `<select name="${nm}">${blank ? '<option value="">—</option>' : ''}${S.locations.map(l => `<option value="${esc(l.id)}"${l.id === v ? ' selected' : ''}>${esc(l.nome)}</option>`).join('')}</select>`;
+  const ed = vw.edit === t.id, sel = (nm, v, blank) => `<select name="${nm}">${blank ? '<option value="">—</option>' : ''}${S.locations.filter(l => l.id === v || sedeAttiva(l)).map(l => `<option value="${esc(l.id)}"${l.id === v ? ' selected' : ''}>${esc(l.nome)}</option>`).join('')}</select>`;
   const opt = (nm, arr, v) => `<select name="${nm}">${arr.map(x => `<option${x === v ? ' selected' : ''}>${x}</option>`).join('')}</select>`;
   return `<div class="vdet"><div class="vgrid">${row('ID', esc(t.id))}${row('Booking', esc(t.booking || '—'))}${row('Sigillo', esc(t.sigillo || '—'))}${row('Nave', esc(n?.nave || '—'))}${row('Terminal', esc(n?.terminal || '—'))}${row('Accettazione', n ? dt(n.apertura) + ' → ' + dt(n.cutoff) : '—')}${row('Orario limite (cut-off)', n?.cutoff ? dt(n.cutoff) : 'non confermato')}${row('Compenso', t.valore == null ? '<span class="tag warn">tariffa mancante</span>' : esc(t.valore) + ' €')}${row('Percorrenze previste', a == null ? 'n.d.' : a + ' min' + (b != null ? ' + ' + b + ' min' : ''))}${row('Chilometri', km != null ? km + ' km (mediana reale)' : 'n.d. (nessuna percorrenza registrata)')}${row('Ritiro', esc(locName(t.ritiro)) + (KINDS[S.locations.find(l => l.id === t.ritiro)?.tipo] ? ' · ' + esc(KINDS[S.locations.find(l => l.id === t.ritiro).tipo]) : ''))}${row('Riconsegna', t.riconsegna ? esc(locName(t.riconsegna)) + (KINDS[S.locations.find(l => l.id === t.riconsegna)?.tipo] ? ' · ' + esc(KINDS[S.locations.find(l => l.id === t.riconsegna).tipo]) : '') : 'da definire')}${row('Container', t.container ? esc(t.container) : '—')}${row('Priorità', esc(t.priorita || 'normale'))}${row('Note', esc(t.note || '—'))}</div>
   ${c.issues.length ? `<p class="err">${c.issues.map(esc).join(' · ')}</p>` : ''}${H.map(h => `<p class="hint ${h.lv}">${ico('lightbulb', 14)} ${esc(h.txt)}</p>`).join('')}
@@ -1512,7 +1513,7 @@ function bindViaggi34() {
   document.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
     const t = S.trips.find(x => x.id === b.dataset.id); if (!t) return; const a = b.dataset.act;
     if (a === 'edit') vw.edit = vw.edit === t.id ? null : t.id;
-    else if (a === 'dup') { dup(t); invalidatePlan(); flash = 'Viaggio duplicato (senza container collegato).'; }
+    else if (a === 'dup') { if (fermo({ ...t, esec: null })) flash = NON_ATTIVA; else { dup(t); invalidatePlan(); flash = 'Viaggio duplicato (senza container collegato).'; } }
     else if (a === 'shift') { t.data = shiftDate(t.data, 1); invalidatePlan(); }
     else if (a === 'del') { if (!confirm('Eliminare il viaggio ' + t.id + '?')) return; wkTomba(S, 't', t.uid, t.id); dimenticaViaggio([t.id]); S.trips = S.trips.filter(x => x.id !== t.id); delete S.locks[t.id]; vw.sel.delete(t.id); invalidatePlan(); }
     else if (a === 'agg-arr') { segnaArrivo(t); flash = t.id + ': arrivo registrato, identifica il semirimorchio.'; }
@@ -1538,7 +1539,7 @@ function bindViaggi34() {
   document.querySelectorAll('[data-b]').forEach(b => b.onclick = () => {
     const ids = [...vw.sel], T = S.trips.filter(t => ids.includes(t.id)), k = b.dataset.b;
     if (k === 'none') vw.sel.clear(); else if (k === 'del') { if (!confirm('Eliminare ' + T.length + ' viaggi?')) return; S.trips.filter(t => ids.includes(t.id)).forEach(t => wkTomba(S, 't', t.uid, t.id)); dimenticaViaggio(ids); S.trips = S.trips.filter(t => !ids.includes(t.id)); ids.forEach(i => delete S.locks[i]); vw.sel.clear(); invalidatePlan(); }
-    else if (k === 'dup') { T.forEach(dup); invalidatePlan(); vw.sel.clear(); flash = T.length + ' viaggi duplicati.'; }
+    else if (k === 'dup') { const si = T.filter(t => !fermo({ ...t, esec: null })); si.forEach(dup); invalidatePlan(); vw.sel.clear(); flash = si.length + ' viaggi duplicati.' + (si.length < T.length ? ' ' + NON_ATTIVA : ''); }
     else { const d = k === 'date' ? $('#bdate').value : null; if (k === 'date' && !d) return; T.forEach(t => { t.data = d || shiftDate(t.data, +k); }); invalidatePlan(); flash = T.length + ' viaggi spostati.'; }
     R();
   });
@@ -1655,8 +1656,8 @@ function replanPanel() {
 }
 function bindReplan() {
   const go = $('#rpgo'); if (!go) return;
-  go.onclick = () => { const e = Object.fromEntries(new FormData($('#rpf'))); form.rp = e; const ev = { tipo: e.tipo, tripId: e.tripId, minuti: +e.minuti, driverId: e.driverId, data: e.data, numero: e.numero, fino: e.fino, booking: e.booking, cutoff: e.cutoff }; try { S.replan = replan(PT(), S.drivers, env(), cfgEff(), ctx24(), { approved: S.locks || {}, evento: ev }); S.replanEv = ev; } catch (x) { flash = x.message; } render(); };
-  const ap = $('#rpap'); if (ap) ap.onclick = () => { if (confirm('Applicare la proposta di ricalcolo? Le assegnazioni approvate coinvolte vengono modificate e la programmazione torna in bozza.')) { applyRes(S.replan.best); S.opt = S.replan; S.replan = null; flash = 'Proposta applicata: la programmazione è in bozza e va riapprovata.'; render(); } };
+  go.onclick = () => { const e = Object.fromEntries(new FormData($('#rpf'))); form.rp = e; const ev = { tipo: e.tipo, tripId: e.tripId, minuti: +e.minuti, driverId: e.driverId, data: e.data, numero: e.numero, fino: e.fino, booking: e.booking, cutoff: e.cutoff }; try { S.replan = replan(PA(), S.drivers, env(), cfgEff(), ctx24(), { approved: S.locks || {}, evento: ev }); S.replanEv = ev; } catch (x) { flash = x.message; } render(); };
+  const ap = $('#rpap'); if (ap) ap.onclick = () => { if (confirm('Applicare la proposta di ricalcolo? Le assegnazioni approvate coinvolte vengono modificate e la programmazione torna in bozza.')) { applyRes(S.replan.best); completaPiano(S.plan, { esclusi: esclusiFermi(), ristretti: new Set() }); S.opt = S.replan; S.replan = null; flash = 'Proposta applicata: la programmazione è in bozza e va riapprovata.'; render(); } };
 }
 
 function md53() {
@@ -1698,7 +1699,7 @@ function bindPd53() {
 }
 function bindMd53() {
   const go = $('#md-run'); if (!go) return;
-  go.onclick = () => { S.mdProp = ordinaConApprendimento(abbina(proposteMd(PT(), { assign: S.assign ?? {}, drivers: DR(), env: env(), cfg: cfgEff(), byNum: byNum(), carrierAllows, extras: S.live?.idx?.extras })), cmbCat()); render(); };
+  go.onclick = () => { S.mdProp = ordinaConApprendimento(abbina(proposteMd(PA(), { assign: S.assign ?? {}, drivers: DR(), env: env(), cfg: cfgEff(), byNum: byNum(), carrierAllows, extras: S.live?.idx?.extras })), cmbCat()); render(); };
   document.querySelectorAll('[data-md]').forEach(b => b.onclick = () => {
     const p = S.mdProp[+b.dataset.md], tb = S.trips.find(t => t.id === p.b), ta = S.trips.find(t => t.id === p.a); if (!tb || !ta || !p.fattibile) return;
     if (!confirm('Accettare la proposta ' + p.a + ' → ' + p.b + ' (' + p.scelta.opzione + ')? Resta soggetta alla conferma finale della programmazione.')) return;

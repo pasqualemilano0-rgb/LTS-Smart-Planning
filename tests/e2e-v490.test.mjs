@@ -59,7 +59,7 @@ async function boot(dev) {
     if (a === 'list' && w.expireRead) { w.expireRead = false; return J({}, 401); }
     if (w.f429.has(a === 'read' ? 'read' : u.split('/').pop())) return J({}, 429);
     if (a === 'list' && u.endsWith('tariffs')) return J({ tariffs: w.tariffs, extraRates: EXTRAS });
-    if (a === 'list' && u.endsWith('shared-maps')) return J({ customers: [] });
+    if (a === 'list' && u.endsWith('shared-maps')) return J({ customers: [...new Map(Object.values(w.arch).flat().map(c => [c.name + c.city, { ...c, mapsUrl: '', source: 'manual' }])).values()] });
     if (a === 'list') return J({ drivers: w.drivers });
     if (a === 'read') return J({ archive: { state: { customers: w.arch[b.driverId] ?? [] } } });
     return J({ drivers: [], month: '2026-12' });
