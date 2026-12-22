@@ -76,6 +76,12 @@ export function creaSessione({ S, dopoUnione = () => {}, suAggiornato = () => {}
   let incorso = null, sospeso = 0;
   /** Transazione di interfaccia: il salvataggio automatico dello stato è sospeso finché `f` non termina; `f` scrive la memoria in un lotto unico (tutto o niente con lo stato). */
   async function transazione(f) { if (st.bloccato) throw new Error('archivio bloccato: ' + st.bloccato); if (!arch || !st.ready) return f(); sospeso++; try { return await arch.eseguiLotto(S, f); } catch (e) { log({ area: 'persistenza', codice: 'salvataggio-errore' }); blocca('Salvataggio locale non riuscito: ' + (e?.message ?? e)); throw e; } finally { if (!--sospeso) queue(); } }
+  /** V6.4: modifica dello stato (`prima` → annullamento) e della memoria (`f`) in UNA transazione. Un rifiuto di dominio (`e.mag`) non scrive nulla e non blocca l'archivio. */
+  async function unita({ prima, f }) {
+    if (st.bloccato || !arch || !st.ready) throw new Error('archivio non pronto');
+    let r; try { r = await arch.salva(S, { dopoUnisci: u => unito(u, 'Salvataggio da due schede'), prima, obs: { nome: arch.mem, f } }); } catch (e) { if (!e?.mag) blocca('Salvataggio locale non riuscito: ' + (e?.message ?? e)); throw e; }
+    if (!r.ok) throw new Error('salvataggio non riuscito' + (r.violazioni[0] ? ': ' + r.violazioni[0] : '')); return r;
+  }
   function flush() {
     if (!st.ready || !arch || sospeso) return Promise.resolve(); ancora = true;
     return incorso ??= (async () => {
@@ -86,5 +92,5 @@ export function creaSessione({ S, dopoUnione = () => {}, suAggiornato = () => {}
   async function aggiorna() { if (!st.ready || !arch) return; try { const u = await arch.aggiorna(S, { dopoUnisci: () => {} }); if (u) { unito(u, 'Aggiornato da un\'altra scheda'); suAggiornato(st.msg); } } catch (e) { log({ area: 'sincronizzazione', codice: 'aggiornamento-errore' }); blocca('Lettura dell\'archivio non riuscita: ' + (e?.message ?? e)); } }
   function canale() { try { bc = new BroadcastChannel('lts-sp-work-' + st.id); bc.onmessage = () => { if (document.visibilityState === 'visible') aggiorna(); }; { ba = new BroadcastChannel('lts-sp-ambito'); ba.onmessage = () => { st.ready = false; suAmbito(); }; } } catch {} }
   const queue = () => { if (st.ready) queueMicrotask(flush); };
-  return { st, init, apri, transazione, flush, aggiorna, queue, memStore, oblio, impostaProfilo, passaAccount, cambia, adotta, blocca, meta, log, get work() { return arch?.lav ?? null; }, get core() { return core; }, get archivio() { return arch; }, snapshot: () => snapshot(S) };
+  return { st, init, apri, transazione, unita, flush, aggiorna, queue, memStore, oblio, impostaProfilo, passaAccount, cambia, adotta, blocca, meta, log, get work() { return arch?.lav ?? null; }, get core() { return core; }, get archivio() { return arch; }, snapshot: () => snapshot(S) };
 }

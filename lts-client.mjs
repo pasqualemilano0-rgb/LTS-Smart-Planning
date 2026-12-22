@@ -1,9 +1,9 @@
 /** Client LTS in sola lettura. Token solo in memoria; nessuna scrittura su storage; endpoint e azioni in allowlist. */
-const ALLOWED = { reportEndpoint: ['overview', 'insights'], tariffsEndpoint: ['list'], adminRecordsEndpoint: ['list', 'read'], loginEndpoint: ['login', 'mfa-verify', 'session', 'refresh', 'logout'] };
+const ALLOWED = { reportEndpoint: ['overview', 'insights'], tariffsEndpoint: ['list'], sharedMapsEndpoint: ['list'], adminRecordsEndpoint: ['list', 'read'], loginEndpoint: ['login', 'mfa-verify', 'session', 'refresh', 'logout'] };
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i, MONTH = /^20\d{2}-(0[1-9]|1[0-2])$/;
 let SEQ = 0;
 const HOST = /^[a-z0-9]{10,40}\.supabase\.co$/;
-const FN = { loginEndpoint: 'lts-phone-auth', reportEndpoint: 'lts-company-report', tariffsEndpoint: 'lts-company-tariffs', adminRecordsEndpoint: 'lts-admin-records' };
+const FN = { loginEndpoint: 'lts-phone-auth', reportEndpoint: 'lts-company-report', tariffsEndpoint: 'lts-company-tariffs', sharedMapsEndpoint: 'lts-shared-maps', adminRecordsEndpoint: 'lts-admin-records' };
 // Host pubblicato nel runtime-config.mjs di LTS Registro Viaggi.
 // Identificatore pubblico del gateway, già pubblicato da Registro Viaggi.
 const DATA_API_KEY = 'sb_publishable_9yp1GCs-X5lJ9EJth_oB1g_jzG7m5OJ';
@@ -17,7 +17,9 @@ export const sha256 = async s => [...new Uint8Array(await globalThis.crypto.subt
 export function checkConfig(cfg) {
   const out = {};
   for (const k of Object.keys(ALLOWED)) {
-    let u; try { u = new URL(cfg?.[k]); } catch { throw new Error('Endpoint non valido: ' + k); }
+    // Configurazioni precedenti al catalogo clienti: stesso progetto già verificato.
+    const v = k === 'sharedMapsEndpoint' && cfg?.[k] === undefined ? String(cfg?.tariffsEndpoint).replace(/[^/]+$/, FN[k]) : cfg?.[k];
+    let u; try { u = new URL(v); } catch { throw new Error('Endpoint non valido: ' + k); }
     if (u.protocol !== 'https:' || !HOST.test(u.hostname) || u.port || u.username || u.password || u.search || u.hash || u.pathname !== '/functions/v1/' + FN[k]) throw new Error('Endpoint non consentito: ' + k);
     out[k] = u.href;
   }
@@ -274,6 +276,7 @@ export function createClient(config = LTS_ENDPOINTS, fetchImpl = globalThis.fetc
       return authorized('cloud', { p_version: version, p_after: after });
     },
     tariffs() { return authorized('tariffsEndpoint', { action: 'list' }); },
+    customers() { return authorized('sharedMapsEndpoint', { action: 'list' }); },
     drivers() { return authorized('adminRecordsEndpoint', { action: 'list' }); },
     archive(driverId) { return authorized('adminRecordsEndpoint', { action: 'read', driverId }); },
     async report(month, driverId = null, offset = 0, limit = 40) {

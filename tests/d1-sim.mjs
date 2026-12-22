@@ -17,8 +17,9 @@ export async function banco({ profili = ['base', 'p2'], vars = {} } = {}) {
   const mf = new Miniflare({ workers: [{ name: 'w', modules: true, scriptPath: ROOT + 'd1/worker.mjs', d1Databases: ['DB'], compatibilityDate: '2025-01-01', bindings: { D1_ATTIVO: '1', LTS_AUTH_URL: 'http://127.0.0.1:' + ltsSrv.address().port + '/s', LTS_AUTH_KEY: 'pubblica', ORIGINE_CONSENTITA: 'https://esempio.test', ...vars } }] });
   const db = await mf.getD1Database('DB'); for (const s of SCHEMA) await db.prepare(s).run();
   for (const id of Object.values(UTENTE)) await db.prepare('INSERT INTO utenti (id, nome, profili, attivo) VALUES (?, ?, ?, 1)').bind(id, 'prova', JSON.stringify(profili)).run();
-  const conta = { l: 0, s: 0, n: 0 };
-  const f = async (u, i) => { const r = await mf.dispatchFetch(u, i), h = r.headers.get('x-d1-righe'); if (h) { const [l, s] = h.split('/').map(Number); conta.l += l; conta.s += s; conta.n++; } return r; };
+  const conta = { l: 0, s: 0, n: 0, qmax: 0, qper: '' };
+  /** Contabilità delle risposte: righe lette/scritte (x-d1-righe) e query D1 per invocazione (x-d1-query, limite Free 50: una batch conta come una). */
+  const f = async (u, i) => { const r = await mf.dispatchFetch(u, i), h = r.headers.get('x-d1-righe'), q = +r.headers.get('x-d1-query'); if (h) { const [l, s] = h.split('/').map(Number); conta.l += l; conta.s += s; conta.n++; } if (q > conta.qmax) { conta.qmax = q; conta.qper = new URL(u).pathname; } return r; };
   const chiudi = async () => { ltsSrv.close(); await mf.dispose(); };
   const trasporto = (utente = 'A', profilo = 'base', fx = f) => httpTrasporto('http://d1.local', { credenziale: async () => ({ access: 'lts-token-' + utente + '-0123456789' }), profilo }, fx);
   return { mf, db, f, conta, sess, trasporto, chiudi, dispositivo: (nome, o = {}) => dispositivo(nome, { trasporto: trasporto(o.utente, o.profilo, o.fetch), ...o }) };

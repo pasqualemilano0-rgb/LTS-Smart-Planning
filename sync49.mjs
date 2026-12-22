@@ -51,21 +51,24 @@ export function createSync({ now = () => Date.now(), cfg = {} } = {}) {
           try { const r = await client.archive(d.id); live(); if (r.archive?.state) { arch.set(d.id, { sig: s, state: r.archive.state }); states.push(r.archive.state); reads.read++; } else reads.failed++; }
           catch (e) { if (lc(e) || e instanceof TypeError || e.status === 504) throw e; if (e.status === 429) { retryAfter = e.retryAfter || 0; limited = hit429 = true; extraIssues.push({ code: 'LIMITE_API', msg: 'Limite richieste raggiunto (429): letture archivi interrotte, dati precedenti mantenuti dove disponibili.', partial: true }); if (prev) { arch.set(d.id, prev); states.push(prev.state); reads.reused++; } else reads.failed++; } else { reads.failed++; if (prev) { arch.set(d.id, prev); states.push(prev.state); } } }
         }
-        const ex = hit429 ? {} : await extra().catch(e => { if (lc(e)) throw e; if (e.status === 429) { retryAfter = e.retryAfter || 0; hit429 = true; extraIssues.push({ code: 'LIMITE_API', msg: 'Limite richieste (429) su report storico: storico non aggiornato.', partial: true }); } return {}; }); live();
+        const ex = hit429 ? {} : await extra().catch(e => { if (lc(e)) throw e; if (e.status === 429) { retryAfter = e.retryAfter || 0; hit429 = true; extraIssues.push({ code: 'LIMITE_API', msg: 'Limite richieste (429) su report storico o catalogo clienti: dati non aggiornati.', partial: true }); } return { catalogo: null }; }); live();
         if (ex.limited) { retryAfter = ex.retryAfter || 0; hit429 = true; extraIssues.push({ code: 'LIMITE_API', msg: 'Limite richieste (429) sui dati porti: porti e depositi non aggiornati.', partial: true }); }
-        const data = collect({ tariffs, drivers, states, archiveErrors: reads.failed, report: ex.report ?? null, ports: ex.ports ?? null });
+        const data = collect({ tariffs, drivers, states, archiveErrors: reads.failed, report: ex.report ?? null, ports: ex.ports ?? null, catalogo: ex.catalogo, usati: opt.usati?.() });
         if (extraIssues.length) { data.issues.push(...extraIssues); data.partial = true; }
         const prev = st.snap;
         if (prev?.hist && !data.history) { data.issues.push({ code: 'STORICO_ASSENTE', msg: 'Storico compensi non letto: ultimo storico valido conservato.', partial: true }); data.partial = true; }
         if (prev?.ports && !data.ports) { data.issues.push({ code: 'PORTI_ASSENTI', msg: 'Dati porti e depositi non letti: ultimi dati validi conservati.', partial: true }); data.partial = true; }
+        if (prev?.catalogo && !data.catalogo) { data.issues.push({ code: 'CATALOGO_ASSENTE', msg: 'Catalogo clienti non letto: ultimo catalogo valido conservato.', partial: true }); data.partial = true; }
         const nt = data.idx.fares.size, nd = data.driversNew.length;
         if (prev && prev.nt >= 10 && nt < prev.nt * C.shrink) data.issues.push({ code: 'RIDUZIONE_ANOMALA', msg: 'Tariffe scese da ' + prev.nt + ' a ' + nt + ': sincronizzazione bloccata, nulla applicato.', blocking: true });
         if (prev && prev.nd >= 4 && nd < prev.nd * C.shrink) data.issues.push({ code: 'RIDUZIONE_ANOMALA', msg: 'Autisti scesi da ' + prev.nd + ' a ' + nd + ': sincronizzazione bloccata, nulla applicato.', blocking: true });
+        const nc = data.catalogo?.righe.length;
+        if (prev?.catalogo?.size >= 10 && nc < prev.catalogo.size * C.shrink || prev?.catalogo?.size && nc === 0) data.issues.push({ code: 'RIDUZIONE_ANOMALA', msg: 'Catalogo clienti sceso da ' + prev.catalogo.size + ' a ' + nc + ' schede: sincronizzazione bloccata, nulla applicato.', blocking: true });
         data.blocked = data.issues.some(i => i.blocking);
-        const cur = { fares: data.idx.fares, extras: new Map(Object.entries(data.idx.extras)), drivers: new Map(data.driversNew.map(d => [d.ref, d.nome])), sites: new Map(data.locationsNew.filter(l => l.tipo === 'cliente').map(l => [l.id, { n: l.cliente, c: l.citta, a: l.indirizzo }])), hist: data.history ? new Map(data.history.drivers.map(d => [d.ref, [data.history.mese, d.giorni, d.viaggi, d.totale, d.tariffeMancanti]])) : null, ports: data.ports ? new Set([...(data.ports.compagnie ?? []).map(n => 'C:' + n), ...(data.ports.depositi ?? []).map(n => 'D:' + n)]) : null, nt, nd };
+        const cur = { fares: data.idx.fares, extras: new Map(Object.entries(data.idx.extras)), drivers: new Map(data.driversNew.map(d => [d.ref, d.nome])), sites: new Map(data.locationsNew.filter(l => l.tipo === 'cliente').map(l => [l.id, { n: l.cliente, c: l.citta, a: l.indirizzo }])), hist: data.history ? new Map(data.history.drivers.map(d => [d.ref, [data.history.mese, d.giorni, d.viaggi, d.totale, d.tariffeMancanti]])) : null, ports: data.ports ? new Set([...(data.ports.compagnie ?? []).map(n => 'C:' + n), ...(data.ports.depositi ?? []).map(n => 'D:' + n)]) : null, catalogo: data.catalogo ? new Map(data.catalogo.righe.map(r => [r.id, [r.mapsUrl, r.link, r.source]])) : null, nt, nd };
         const old = prev ?? { fares: new Map(), extras: new Map(), drivers: new Map(), sites: new Map(), hist: null, ports: null };
         const pm = x => new Map([...(x ?? [])].map(k => [k, 1]));
-        const delta = { tariffs: diffMap(old.fares, cur.fares), extras: diffMap(old.extras, cur.extras), drivers: diffMap(old.drivers, cur.drivers), sites: diffMap(old.sites, cur.sites), history: diffMap(old.hist ?? new Map(), cur.hist ?? old.hist ?? new Map()), ports: diffMap(pm(old.ports), pm(cur.ports ?? old.ports)), archivi: reads, completa: full };
+        const delta = { tariffs: diffMap(old.fares, cur.fares), extras: diffMap(old.extras, cur.extras), drivers: diffMap(old.drivers, cur.drivers), sites: diffMap(old.sites, cur.sites), history: diffMap(old.hist ?? new Map(), cur.hist ?? old.hist ?? new Map()), ports: diffMap(pm(old.ports), pm(cur.ports ?? old.ports)), catalogo: diffMap(old.catalogo ?? new Map(), cur.catalogo ?? old.catalogo ?? new Map()), archivi: reads, completa: full };
         const an = [];
         if (prev) {
           for (const [k, a, b] of delta.tariffs.changed) an.push({ sev: 'warn', code: 'TARIFFA_VARIATA', msg: k + ': ' + eur(a) + ' → ' + eur(b) + (b == null ? ' (importo azzerato: valore mancante, non stimato)' : '') });
@@ -74,7 +77,7 @@ export function createSync({ now = () => Date.now(), cfg = {} } = {}) {
           for (const [k, a, b] of delta.drivers.changed) an.push({ sev: 'warn', code: 'AUTISTA_RINOMINATO', msg: a + ' → ' + b + ' (stesso id LTS, nessuna associazione per nome)' });
           for (const k of delta.drivers.removed) an.push({ sev: 'warn', code: 'AUTISTA_NON_PIU_ATTIVO', msg: old.drivers.get(k) + ': escluso dalla programmazione, viaggi conservati' });
           const key = x => normKey(x.n) + '|' + normKey(x.c), added = delta.sites.added.map(id => ({ id, ...cur.sites.get(id) })), gone = delta.sites.removed.map(id => ({ id, ...old.sites.get(id) }));
-          for (const g of gone) { const m = added.find(x => key(x) === key(g)); an.push(m ? { sev: 'warn', code: 'INDIRIZZO_VARIATO', msg: g.n + ' — ' + g.c + ': «' + g.a + '» → «' + m.a + '». La sede precedente resta (viaggi intatti): verifica il duplicato.' } : { sev: 'info', code: 'SEDE_NON_PIU_IN_LTS', msg: g.n + ' — ' + g.c + ': conservata nella pianificazione, non rimossa.' }); }
+          for (const g of gone) { const m = added.find(x => key(x) === key(g)); an.push(m ? { sev: 'warn', code: 'INDIRIZZO_VARIATO', msg: g.n + ' — ' + g.c + ': «' + g.a + '» → «' + m.a + '». La sede precedente resta (viaggi intatti): verifica il duplicato.' } : { sev: 'info', code: 'SEDE_NON_PIU_IN_LTS', msg: g.n + ' — ' + g.c + ': ' + (data.catalogo && !data.partial ? 'non più proposta; conservata se ha viaggi o storico.' : 'conservata nella pianificazione, non rimossa.') }); }
           for (const [k, a, b] of delta.history.changed) an.push({ sev: 'info', code: 'STORICO_VARIATO', msg: 'autista ' + (cur.drivers.get(k) ?? k.slice(-6)) + ': ' + a.join('/') + ' → ' + b.join('/') + ' (mese/giorni/viaggi/totale/tariffe mancanti)' });
           for (const k of delta.history.added) if (prev.hist) an.push({ sev: 'info', code: 'STORICO_VARIATO', msg: 'nuova riga storico: ' + (cur.drivers.get(k) ?? k.slice(-6)) });
           for (const k of delta.ports.added) if (prev.ports) an.push({ sev: 'info', code: k[0] === 'C' ? 'COMPAGNIA_NUOVA' : 'DEPOSITO_NUOVO', msg: k.slice(2) });
@@ -84,7 +87,7 @@ export function createSync({ now = () => Date.now(), cfg = {} } = {}) {
         const p = plan(S, data);
         for (const { n } of p.loc.amb) an.push({ sev: 'warn', code: 'CONFLITTO_SEDE_MANUALE', msg: n.nome + ': omonima di una sede manuale, importata separata, nessun dato manuale toccato.' });
         for (const { n } of p.drv.link) an.push({ sev: 'info', code: 'AUTISTA_ASSOCIATO', msg: n.nome + ': associato all’autista manuale omonimo (unico).' });
-        const total = ['tariffs', 'extras', 'drivers', 'sites', 'history', 'ports'].reduce((s, k) => s + delta[k].added.length + delta[k].changed.length + delta[k].removed.length, 0);
+        const total = ['tariffs', 'extras', 'drivers', 'sites', 'history', 'ports', 'catalogo'].reduce((s, k) => s + delta[k].added.length + delta[k].changed.length + delta[k].removed.length, 0);
         if (hit429) backoff(retryAfter);
         return { data, plan: p, delta, anomalies: an, total, unchanged: !!prev && total === 0 && !data.blocked, first: !prev, limited: hit429, blocked: data.blocked, partial: data.partial, epoch: ep, snap: { ...cur, arch }, media: data.history?.mediaGiornoAutista ?? null, mese: data.history?.mese ?? null };
       } catch (e) {
@@ -122,11 +125,12 @@ export function createPeriodic({ now = () => Date.now(), setT = setTimeout, clea
     if (!task || running || !available() || now() < due || wait() > 0) { wake(); return; }
     running = true;
     due = now() + SYNC.intervalMs;
-    try { await task(); } finally { running = false; wake(); }
+    // Rinviata durante una modifica: riprova appena possibile, non al ciclo successivo.
+    try { if (await task() === false) due = now() + SYNC.minMs; } finally { running = false; wake(); }
   }
   return {
     get active() { return task !== null; },
-    start(fn) { task = fn; due = now() + SYNC.intervalMs; wake(); },
+    start(fn, subito = false) { task = fn; due = now() + (subito ? 0 : SYNC.intervalMs); wake(); },
     stop() { task = null; wake(); },
     wake,
   };

@@ -10,7 +10,6 @@ import { sectionOf, hoursText } from './ports.js';
 import { isoToIt } from './v47.js';
 import { economia, targets } from './assign53.mjs';
 import { compensi } from './sostituzioni53.mjs';
-import { blockers } from './real.js';
 /** Menu laterale comprimibile (solo presentazione; stato solo in memoria, nessun salvataggio). */
 const b = document.getElementById('navtoggle');
 if (b) { const set = on => { document.body.classList.toggle('nav-min', on); b.setAttribute('aria-expanded', String(!on)); b.title = on ? 'Espandi menu' : 'Comprimi menu'; b.setAttribute('aria-label', b.title); }; b.onclick = () => set(!document.body.classList.contains('nav-min')); set(false); }
@@ -43,7 +42,7 @@ export const menu6 = () => `<nav class="me6" aria-label="Tutte le sezioni">${[['
 
 /** Viste che leggono lo stato dell’app: X espone stato e funzioni di app.js (tab, ltsState e client sempre aggiornati). */
 export function creaViste(X) {
-  const { $, CONT, D1, NAVI, S, SES, alerts, cfgEff, doneTrips, dt, fdate, flashMsg, hd, nowMin, render, replanPanel, status, tbl, today, trCtx, tripOf, vw } = X;
+  const { $, CONT, D1, NAVI, S, SES, alerts, blockers, cfgEff, doneTrips, dt, fdate, flashMsg, hd, nowMin, render, replanPanel, status, tbl, today, trCtx, tripOf, vw } = X;
   /** Schede di sezione: [vista[#ancora], etichetta, etichetta telefono]. */
   const PILLS = {
     turni: [['turni', 'Timeline', 'Piano'], ['cal', 'Calendario'], ['mappa', 'Mappa'], ['opt', 'Ottimizzatore'], ['abbin', 'Abbinamenti'], ['genera', 'Imprevisti']],
@@ -169,7 +168,7 @@ export function creaViste(X) {
     <section class="card"><h2>Backup e ripristino</h2><p class="s6">Controllo integrità e conservazione dati</p>${sv ? chip6('ok', 'Ultimo salvataggio: ' + esc(sv.slice(0, 16).replace('T', ' '))) : chip6('wa', 'Ultimo salvataggio: da verificare')}<p>Ripristino solo dopo conferma</p><button class="btn alt" data-nav="bk">Gestisci backup</button></section></div>
     ${navBox('Dati e collegamenti', [['bk', 'Backup e ripristino'], ['d1', 'Archivio D1'], ['lts', 'Collegamento LTS'], ['imp', 'Configurazione tecnica']])}
     ${navBox('Diagnostica e controlli', [['norm', 'Monitoraggio normativo'], ['reg', 'Arrivo e partenza'], ['stat', 'Statistiche'], ['ind', 'Indicatori avanzati']])}
-    ${navBox('Container e mezzi', [['cont', 'Container'], ['inv', 'Inventario container'], ['recup', 'Recupero e scadenze'], ['risorse', 'Semirimorchi e Drop & Hook'], ['truck', 'Truck Intelligence']])}`;
+    ${navBox('Container e mezzi', [['cont', 'Container'], ['inv', 'Inventario e Magazzino'], ['recup', 'Recupero e scadenze'], ['risorse', 'Semirimorchi e Drop & Hook'], ['truck', 'Truck Intelligence']])}`;
   }
   function compensi53() {
     const c = cfgEff(), T = targets(c), eco = economia({ drivers: S.drivers, trips: doneTrips(), cfg: c, oggi: today() }), p = S.plan;

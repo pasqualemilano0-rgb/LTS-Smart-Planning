@@ -114,7 +114,9 @@ test('V4.6: motore V3.6 e risorse grafiche fuori dal collegamento invariati', as
   let d; try { d = execSync('git diff --name-only d87aedd2907c9a25ff737b1236ff83a338ba9730 1769b8b -- engine.js optimizer.js flow.js v36.js legal.js memory.js containers.js eta.js truck.js trips.js terminals.js carriers.js vessels.js resources.js real.js', { cwd: new URL('..', import.meta.url), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return; }
   assert.equal(d, '');
   let c; try { c = execSync('git diff --name-only 1769b8b -- engine.js optimizer.js flow.js v36.js legal.js memory.js containers.js eta.js truck.js trips.js terminals.js carriers.js vessels.js resources.js real.js v4.css v40.js icons.js index.html', { cwd: new URL('..', import.meta.url), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return; }
-  assert.ok(!/^(engine|optimizer|flow|v36|legal|memory|containers|eta|truck|trips|terminals|carriers|vessels|resources|real)\.js$/m.test(c) && !/css/.test(c));
+  assert.ok(!/^(engine|optimizer|v36|legal|memory|eta|truck|trips|carriers|vessels|resources|real)\.js$/m.test(c) && !/css/.test(c));
+  // V6.4: containers, flow e terminals ammettono solo le righe del flusso magazzino (stesso vincolo di v40.test.mjs).
+  const m = execSync('git diff -U0 1769b8b -- containers.js flow.js terminals.js', { cwd: new URL('..', import.meta.url), encoding: 'utf8' }).split('\n'); assert.deepEqual(m.filter(r => /^\+(?!\+\+)/.test(r) && !/mag|vuoto_disponibile/i.test(r)), []); assert.equal(m.filter(r => /^-(?!--)/.test(r)).length, 13);
 });
 
 // ===== V4.6.1 — regressioni sulle cinque anomalie =====

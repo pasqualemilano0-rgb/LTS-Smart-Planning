@@ -34,7 +34,7 @@ for (const dev of ['desktop', 'android', 'iphone']) test('V5.0 UI ' + dev + ': S
   assert.equal(await p.locator('#l-per').inputValue(), '0'); assert.ok(await p.locator('#l-per').isDisabled());
   assert.equal(await p.locator('#s-ult').innerText(), 'mai'); assert.match(await p.locator('#s-stato').innerText(), /non connesso/);
   assert.equal(await p.locator('#l-signin input').count(), 2);
-  assert.equal(await p.locator('.lts-endpoints li').count(), 4);
+  assert.equal(await p.locator('.lts-endpoints li').count(), 5);
   assert.equal(await p.locator('#cfg').count(), 0);
   assert.match(await p.locator('#sync').innerText(), /since\/etag\/cursore/); assert.deepEqual(T.errs, []);
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'nessun overflow orizzontale');
