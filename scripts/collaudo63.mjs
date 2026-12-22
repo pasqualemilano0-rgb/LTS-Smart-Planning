@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { dirname, extname, join } from 'node:path';
 import { costruisci, filesDi, nomeFile, verificaPacchetto } from './build60.mjs';
-export const ROOT = new URL('..', import.meta.url), V62 = 'e485443';
+export const ROOT = new URL('..', import.meta.url), V62 = 'e485443', V63 = '098a3e9';
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png' };
 export function pacchetto(ref, dir) {
   const leggi = f => execFileSync('git', ['show', `${ref}:${f}`], { cwd: ROOT, maxBuffer: 1 << 26 });

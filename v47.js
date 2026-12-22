@@ -1,5 +1,5 @@
 /** V4.7 — helper puri dell'inserimento guidato: date italiane, orario 24 ore, regole per tipologia, riepilogo. Nessuna logica del motore. */
-import { validateIso6346 } from './containers.js';
+import { validateIso6346, inMagazzino } from './containers.js';
 import { roles } from './flow.js';
 import { FORMATI } from './engine.js';
 const pad = n => String(n).padStart(2, '0');
@@ -55,7 +55,7 @@ export function check(f, { locations, containers = [], today = '', trips = [] })
     if (f.formato && !FORMATI.includes(f.formato)) errors.push('Formato non valido.');
     const ct = String(f.container || '').trim();
     row('container', 'container', 'Numero container', ct, { req: false });
-    if (ct) { const v = validateIso6346(ct); if (!v.ok) errors.push('Container ' + v.numero + ': ' + v.motivo + '.'); const k = containers.find(x => x.numero === v.numero); if (k && f.formato && k.formato !== f.formato) errors.push('Il container ' + k.numero + ' è di formato ' + k.formato + ', non ' + f.formato + '.'); if (k && f.compagnia && nz(k.compagnia) !== nz(f.compagnia)) warnings.push('Il container risulta della compagnia ' + k.compagnia + '.'); }
+    if (ct) { const v = validateIso6346(ct); if (!v.ok) errors.push('Container ' + v.numero + ': ' + v.motivo + '.'); const k = containers.find(x => x.numero === v.numero); if (inMagazzino(k) && op === 'carico') errors.push('Il container ' + k.numero + ' è in magazzino: salva l’ordine senza numero e riservalo da Inventario → Magazzino.'); if (k?.formato && f.formato && k.formato !== f.formato) errors.push('Il container ' + k.numero + ' è di formato ' + k.formato + ', non ' + f.formato + '.'); if (k?.compagnia && f.compagnia && nz(k.compagnia) !== nz(f.compagnia)) warnings.push('Il container risulta della compagnia ' + k.compagnia + '.'); }
     row('booking', 'container', 'Booking', f.booking, { req: false }); if (op === 'carico' && !String(f.booking || '').trim()) warnings.push('Booking mancante: nave e accettazione non verificabili.');
     row('sigillo', 'container', 'Sigillo', f.sigillo, { req: false });
     if (f.sigillo && !/^[A-Za-z0-9-]{4,20}$/.test(String(f.sigillo).trim())) errors.push('Sigillo non valido (4-20 caratteri alfanumerici).');
