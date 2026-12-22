@@ -4,7 +4,7 @@ import { readFileSync, existsSync } from 'node:fs';
 const R = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const html = R('index.html'), css = R('styles.css'), app = R('app.js'), sw = R('sw.js');
 test('V3.3: logo LTS, tema e navigazione presenti e in cache offline', () => {
-  assert.ok(existsSync(new URL('../icons/lts-logo.png', import.meta.url))); assert.match(html, /icons\/smart-planning-logo\.png/); assert.match(sw, /icons\/smart-planning-logo\.png/);
+  assert.ok(existsSync(new URL('../icons/lts-logo.png', import.meta.url))); assert.match(html, /icons\/lts-logo\.png/); assert.match(sw, /icons\/lts-logo\.png/);
   assert.match(html, /id="theme"/); assert.match(html, /id="more"/);
   const version = JSON.parse(R('manifest.json')).name.match(/ V(\d+\.\d+\.\d+)$/)?.[1];
   assert.ok(version);

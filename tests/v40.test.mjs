@@ -41,10 +41,10 @@ import { readFileSync, existsSync } from 'node:fs';
 const R = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 test('V4.0: shell, quattro sezioni, menu Altro, Lucide, file in cache offline', () => {
   const html = R('index.html'), app = R('app.js'), sw = R('sw.js'), css = R('v4.css'), man = JSON.parse(R('manifest.json')), pg = R('.github/workflows/pages.yml');
-  assert.match(html, /v4\.css/); assert.match(html, /icons\/smart-planning-logo\.png/); assert.match(html, /id="newbtn"/); assert.match(html, /id="fab"/); assert.match(html, /id="more"/); assert.match(html, /theme-color" content="#0b2a5b"/);
+  assert.match(html, /v4\.css/); assert.match(html, /icons\/lts-logo\.png/); assert.match(html, /id="newbtn"/); assert.match(html, /id="fab"/); assert.match(html, /id="more"/); assert.match(html, /theme-color" content="#0b2a5b"/);
   assert.match(app, /const PRIM = \['Home', 'Viaggi', 'Programmazione', 'Archivio'\]/);
   for (const f of ['v4.css', 'v40.js', 'icons.js', 'app.js', 'styles.css']) { assert.ok(sw.includes("'" + f + "'"), 'sw ' + f); assert.ok(pg.includes(f), 'pages ' + f); assert.ok(existsSync(new URL('../' + f, import.meta.url))); }
-  assert.match(sw, /lts-sp-v5\.1\.0/); assert.match(man.name, /V5.1.0/);
+  assert.match(sw, /^const V = 'lts-sp-v6\.3\.0-pwa\d+';/); assert.equal(man.name, 'LTS Smart Planning V6.3.0');
   assert.match(css, /aria-current=page/); assert.match(css, /prefers-color-scheme:dark/); assert.match(css, /pointer:coarse/); assert.match(css, /--ex:#1d5fd1/); assert.match(css, /--im:#0f7a4f/);
 });
 test('V4.0: sicurezza e regole preservate (approvazione bloccata, nessun demo, nessuna scrittura LTS, nessun segreto)', () => {
