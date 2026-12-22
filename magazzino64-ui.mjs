@@ -2,6 +2,7 @@
 import { esc, chip6, navBtn } from './desk53.js';
 import { risk } from './containers.js';
 import { ico } from './icons.js';
+import { sedeAttiva } from './clienti65.mjs';
 import { CATEGORIE, INTENTI, categoria, saldo, ordina, ignoti, prenotato, attivi, suggerimenti, valutaRiconsegna, anomalie, inMagazzino, versione, esegui, OPS, testa } from './magazzino64.mjs';
 
 const CHIP = { scarico: ['inf', 'In scarico'], disponibili: ['ok', 'Vuoto disponibile'], riconsegna: ['wa', 'Da riconsegnare'], riservati: ['te', 'Riservato'], usciti: ['gy', 'Uscito'] };
@@ -44,7 +45,7 @@ export function creaMagazzino(X) {
     ${vuoto && !t ? `${ign.length ? `<p class="note">Non noto: ${esc(ign.join(', '))}.</p>` : ''}<button type="button" class="lnk" data-mzo="uscita">Già uscito senza viaggio</button>` : ''}` : c.mag.fase === 'uscito' ? '<button type="button" class="lnk" data-mzo="annullaUscita">Correggi uscita</button>' : ''}${dati(c, k, !!t)}</article>`;
   }
   function vista() {
-    const x = X.ctx(), L = voci(), tot = saldo(L, S), an = anomalie(L, S), f = st.f, V = ordina(L.filter(c => (f ? categoria(c, S) === f : categoria(c, S) !== 'usciti')), X.nowMin()), sede = S.locations.filter(l => ['cliente', 'deposito', 'terminal_esterno'].includes(l.tipo)).map(l => [l.id, l.nome]), fuori = X.CONT().filter(c => !inMagazzino(c));
+    const x = X.ctx(), L = voci(), tot = saldo(L, S), an = anomalie(L, S), f = st.f, V = ordina(L.filter(c => (f ? categoria(c, S) === f : categoria(c, S) !== 'usciti')), X.nowMin()), sede = S.locations.filter(l => ['cliente', 'deposito', 'terminal_esterno'].includes(l.tipo) && (sedeAttiva(l) || l.id === x.magazzino)).map(l => [l.id, l.nome]), fuori = X.CONT().filter(c => !inMagazzino(c));
     return `<section class="card" id="mz"><h2>Magazzino</h2><p class="note">Container import scaricati: spunta <b>Vuoto</b> e il container è subito disponibile per i prossimi riutilizzi. Nessuna posizione da indicare.</p>
     <nav class="pl6" aria-label="Filtri del magazzino">${[['', 'Presenti'], ...CATEGORIE].map(([k, n]) => `<button type="button" data-mzf="${k}"${k === f ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"'}>${n} <b>${k ? tot[k] : tot.presenti}</b></button>`).join('')}</nav>
     ${st.err ? `<p class="hint warn" role="alert" id="mz-err">${esc(st.err)}</p>` : ''}${an.map(a => `<p class="hint warn">${esc(a.motivo)}. <button type="button" class="lnk" data-mzs="${esc(a.numero)}" data-u="${esc(a.uid)}">Scollega</button></p>`).join('')}

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** Prove V6.4.2 su motore WebKit reale (WebKitGTK, non Safari/iOS). Richiede: webkit2gtk-driver, xvfb. Uso: xvfb-run -a node scripts/webkit63.mjs [cartella screenshot] */
+/** Prove V6.6.0 su motore WebKit reale (WebKitGTK, non Safari/iOS). Richiede: webkit2gtk-driver, xvfb. Uso: xvfb-run -a node scripts/webkit63.mjs [cartella screenshot] */
 import { spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -19,7 +19,7 @@ const fino = async (f, ...a) => { for (let i = 0; i < 60; i++) { try { const v =
 const vai = u => w('POST', `/session/${id}/url`, { url: u }), scatto = async n => { if (foto) writeFileSync(join(foto, n + '.png'), Buffer.from(await w('GET', `/session/${id}/screenshot`), 'base64')); };
 try {
   await attesa(800); id = (await w('POST', '/session', { capabilities: { alwaysMatch: { 'webkitgtk:browserOptions': { binary: BIN, args: ['--automation'] } } } })).sessionId; await w('POST', `/session/${id}/window/rect`, { width: 1440, height: 950 });
-  // 1. pacchetti reali: V6.3.0 → V6.4.2 (magazzino) → offline → rollback → V6.4.2
+  // 1. pacchetti reali: V6.3.0 → V6.6.0 (magazzino) → offline → rollback → V6.6.0
   const A = join(base, 'a'), B = join(base, 'b'), v = [pacchetto(V63, A).versione, pacchetto('HEAD', B).versione], stato = { dir: A }; let srv = servi(stato); const porta = await ascolta(srv), url = `http://localhost:${porta}/`;
   const pronta = () => fino(() => !!document.querySelector('#view h1')), carica = async () => { await vai(url); await pronta(); await attesa(700); };
   const apri = t => js(t => { [...document.querySelectorAll('[data-t]')].find(x => x.dataset.t === t).click(); return true; }, t), scrivi = o => js(o => { for (const [s, x] of Object.entries(o)) { const e = document.querySelector(s); e.value = x; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); } }, o), clic = s => js(s => { document.querySelector(s).click(); }, s);
@@ -30,9 +30,9 @@ try {
   await apri('clitar'); await scrivi({ '#sf [name=cliente]': 'Alfa', '#sf [name=citta]': 'Nola', '#sf [name=indirizzo]': 'Via Uno 1' }); await clic('#s-save'); await attesa(400);
   await apri('aut'); await scrivi({ '#df [name=nome]': 'Luca', '#df [name=cognome]': 'Rossi', '#df [name=targa]': 'ab123cd', '#df [name=semirimorchio]': 'si' }); await clic('#d-add'); await attesa(1200); await carica(); const a = await archivio();
   ok(a.drivers === 1 && a.dati.includes('Alfa'), 'dati inseriti in V6.3.0');
-  ok(await passa(B, v[1]), 'aggiornata a ' + v[1]); ok(await js(() => document.title) === 'LTS Smart Planning V6.4.2', 'titolo V6.4.2'); ok((await archivio()).dati === a.dati, 'archivio IndexedDB identico dopo l’aggiornamento');
+  ok(await passa(B, v[1]), 'aggiornata a ' + v[1]); ok(await js(() => document.title) === 'LTS Smart Planning V6.6.0', 'titolo V6.6.0'); ok((await archivio()).dati === a.dati, 'archivio IndexedDB identico dopo l’aggiornamento');
   const man = JSON.parse(readFileSync(join(B, 'integrity.json'))).files, h = await js(async () => { const c = await caches.open((await caches.keys())[0]), o = {}; for (const r of await c.keys()) o[new URL(r.url).pathname.slice(1) || 'index.html'] = [...new Uint8Array(await crypto.subtle.digest('SHA-256', await (await c.match(r)).arrayBuffer()))].map(x => x.toString(16).padStart(2, '0')).join(''); return o; }), n = Object.keys(man);
-  ok(n.length === 64 && n.every(f => h[f] === man[f]), `hash in cache ${n.filter(f => h[f] === man[f]).length}/${n.length}`);
+  ok(n.length === 65 && n.every(f => h[f] === man[f]), `hash in cache ${n.filter(f => h[f] === man[f]).length}/${n.length}`);
   const N = 'TSTU2000013', inv = async () => { await apri('sett'); await clic('[data-nav=inv]'); await fino(() => !!document.querySelector('#mz')); }, carta = () => js(n => document.querySelector(`[data-mzc="${n}"]`)?.innerText ?? '', N), premi = (s, re) => clic(`[data-mzc="${N}"] ${s}`).then(() => fino((n, re) => new RegExp(re).test(document.querySelector(`[data-mzc="${n}"]`)?.innerText), N, re));
   await inv(); await scrivi({ '#mz-n [name=numero]': N }); await clic('#mz-n .btn'); await fino(n => /In scarico/.test(document.querySelector(`[data-mzc="${n}"]`)?.innerText), N); await premi('[data-mzv]', 'Vuoto disponibile'); if (foto) await scatto('wk-magazzino'); await carica(); await inv(); ok(/Vuoto disponibile/.test(await carta()), 'magazzino: in scarico → Vuoto, conservato alla riapertura');
   await new Promise(r => { srv.close(r); srv.closeAllConnections(); }); await carica(); for (const t of ['viaggi', 'turni', 'porti', 'terminal', 'compensi', 'appren', 'arch', 'sett']) await apri(t);
@@ -53,6 +53,15 @@ try {
       ok(!r.length, `${l}px ${tema}: ${VISTE.length} viste ${r.slice(0, 12).join(' | ')}`); if (foto) for (const x of ['dash', 'viaggi', 'nuovo']) { await js(x => { frames[0].__ltsGo(x); frames[0].scrollTo(0, 0); }, x); await scatto(`wk-${l}-${tema}-${x}`); }
     }
   }
+  // 3. Clienti: accesso, importazione e scheda reali con risposte LTS sintetiche (fetch sostituita: nessuna richiesta esterna)
+  await js(async () => { document.body.innerHTML = '<iframe src="/index.html" style="width:390px;height:664px;border:0"></iframe>'; }); await fino(() => frames[0].__lts?.st().ready && !!frames[0].document.querySelector('#view h1'));
+  const c3 = await js(async () => { const f = frames[0], d = f.document, $ = s => d.querySelector(s), M = 'https://maps.app.goo.gl/Fixture1', A = { role: 'admin', user_id: 'uA', mfa_enrolled: true, mfa_verified: true }, az = [], out = {};
+    const cond = async g => { for (let i = 0; i < 80; i++) { if (g()) return; await new Promise(r => setTimeout(r, 100)); } throw new Error('attesa: ' + g); };
+    f.confirm = () => true; f.fetch = async (u, o) => { u = String(u); const b = JSON.parse(o?.body || '{}'), e = u.split('/').pop(); az.push(e + ':' + b.action); return f.Response.json(b.action === 'login' ? { ...A, access_token: 'fixture-1', mfa_verified: false } : b.action === 'mfa-verify' ? { ...A, access_token: 'fixture-2', refresh_token: 'fixture-refresh', expires_in: 3600 } : b.action === 'session' ? { ...A, active: true } : e === 'lts-shared-maps' ? { customers: [{ name: 'ALFA SRL', city: 'NOLA', address: 'VIA UNO 1', mapsUrl: M, source: 'google_maps_link', operationalNotes: '' }] } : e === 'lts-company-tariffs' ? { tariffs: [{ id: '00000000-0000-4000-8000-000000000001', client: 'ALFA SRL', city: 'NOLA', cents: 0, revision: 4 }], extraRates: [] } : e === 'lts-admin-records' ? { drivers: [] } : b.action === 'logout' ? { revoked: true } : {}); };
+    f.__ltsGo('lts'); $('#ph').value = '1'; $('#pw').value = 'x'; $('#l-login').click(); await cond(() => $('#otp')); $('#otp').value = '123456'; $('#l-otp').click(); await cond(() => f.__lts.t.S.live && /completata/.test($('#lmsg').textContent));
+    f.__ltsGo('clitar'); $(`[data-ci="${f.__lts.t.S.locations.find(l => l.cliente === 'ALFA SRL').id}"]`).click(); await cond(() => $('#ci-card')); out.scheda = $('#ci-card').innerText; out.link = $('#ci-card a')?.getAttribute('href'); out.largo = d.documentElement.scrollWidth <= f.innerWidth; out.mappe = az.filter(x => x.startsWith('lts-shared'));
+    f.__ltsGo('lts'); $('#l-out').click(); await new Promise(r => setTimeout(r, 400)); f.__ltsGo('intel'); out.dopo = d.body.innerHTML; return out; });
+  ok(/Catalogo aziendale/.test(c3.scheda) && /€ 0 · tariffa valida/.test(c3.scheda) && c3.link === 'https://maps.app.goo.gl/Fixture1' && c3.largo, 'Clienti: importazione automatica all’accesso e scheda aziendale ' + JSON.stringify([c3.link, c3.largo])); ok(c3.mappe.every(x => x === 'lts-shared-maps:list'), 'Clienti: sola azione list'); ok(!/goo\.gl|ALFA SRL/.test(c3.dopo), 'Clienti: dati rimossi alla disconnessione');
   s2.close(); s2.closeAllConnections();
 } catch (e) { ok(false, e.message); } finally { if (id) await w('DELETE', `/session/${id}`).catch(() => {}); drv.kill(); rmSync(base, { recursive: true, force: true }); }
 console.log(ko ? `WebKit: ${ko} falliti` : 'WebKit: tutti superati'); process.exit(ko ? 1 : 0);

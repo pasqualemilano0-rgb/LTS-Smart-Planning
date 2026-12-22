@@ -123,6 +123,7 @@ export function valutaRiuso(c, t, S, x) {
   if (!c.scadenzaRiconsegna) av.push('scadenza di riconsegna non nota'); if (!acc?.cutoff) av.push('cut-off della nave non noto'); if (!acc?.apertura) av.push('apertura accettazione non nota');
   const patch = { container: c.numero, ritiro: x.magazzino, mag64: { ciclo: c.mag?.ciclo, tipo: 'riutilizzo', magazzino: x.magazzino, ritiroPrima: t.ritiro } }, n = normalizeTrip({ ...t, ...patch, accettazione: acc });
   if ((acc?.apertura && n.acc.a == null) || (acc?.cutoff && n.acc.z == null)) b.push('finestra di accettazione non leggibile');
+  if (x.fermo?.(t) || x.fermo?.({ ...t, ...patch })) b.push('cliente o sede rimossi dal catalogo aziendale');
   if (x.env.loc[x.magazzino]) { const v = motivi(validateTrip(n, x.env)); b.push(...v); if (!v.length) { const r = tempi(n, x, [['riconsegna', minDi(c.scadenzaRiconsegna)], ['scadenza portuale', minDi(c.scadenzaPortuale)]], b => b); b.push(...r.b); av.push(...r.av); } }
   const a = autisti(n, x); (x.drivers?.length ? b : av).push(...a);
   return { t, blocchi: [...new Set(b)], avvisi: av, patch, ...risparmio(c, t, x) };
@@ -146,6 +147,7 @@ export function valutaRiconsegna(c, a, S, x) {
   if (!T) b.push('terminal o deposito di restituzione da confermare'); else if (!L) b.push('terminal di restituzione non in anagrafica'); if (c.depositiAutorizzati?.length && T && !c.depositiAutorizzati.includes(T)) b.push('deposito non autorizzato per il container');
   if (!a.data || !a.ora || start == null) b.push('data e ora da indicare');
   const trip = { ...recoveryTrip(c, 0, { data: a.data, ora: a.ora }), cliente: M?.cliente || M?.nome || '', ritiro: x.magazzino, destinazione: T, riconsegna: T, mag64: { ciclo: c.mag?.ciclo, tipo: 'riconsegna', magazzino: x.magazzino } };
+  if (x.fermo?.(trip)) b.push('cliente o sede rimossi dal catalogo aziendale');
   if (M && L && start != null) { const n = normalizeTrip(trip), v = motivi(validateTrip(n, x.env)); b.push(...v); if (!v.length) { const r = tempi(n, x, [['riconsegna', z]], (b, av) => av); b.push(...r.b); av.push(...r.av); } if (!(L.compagnie ?? []).some(q => nz(q) === nz(c.compagnia)) && !c.depositiAutorizzati?.length) av.push('deposito non verificato come autorizzato per la compagnia'); av.push(...autisti(trip, x)); }
   if (z == null) av.push('scadenza di riconsegna non nota');
   return { blocchi: [...new Set(b)], avvisi: av, trip };
