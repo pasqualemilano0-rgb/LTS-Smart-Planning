@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-/** Prove V6.3.0 su motore WebKit reale (WebKitGTK, non Safari/iOS). Richiede: webkit2gtk-driver, xvfb. Uso: xvfb-run -a node scripts/webkit63.mjs [cartella screenshot] */
+/** Prove V6.4.2 su motore WebKit reale (WebKitGTK, non Safari/iOS). Richiede: webkit2gtk-driver, xvfb. Uso: xvfb-run -a node scripts/webkit63.mjs [cartella screenshot] */
 import { spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { pacchetto, servi, ROOT, V62 } from './collaudo63.mjs';
+import { pacchetto, servi, ROOT, V63 } from './collaudo63.mjs';
 const BIN = process.env.MINIBROWSER || '/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/MiniBrowser', D = 'http://127.0.0.1:4555', foto = process.argv[2];
 const VISTE = 'dash torre viaggi nuovo turni cal mappa opt abbin genera clitar clienti comp intel aut porti terminal term compensi econ appren appr memv stat ind arch reg sett imp bk d1 lts norm cont inv recup risorse truck menu'.split(' ');
 const base = mkdtempSync(join(tmpdir(), 'lts-wk-')), attesa = ms => new Promise(r => setTimeout(r, ms)); let ko = 0;
@@ -19,8 +19,8 @@ const fino = async (f, ...a) => { for (let i = 0; i < 60; i++) { try { const v =
 const vai = u => w('POST', `/session/${id}/url`, { url: u }), scatto = async n => { if (foto) writeFileSync(join(foto, n + '.png'), Buffer.from(await w('GET', `/session/${id}/screenshot`), 'base64')); };
 try {
   await attesa(800); id = (await w('POST', '/session', { capabilities: { alwaysMatch: { 'webkitgtk:browserOptions': { binary: BIN, args: ['--automation'] } } } })).sessionId; await w('POST', `/session/${id}/window/rect`, { width: 1440, height: 950 });
-  // 1. pacchetti reali: V6.2 → V6.3.0 → offline → rollback
-  const A = join(base, 'a'), B = join(base, 'b'), v = [pacchetto(V62, A).versione, pacchetto('HEAD', B).versione], stato = { dir: A }; let srv = servi(stato); const porta = await ascolta(srv), url = `http://localhost:${porta}/`;
+  // 1. pacchetti reali: V6.3.0 → V6.4.2 (magazzino) → offline → rollback → V6.4.2
+  const A = join(base, 'a'), B = join(base, 'b'), v = [pacchetto(V63, A).versione, pacchetto('HEAD', B).versione], stato = { dir: A }; let srv = servi(stato); const porta = await ascolta(srv), url = `http://localhost:${porta}/`;
   const pronta = () => fino(() => !!document.querySelector('#view h1')), carica = async () => { await vai(url); await pronta(); await attesa(700); };
   const apri = t => js(t => { [...document.querySelectorAll('[data-t]')].find(x => x.dataset.t === t).click(); return true; }, t), scrivi = o => js(o => { for (const [s, x] of Object.entries(o)) { const e = document.querySelector(s); e.value = x; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); } }, o), clic = s => js(s => { document.querySelector(s).click(); }, s);
   const cache = () => js(async () => { await navigator.serviceWorker.ready; return caches.keys(); }), testo = () => js(() => document.querySelector('main').innerText);
@@ -29,13 +29,15 @@ try {
   await carica(); console.log('   ' + await js(() => navigator.userAgent)); ok((await cache())[0].startsWith(v[0]), 'installata ' + v[0]);
   await apri('clitar'); await scrivi({ '#sf [name=cliente]': 'Alfa', '#sf [name=citta]': 'Nola', '#sf [name=indirizzo]': 'Via Uno 1' }); await clic('#s-save'); await attesa(400);
   await apri('aut'); await scrivi({ '#df [name=nome]': 'Luca', '#df [name=cognome]': 'Rossi', '#df [name=targa]': 'ab123cd', '#df [name=semirimorchio]': 'si' }); await clic('#d-add'); await attesa(1200); await carica(); const a = await archivio();
-  ok(a.drivers === 1 && a.dati.includes('Alfa'), 'dati inseriti in V6.2');
-  ok(await passa(B, v[1]), 'aggiornata a ' + v[1]); ok(await js(() => document.title) === 'LTS Smart Planning V6.3.0', 'titolo V6.3.0'); ok((await archivio()).dati === a.dati, 'archivio IndexedDB identico dopo l’aggiornamento');
+  ok(a.drivers === 1 && a.dati.includes('Alfa'), 'dati inseriti in V6.3.0');
+  ok(await passa(B, v[1]), 'aggiornata a ' + v[1]); ok(await js(() => document.title) === 'LTS Smart Planning V6.4.2', 'titolo V6.4.2'); ok((await archivio()).dati === a.dati, 'archivio IndexedDB identico dopo l’aggiornamento');
   const man = JSON.parse(readFileSync(join(B, 'integrity.json'))).files, h = await js(async () => { const c = await caches.open((await caches.keys())[0]), o = {}; for (const r of await c.keys()) o[new URL(r.url).pathname.slice(1) || 'index.html'] = [...new Uint8Array(await crypto.subtle.digest('SHA-256', await (await c.match(r)).arrayBuffer()))].map(x => x.toString(16).padStart(2, '0')).join(''); return o; }), n = Object.keys(man);
-  ok(n.length === 62 && n.every(f => h[f] === man[f]), `hash in cache ${n.filter(f => h[f] === man[f]).length}/${n.length}`);
+  ok(n.length === 64 && n.every(f => h[f] === man[f]), `hash in cache ${n.filter(f => h[f] === man[f]).length}/${n.length}`);
+  const N = 'TSTU2000013', inv = async () => { await apri('sett'); await clic('[data-nav=inv]'); await fino(() => !!document.querySelector('#mz')); }, carta = () => js(n => document.querySelector(`[data-mzc="${n}"]`)?.innerText ?? '', N), premi = (s, re) => clic(`[data-mzc="${N}"] ${s}`).then(() => fino((n, re) => new RegExp(re).test(document.querySelector(`[data-mzc="${n}"]`)?.innerText), N, re));
+  await inv(); await scrivi({ '#mz-n [name=numero]': N }); await clic('#mz-n .btn'); await fino(n => /In scarico/.test(document.querySelector(`[data-mzc="${n}"]`)?.innerText), N); await premi('[data-mzv]', 'Vuoto disponibile'); if (foto) await scatto('wk-magazzino'); await carica(); await inv(); ok(/Vuoto disponibile/.test(await carta()), 'magazzino: in scarico → Vuoto, conservato alla riapertura');
   await new Promise(r => { srv.close(r); srv.closeAllConnections(); }); await carica(); for (const t of ['viaggi', 'turni', 'porti', 'terminal', 'compensi', 'appren', 'arch', 'sett']) await apri(t);
-  await apri('clitar'); const c = /Alfa/.test(await testo()); await apri('aut'); ok(c && /Luca Rossi/.test(await testo()), 'offline (server spento): ricarica, sezioni e dati'); ok((await archivio()).dati === a.dati, 'offline: archivio identico');
-  srv = servi(stato); await new Promise(r => srv.listen(porta, '127.0.0.1', r)); ok(await passa(A, v[0]) && (await archivio()).dati === a.dati, 'rollback a V6.2 con archivio identico'); srv.close(); srv.closeAllConnections();
+  await apri('clitar'); const c = /Alfa/.test(await testo()); await apri('aut'); ok(c && /Luca Rossi/.test(await testo()), 'offline (server spento): ricarica, sezioni e dati'); ok((await archivio()).dati === a.dati, 'offline: archivio identico'); await inv(); await premi('[data-mzi=riconsegna]', 'Da riconsegnare'); await carica(); await inv(); ok(/Da riconsegnare/.test(await carta()), 'offline: Riutilizzo → Riconsegna salvato e riaperto');
+  srv = servi(stato); await new Promise(r => srv.listen(porta, '127.0.0.1', r)); ok(await passa(A, v[0]) && (await archivio()).dati === a.dati, 'rollback a V6.3.0 con archivio identico'); await apri('sett'); ok(await js(() => !!document.querySelector('#view h1')), 'V6.3.0 utilizzabile dopo il rollback'); ok(await passa(B, v[1]), 'di nuovo ' + v[1]); await inv(); ok(/Da riconsegnare/.test(await carta()), 'magazzino intatto dopo rollback e ritorno'); srv.close(); srv.closeAllConnections();
   // 2. tutte le viste, tre larghezze, due temi (sorgente con funzioni di debug, dati sintetici)
   const s2 = servi({ dir: fileURLToPath(ROOT) }), u2 = `http://localhost:${await ascolta(s2)}/`; await vai(u2 + 'manifest.json');
   for (const [l, a2] of [[1366, 768], [390, 664], [360, 640]]) {

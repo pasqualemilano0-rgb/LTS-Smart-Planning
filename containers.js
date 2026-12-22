@@ -6,22 +6,25 @@ export function validateIso6346(num) {
   if (!/^[A-Z]{3}[UJZ]\d{7}$/.test(n)) return { ok: false, motivo: 'formato non valido (3 lettere proprietario + U/J/Z + 6 cifre + cifra di controllo)', numero: n };
   const d = iso6346Check(n.slice(0, 10)); return +n[10] === d ? { ok: true, numero: n } : { ok: false, motivo: 'cifra di controllo errata (attesa ' + d + ')', numero: n };
 }
-export const STATI = ['non_disponibile', 'disponibile_terminal', 'da_ritirare', 'ritiro_programmato', 'ritirato', 'in_viaggio', 'sganciato_cliente', 'in_carico', 'in_scarico', 'pronto_aggancio', 'aggancio_programmato', 'vuoto_da_riconsegnare', 'riconsegnato', 'completato', 'bloccato', 'in_terminal', 'disponibile_ritiro', 'in_transito', 'presso_cliente'];
+export const STATI = ['non_disponibile', 'disponibile_terminal', 'da_ritirare', 'ritiro_programmato', 'ritirato', 'in_viaggio', 'sganciato_cliente', 'in_carico', 'in_scarico', 'pronto_aggancio', 'aggancio_programmato', 'vuoto_da_riconsegnare', 'riconsegnato', 'completato', 'bloccato', 'in_terminal', 'disponibile_ritiro', 'in_transito', 'presso_cliente', 'vuoto_disponibile'];
 export const STATI_UI = STATI.slice(0, 15);
-export const STATO_LABEL = { non_disponibile: 'non ancora disponibile', disponibile_terminal: 'disponibile al terminal', da_ritirare: 'da ritirare', ritiro_programmato: 'ritiro programmato', ritirato: 'ritirato', in_viaggio: 'in viaggio', sganciato_cliente: 'sganciato presso cliente', in_carico: 'in carico', in_scarico: 'in scarico', pronto_aggancio: 'pronto per aggancio', aggancio_programmato: 'aggancio programmato', vuoto_da_riconsegnare: 'da riconsegnare', riconsegnato: 'riconsegnato', completato: 'completato', bloccato: 'bloccato', in_terminal: 'in terminal', disponibile_ritiro: 'disponibile al ritiro', in_transito: 'in transito', presso_cliente: 'presso cliente (in carico/scarico)' };
-const NEXT = { non_disponibile: ['disponibile_terminal', 'da_ritirare', 'bloccato'], disponibile_terminal: ['da_ritirare', 'ritiro_programmato', 'bloccato'], da_ritirare: ['ritiro_programmato', 'ritirato', 'bloccato'], ritiro_programmato: ['ritirato', 'da_ritirare', 'bloccato'], ritirato: ['in_viaggio', 'bloccato'], in_viaggio: ['sganciato_cliente', 'in_carico', 'in_scarico', 'vuoto_da_riconsegnare', 'riconsegnato', 'bloccato'], sganciato_cliente: ['in_carico', 'in_scarico', 'pronto_aggancio', 'in_viaggio', 'vuoto_da_riconsegnare', 'bloccato'], in_carico: ['pronto_aggancio', 'in_viaggio', 'bloccato'], in_scarico: ['vuoto_da_riconsegnare', 'pronto_aggancio', 'in_viaggio', 'bloccato'], pronto_aggancio: ['aggancio_programmato', 'in_viaggio', 'bloccato'], aggancio_programmato: ['in_viaggio', 'pronto_aggancio', 'bloccato'], vuoto_da_riconsegnare: ['in_viaggio', 'riconsegnato', 'bloccato'], riconsegnato: ['completato'], completato: [], bloccato: ['non_disponibile', 'disponibile_terminal', 'da_ritirare', 'ritiro_programmato', 'ritirato', 'in_viaggio', 'sganciato_cliente', 'pronto_aggancio', 'vuoto_da_riconsegnare'],
+export const STATO_LABEL = { non_disponibile: 'non ancora disponibile', disponibile_terminal: 'disponibile al terminal', da_ritirare: 'da ritirare', ritiro_programmato: 'ritiro programmato', ritirato: 'ritirato', in_viaggio: 'in viaggio', sganciato_cliente: 'sganciato presso cliente', in_carico: 'in carico', in_scarico: 'in scarico', pronto_aggancio: 'pronto per aggancio', aggancio_programmato: 'aggancio programmato', vuoto_da_riconsegnare: 'da riconsegnare', riconsegnato: 'riconsegnato', completato: 'completato', bloccato: 'bloccato', in_terminal: 'in terminal', disponibile_ritiro: 'disponibile al ritiro', in_transito: 'in transito', presso_cliente: 'presso cliente (in carico/scarico)', vuoto_disponibile: 'vuoto disponibile in magazzino' };
+const NEXT = { non_disponibile: ['disponibile_terminal', 'da_ritirare', 'bloccato'], disponibile_terminal: ['da_ritirare', 'ritiro_programmato', 'bloccato'], da_ritirare: ['ritiro_programmato', 'ritirato', 'bloccato'], ritiro_programmato: ['ritirato', 'da_ritirare', 'bloccato'], ritirato: ['in_viaggio', 'bloccato'], in_viaggio: ['sganciato_cliente', 'in_carico', 'in_scarico', 'vuoto_da_riconsegnare', 'riconsegnato', 'bloccato'], sganciato_cliente: ['in_carico', 'in_scarico', 'pronto_aggancio', 'in_viaggio', 'vuoto_da_riconsegnare', 'bloccato'], in_carico: ['pronto_aggancio', 'in_viaggio', 'bloccato'], in_scarico: ['vuoto_da_riconsegnare', 'pronto_aggancio', 'in_viaggio', 'bloccato', 'vuoto_disponibile'], pronto_aggancio: ['aggancio_programmato', 'in_viaggio', 'bloccato'], aggancio_programmato: ['in_viaggio', 'pronto_aggancio', 'bloccato'], vuoto_da_riconsegnare: ['in_viaggio', 'riconsegnato', 'bloccato', 'vuoto_disponibile'], vuoto_disponibile: ['vuoto_da_riconsegnare', 'in_viaggio', 'completato'], riconsegnato: ['completato'], completato: [], bloccato: ['non_disponibile', 'disponibile_terminal', 'da_ritirare', 'ritiro_programmato', 'ritirato', 'in_viaggio', 'sganciato_cliente', 'pronto_aggancio', 'vuoto_da_riconsegnare'],
   in_terminal: ['disponibile_ritiro', 'in_transito', 'da_ritirare', 'ritiro_programmato', 'bloccato'], disponibile_ritiro: ['in_transito', 'in_terminal', 'ritiro_programmato', 'bloccato'], in_transito: ['presso_cliente', 'sganciato_cliente', 'vuoto_da_riconsegnare', 'riconsegnato', 'in_terminal', 'bloccato'], presso_cliente: ['sganciato_cliente', 'vuoto_da_riconsegnare', 'in_transito', 'pronto_aggancio'] };
 export const canMove = (da, a) => !!NEXT[da]?.includes(a);
 export const tsOf = (d, o) => { const t = Date.parse(String(d) + 'T' + (o || '00:00') + ':00Z'); return Number.isNaN(t) ? null : Math.floor(t / 60000); };
+/** V6.4: container nella permanenza di magazzino in corso (posizione, compagnia e formato possono essere ignoti: li verifica l'assegnazione). */
+export const inMagazzino = c => c?.mag?.fase === 'scarico' || c?.mag?.fase === 'vuoto';
 export function normContainer(c) {
+  const mag = inMagazzino(c);
   const v = validateIso6346(c.numero); const e = [];
   if (!v.ok) e.push('Numero container: ' + v.motivo);
-  if (!String(c.compagnia || '').trim()) e.push('Compagnia mancante');
-  if (!['20', '40', '40HC', '45'].includes(c.formato)) e.push('Formato non valido');
+  if (!mag && !String(c.compagnia || '').trim()) e.push('Compagnia mancante');
+  if (!(mag && !c.formato) && !['20', '40', '40HC', '45'].includes(c.formato)) e.push('Formato non valido');
   if (!['import', 'export'].includes(c.direzione)) e.push('Import/export non indicato');
   if (!['pieno', 'vuoto'].includes(c.pienoVuoto)) e.push('Pieno/vuoto non indicato');
   if (!STATI.includes(c.stato)) e.push('Stato operativo non valido');
-  if (!c.posizione) e.push('Posizione attuale mancante');
+  if (!mag && !c.posizione) e.push('Posizione attuale mancante');
   if (c.stato === 'sganciato_cliente' && !c.sganciatoPresso) e.push('Sgancio: indicare il cliente');
   for (const k of ['disponibileDal', 'disponibilePerAggancio', 'scadenzaRiconsegna', 'scadenzaPortuale', 'dispPrevista', 'dispConfermata', 'scadenzaRitiro']) if (c[k] && tsOf(c[k].slice(0, 10), c[k].slice(11, 16)) == null) e.push('Data non valida: ' + k);
   if (c.penaleGiornaliera != null && c.penaleGiornaliera !== '' && !(+c.penaleGiornaliera >= 0)) e.push('Penale non valida');
@@ -37,7 +40,7 @@ export function setStato(c, stato, extra = {}, nota = '', now = Date.now()) {
 /** Rischio scadenze: penale quantificata solo se inserita; mai stimata. now in minuti. */
 export function risk(c, nowMin, plannedEnd = null) {
   const why = []; let level = 'ok', expo = 0, unknown = false;
-  if (c.stato === 'riconsegnato') return { level, why, expo, unknown };
+  if (c.stato === 'riconsegnato' || (c.mag && c.stato === 'completato')) return { level, why, expo, unknown };
   const lim = [['scadenzaRiconsegna', 'riconsegna'], ['scadenzaPortuale', 'scadenza portuale']];
   for (const [k, lab] of lim) {
     if (!c[k]) continue; const t = tsOf(c[k].slice(0, 10), c[k].slice(11, 16)); if (t == null) continue;
@@ -59,7 +62,7 @@ export function recoveries(list, nowMin, locName = x => x) {
 }
 /** Viaggio di recupero: ritiro presso il cliente (aggancio) → riconsegna al terminal/deposito indicato. Nessun dato inventato: mancanti = null. */
 export function recoveryTrip(c, n, { data, ora }) {
-  return { id: 'R' + String(n).padStart(4, '0'), cliente: c.sganciatoPresso, compagnia: c.compagnia, formato: c.formato, data, ora, tipo: 'diretto', operazione: c.direzione === 'import' ? 'scarico' : 'carico', priorita: 'alta', ritiro: c.sganciatoPresso || c.posizione, destinazione: c.riconsegnaA, riconsegna: c.riconsegnaA, valore: null, container: c.numero, recupero: true };
+  return { id: 'R' + String(n).padStart(4, '0'), cliente: c.sganciatoPresso, compagnia: c.compagnia, formato: c.formato, data, ora, tipo: 'diretto', operazione: c.direzione === 'import' ? 'scarico' : 'carico', priorita: 'alta', ritiro: c.sganciatoPresso || c.posizione, destinazione: c.riconsegnaA, riconsegna: c.riconsegnaA, valore: null, container: c.numero, ...(c.mag?.booking ? { booking: c.mag.booking } : {}), recupero: true };
 }
 export function tripFromContainer(c, n, { data, ora, destinazione }) {
   const imp = c.direzione === 'import';

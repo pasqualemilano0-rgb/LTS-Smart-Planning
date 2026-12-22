@@ -54,10 +54,10 @@ export function carrierProblems(env, t) {
     const l = env.loc?.[id]; if (!l) return;
     if (isStruct(l) && l.compagnie?.length && !l.compagnie.some(c => norm(c) === comp)) out.push(['TERMINAL_INCOMPATIBILE', l.nome + ' non serve ' + t.compagnia + ' (' + ruolo + ')']);
   };
-  chk(t.ritiro, 'ritiro'); if (t.tipo === 'diretto' || t.riconsegna) chk(t.riconsegna, 'riconsegna'); if (t.tipo === 'sgancio') chk(t.destinazione, 'sgancio');
+  if (!t.mag64) chk(t.ritiro, 'ritiro'); if (t.tipo === 'diretto' || t.riconsegna) chk(t.riconsegna, 'riconsegna'); if (t.tipo === 'sgancio') chk(t.destinazione, 'sgancio');
   const c = env.carr?.[comp];
   if (c) {
-    if (c.ritiro?.length && !c.ritiro.includes(t.ritiro)) out.push(['COMPAGNIA_INCOMPATIBILE', t.compagnia + ': ritiro consentito solo presso ' + c.ritiro.join(', ')]);
+    if (!t.mag64 && c.ritiro?.length && !c.ritiro.includes(t.ritiro)) out.push(['COMPAGNIA_INCOMPATIBILE', t.compagnia + ': ritiro consentito solo presso ' + c.ritiro.join(', ')]);
     if (c.riconsegna?.length && t.riconsegna && !c.riconsegna.includes(t.riconsegna)) out.push(['COMPAGNIA_INCOMPATIBILE', t.compagnia + ': riconsegna consentita solo presso ' + c.riconsegna.join(', ')]);
     if (c.formati?.length && !c.formati.includes(t.formato)) out.push(['COMPAGNIA_INCOMPATIBILE', t.compagnia + ': formato ' + t.formato + ' non tra quelli registrati']);
   }

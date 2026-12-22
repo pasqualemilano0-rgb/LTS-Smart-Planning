@@ -1,4 +1,4 @@
-import { validateIso6346 } from './containers.js';
+import { validateIso6346, inMagazzino } from './containers.js';
 import { stateOf, tripState } from './trips.js';
 
 /** Container senza numero reale: viaggio programmabile, stato automatico DA RITIRARE. Mai un numero inventato. */
@@ -23,7 +23,7 @@ export function associateContainer(trips, id, raw, { byNum = {} } = {}) {
   const v = validateIso6346(raw); if (!v.ok) return { error: 'Container ' + v.numero + ': ' + v.motivo + '.' };
   const dup = trips.find(x => x.id !== id && x.container === v.numero && x.esec !== 'completato' && !x.recupero);
   if (dup) return { error: 'Il container ' + v.numero + ' è già nel viaggio ' + dup.id + '.' };
-  const k = byNum[v.numero]; if (k && t.formato && k.formato !== t.formato) return { error: 'Il container ' + v.numero + ' è di formato ' + k.formato + ', non ' + t.formato + '.' };
+  const k = byNum[v.numero]; if (inMagazzino(k) && t.operazione === 'carico') return { error: 'Il container ' + v.numero + ' è in magazzino: riservalo da Inventario → Magazzino (serve l’autorizzazione della compagnia).' }; if (k?.formato && t.formato && k.formato !== t.formato) return { error: 'Il container ' + v.numero + ' è di formato ' + k.formato + ', non ' + t.formato + '.' };
   t.container = v.numero; if (k?.compagnia && !t.compagnia) t.compagnia = k.compagnia;
   return { numero: v.numero };
 }

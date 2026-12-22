@@ -243,3 +243,11 @@ body[data-tab=dash] .t6 td{height:32px}
 .lts-login .lts-access .row{margin-top:20px}.lts-login .lts-access .btn{width:100%;min-height:43px}
 .lg-mfa{margin:16px 0;padding:15px;border-radius:9px;background:var(--tes);color:var(--te);text-align:center;font-size:12.5px;font-weight:700}.lg-ft{text-align:center;margin:10px 0 0;font-size:12px;color:var(--mid)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+/* V6.4 — Magazzino */
+.mz-l{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:12px;margin:12px 0;align-items:start}.mz-l>*{margin:0;min-width:0}
+.mz-c header,.mz-a,.mz-r{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.mz-c h3{margin:0}.mz-c>p{margin:6px 0;font-size:13px}
+.mz-v{min-height:44px;font-size:15px}.mz-v input{width:24px;height:24px;min-height:0}
+.mz-i{display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}.mz-i button{min-height:44px;border:0;background:var(--card);color:var(--mid);font-family:inherit;font-size:13px;font-weight:600;padding:0 14px;cursor:pointer}:root .mz-i button[aria-pressed=true]:not(#_){background:var(--pet);color:#fff}
+.mz-p{border:1px solid var(--line);border-radius:10px;padding:10px;margin:10px 0}.mz-r>span:first-child{flex:1 1 180px;min-width:0}.mz-r small{display:block;color:var(--mid)}.mz-d,.mz-p details,#mz details{margin-top:10px}.mz-d summary,.mz-p summary,#mz summary{min-height:36px;cursor:pointer}
+#mz .pl6{flex-wrap:wrap;overflow:visible}#mz .pl6+.grid,.mz-d h3{margin-top:14px}.mz-d form .row{gap:8px}
+#mz .grid{margin-top:12px;align-items:end}

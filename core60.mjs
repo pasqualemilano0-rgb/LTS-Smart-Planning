@@ -71,19 +71,19 @@ export class Archivio {
   async leggi() { const s = await carica(this.lav); this.cache.cur = s; this.cache.rev = s?.rev ?? 0; return s; }
   /** Transazione che vede sia le chiavi di lavoro (nome corto) sia quelle complete (con «:»), così stato, memoria e apprendimento si scrivono insieme. */
   _unita() { const K = k => (k.includes(':') ? k : NS.lavoro + k); return { tx: (ch, fn) => this.core.tx(ch.map(K), cur => { const loc = {}; for (const k of ch) loc[k] = cur[K(k)]; const out = fn(loc); return out && out.map(([k, v]) => [K(k), v]); }) }; }
-  /** UNITÀ DI LAVORO: salva lo stato `S` e, nella stessa transazione, la memoria (`obs`: scrittura richiesta; `oblio`: apprendimento da dimenticare per viaggi eliminati). Se le invarianti sono violate NON scrive nulla (`bloccato`). Conflitti tra schede risolti con `unisci` (fino a 40 volte, con attesa casuale crescente). Restituisce {ok, bloccato, conflitti, rinumerati, rimossi, violazioni, out}. */
-  salva(S, { dopoUnisci = () => {}, obs = null, extra: ext = null } = {}) {
+  /** UNITÀ DI LAVORO: salva lo stato `S` e, nella stessa transazione, la memoria (`obs`: scrittura richiesta; `oblio`: apprendimento da dimenticare per viaggi eliminati). Se le invarianti sono violate NON scrive nulla (`bloccato`). Conflitti tra schede risolti con `unisci` (fino a 40 volte, con attesa casuale crescente). `prima` (V6.4) modifica `S` dentro la coda a ogni tentativo e restituisce l'annullamento, eseguito se nulla viene scritto. Restituisce {ok, bloccato, conflitti, rinumerati, rimossi, violazioni, out}. */
+  salva(S, { dopoUnisci = () => {}, obs = null, extra: ext = null, prima = null } = {}) {
     return this.serie(async () => {
       const rep = { ok: false, bloccato: false, conflitti: 0, rinumerati: 0, rimossi: 0, violazioni: [] };
       for (let i = 0; i < 40; i++) {
         if (i > 3) await new Promise(r => setTimeout(r, Math.random() * 8 * Math.min(i, 10)));
-        const sn = snapshot(S), r0 = ripara(sn), viol = verifica(r0.snap); rep.rimossi += r0.rimossi; rep.violazioni = viol;
-        if (viol.length) { this.log({ area: 'persistenza', codice: 'invarianti', n: viol.length }); rep.bloccato = true; return rep; }
+        const disfa = prima?.(); const sn = snapshot(S), r0 = ripara(sn), viol = verifica(r0.snap); rep.rimossi += r0.rimossi; rep.violazioni = viol;
+        if (viol.length) { this.log({ area: 'persistenza', codice: 'invarianti', n: viol.length }); rep.bloccato = true; disfa?.(); return rep; }
         let applicato = false; const nome = obs?.nome ?? this.mem, ob = [...this.oblio], K = nome && NS.memoria + nome + ':obs';
         const extraM = K && (obs || ob.length) ? { chiavi: [K], fn: cur => { let o = cur[K]; if (ob.length) { if (Array.isArray(o)) { o = dimenticaInObs(o, ob, Date.now()); applicato = true; } else if (o === undefined) applicato = true; } if (obs) { o = obs.f(o); const vm = verificaMemoria(o); if (vm.length) { rep.violazioni = vm; rep.bloccato = true; throw new Error('commit bloccato: ' + vm[0]); } } rep.out = o; return o === cur[K] ? null : [[K, o]]; } } : null;
         const extra = ext && extraM ? { chiavi: [...ext.chiavi, ...extraM.chiavi], fn: cur => [...(ext.fn(cur) ?? []), ...(extraM.fn(cur) ?? [])] } : ext ?? extraM;
-        let r; try { r = await salva(this._unita(), r0.snap, this.cache, extra); } catch (e) { if (rep.bloccato) { this.log({ area: 'persistenza', codice: 'invarianti-memoria' }); return rep; } throw e; }
-        if (r?.conflitto) { const u = unisci(S, r.conflitto, this.cache.cur); dopoUnisci(u); rep.conflitti += u.conflitti.length; rep.rinumerati += u.rinumerati.length; this.cache.rev = r.conflitto.rev; this.cache.cur = r.conflitto; continue; }
+        let r; try { r = await salva(this._unita(), r0.snap, this.cache, extra); } catch (e) { disfa?.(); if (rep.bloccato) { this.log({ area: 'persistenza', codice: 'invarianti-memoria' }); return rep; } throw e; }
+        if (r?.conflitto) { disfa?.(); const u = unisci(S, r.conflitto, this.cache.cur); dopoUnisci(u); rep.conflitti += u.conflitti.length; rep.rinumerati += u.rinumerati.length; this.cache.rev = r.conflitto.rev; this.cache.cur = r.conflitto; continue; }
         if (r) { this.ultimo = sn.salvato; rep.snap = r0.snap; rep.scritto = true; }
         if (extraM && ob.length && applicato) for (const x of ob) this.oblio.delete(x);
         rep.ok = true; if (rep.scritto) this.suCommit(rep); return rep;
