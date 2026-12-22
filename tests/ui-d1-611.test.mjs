@@ -62,7 +62,7 @@ T('configurato ma non attivato: nessuna richiesta di rete; attivazione solo con 
 });
 T('offline: la coda persiste e si svuota al ritorno della rete; logout LTS ferma la sincronizzazione senza perdere le modifiche; nuovo accesso la riprende; le modifiche remote arrivano con "Sincronizza ora"', async () => {
   const t = await rig(); await t.login(); await t.go('d1'); await t.page.click('#d1-on'); await t.attendi(async () => /Attivo/.test(await t.page.textContent('#d1-msg')));
-  t.rete.offline = true; await t.nuovoViaggio(3); await t.page.waitForTimeout(2600); assert.equal((await t.viaggi()).length, 0); const coda = await t.page.evaluate(() => new Promise(res => { const r = indexedDB.open('lts-sp-core'); r.onsuccess = () => { const os = r.result.transaction('kv').objectStore('kv'), g = os.get('d1:legato'); g.onsuccess = () => { const q = os.get(`d1:${g.result}:d:coda`); q.onsuccess = () => res(q.result?.length ?? 0); }; }; })); assert.ok(coda > 0, 'coda persistente');
+  t.rete.offline = true; await t.nuovoViaggio(3); const leggiCoda = () => t.page.evaluate(() => new Promise(res => { const r = indexedDB.open('lts-sp-core'); r.onsuccess = () => { const os = r.result.transaction('kv').objectStore('kv'), g = os.get('d1:legato'); g.onsuccess = () => { const q = os.get(`d1:${g.result}:d:coda`); q.onsuccess = () => res(q.result?.length ?? 0); }; }; })); await t.attendi(async () => (await leggiCoda()) > 0); /* V6.2.1: la coda si scrive dopo i nuovi tentativi di rete (250 ms + 1 s): attesa sulla condizione */ const coda = await leggiCoda(); assert.ok(coda > 0, 'coda persistente'); assert.equal((await t.viaggi()).length, 0);
   t.rete.offline = false; await t.go('d1'); await t.page.click('#d1-sync'); await t.attendi(async () => (await t.viaggi()).some(v => v.id.endsWith('|base|V3')));
   await t.go('lts'); await t.page.click('#l-out'); await t.page.waitForTimeout(600); const n0 = t.rete.richieste.length; await t.nuovoViaggio(4); await t.page.waitForTimeout(2800); assert.deepEqual(t.rete.richieste.slice(n0).filter(r => r.p !== '/v1/auth/logout'), [], 'dopo il logout LTS nessuna scrittura o lettura su D1 (solo la chiusura della sessione)'); assert.equal((await t.db.prepare('SELECT revocata FROM sessioni').all()).results.every(s => s.revocata === 1), true, 'sessione D1 revocata dal logout'); assert.ok(!(await t.viaggi()).some(v => v.id.endsWith('|base|V4')));
   await t.login(); await t.go('d1'); await t.page.click('#d1-sync'); await t.attendi(async () => (await t.viaggi()).some(v => v.id.endsWith('|base|V4')));
@@ -167,4 +167,16 @@ test('V6.1.6 controprova 1 (obbligatoria, mai saltata): assegnazione dello stori
   });
   assert.equal(r.ris.filter(x => !x.errore).length, 1, 'un solo profilo riceve lo storico: ' + JSON.stringify(r.ris)); assert.deepEqual(r.viaggi.filter(n => n).length, 1); assert.equal(r.viaggi[r.v], 2);
   assert.ok(r.ripeti.every(x => x.errore), 'nessuna ripetizione da alcun profilo'); assert.ok(r.ris.filter(x => x.errore).every(x => /altro profilo di questo account/.test(x.errore))); assert.equal(r.d.stato, 'completata'); assert.equal(r.d.account, 'A'); assert.ok(!r.dup);
+});
+T('V6.3.0+D1: la sincronizzazione D1 non interrompe la navigazione né la modifica in corso (modulo, testo digitato, fuoco, scheda); i dati ricevuti appaiono alla vista successiva', async () => {
+  const t = await rig(); await t.login(); await t.go('d1'); await t.page.click('#d1-on'); await t.attendi(async () => /Attivo/.test(await t.page.textContent('#d1-msg')));
+  await t.go('nuovo'); await t.page.fill('#tf input[name=cliente]', 'BOZZA'); await t.page.focus('#tf input[name=cliente]'); await t.page.keyboard.type(' IN CORSO');
+  const altro = httpTrasporto('http://d1.local', { credenziale: async () => ({ access: 'fixture-token-12' }), profilo: 'base' }, (u, i) => t.mf.dispatchFetch(u, i));
+  assert.equal((await altro.push({ client: 'altro-dispositivo', opid: 'op-remota-nav-0001', changes: [{ t: 'viaggi', k: '00000000-0000-4000-9000-000000000088', op: 'put', base: 0, sosp: 0, body: { id: 'V88', uid: '00000000-0000-4000-9000-000000000088', uv: 2, cliente: 'REMOTO DURANTE MODIFICA', data: '2027-03-09', formato: '40' } }] })).stato, 200);
+  await t.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await t.attendi(() => t.page.evaluate(() => window.__lts.t.S.trips.some(x => x.cliente === 'REMOTO DURANTE MODIFICA')));
+  await t.page.waitForTimeout(300);
+  assert.equal(await t.page.evaluate(() => document.body.dataset.tab), 'nuovo', 'scheda invariata');
+  assert.equal(await t.page.inputValue('#tf input[name=cliente]'), 'BOZZA IN CORSO', 'testo digitato conservato');
+  assert.equal(await t.page.evaluate(() => document.activeElement?.getAttribute('name')), 'cliente', 'fuoco conservato');
+  await t.page.evaluate(() => { window.__lts.t.vw.date = '2027-03-09'; }); await t.go('viaggi'); assert.match(await t.page.evaluate(() => document.querySelector('#view').innerText), /REMOTO DURANTE MODIFICA/, 'dati ricevuti visibili alla vista successiva'); assert.deepEqual(t.errs, []);
 });

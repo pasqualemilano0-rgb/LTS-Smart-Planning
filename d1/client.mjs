@@ -33,15 +33,17 @@ export async function riepilogoLocale(ent) {
   return out;
 }
 /** Trasporto con sessione individuale: `credenziale()` restituisce il token LTS PERSONALE (solo in memoria); il Worker lo verifica presso LTS e rilascia un token opaco, tenuto qui solo in memoria. */
-export const httpTrasporto = (base, { credenziale, profilo = 'base' }, f = fetch) => {
-  let sess = null, scopo = null, tok = null;
-  const raw = async (m, p, corpo, tok) => { try { const r = await f(base + p, { method: m, headers: { ...(tok ? { authorization: 'Bearer ' + tok } : {}), ...(corpo ? { 'content-type': 'application/json' } : {}) }, body: corpo ? JSON.stringify(corpo) : undefined }); return { stato: r.status, json: await r.json().catch(() => ({})) }; } catch (e) { return { stato: 0, json: { errore: String(e?.message ?? e) } }; } };
+/** V6.2.1: errori TRANSITORI (rete, 5xx, 503 non «D1 disabilitato») ritentati fino a RIPROVA volte con attesa crescente (le richieste sono idempotenti: GET, push con opid, blocchi numerati); 429 e 507 mai ritentati subito: il chiamante riceve `ritenta` (secondi, da Retry-After). */
+export const RIPROVA = 2, disabilitato = r => r.stato === 503 && /^D1 disabilitato/.test(r.json?.errore ?? ''), transitorio = r => r.stato === 0 || r.stato >= 500 && r.stato !== 507 && !disabilitato(r);
+export const httpTrasporto = (base, { credenziale, profilo = 'base', attesa = ms => new Promise(r => setTimeout(r, ms)) }, f = fetch) => {
+  let sess = null, scopo = null, tok = null, ko = null;
+  const raw = async (m, p, corpo, tok) => { try { const r = await f(base + p, { method: m, headers: { ...(tok ? { authorization: 'Bearer ' + tok } : {}), ...(corpo ? { 'content-type': 'application/json' } : {}) }, body: corpo ? JSON.stringify(corpo) : undefined }); const ra = parseInt(r.headers?.get?.('retry-after') ?? '', 10); return { stato: r.status, json: await r.json().catch(() => ({})), ...(ra > 0 ? { ritenta: ra } : {}) }; } catch (e) { return { stato: 0, json: { errore: String(e?.message ?? e) } }; } };
   const lts = async () => { try { return (await credenziale())?.access ?? null; } catch { return null; } };
-  const accedi = async () => { const t = await lts(); if (!t) return { stato: 401, json: { errore: 'accesso LTS con Authenticator richiesto' } }; const r = await raw('POST', '/v1/auth/login', { lts_token: t, profilo }); if (r.stato === 200) { sess = r.json.sessione; scopo = r.json.scopo; tok = t; } return r; };
+  const accedi = async () => { const t = await lts(); if (!t) return { stato: 401, json: { errore: 'accesso LTS con Authenticator richiesto' } }; const r = await raw('POST', '/v1/auth/login', { lts_token: t, profilo }); if (r.stato === 200) { sess = r.json.sessione; scopo = r.json.scopo; tok = t; ko = null; } else ko = r; return r; };
   const ch = async (m, p, corpo, tentativo = 0) => {
     if (sess) { const t = await lts(); if (t !== tok) sess = null; }
-    if (!sess) { const r = await accedi(); if (r.stato !== 200) return r; }
-    const r = await raw(m, p, corpo, sess);
+    if (!sess) { let r = await accedi(); for (let n = 0; transitorio(r) && n < RIPROVA; n++) { await attesa(250 * 4 ** n); r = await accedi(); } if (r.stato !== 200) return r; }
+    let r = await raw(m, p, corpo, sess); for (let n = 0; transitorio(r) && n < RIPROVA; n++) { await attesa(250 * 4 ** n); r = await raw(m, p, corpo, sess); }
     if (r.stato === 401 && tentativo === 0) {
       if (r.json.errore === 'rinnovo-lts-richiesto') { const t = await lts(); if (!t) { sess = null; return r; } const q = await raw('POST', '/v1/auth/rinnova', { lts_token: t }, sess); if (q.stato !== 200) { sess = null; return q; } return ch(m, p, corpo, 1); }
       sess = null; return ch(m, p, corpo, 1);
@@ -54,8 +56,10 @@ export const httpTrasporto = (base, { credenziale, profilo = 'base' }, f = fetch
     const { rid, blocchi } = i.json; for (let n = 0; n < blocchi; n++) { const b = await ch('POST', '/v1/ripristino/blocco', { rid, i: n }); if (b.stato !== 200) { await ch('POST', '/v1/ripristino/annulla', { rid }); return b; } await dopoBlocco?.(n, blocchi); }
     return ch('POST', '/v1/ripristino/convalida', { rid });
   };
-  return { push: c => ch('POST', '/v1/push', c), pull: (da, lim = 200, canale = 'd') => ch('GET', `/v1/pull?since=${da}&limit=${lim}&canale=${canale}`), riepilogo: () => ch('GET', '/v1/riepilogo'), quota: () => ch('GET', '/v1/quota'), elenco: () => ch('GET', '/v1/backup'), backup: (completo = false) => ch('POST', '/v1/backup', { completo }), verificaBackup: id => ch('GET', `/v1/backup/${id}/verifica`), ripristina, manutenzione: () => ch('POST', '/v1/manutenzione', {}),
+  return { push: c => ch('POST', '/v1/push', c), pull: (da, lim = 200, canale = 'd') => ch('GET', `/v1/pull?since=${da}&limit=${lim}&canale=${canale}`), riepilogo: () => ch('GET', '/v1/riepilogo'), quota: () => ch('GET', '/v1/quota'), elenco: () => ch('GET', '/v1/backup'), backup: (completo = false) => ch('POST', '/v1/backup', { completo, opid: 'bk-' + crypto.randomUUID() }), verificaBackup: id => ch('GET', `/v1/backup/${id}/verifica`), ripristina, manutenzione: () => ch('POST', '/v1/manutenzione', {}),
     async scopo() { if (sess) { const t = await lts(); if (t !== tok) sess = null; } if (!sess) { const r = await accedi(); if (r.stato !== 200) return null; } return scopo; },
+    /** Ultimo accesso rifiutato (per distinguere D1 disabilitato, quota, rete e autorizzazione). */
+    ultimoRifiuto: () => ko,
     async esci() { const s = sess; sess = null; if (s) await raw('POST', '/v1/auth/logout', {}, s); }, attiva: () => !!sess };
 };
 
@@ -65,7 +69,7 @@ export function creaD1(core, { trasporto, client = uuid() } = {}) {
   const K = (c, n) => `d1:${scope}:${c}:${n}`, attivo = async () => !!(await core.get(NS_D1.attivo));
   /** Associa il dispositivo a un solo utente+profilo e ne restituisce l'identificativo; `fermo` se l'accesso manca o il dispositivo appartiene ad altri. */
   async function pronto() {
-    if (!(await attivo())) return { fermo: 'disattivato' }; const legato = await core.get(NS_D1.legato); { const s = (await trasporto.scopo?.().catch(() => null)) ?? legato; if (!s) return { fermo: 'non-autorizzato' }; scope = s; }
+    if (!(await attivo())) return { fermo: 'disattivato' }; const legato = await core.get(NS_D1.legato); { const s = (await trasporto.scopo?.().catch(() => null)) ?? legato; if (!s) { const k = trasporto.ultimoRifiuto?.(); return k ? { fermo: fermoDi(k), ...(k.ritenta ? { ritenta: k.ritenta } : {}) } : { fermo: 'non-autorizzato' }; } scope = s; }
     if (!legato) await core.tx([NS_D1.legato], cur => (cur[NS_D1.legato] ? null : [[NS_D1.legato, scope]])); else if (legato !== scope) return { fermo: 'dispositivo-di-altro-utente' };
     return null;
   }
@@ -88,7 +92,7 @@ export function creaD1(core, { trasporto, client = uuid() } = {}) {
     });
     return { accodate: n };
   }
-  const baseDi = (ack, c) => ack[kk(c.t, c.k)]?.rev ?? 0, FERMO = { 0: 'rete', 429: 'quota', 401: 'non-autorizzato', 503: 'disabilitato' };
+  const baseDi = (ack, c) => ack[kk(c.t, c.k)]?.rev ?? 0, FERMO = { 0: 'rete', 429: 'quota', 401: 'non-autorizzato', 403: 'non-autorizzato', 507: 'spazio' }, fermoDi = r => (disabilitato(r) ? 'disabilitato' : r.stato === 503 ? 'non-disponibile' : FERMO[r.stato] ?? 'errore-server');
   /** Invia in ordine le operazioni di un canale (stesso opid ⇒ idempotente). Rete, quota, autorizzazione ⇒ si ferma senza perdere nulla. */
   async function drenaCanale(c) {
     const kA = K(c, 'ack'), kQ = K(c, 'coda'); let inviate = 0, conflitti = 0, rinumera = false;
@@ -98,7 +102,7 @@ export function creaD1(core, { trasporto, client = uuid() } = {}) {
       if (r.stato === 200) { await core.tx([kA, kQ], cur => { const a = { ...(cur[kA] ?? {}) }, q = cur[kQ] ?? []; for (const x of op.changes) { const id = kk(x.t, x.k); if (c === 'm') a[id] = 1; else a[id] = { rev: r.json.revs?.[id] ?? (a[id]?.rev ?? 1) + 1, b: canon(x.body), e: x.op === 'del' ? 1 : 0, s: x.sosp ?? 0, l: 1 }; } return [[kA, a], [kQ, q.filter(y => y.opid !== op.opid)]]; }); inviate++; continue; }
       if (r.stato === 409) { conflitti++; if (await risolvi(op, r.json.conflitti ?? [])) rinumera = true; continue; }
       if (r.stato === 422 || r.stato === 400) { await scarta(c, op, r.json.dettaglio ?? r.json.errore ?? 'rifiutata'); continue; }
-      return { inviate, conflitti, rinumera, fermo: FERMO[r.stato] ?? 'errore-server' };
+      return { inviate, conflitti, rinumera, fermo: fermoDi(r), ...(r.ritenta ? { ritenta: r.ritenta } : {}) };
     }
   }
   async function drena() { const p = await pronto(); if (p) return { inviate: 0, ...p }; const d = await drenaCanale('d'), m = await drenaCanale('m'); return { inviate: d.inviate + m.inviate, conflitti: d.conflitti, rinumera: d.rinumera, d, m, ...(d.fermo ?? m.fermo ? { fermo: d.fermo ?? m.fermo } : {}) }; }
@@ -127,7 +131,7 @@ export function creaD1(core, { trasporto, client = uuid() } = {}) {
   /** Ricezione incrementale di un canale: `applica(righe, agg)` DEVE salvare i dati e `agg` nella stessa transazione. Se fallisce, il cursore non avanza. */
   async function tiraCanale(c, applica) {
     let tot = 0; for (;;) {
-      const seq = (await core.get(K(c, 'seq'))) ?? 0, r = await trasporto.pull(seq, 200, c); if (r.stato !== 200) return { righe: tot, fermo: FERMO[r.stato] ?? 'errore-server' };
+      const seq = (await core.get(K(c, 'seq'))) ?? 0, r = await trasporto.pull(seq, 200, c); if (r.stato !== 200) return { righe: tot, fermo: fermoDi(r), ...(r.ritenta ? { ritenta: r.ritenta } : {}) };
       const { righe, seq: nuovo, altri } = r.json; const agg = aggiornamento(c, righe, nuovo);
       try { await (applica ? applica(righe, agg, (await core.get(K(c, 'ack'))) ?? {}) : core.tx(agg.chiavi, agg.fn)); } catch (e) { return { righe: tot, fermo: 'applicazione', errore: String(e?.message ?? e) }; }
       tot += righe.length; if (!altri) return { righe: tot };
@@ -138,10 +142,10 @@ export function creaD1(core, { trasporto, client = uuid() } = {}) {
   async function sincronizza(host) {
     const p = await pronto(); if (p) return p; const out = {};
     for (const c of ['d', 'm']) {
-      try { let t, d; for (let g = 0; g < 3; g++) { t = await tiraCanale(c, c === 'd' ? host.applicaDati : host.applicaMem); if (t.fermo) { await accoda(host.snapshot(), await host.obsLocali()); d = null; break; } await accoda(host.snapshot(), await host.obsLocali()); d = await drenaCanale(c); if (d.fermo || !(d.rinumera || d.conflitti)) break; } out[c] = { tira: t, drena: d }; if (t.fermo) out[c].fermo = t.fermo; else if (d?.fermo) out[c].fermo = d.fermo; }
+      try { let t, d; for (let g = 0; g < 3; g++) { t = await tiraCanale(c, c === 'd' ? host.applicaDati : host.applicaMem); if (t.fermo) { await accoda(host.snapshot(), await host.obsLocali()); d = null; break; } await accoda(host.snapshot(), await host.obsLocali()); d = await drenaCanale(c); if (d.fermo || !(d.rinumera || d.conflitti)) break; } out[c] = { tira: t, drena: d }; if (t.fermo) out[c].fermo = t.fermo; else if (d?.fermo) out[c].fermo = d.fermo; const ra = t.ritenta ?? d?.ritenta; if (ra) out[c].ritenta = ra; }
       catch (e) { out[c] = { fermo: 'errore', errore: String(e?.message ?? e) }; }
     }
-    return { ...out, fermo: out.d.fermo ?? out.m.fermo, drena: out.d.drena, tira: out.d.tira };
+    return { ...out, fermo: out.d.fermo ?? out.m.fermo, drena: out.d.drena, tira: out.d.tira, ...(out.d.ritenta ?? out.m.ritenta ? { ritenta: out.d.ritenta ?? out.m.ritenta } : {}) };
   }
   /** Prima sincronizzazione (anche del secondo dispositivo): nessuna copia massiva presunta su server vuoto — ricezione, unione, invio delle sole novità, poi verifica contro il riepilogo del server. Marcatore solo a verifica riuscita. */
   async function migra(host) {
