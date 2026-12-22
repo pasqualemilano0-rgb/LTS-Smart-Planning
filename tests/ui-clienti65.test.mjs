@@ -138,6 +138,9 @@ test('Memoria logistica V6.7: storico Registro in sessione, aggiornamento senza 
     assert.match(await riga('Tempi e percorsi'), /non dedotti dal Registro/);
     t.d.viaggi = [v('v1', 4000), v('v3')]; t.d.rev = 2; await t.page.evaluate(() => { document.querySelector('#lmsg').textContent = ''; }); await t.page.clock.fastForward(15 * 60000 + 1000); await t.messaggio(/Sincronizzazione|Nessuna variazione/);
     assert.equal(await riga('Viaggi unici validi / scartati'), '2 / 0'); assert.equal(await riga('Nuovi · aggiornati · revocati'), '3 · 1 · 1');
+    assert.match(await riga('Media per giornata autista (obiettivo 35 €)'), /^37,50\s€ su 2 giornate · 2 a obiettivo$/);
+    t.d.viaggi = [v('v1', 4000)]; t.d.rev = 3; await t.page.evaluate(() => { document.querySelector('#lmsg').textContent = ''; }); await t.page.clock.fastForward(15 * 60000 + 1000); await t.messaggio(/Sincronizzazione|Nessuna variazione/);
+    assert.equal(await riga('Viaggi unici validi / scartati'), '1 / 0'); assert.doesNotMatch(await t.page.locator('#mem67').innerText(), /Riduzioni sospette/);
     assert.doesNotMatch(JSON.stringify(await t.salvato()), /MEMO1234567|NOTAPRIVATA|v3/);
     assert.doesNotMatch(await t.page.content(), /MEMO1234567|NOTAPRIVATA/);
     await t.page.click('#l-out'); await t.page.waitForTimeout(400);

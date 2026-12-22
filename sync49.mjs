@@ -21,7 +21,7 @@ export const suspendReason = ({ offline = false, hidden = false, editing = false
 export function createSync({ now = () => Date.now(), cfg = {} } = {}) {
   const C = { ...SYNC, ...cfg };
   const st = { partial: null, snap: null, arch: new Map(), n: 0, lastOk: null, lastTry: null, lastFull: null, lastErr: null, nextAt: 0, fails: 0, busy: false, hist: [] };
-  let generation = 0;
+  let generation = 0, letture = 0;
   const wait = () => Math.max(0, st.nextAt - now());
   const backoff = (retryAfter = 0) => {
     st.fails++;
@@ -47,9 +47,9 @@ export function createSync({ now = () => Date.now(), cfg = {} } = {}) {
         const act = (drivers.drivers ?? []).filter(x => x.counts !== null && UUID.test(x.id || '')).sort((a, b) => (b.status === 'active') - (a.status === 'active'));
         for (const d of act) {
           const s = sig(d), prev = st.arch.get(d.id), on = d.status === 'active', keep = x => { arch.set(d.id, { ...x, on }); if (on) states.push(x.state); }, fail = () => { if (on) reads.failed++; else reads.storico = (reads.storico ?? 0) + 1; };
-          if (prev && prev.sig === s && !full) { keep(prev); reads.reused++; continue; }
+          if (prev && prev.sig === s && !full && !opt.rileggi?.has(d.id)) { keep(prev); reads.reused++; continue; }
           if (limited) { if (prev) { keep(prev); reads.reused++; } else fail(); continue; }
-          try { const r = await client.archive(d.id); live(); if (r.archive?.state) { keep({ sig: s, state: r.archive.state, rev: r.archive.revision ?? null }); reads.read++; } else fail(); }
+          try { const r = await client.archive(d.id); live(); if (r.archive?.state) { keep({ sig: s, state: r.archive.state, rev: r.archive.revision ?? null, letto: ++letture }); reads.read++; } else fail(); }
           catch (e) { if (lc(e) || e instanceof TypeError || e.status === 504) throw e; if (e.status === 429) { retryAfter = e.retryAfter || 0; limited = hit429 = true; extraIssues.push({ code: 'LIMITE_API', msg: 'Limite richieste raggiunto (429): letture archivi interrotte, dati precedenti mantenuti dove disponibili.', partial: true }); if (prev) { keep(prev); reads.reused++; } else fail(); } else { fail(); if (prev) keep(prev); } }
         }
         const ex = hit429 ? {} : await extra().catch(e => { if (lc(e)) throw e; if (e.status === 429) { retryAfter = e.retryAfter || 0; hit429 = true; extraIssues.push({ code: 'LIMITE_API', msg: 'Limite richieste (429) su report storico o catalogo clienti: dati non aggiornati.', partial: true }); } return { catalogo: null }; }); live();
@@ -90,7 +90,7 @@ export function createSync({ now = () => Date.now(), cfg = {} } = {}) {
         for (const { n } of p.drv.link) an.push({ sev: 'info', code: 'AUTISTA_ASSOCIATO', msg: n.nome + ': associato all’autista manuale omonimo (unico).' });
         const total = ['tariffs', 'extras', 'drivers', 'sites', 'history', 'ports', 'catalogo'].reduce((s, k) => s + delta[k].added.length + delta[k].changed.length + delta[k].removed.length, 0);
         if (hit429) backoff(retryAfter);
-        return { data, plan: p, delta, anomalies: an, total, unchanged: !!prev && total === 0 && !data.blocked, first: !prev, limited: hit429, blocked: data.blocked, partial: data.partial, epoch: ep, snap: { ...cur, arch }, media: data.history?.mediaGiornoAutista ?? null, mese: data.history?.mese ?? null };
+        return { data, plan: p, delta, anomalies: an, total, unchanged: !!prev && total === 0 && !data.blocked, first: !prev, limited: hit429, blocked: data.blocked, partial: data.partial, epoch: ep, snap: { ...cur, arch }, elenco: { completo: Array.isArray(drivers.drivers) && drivers.drivers.length <= LIMITS.drivers && drivers.drivers.every(x => UUID.test(x?.id || '')), ids: new Set(act.map(x => x.id)) }, media: data.history?.mediaGiornoAutista ?? null, mese: data.history?.mese ?? null };
       } catch (e) {
         if (client.epoch === ep) {
           st.lastErr = e.message || 'Errore';

@@ -749,10 +749,10 @@ async function doSync(auto = false) {
   ltsBusy = true; ltsMsg = '';
   if (!auto || tab === 'lts') render();
   try {
-    const res = await sync.run(c, S, () => ltsExtra(c), { auto, usati: () => idUsati(S, MEM.obs) });
+    const res = await sync.run(c, S, () => ltsExtra(c), { auto, usati: () => idUsati(S, MEM.obs), rileggi: MEM67.rileggi() });
     if (client !== c || c.epoch !== res.epoch) return;
     if (auto && pause(false)) { ltsMsg = 'Sincronizzazione rinviata durante la modifica o la disconnessione.'; return false; }
-    ltsState = 'connesso'; MEM67.sync(res.snap.arch, !res.delta.archivi.failed && !res.delta.archivi.storico && !res.limited);
+    ltsState = 'connesso'; MEM67.sync(res.snap.arch, { completa: !res.delta.archivi.failed && !res.delta.archivi.storico && !res.limited, elenco: res.elenco });
     ltsRes = { delta: res.delta, anomalies: res.anomalies };
     if (res.blocked) ltsMsg = 'Sincronizzazione bloccata da conflitti o riduzione anomala. I dati precedenti sono disponibili.';
     else if (res.partial && (S.live || sync.info().syncs || res.limited)) {

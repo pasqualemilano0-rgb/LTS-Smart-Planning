@@ -10,9 +10,8 @@ const bump = (m, k, d) => { const v = (m.get(k) ?? 0) + d; if (v) m.set(k, v); e
 /** Importi come il Registro (calculateTripAmounts): snapshot registrati, null ≠ 0, SABATO TRASFERTA una volta per autista e giorno. */
 function importo(t, conSabato) {
   const second = !!t.secondCity && t.sumPickupFares !== false;
-  let tot = (t.fareCents ?? 0) + (second ? t.secondFareCents ?? 0 : 0), manca = t.fareCents == null || (second && t.secondFareCents == null);
-  for (const s of t.services) { if (s === SAT && !conSabato) continue; const c = t.extraCents?.[s]; tot += c ?? 0; manca ||= c == null; }
-  return { tot, manca };
+  const parti = [t.fareCents, ...(second ? [t.secondFareCents] : []), ...t.services.filter(s => s !== SAT || conSabato).map(s => t.extraCents?.[s])];
+  return { tot: parti.reduce((a, c) => a + (c ?? 0), 0), manca: parti.some(c => c == null), noto: parti.some(c => c != null) };
 }
 function valido(t) {
   if (!t || typeof t.id !== 'string' || !t.id || t.id.length > 200 || !DAY.test(t.date ?? '') || new Date(Date.parse(t.date + 'T00:00:00Z') || 0).toISOString().slice(0, 10) !== t.date || !norm(t.client) || !norm(t.city)) return false;
@@ -30,18 +29,20 @@ function proietta(trips) {
     if (!o || (known(t) !== known(o) ? known(t) : String(t.createdAt ?? '') !== String(o.createdAt ?? '') ? String(t.createdAt ?? '') < String(o.createdAt ?? '') : t.id < o.id)) owner.set(t.date, t);
   }
   return { scartati, eventi: ok.map(t => {
-    const { tot, manca } = importo(t, !t.services.includes(SAT) || owner.get(t.date) === t);
-    const p = { id: t.id, d: t.date, c: norm(t.client), l: norm(t.city), c2: t.secondCity ? norm(t.secondClient) : '', l2: t.secondCity ? norm(t.secondCity) : '', s: t.services.slice().sort(), tot, manca };
+    const { tot, manca, noto } = importo(t, !t.services.includes(SAT) || owner.get(t.date) === t);
+    const p = { id: t.id, d: t.date, c: norm(t.client), l: norm(t.city), c2: t.secondCity ? norm(t.secondClient) : '', l2: t.secondCity ? norm(t.secondCity) : '', s: t.services.slice().sort(), tot, manca, noto };
     return [p, JSON.stringify(p)];
   }) };
 }
+const impronta = fps => { let h = 2166136261; for (const f of fps.sort()) for (let i = 0; i < f.length; i++) h = Math.imul(h ^ f.charCodeAt(i), 16777619); return fps.length + ':' + (h >>> 0).toString(36); };
+const NON_COMPLETO = new Set(['incompleto', 'revisione precedente', 'revisione incoerente', 'riduzione anomala']);
 const settimana = d => { const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + 3 - (t.getUTCDay() + 6) % 7); const y = t.getUTCFullYear(); return y + '-W' + String(1 + Math.floor((t - Date.UTC(y, 0, 1)) / 6048e5)).padStart(2, '0'); };
 
 export function createLogisticMemory({ now = () => Date.now() } = {}) {
   let ev, drv, A, tot;
   const reset = () => {
     ev = new Map(); drv = new Map(); tot = { nuovi: 0, aggiornati: 0, revocati: 0, ignorati: 0, ultimo: null, ultimoCompleto: null };
-    A = { giorno: new Map(), mese: new Map(), sett: new Map(), wd: new Map(), sede: new Map(), loc: new Map(), coppia: new Map(), servizi: new Map(), dd: new Map(), ddCent: new Map(), mmCent: new Map(), cent: 0, mancanti: 0 };
+    A = { giorno: new Map(), mese: new Map(), sett: new Map(), wd: new Map(), sede: new Map(), loc: new Map(), coppia: new Map(), servizi: new Map(), dd: new Map(), mm: new Map(), ddCent: new Map(), mmCent: new Map(), ddManca: new Map(), mmManca: new Map(), cent: 0, mancanti: 0, senzaImporto: 0 };
   };
   reset();
   function contributo(drvId, p, k) {
@@ -50,20 +51,25 @@ export function createLogisticMemory({ now = () => Date.now() } = {}) {
     for (const [c, l] of [[p.c, p.l], ...(p.l2 ? [[p.c2, p.l2]] : [])]) { bump(A.sede, c + ' — ' + l, k); bump(A.loc, l, k); }
     if (p.l2) bump(A.coppia, p.c + ' — ' + p.l + ' → ' + p.c2 + ' — ' + p.l2, k);
     for (const s of p.s) bump(A.servizi, s, k);
-    bump(A.dd, dd, k); bump(A.ddCent, dd, k * p.tot); bump(A.mmCent, mm, k * p.tot);
-    A.cent += k * p.tot; if (p.manca) A.mancanti += k;
+    bump(A.dd, dd, k); bump(A.mm, mm, k); bump(A.ddCent, dd, k * p.tot); bump(A.mmCent, mm, k * p.tot);
+    A.cent += k * p.tot; if (p.manca) { A.mancanti += k; bump(A.ddManca, dd, k); bump(A.mmManca, mm, k); } if (!p.noto) A.senzaImporto += k;
   }
   return {
-    /** Archivio di un autista letto con successo. Revisioni precedenti ignorate; revoche solo da elenco viaggi completo. */
-    ingest(drvId, archive) {
-      const rev = Number.isSafeInteger(archive?.revision) ? archive.revision : null, trips = archive?.state?.trips, prev = drv.get(drvId);
-      const out = { nuovi: 0, aggiornati: 0, revocati: 0, scartati: 0, esito: 'applicato' };
-      if (!Array.isArray(trips)) { out.esito = 'incompleto'; tot.ignorati++; return out; }
-      if (prev && rev !== null && prev.rev !== null && rev < prev.rev) { out.esito = 'revisione precedente'; tot.ignorati++; return out; }
-      if (prev && rev !== null && rev === prev.rev) { out.esito = 'invariato'; return out; }
-      const { scartati, eventi } = proietta(trips), chiavi = new Set();
-      // Un archivio più che dimezzato si applica solo se la stessa revisione si ripresenta a una lettura successiva.
-      if (prev && prev.keys.size >= 10 && eventi.length < prev.keys.size * 0.5 && (rev === null || prev.pend !== rev)) { prev.pend = rev; out.esito = 'riduzione anomala'; tot.ignorati++; return out; }
+    /** Archivio di un autista. `letto`: identificativo univoco della lettura server (assente = copia non verificata).
+     *  Revisioni precedenti o incoerenti ignorate; revoche solo da elenco viaggi completo. */
+    ingest(drvId, archive, on = true) {
+      const rev = Number.isSafeInteger(archive?.revision) ? archive.revision : null, letto = archive?.letto ?? null, trips = archive?.state?.trips, prev = drv.get(drvId);
+      const out = { nuovi: 0, aggiornati: 0, revocati: 0, scartati: 0, esito: 'applicato' }, no = e => { out.esito = e; tot.ignorati++; return out; };
+      if (prev) prev.on = on;
+      if (!Array.isArray(trips)) return no('incompleto');
+      if (prev && prev.rev !== null && (rev === null || rev < prev.rev)) return no(rev === null ? 'revisione incoerente' : 'revisione precedente');
+      if (prev && rev === prev.rev && (letto === null || letto === prev.letto)) { out.esito = 'invariato'; return out; }
+      const { scartati, eventi } = proietta(trips), chiavi = new Set(), imp = impronta(eventi.map(e => e[1]));
+      if (prev && rev !== null && rev === prev.rev) { if (imp !== prev.imp) return no('revisione incoerente'); prev.letto = letto; out.esito = 'invariato'; return out; }
+      // Archivio più che dimezzato: si applica solo se la stessa revisione torna da una NUOVA lettura server (mai da copia riusata).
+      if (prev && prev.keys.size >= 10 && eventi.length < prev.keys.size * 0.5 && !(rev !== null && letto !== null && prev.pend?.rev === rev && prev.pend.letto !== letto)) {
+        if (!prev.pend || prev.pend.rev !== rev) prev.pend = { rev, letto }; return no('riduzione anomala');
+      }
       for (const [p, fp] of eventi) {
         const k = drvId + '\u0000' + p.id, old = ev.get(k); chiavi.add(k);
         if (old?.fp === fp) continue;
@@ -71,26 +77,35 @@ export function createLogisticMemory({ now = () => Date.now() } = {}) {
         ev.set(k, { p, fp }); contributo(drvId, p, 1);
       }
       for (const k of prev?.keys ?? []) if (!chiavi.has(k)) { contributo(drvId, ev.get(k).p, -1); ev.delete(k); out.revocati++; }
-      drv.set(drvId, { rev, keys: chiavi, scartati });
+      drv.set(drvId, { rev, letto, imp, keys: chiavi, scartati, on, pend: null });
       out.scartati = scartati; tot.nuovi += out.nuovi; tot.aggiornati += out.aggiornati; tot.revocati += out.revocati; tot.ultimo = now();
       return out;
     },
-    /** Esito di una sincronizzazione: archivi letti (Map id → {state, rev}); ultimo aggiornamento completo solo senza letture fallite. */
-    sync(arch, completa) {
-      const r = { nuovi: 0, aggiornati: 0, revocati: 0, scartati: 0 };
-      for (const [id, a] of arch ?? []) { const x = this.ingest(id, { revision: a.rev, state: a.state }); for (const k in r) r[k] += x[k]; }
-      if (completa) tot.ultimoCompleto = now();
+    /** Esito di una sincronizzazione: archivi (Map id → {state, rev, letto, on}); `elenco` = elenco autorevole degli archivi autorizzati.
+     *  Con elenco completo gli archivi non più autorizzati sono revocati; quelli autorizzati ma non letti restano.
+     *  L'ultimo aggiornamento completo avanza solo con letture tutte riuscite e coerenti. */
+    sync(arch, { completa = false, elenco = null } = {}) {
+      const r = { nuovi: 0, aggiornati: 0, revocati: 0, scartati: 0, autistiRimossi: 0, problemi: 0 };
+      for (const [id, a] of arch ?? []) { const x = this.ingest(id, { revision: a.rev, state: a.state, letto: a.letto }, a.on !== false); for (const k in x) if (k in r) r[k] += x[k]; if (NON_COMPLETO.has(x.esito)) r.problemi++; }
+      if (elenco?.completo) for (const [id, d] of drv) if (!elenco.ids.has(id)) {
+        for (const k of d.keys) { contributo(id, ev.get(k).p, -1); ev.delete(k); r.revocati++; tot.revocati++; }
+        drv.delete(id); r.autistiRimossi++; tot.ultimo = now();
+      }
+      if (completa && elenco?.completo && !r.problemi && [...drv.values()].every(d => !d.pend)) tot.ultimoCompleto = now();
       return r;
     },
+    /** Archivi con riduzione sospetta in attesa di una nuova lettura server. */
+    rileggi: () => new Set([...drv].filter(([, d]) => d.pend).map(([id]) => id)),
     wipe: reset,
     get size() { return ev.size; },
     summary(top = 5) {
-      const giorni = [...A.giorno.keys()].sort(), dd = [...A.ddCent.values()], mm = [...A.mmCent.values()], scartati = [...drv.values()].reduce((s, d) => s + d.scartati, 0);
+      const giorni = [...A.giorno.keys()].sort(), dd = [...A.dd.keys()].map(k => A.ddCent.get(k) ?? 0), mm = [...A.mm.keys()].map(k => A.mmCent.get(k) ?? 0), scartati = [...drv.values()].reduce((s, d) => s + d.scartati, 0);
       const clienti = new Set([...A.sede.keys()].map(k => k.slice(0, k.lastIndexOf(' — ')))), sorted = m => [...m].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]), 'it')).slice(0, top);
-      return { viaggi: ev.size, scartati, autisti: [...drv.values()].filter(d => d.keys.size).length, dal: giorni[0] ?? null, al: giorni.at(-1) ?? null, giorniConDati: giorni.length,
-        autistaGiorni: A.dd.size, clienti: clienti.size, localita: A.loc.size, importoRegistrato: A.cent, importiMancanti: A.mancanti,
-        mediaGiornoAutista: dd.length ? Math.round(A.cent / dd.length) : null, giorniObiettivo: dd.filter(c => c >= OBIETTIVO.giorno).length,
-        mesiObiettivo: mm.filter(c => c >= OBIETTIVO.mese).length, autistaMesi: mm.length, sedi: sorted(A.sede), coppie: sorted(A.coppia), servizi: sorted(A.servizi, 8),
+      const nulla = ev.size > 0 && A.senzaImporto === ev.size, inatt = [...drv.values()].filter(d => !d.on && d.keys.size);
+      return { viaggi: ev.size, scartati, autisti: [...drv.values()].filter(d => d.on && d.keys.size).length, autistiInattivi: inatt.length, viaggiInattivi: inatt.reduce((s, d) => s + d.keys.size, 0), dal: giorni[0] ?? null, al: giorni.at(-1) ?? null, giorniConDati: giorni.length,
+        autistaGiorni: A.dd.size, clienti: clienti.size, localita: A.loc.size, importoRegistrato: nulla ? null : A.cent, importiMancanti: A.mancanti, senzaImporto: A.senzaImporto,
+        mediaGiornoAutista: dd.length && !nulla ? Math.round(A.cent / dd.length) : null, giornateIncomplete: A.ddManca.size, mesiIncompleti: A.mmManca.size, giorniObiettivo: dd.filter(c => c >= OBIETTIVO.giorno).length,
+        mesiObiettivo: mm.filter(c => c >= OBIETTIVO.mese).length, autistaMesi: mm.length, inAttesa: [...drv.values()].filter(d => d.pend).length, sedi: sorted(A.sede), coppie: sorted(A.coppia), servizi: sorted(A.servizi, 8),
         perGiornoSettimana: [1, 2, 3, 4, 5, 6, 0].map(g => A.wd.get(g) ?? 0), mesi: [...A.mese].sort(), minutiDedotti: 0, ...tot };
     },
   };
@@ -101,5 +116,5 @@ export function memoriaHtml(m, esc, reali = 0) {
   const r = (k, v) => `<tr><td>${esc(k)}</td><td>${esc(String(v))}</td></tr>`, ora = t => t ? new Date(t).toLocaleString('it-IT') : 'mai';
   if (!m.viaggi && !m.ultimo) return `<section class="card" id="mem67"><h2>Memoria logistica</h2><p class="note">In attesa della prima lettura completa degli archivi LTS autorizzati.</p></section>`;
   return `<section class="card" id="mem67"><h2>Memoria logistica</h2><p class="note">Apprendimento attivo solo durante la sessione autorizzata: si azzera all’uscita e si ricostruisce dagli archivi LTS al nuovo accesso. Nessun apprendimento a pagina chiusa.</p>
-  <div class="tw"><table><tbody>${r('Ultimo aggiornamento completo', ora(m.ultimoCompleto))}${r('Periodo', m.dal ? m.dal + ' → ' + m.al : 'n/d')}${r('Viaggi unici validi / scartati', m.viaggi + ' / ' + m.scartati)}${r('Autisti · clienti · località', m.autisti + ' · ' + m.clienti + ' · ' + m.localita)}${r('Nuovi · aggiornati · revocati', m.nuovi + ' · ' + m.aggiornati + ' · ' + m.revocati)}${r('Giorni con dati · giornate autista', m.giorniConDati + ' · ' + m.autistaGiorni)}${r('Importo registrato (snapshot)', eur(m.importoRegistrato) + (m.importiMancanti ? ' · ' + m.importiMancanti + ' viaggi con importo mancante' : ''))}${r('Media per giornata autista (obiettivo 35 €)', eur(m.mediaGiornoAutista) + ' · ' + m.giorniObiettivo + ' giornate a obiettivo')}${r('Mesi autista a 980 €', m.mesiObiettivo + ' su ' + m.autistaMesi)}${r('Sedi più frequenti', m.sedi.map(([k, n]) => k + ' (' + n + ')').join('; ') || 'n/d')}${r('Prese abbinate registrate', m.coppie.map(([k, n]) => k + ' (' + n + ')').join('; ') || 'nessuna')}${r('Tempi e percorsi', 'non dedotti dal Registro · ' + reali + ' misure reali operative')}</tbody></table></div></section>`;
+  <div class="tw"><table><tbody>${r('Ultimo aggiornamento completo', ora(m.ultimoCompleto))}${r('Periodo', m.dal ? m.dal + ' → ' + m.al : 'n/d')}${r('Viaggi unici validi / scartati', m.viaggi + ' / ' + m.scartati)}${r('Autisti · clienti · località', m.autisti + ' · ' + m.clienti + ' · ' + m.localita)}${m.autistiInattivi ? r('Autisti non attivi (solo storico)', m.autistiInattivi + ' · ' + m.viaggiInattivi + ' viaggi') : ''}${m.inAttesa ? r('Riduzioni sospette', m.inAttesa + ' archivi in attesa di nuova lettura verificata') : ''}${r('Nuovi · aggiornati · revocati', m.nuovi + ' · ' + m.aggiornati + ' · ' + m.revocati)}${r('Giorni con dati · giornate autista', m.giorniConDati + ' · ' + m.autistaGiorni)}${r('Importo registrato (snapshot)', eur(m.importoRegistrato) + (m.importiMancanti ? ' · ' + m.importiMancanti + ' viaggi con importo mancante' : ''))}${r('Media per giornata autista (obiettivo 35 €)', eur(m.mediaGiornoAutista) + ' su ' + m.autistaGiorni + ' giornate · ' + m.giorniObiettivo + ' a obiettivo' + (m.giornateIncomplete ? ' · somma incompleta in ' + m.giornateIncomplete : ''))}${r('Mesi autista a 980 €', m.mesiObiettivo + ' su ' + m.autistaMesi + (m.mesiIncompleti ? ' · somma incompleta in ' + m.mesiIncompleti : ''))}${r('Sedi più frequenti', m.sedi.map(([k, n]) => k + ' (' + n + ')').join('; ') || 'n/d')}${r('Prese abbinate registrate', m.coppie.map(([k, n]) => k + ' (' + n + ')').join('; ') || 'nessuna')}${r('Tempi e percorsi', 'non dedotti dal Registro · ' + reali + ' misure reali operative')}</tbody></table></div></section>`;
 }
