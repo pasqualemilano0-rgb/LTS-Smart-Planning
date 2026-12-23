@@ -8,6 +8,5 @@ CREATE TABLE IF NOT EXISTS dispositivi (id TEXT PRIMARY KEY REFERENCES utenti (i
 
 CREATE TABLE IF NOT EXISTS vincoli (ok INTEGER NOT NULL CHECK (ok = 1));
 
-CREATE UNIQUE INDEX IF NOT EXISTS viaggi_container_s ON viaggi (substr(uid, 1, instr(uid, '|')), json_extract(body, '$.container')) WHERE eliminato = 0 AND uid LIKE 'S:%' AND json_extract(body, '$.container') IS NOT NULL AND json_extract(body, '$.container') <> '' AND COALESCE(json_extract(body, '$.esec'), '') <> 'completato';
 
 UPDATE meta SET v = '4' WHERE k = 'schema' AND v = '3';

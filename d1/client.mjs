@@ -106,7 +106,8 @@ export function creaD1(core, { trasporto, client = uuid() } = {}) {
       if (r.stato === 409) { conflitti++; if (await risolvi(op, r.json.conflitti ?? [])) rinumera = true; continue; }
       /** Osservazioni: un'operazione rifiutata si divide in operazioni singole, così si blocca solo l'osservazione non valida. */
       if ((r.stato === 422 || r.stato === 400) && c === 'm') { if (op.changes.length > 1) await core.tx([kQ], cur => [[kQ, (cur[kQ] ?? []).flatMap(x => (x.opid === op.opid ? op.changes.map(ch => ({ ...op, opid: uuid(), changes: [ch] })) : [x]))]]); else await rifiutaM(op, [], r.json.dettaglio ?? r.json.errore ?? 'rifiutata'); continue; }
-      if (r.stato === 422 || r.stato === 400) { await scarta(c, op, r.json.dettaglio ?? r.json.errore ?? 'rifiutata'); continue; }
+      /** Dati: rifiuto 400/422 ⇒ operazione divisa per viaggio (viaggio e assegnazione restano insieme); un gruppo rifiutato è conservato tra gli scarti e bloccato finché non cambia: nessun rinvio continuo, nessuna perdita, nessun limite. */
+      if (r.stato === 422 || r.stato === 400) { const gr = [...op.changes.reduce((m, x) => m.set(x.k, [...(m.get(x.k) ?? []), x]), new Map()).values()]; if (gr.length > 1) await core.tx([kQ], cur => [[kQ, (cur[kQ] ?? []).flatMap(x => (x.opid === op.opid ? gr.map(g => ({ ...op, opid: uuid(), changes: g })) : [x]))]]); else await bloccaD(op, r.json.dettaglio ?? r.json.errore ?? 'rifiutata'); continue; }
       return { inviate, conflitti, rinumera, fermo: fermoDi(r), ...(r.ritenta ? { ritenta: r.ritenta } : {}) };
     }
   }
@@ -130,7 +131,7 @@ export function creaD1(core, { trasporto, client = uuid() } = {}) {
         const locale = !s.eliminato && (c.op === 'del' || piuRecente(c.body, s.body)); if (locale) tieni.push(c); else sc.push({ opid: op.opid, motivo: s.eliminato ? 'eliminato-sul-server' : 'modifica-piu-recente-sul-server', t: c.t, k: c.k });
       }
       const nuova = tieni.length && op.tentativi + 1 < MAX_TENTATIVI ? [{ ...op, opid: uuid(), tentativi: op.tentativi + 1, changes: tieni }] : []; if (tieni.length && !nuova.length) sc.push({ opid: op.opid, motivo: 'troppi-conflitti' });
-      return [[kA, a], [kQ, coda.flatMap(x => (x.opid === op.opid ? nuova : [x]))], [kS, sc.slice(-200)], [kB, bl]];
+      return [[kA, a], [kQ, coda.flatMap(x => (x.opid === op.opid ? nuova : [x]))], [kS, sc], [kB, bl]];
     });
     return rinumera;
   }
@@ -138,8 +139,9 @@ export function creaD1(core, { trasporto, client = uuid() } = {}) {
   const rifiutaM = (op, conflitti, motivo = 'conflitto') => { const kQ = K('m', 'coda'), kS = K('m', 'scarti'), kB = K('m', 'bloccati'), no = new Map(conflitti.map(x => [kk(x.t, x.k), x.impegno])), tutte = !op.changes.some(c => no.has(kk(c.t, c.k)));
     return core.tx([kQ, kS, kB], cur => { const bl = { ...(cur[kB] ?? {}) }, sx = [...(cur[kS] ?? [])], resto = [];
       for (const c of op.changes) if (tutte || no.has(kk(c.t, c.k))) { bl[kk(c.t, c.k)] = 1; sx.push({ opid: op.opid, motivo: 'osservazione-rifiutata-' + String(no.get(kk(c.t, c.k)) ?? motivo).slice(0, 100), t: c.t, k: c.k }); } else resto.push(c);
-      return [[kQ, (cur[kQ] ?? []).flatMap(x => (x.opid === op.opid ? (resto.length ? [{ ...op, opid: uuid(), changes: resto }] : []) : [x]))], [kS, sx.slice(-200)], [kB, bl]]; }); };
-  const scarta = (c, op, motivo) => core.tx([K(c, 'coda'), K(c, 'scarti')], cur => [[K(c, 'coda'), (cur[K(c, 'coda')] ?? []).filter(x => x.opid !== op.opid)], [K(c, 'scarti'), [...(cur[K(c, 'scarti')] ?? []), { opid: op.opid, motivo: String(motivo).slice(0, 120), n: op.changes.length }].slice(-200)]]);
+      return [[kQ, (cur[kQ] ?? []).flatMap(x => (x.opid === op.opid ? (resto.length ? [{ ...op, opid: uuid(), changes: resto }] : []) : [x]))], [kS, sx], [kB, bl]]; }); };
+  const bloccaD = (op, motivo) => { const kQ = K('d', 'coda'), kS = K('d', 'scarti'), kB = K('d', 'bloccati');
+    return core.tx([kQ, kS, kB], cur => { const bl = { ...(cur[kB] ?? {}) }; for (const c of op.changes) bl[kk(c.t, c.k)] = canon(c.body); return [[kQ, (cur[kQ] ?? []).filter(x => x.opid !== op.opid)], [kS, [...(cur[kS] ?? []), ...op.changes.map(c => ({ opid: op.opid, motivo: String(motivo).slice(0, 120), t: c.t, k: c.k }))]], [kB, bl]]; }); };
   /** Aggiornamento del cursore e dei riconoscimenti, da eseguire NELLA STESSA transazione che salva i dati ricevuti (`{chiavi, fn}`). */
   const aggiornamento = (c, righe, nuovo) => { const kA = K(c, 'ack'), kS = K(c, 'seq'); return { chiavi: [kA, kS], fn: cur => { const a = { ...(cur[kA] ?? {}) }; for (const x of righe) { const id = kk(x.t, x.k); a[id] = c === 'm' ? 1 : { rev: x.rev, b: canon(x.body), e: x.eliminato ? 1 : 0, s: x.sosp ?? 0, l: a[id]?.l ?? 0 }; } return [[kA, a], [kS, Math.max(cur[kS] ?? 0, nuovo)]]; } }; };
   /** Ricezione incrementale di un canale: `applica(righe, agg)` DEVE salvare i dati e `agg` nella stessa transazione. Se fallisce, il cursore non avanza. */

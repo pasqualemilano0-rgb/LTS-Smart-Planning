@@ -159,6 +159,46 @@ T('chiusura integrità booking: invariante sullo stato finale (anche solo quanti
   } finally { await b.chiudi(); }
 });
 
+T('chiusura integrità 2: container sullo stato finale indipendente dall’ordine; annullamento dal booking archiviato (mai dal campo inviato), inesistente rifiutato; scarti oltre 200 conservati nelle code generali', async () => {
+  const b = await rig(); try {
+    const pc = await b.tok('A'), tel = await b.tok('B'), conta = async (sql, ...x) => (await b.db.prepare(sql).bind(...x).first()).n, riga = async (t, k) => (await b.pull(t)).json.righe.find(x => x.k === k);
+    const vivi = c => conta("SELECT COUNT(*) AS n FROM viaggi WHERE eliminato = 0 AND COALESCE(json_extract(body, '$.esec'), '') <> 'completato' AND json_extract(body, '$.container') = ?", c);
+    // Nuovo viaggio PRIMA del completamento del precedente, nella stessa operazione: atomico e accettato.
+    const c = cont(); assert.equal((await b.push(pc, [viaggio('viaggio-00001000', 0, { container: c })])).stato, 200); const A = await riga(pc, 'viaggio-00001000');
+    assert.equal((await b.push(tel, [viaggio('viaggio-00001001', 0, { container: c }), { t: 'viaggi', k: A.k, op: 'put', base: A.rev, body: { ...A.body, esec: 'completato' } }])).stato, 200); assert.equal(await vivi(c), 1);
+    const B = await riga(pc, 'viaggio-00001001'); let r = await b.push(pc, [viaggio('viaggio-00001002', 0, { container: c }), { t: 'viaggi', k: B.k, op: 'put', base: B.rev, body: { ...B.body, ora: '06:00' } }]);
+    assert.equal(r.stato, 409); assert.deepEqual(r.json.conflitti.map(x => [x.k, x.impegno]), [['viaggio-00001002', 'container']]); assert.equal(await conta("SELECT COUNT(*) AS n FROM viaggi WHERE uid LIKE '%viaggio-00001002'"), 0);
+    const [x, y] = [cont(), cont()]; assert.equal((await b.push(pc, [viaggio('viaggio-00001003', 0, { container: x }), viaggio('viaggio-00001004', 0, { container: y })])).stato, 200);
+    const [D, E] = [await riga(pc, 'viaggio-00001003'), await riga(pc, 'viaggio-00001004')];
+    assert.equal((await b.push(tel, [{ t: 'viaggi', k: D.k, op: 'put', base: D.rev, body: { ...D.body, container: y } }, { t: 'viaggi', k: E.k, op: 'put', base: E.rev, body: { ...E.body, container: x } }])).stato, 200, 'scambio nella stessa operazione');
+    assert.deepEqual([await vivi(x), await vivi(y)], [1, 1]);
+    // Annullamento: il booking è quello della revisione archiviata. `da` falsificato verso un altro booking non aggira la quantità.
+    assert.equal((await b.push(pc, [booking('BA', 1), booking('BA', 2, 2), booking('BB', 9), viaggio('viaggio-00001100', 0, { bk68: 'BA' }), viaggio('viaggio-00001101', 0, { bk68: 'BA' })])).stato, 200);
+    const ann = (rif, da) => ({ t: 'osservazioni', k: 'corr-' + Math.random().toString(36).slice(2), op: 'put', base: 0, body: { tipo: 'correzione', origine: 'reale', ts: 5, rif, da, a: { annullata: true } } });
+    r = await b.push(tel, [ann('bk-BA-2', { tipo: 'booking', dati: { id: 'BB', rev: 1, qta: 9 } })]); assert.equal(r.stato, 409, 'controllato BA, non BB'); assert.deepEqual(r.json.conflitti.map(x => x.impegno), ['booking']);
+    r = await b.push(tel, [ann('bk-BA-2', { tipo: 'arrivo' })]); assert.equal(r.stato, 409, 'anche con `da` di altro tipo');
+    for (const rif of ['bk-BA-99', 'non-esiste', '']) assert.match((await b.push(tel, [ann(rif, { tipo: 'booking', dati: { id: 'BA' } })])).json.errore ?? '', /inesistente|riferimento/, rif);
+    assert.equal(await conta("SELECT COUNT(*) AS n FROM osservazioni WHERE json_extract(body, '$.tipo') = 'correzione'"), 0, 'nessun annullamento scritto');
+    const ev = evento('arrivo', { container: 'CSQU3054383' }); assert.equal((await b.push(pc, [ev])).stato, 200); assert.equal((await b.push(pc, [ann(ev.k, null)])).stato, 200, 'annullamento di un evento esistente');
+    assert.equal((await b.push(pc, [booking('BA', 3, 3), ann('bk-BA-3', null)])).stato, 200, 'annullamento di una revisione inviata nella stessa operazione: vale la 2');
+    // Code generali: oltre 200 rifiuti conservati, ciascuno visibile e bloccato; il valido passa con la sua assegnazione; nessun rinvio; correzione ⇒ riparte.
+    const P2 = b.dispositivo('P2', { utente: 'A', spazio: 'lts' }); await P2.attiva(); const cattivi = []; // responsabile: scrive anche l'anagrafica autisti richiesta dalle assegnazioni
+    for (let i = 0; i < 201; i++) { const t = P2.crea({ container: 'MSCU' + String(2000000 + i) }); if (iso6346Check(t.container.slice(0, 10)) === +t.container[10]) t.container = t.container.slice(0, 10) + ((+t.container[10] + 1) % 10); P2.S.assign[t.id] = 'D1'; cattivi.push(t); }
+    const buono = P2.crea({ container: cont() }); P2.S.assign[buono.id] = 'D2';
+    for (let i = 0; i < 201; i++) await P2.obs({ id: 'oss-sim-' + i, tipo: 'arrivo', origine: 'simulazione', container: 'CSQU3054383', ts: '2027-01-05T08:00:00Z' });
+    await P2.obs({ id: 'oss-ok-1', tipo: 'arrivo', origine: 'reale', container: 'CSQU3054383', ts: '2027-01-05T09:00:00Z' });
+    await P2.salvaLocale(); await P2.sync();
+    const sc = ch => [...P2.core.m].find(([k]) => k.endsWith(':' + ch + ':scarti'))?.[1] ?? [], mie = new Set(cattivi.map(t => t.uid));
+    assert.deepEqual([sc('d').filter(x => x.t === 'viaggi' && mie.has(x.k)).length, sc('d').filter(x => x.t === 'assegnazioni' && mie.has(x.k)).length], [201, 201], 'oltre 200 scarti dati conservati');
+    assert.equal(sc('m').filter(x => /^oss-sim-/.test(x.k)).length, 201, 'oltre 200 scarti osservazioni conservati');
+    assert.deepEqual([await conta('SELECT COUNT(*) AS n FROM viaggi WHERE uid LIKE ?', '%' + buono.uid), await conta('SELECT COUNT(*) AS n FROM assegnazioni WHERE viaggio_uid LIKE ?', '%' + buono.uid), await conta("SELECT COUNT(*) AS n FROM osservazioni WHERE id LIKE '%oss-ok-1'")], [1, 1, 1]);
+    const n0 = [sc('d').length, sc('m').length, await conta('SELECT COUNT(*) AS n FROM operazioni')]; await P2.sync(); await P2.sync();
+    assert.deepEqual([sc('d').length, sc('m').length, await conta('SELECT COUNT(*) AS n FROM operazioni')], n0, 'nessun rinvio, nessuna crescita');
+    P2.modifica(cattivi[0], { container: cont() }); await P2.salvaLocale(); await P2.sync();
+    assert.deepEqual([await conta('SELECT COUNT(*) AS n FROM viaggi WHERE uid LIKE ?', '%' + cattivi[0].uid), await conta('SELECT COUNT(*) AS n FROM assegnazioni WHERE viaggio_uid LIKE ?', '%' + cattivi[0].uid)], [1, 1], 'corretto: viaggio e assegnazione insieme');
+  } finally { await b.chiudi(); }
+});
+
 T('postazione: 201 rifiuti conservati senza perdite anche dopo ricarica e uscita; esito per evento; riproposta esplicita senza doppioni; revoca = in coda', async () => {
   const { creaCondiviso } = await import('../condiviso69.mjs'), { memCore } = await import('../core60.mjs');
   const b = await rig(); try {
