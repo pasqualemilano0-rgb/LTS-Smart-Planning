@@ -143,11 +143,14 @@
  },
  "operativo": {
   "passi": 8000,
-  "rifiuti": 4543,
-  "guasti": 983,
-  "doppi": 2401,
-  "ritirati": 1850,
-  "piazzale": 738
+  "rifiuti": 4751,
+  "guasti": 886,
+  "doppi": 2405,
+  "cambi": 698,
+  "incrociati": 473,
+  "dirette": 5,
+  "ritirati": 1526,
+  "piazzale": 595
  },
  "apprendimento365": {
   "casi": 20,
