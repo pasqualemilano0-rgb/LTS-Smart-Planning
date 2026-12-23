@@ -25,7 +25,7 @@
    "v68": {
     "assegnati": 153.66,
     "persi": 0.01,
-    "vuoto": 2770.09,
+    "vuoto": 2770.11,
     "attesa": 1233.61,
     "dispersione": 169.14,
     "cambi": 1.47
@@ -128,9 +128,9 @@
    "v68": {
     "assegnati": 153.66,
     "persi": 0.01,
-    "vuoto": 2763.78,
-    "attesa": 1415.8,
-    "dispersione": 167.84,
+    "vuoto": 2763.91,
+    "attesa": 1415.62,
+    "dispersione": 167.83,
     "cambi": 6.48
    }
   }
@@ -138,8 +138,8 @@
  "equita": {
   "conSuggerimento": 198,
   "dispersionePrima": 168.81,
-  "dispersioneDopo": 165.55,
-  "peggiorata": 3
+  "dispersioneDopo": 165.48,
+  "peggiorata": 0
  },
  "operativo": {
   "passi": 8000,
