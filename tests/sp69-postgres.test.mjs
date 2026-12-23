@@ -168,3 +168,32 @@ test('sp69: ciclo ogni 15 minuti per 24 ore senza cambiamenti — una sola lettu
     assert.doesNotMatch(MIG, /net\.http|http_(get|post)|pg_net|service_role[^,;]*grant|cron\.schedule\s*\(/i);
   } finally { await b.db.close(); }
 });
+
+test('sp69 contratto centrale: client chiusi, due cicli, nuova apertura autorizzata vede tutti gli aggiornamenti; sessione revocata non ferma il job; rollback per flag conserva dati', opz, async () => {
+  const b = await banco(); try {
+    await b.sql('update sp69.control set enabled = true'); await b.autista(U(1)); await b.autista(U(2)); await b.autista(U(3));
+    for (const i of [1, 2, 3]) await b.archivio(U(i), [trip('a', '2026-01-02'), trip('b', '2026-01-03', { f: 0 })], 1);
+    assert.equal(await b.run(0), 'ok'); const g0 = (await b.snap()).version;
+    await b.sql("update session_fixture set valid = false"); // nessuna sessione umana attiva: tutti i client chiusi o revocati
+    await b.sql(`insert into lts_shared_maps_customers values ('${U(804)}','Cliente Nuovo','C9','Via Nove','https://maps.app.goo.gl/Nuovo',''); update lts_shared_maps_customers set address = 'Via Uno bis' where id = '${U(801)}'; delete from lts_shared_customers_manual where id = '${U(803)}'`);
+    await b.sql("update lts_company_tariffs set cents = 5200, revision = 2; update lts_company_extra_rates set cents = 1100, revision = 2 where service_key = 'adr'");
+    await b.autista(U(4)); await b.archivio(U(4), [trip('n', '2026-01-04')], 1);
+    await b.archivio(U(1), [trip('a', '2026-01-02', { f: 4000 }), trip('b', '2026-01-03', { f: 0 }), trip('c', '2026-01-04', { f: null })], 2, '2026-01-04T00:00:00Z');
+    await b.autista(U(2), false); await b.sql(`update lts_account_access set removed_at = now() where user_id = '${U(3)}'`);
+    assert.equal(await b.run(1), 'ok'); assert.equal(await b.run(2), 'ok');
+    await assert.rejects(() => b.snap(), { code: '42501' }, 'sessione revocata: lettura negata, job attivo');
+    await b.sql("update session_fixture set valid = true");
+    const righe = []; let s = await b.snap(), v = s.version; assert.ok(v > g0); const m = s.memory;
+    for (;;) { righe.push(...s.rows); if (!s.next) break; s = await b.snap(v, s.next); }
+    const per = k => righe.filter(r => r.kind === k).map(r => r.data);
+    assert.deepEqual(per('site').map(x => [x.name, x.address]).sort(), [['Cliente K1', 'Via Uno bis'], ['Cliente K2', 'Via Due'], ['Cliente Nuovo', 'Via Nove']]);
+    assert.deepEqual([per('tariff')[0].cents, per('extra').map(x => [x.serviceKey, x.cents])], [5200, [['adr', 1100]]]);
+    assert.deepEqual(per('driver').map(x => [x.id, x.active]).sort(), [[U(1), true], [U(2), false], [U(4), true]]);
+    assert.deepEqual([m.viaggi, m.autisti, m.autistiInattivi, m.importoRegistrato, m.importiMancanti, m.senzaImporto], [6, 2, 1, 4000 + 3500 + 3500, 1, 1]);
+    assert.equal(JSON.stringify(righe).includes(U(3)), false, 'autista rimosso revocato');
+    const dati = await b.one('select md5(string_agg(e::text, \',\' order by e::text)) from sp69.events e');
+    await b.sql('update sp69.control set enabled = false'); assert.deepEqual([(await b.snap()).rows, await b.run(3)], [[], 'disattivato']);
+    assert.equal(await b.one('select md5(string_agg(e::text, \',\' order by e::text)) from sp69.events e'), dati, 'rollback per flag: dati e revisioni conservati');
+    await b.sql('update sp69.control set enabled = true'); assert.equal((await b.snap()).version, v, 'riattivazione: stessa generazione');
+  } finally { await b.db.close(); }
+});

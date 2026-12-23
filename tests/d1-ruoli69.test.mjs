@@ -49,3 +49,9 @@ T('ruoli server-side: piazzale senza compensi né config, solo eventi confermati
     const audit = (await b.db.prepare("SELECT evento FROM audit WHERE evento = 'ruolo-negato'").all()).results.length; assert.equal(audit, 4);
   } finally { await b.chiudi(); }
 });
+
+test('worker D1: nessuna via di scrittura verso Registro/Supabase (solo verifica sessione LTS in lettura)', async () => {
+  const { readFileSync } = await import('node:fs'), src = readFileSync(new URL('../d1/worker.mjs', import.meta.url), 'utf8');
+  assert.deepEqual([...src.matchAll(/\bfetch\((?!req, env0\))([^,]+),/g)].map(m => m[1]), ['env.LTS_AUTH_URL'], 'unica chiamata esterna: verifica sessione');
+  assert.doesNotMatch(src, /lts_account|lts_company|lts_shared|\/rest\/v1|service_role|SUPABASE/i);
+});
