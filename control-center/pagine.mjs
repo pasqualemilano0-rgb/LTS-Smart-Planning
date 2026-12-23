@@ -39,7 +39,7 @@ export const AREE = {
     { t: 'Programmazione giornaliera', s: 'Viaggi, turni e assegnazioni', vai: 'planning/turni', az: ['Genera proposta', 'planning/turni'], altri: [['Viaggi', 'planning/viaggi'], ['Calendario', 'planning/cal'], ['Mappa', 'planning/mappa'], ['Abbinamenti', 'planning/abbin'], ['Imprevisti', 'planning/genera']], d: 'giornata', p: 'Nessuna assegnazione automatica senza approvazione.' },
     { t: 'Booking e terminal', s: 'Quantità, nave, accettazione e chiusure', vai: 'planning/torre.booking', az: ['＋ Booking', 'planning/torre.booking'], altri: [['Terminal', 'planning/terminal'], ['Porti', 'planning/porti']], d: 'torre:booking', p: 'Finestre non confermate restano da verificare.' },
     { t: 'Piazzale e magazzino', s: 'Vuoti, pieni e scarico a magazzino', vai: 'planning/cont', az: ['＋ Entrata', 'planning/cont'], altri: [['Inventario', 'planning/inv'], ['Recuperi', 'planning/recup']], d: 'torre:piazzale', p: 'Disponibilità solo da movimenti confermati.' },
-    { t: 'Operatore piazzale', s: 'Preparazione entro le 18:00', vai: 'planning/torre.piazzale', az: ['Cerca container', 'planning/inv'], p: 'Vista ridotta per il ruolo operatore, in attesa di autorizzazione server.' }] },
+    { t: 'Preparazione piazzale', s: 'Entro le 18:00, con il foglio per domani', vai: 'planning/torre.piazzale', az: ['Foglio PDF', 'piazzale'], altri: [['Cerca container', 'planning/inv']], p: 'La gestisce l’amministratore: nessun secondo account obbligatorio.' }] },
   intelligence: { t: 'LTS Intelligence', s: 'Memoria, previsioni, suggerimenti ed equità.', schede: [
     { t: 'Memoria logistica', s: 'Osservazioni verificate e stime', vai: 'planning/memv', az: ['Apri memoria', 'planning/memv'], altri: [['Customer Intelligence', 'planning/intel'], ['Statistiche', 'planning/stat']], p: 'Le simulazioni non entrano nella memoria reale.' },
     { t: 'Compensi ed equità', s: 'Obiettivi e residui stimati', vai: 'planning/compensi', az: ['Apri equità', 'planning/torre.equita'], altri: [['Monitoraggio economico', 'planning/econ']], d: 'torre:equita', p: 'Stime separate dai compensi registrati.' },
@@ -55,6 +55,7 @@ export const AREE = {
     { t: 'Mappa e itinerari', s: 'Strutture, percorsi e Truck Intelligence', vai: 'planning/mappa', az: ['Apri mappa', 'planning/mappa'], altri: [['Truck Intelligence', 'planning/truck'], ['Stabilimenti', 'planning/clienti']], p: 'Nessuna posizione GPS.' },
     { t: 'Porti e terminal', s: 'Orari, chiusure e compagnie', vai: 'planning/porti', az: ['Apri porti', 'planning/porti'], altri: [['Terminal vuoti', 'planning/terminal'], ['Terminal e porti', 'planning/term'], ['Compagnie', 'planning/comp']], p: 'Orari da fonti esistenti, da verificare.' },
     { t: 'Risorse e impostazioni', s: 'Semirimorchi, normativa, parametri e backup', vai: 'planning/risorse', az: ['Apri risorse', 'planning/risorse'], altri: [['Autisti', 'planning/aut'], ['Clienti e tariffe', 'planning/clitar'], ['Normativa', 'planning/norm'], ['Parametri', 'planning/imp'], ['Backup', 'planning/bk'], ['Archivio D1', 'planning/d1'], ['Impostazioni', 'planning/sett'], ['Torre di controllo', 'planning/torre'], ['Imprevisti operativi', 'planning/torre.eventi'], ['Giornata', 'planning/dash']], p: 'Il collegamento LTS di Planning resta nell’app attuale: sessione unica da autorizzare.' }] },
+  piazzale: { t: 'Foglio piazzale di domani', s: 'Solo passaggi effettivi al piazzale della programmazione confermata.', schede: [] },
   correzione: { t: 'Correzione rapida e sincronizzazione', s: 'Cinque potenziamenti senza modificare il flusso di salvataggio dell’editor esistente.', schede: [] }
 };
 /** Menu laterale: [gruppo, [[icona, etichetta, rotta]…]]. */
@@ -62,7 +63,7 @@ export const MENU = [
   ['', [['⌂', 'Panoramica', '']]],
   ['Organizzazione', [['♟', 'Autisti e presenze', 'admin/drivers'], ['◉', 'Clienti e sedi', 'admin/customers'], ['€', 'Tariffe e servizi', 'admin/rates'], ['⚙', 'Utenti e accessi', 'admin/security']]],
   ['Amministrazione', [['▤', 'Registro viaggi', 'admin/trips'], ['✎', 'Archivi autisti', 'admin/records'], ['€', 'Compensi', 'admin/analysis'], ['▧', 'Documenti e scadenze', 'admin/payroll'], ['!', 'Anomalie', 'correzione']]],
-  ['Logistica', [['▦', 'Programmazione', 'planning/turni'], ['▥', 'Booking e terminal', 'planning/torre.booking'], ['▣', 'Piazzale e magazzino', 'planning/cont'], ['▣', 'Preparazione piazzale', 'planning/torre.piazzale']]],
+  ['Logistica', [['▦', 'Programmazione', 'planning/turni'], ['▥', 'Booking e terminal', 'planning/torre.booking'], ['▣', 'Piazzale e magazzino', 'planning/cont'], ['▣', 'Preparazione piazzale', 'planning/torre.piazzale'], ['▤', 'Foglio piazzale PDF', 'piazzale']]],
   ['Intelligenza', [['◇', 'Memoria logistica', 'planning/memv'], ['↔', 'Compensi ed equità', 'planning/compensi'], ['◈', 'Laboratorio', 'planning/appr']]],
   ['Tutte le aree', [['▸', 'Organizzazione', 'organizzazione'], ['▸', 'Amministrazione', 'amministrazione'], ['▸', 'Smart Planning', 'logistica'], ['▸', 'LTS Intelligence', 'intelligence'], ['▸', 'Controlli e report', 'controlli'], ['▸', 'Strumenti', 'strumenti']]]
 ];

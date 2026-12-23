@@ -1,5 +1,7 @@
 /** Dati SINTETICI dell'anteprima isolata: nessun nome, numero o importo reale. */
 export const ADMIN = { id: 'a0000000-0000-4000-8000-000000000001', phone: '3000000000', password: 'anteprima-locale-28', codice: '246810', fattore: 'f0000000-0000-4000-8000-000000000001' };
+/** Secondo amministratore sintetico: serve a provare che dati e bozze non passano da un utente all'altro. */
+export const ADMIN2 = { ...ADMIN, id: 'a0000000-0000-4000-8000-000000000002', phone: '3000000009' };
 const uid = n => 'd0000000-0000-4000-8000-' + String(n).padStart(12, '0');
 export const AUTISTI = [
   { id: uid(1), phone: '+393000000001', firstName: 'Autista', lastName: 'A', status: 'active' },

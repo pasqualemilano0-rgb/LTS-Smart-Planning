@@ -1,5 +1,6 @@
 /** Cinque potenziamenti ADDITIVI attorno all'editor reale di LTS Admin: ricerca universale, anomalia → viaggio esatto, anteprima prima/dopo, storico con proposta di ripristino, stato di acquisizione.
  * Nessun salvataggio proprio: scrive solo l'editor originale, con il suo controllo di revisione. Dati soltanto in memoria, cancellati alla chiusura della sessione. */
+import { cercaProgramma } from './programma.mjs';
 export function h(tag, attr = {}, ...figli) {
   const n = document.createElement(tag); for (const [k, v] of Object.entries(attr)) if (v !== null && v !== undefined && v !== false) { if (typeof v === 'function') n.addEventListener(k, v); else n.setAttribute(k, v === true ? '' : v); }
   n.append(...figli.flat().filter(x => x !== null && x !== undefined && x !== false)); return n;
@@ -15,16 +16,17 @@ export function differenze(prima, dopo, SERVICES) {
   for (const s of SERVICES) { const v = t => (t.services?.includes(s.key) ? 'Sì · ' + euro(t.extraCents?.[s.key]) : t.extraCents?.[s.key] != null ? 'No · ' + euro(t.extraCents[s.key]) : 'No'); if (v(prima) !== v(dopo)) out.push({ k: s.key, campo: 'Extra ' + s.label, prima: v(prima), dopo: v(dopo) }); }
   return out;
 }
+/** Confronto unico per Registro e Planning: tutte le parole, senza accenti né separatori. */
+const confronto = q => { const parti = norm(q).split(/\s+/).filter(Boolean); return (...c) => { const t = norm(c.join(' ')), z = compatto(c.join(' ')); return parti.every(p => t.includes(p) || (compatto(p).length > 3 && z.includes(compatto(p)))); }; };
 /** Ricerca nei soli dati autorizzati già letti. `ambigui`: container presente in più viaggi, la scelta resta alla persona. */
 export function cercaIn(q, { viaggi = [], autisti = [], clienti = [] }) {
-  const parti = norm(q).split(/\s+/).filter(Boolean); if (!parti.length) return { viaggi: [], autisti: [], clienti: [], ambigui: false };
-  const ok = (...c) => { const t = norm(c.join(' ')), z = compatto(c.join(' ')); return parti.every(p => t.includes(p) || (compatto(p).length > 3 && z.includes(compatto(p)))); };
+  if (!norm(q)) return { viaggi: [], autisti: [], clienti: [], ambigui: false }; const ok = confronto(q);
   const V = viaggi.filter(t => ok(t.container, t.client, t.city, t.secondClient, t.secondCity, t.driverName, t.date, dataIt(t.date), t.id)), conta = new Map(); for (const t of V) conta.set(compatto(t.container), (conta.get(compatto(t.container)) || 0) + 1);
   return { viaggi: V, autisti: autisti.filter(d => ok(d.name)), clienti: clienti.filter(c => ok(c.name, c.city, c.address)), ambigui: [...conta.values()].some(n => n > 1) };
 }
 const chiaveAnomalia = a => [a.type, a.driverId, a.tripId ?? '', a.date ?? ''].join('|');
 
-export async function creaAssistita({ account, REG, vai, finche, avviso, adminVai }) {
+export async function creaAssistita({ account, REG, vai, finche, avviso, programma, apriPlanning }) {
   const [dom, op, patch, clientiMod] = await Promise.all([import(REG + 'shared/domain.mjs'), import(REG + 'shared/admin-record-operations.mjs'), import(REG + 'amministratore/admin-trip-patch.mjs'), import(REG + 'shared-maps-client.mjs')]);
   const { SERVICES, ACTIVE_SERVICES, toCents, tripAmounts, buildTripAmountContext } = dom, $ = id => document.getElementById(id);
   const vuoto = () => ({ q: '', viste: new Map(), risolte: 0, ritorno: null, attesa: null, correzioni: [], filtro: { tipo: '', autista: '' }, aperto: null });
@@ -99,27 +101,29 @@ export async function creaAssistita({ account, REG, vai, finche, avviso, adminVa
   }
   editor.addEventListener('submit', () => { const A = M.aperto; if (A?.letto?.archive) try { M.attesa = { ...calcola(A), driverId: A.driverId, id: A.id }; } catch { M.attesa = null; } }, true);
   new MutationObserver(() => { const n = /^Modifica salvata online \(revisione (\d+)\)/.exec($('records-status').textContent), W = M.attesa; if (!n || !W) return; M.attesa = null; void conferma(W, +n[1]); }).observe($('records-status'), { childList: true, characterData: true, subtree: true });
-  /** Registro «Salvato» solo dopo rilettura: la revisione esiste e il viaggio riletto coincide con quanto confermato. */
+  /** «Salvato» solo se il viaggio RILETTO coincide con quanto confermato: una revisione successiva può riguardare altri viaggi oppure aver sovrascritto proprio questo. */
   async function conferma(W, revisione) {
     const e = epoca, c = { driverId: W.driverId, id: W.id, revisione, patch: W.p, prima: W.prima, dopo: W.dopo, diff: W.diff, quando: new Date().toISOString(), registro: 'attesa' }; M.correzioni.unshift(c); M.correzioni.length = Math.min(M.correzioni.length, 50);
-    try { const r = (await leggiArchivio(W.driverId)).archive, t = r?.state.trips.find(x => x.id === W.id); if (e !== epoca) return; c.registro = r.revision >= revisione && t && (r.revision > revisione || !differenze(W.dopo, t, SERVICES).length) ? 'ok' : 'ko'; if (t && r.revision === revisione) c.dopo = t; } catch { c.registro = 'attesa'; }
+    try { const r = (await leggiArchivio(W.driverId)).archive, t = r?.state.trips.find(x => x.id === W.id); if (e !== epoca) return; c.letta = r?.revision ?? null; c.scarti = t ? differenze(W.dopo, t, SERVICES).map(d => d.campo) : ['viaggio non più presente']; c.registro = c.letta >= revisione && !c.scarti.length ? 'ok' : 'ko'; if (t && c.letta === revisione) c.dopo = t; } catch { c.registro = 'attesa'; }
     if (e !== epoca) return; dati = null; mostraAcquisizione(c);
   }
   /** Tre stati separati: Planning e Intelligence diventano verdi solo con una conferma reale, oggi non disponibile. */
-  const statiAcq = c => [['Registro Viaggi', c?.registro === 'ok' ? `Revisione ${c.revisione} riletta dal server` : c?.registro === 'ko' ? 'La rilettura non coincide: verifica l’archivio' : c ? 'Rilettura non riuscita' : 'Nessuna correzione in questa sessione', c?.registro === 'ok' ? 'Salvato' : c?.registro === 'ko' ? 'Da verificare' : c ? 'In attesa' : '—', c?.registro === 'ok' ? 'ok' : c?.registro === 'ko' ? 'ko' : 'att'],
+  const statiAcq = c => [['Registro Viaggi', c?.registro === 'ok' ? `Revisione ${c.revisione} riletta dal server${c.letta > c.revisione ? `; archivio ora alla ${c.letta}, viaggio invariato` : ''}` : c?.registro === 'ko' ? (c.letta > c.revisione ? `Conflitto: la revisione ${c.letta} ha cambiato questo viaggio (${c.scarti.join(', ')}). Riaprilo e verifica.` : 'La rilettura non coincide: verifica l’archivio') : c ? 'Rilettura non riuscita' : 'Nessuna correzione in questa sessione', c?.registro === 'ok' ? 'Salvato' : c?.registro === 'ko' ? 'Da verificare' : c ? 'In attesa' : '—', c?.registro === 'ok' ? 'ok' : c?.registro === 'ko' ? 'ko' : 'att'],
     ['Smart Planning', 'Proiezione condivisa non attiva (PR #26 non integrata)', 'In attesa', 'att'], ['LTS Intelligence', 'Ricalcolo non confermabile (PR #27 non integrata)', 'In attesa', 'att']];
   const stato = ([t, s, v, c]) => h('div', { class: 'lcc-voce', 'data-sistema': t }, h('div', {}, h('b', {}, t), h('p', {}, s)), h('span', { class: 'lcc-stato ' + c }, v));
   function mostraAcquisizione(c) { const n = $('lcc-ritorno'); n.replaceChildren(h('h3', {}, 'Correzione della revisione ' + c.revisione), ...statiAcq(c).map(stato), M.ritorno ? h('button', { type: 'button', class: 'lcc-btn', click: () => void vai(M.ritorno) }, '← Torna alla lista') : ''); n.hidden = false; }
 
   // ——— Tavola 11 ———
   async function pagina(host, { kpi, tabella, scheda }) {
-    const e = epoca, vivo = () => e === epoca && host.isConnected && host.contains(R), R = h('div'), N = h('div'), campo = h('input', { type: 'search', id: 'lcc-q2', maxlength: 100, autocomplete: 'off', value: M.q, 'aria-label': 'Cerca container, cliente, autista o data', placeholder: 'CNTR-DEMO-01, cliente, autista o data' });
+    const e = epoca, vivo = () => e === epoca && host.isConnected && host.contains(R), R = h('div'), N = h('div'), campo = h('input', { type: 'search', id: 'lcc-q2', maxlength: 100, autocomplete: 'off', value: M.q, 'aria-label': 'Cerca container, cliente, autista, booking o data', placeholder: 'CNTR-DEMO-01, cliente, autista, booking o data' });
     const apri = (t, k = 'correzione') => h('button', { type: 'button', class: 'lcc-chip', 'data-viaggio': t.id, 'data-autista': t.driverId, click: () => void apriViaggio(t.driverId, t.id, k) }, 'Apri viaggio');
     const ricerca = async () => {
-      M.q = campo.value; if (!M.q.trim()) return R.replaceChildren(h('p', { class: 'lcc-nota' }, 'Cerca negli ultimi 12 mesi. Booking: non presente nel Registro, si cerca in Smart Planning.')); R.replaceChildren(h('p', { class: 'lcc-nota' }, 'Ricerca in corso…'));
-      try { const D = await leggi(), x = cercaIn(M.q, D); if (!vivo()) return; const n = x.viaggi.length;
+      M.q = campo.value; if (!M.q.trim()) return R.replaceChildren(h('p', { class: 'lcc-nota' }, 'Cerca negli ultimi 12 mesi del Registro e in tutto Smart Planning, booking compresi.')); R.replaceChildren(h('p', { class: 'lcc-nota' }, 'Ricerca in corso…'));
+      try { const [D, P] = await Promise.all([leggi(), programma().catch(() => null)]), x = cercaIn(M.q, D), y = cercaProgramma(P, (...c) => confronto(M.q)(...c, dataIt(c[5]))); if (!vivo()) return; const n = x.viaggi.length, m = y.viaggi.length;
         R.replaceChildren(...[n ? tabella(['Viaggio', 'Autista', 'Cliente', 'Azione'], x.viaggi.slice(0, 20).map(t => [`${dataIt(t.date)} · ${t.container}`, `${t.driverName} · …${t.id.slice(-6)}`, `${t.client} · ${t.city}`, apri(t)])) : null, n > 20 ? h('p', { class: 'lcc-nota' }, `Mostrati 20 viaggi su ${n}: precisa la ricerca.`) : null, x.ambigui ? h('p', { class: 'lcc-nota att', id: 'lcc-ambiguo' }, 'Lo stesso container compare in più viaggi: scegli quello corretto per autista e data.') : null,
-          x.autisti.length ? h('p', { class: 'lcc-az' }, ...x.autisti.slice(0, 6).map(d => h('button', { type: 'button', class: 'lcc-chip', click: () => void vai('admin/drivers').then(ok => { if (ok) { $('search').value = d.phone; $('search').dispatchEvent(new Event('input', { bubbles: true })); } }) }, '♟ ' + d.name))) : null, x.clienti.length ? h('p', { class: 'lcc-az' }, ...x.clienti.slice(0, 6).map(c => h('button', { type: 'button', class: 'lcc-chip', click: () => void vai('admin/customers') }, `◉ ${c.name} · ${c.city}`))) : null, n + x.autisti.length + x.clienti.length ? null : h('p', { class: 'lcc-nota' }, 'Nessun risultato nei dati autorizzati.')].filter(Boolean));
+          m ? h('h3', {}, 'Smart Planning · ' + m + (m === 1 ? ' viaggio' : ' viaggi')) : null, m ? tabella(['Viaggio', 'Autista', 'Container · booking', 'Azione'], y.viaggi.slice(0, 20).map(t => [`${dataIt(t.data)} ${t.ora} · ${t.id} · ${t.cliente}`, t.autista || 'Da assegnare', [t.container || 'Da ritirare', t.booking].filter(Boolean).join(' · '), h('button', { type: 'button', class: 'lcc-chip', 'data-planning': t.id, click: () => void apriPlanning(t.id) }, 'Apri in Planning')])) : null, m > 20 ? h('p', { class: 'lcc-nota' }, `Mostrati 20 viaggi programmati su ${m}: precisa la ricerca.`) : null,
+          y.contenitori.length ? h('p', { class: 'lcc-az' }, ...y.contenitori.slice(0, 6).map(c => h('button', { type: 'button', class: 'lcc-chip', click: () => void vai('planning/torre.piazzale') }, '▣ ' + c.numero + ' · al piazzale'))) : null, P ? null : h('p', { class: 'lcc-nota ko' }, 'Smart Planning non letto: risultati del solo Registro.'),
+          x.autisti.length ? h('p', { class: 'lcc-az' }, ...x.autisti.slice(0, 6).map(d => h('button', { type: 'button', class: 'lcc-chip', click: () => void vai('admin/drivers').then(ok => { if (ok) { $('search').value = d.phone; $('search').dispatchEvent(new Event('input', { bubbles: true })); } }) }, '♟ ' + d.name))) : null, x.clienti.length ? h('p', { class: 'lcc-az' }, ...x.clienti.slice(0, 6).map(c => h('button', { type: 'button', class: 'lcc-chip', click: () => void vai('admin/customers') }, `◉ ${c.name} · ${c.city}`))) : null, n + m + y.contenitori.length + x.autisti.length + x.clienti.length ? null : h('p', { class: 'lcc-nota' }, 'Nessun risultato nei dati autorizzati.')].filter(Boolean));
       } catch (x) { if (vivo()) R.replaceChildren(h('p', { class: 'lcc-nota ko' }, 'Ricerca non disponibile: ' + x.message)); }
     };
     const elenco = async nuova => {
@@ -132,7 +136,7 @@ export async function creaAssistita({ account, REG, vai, finche, avviso, adminVa
     };
     const U = M.correzioni[0], B = (t, f) => h('button', { type: 'button', class: 'lcc-btn', click: f }, t);
     host.replaceChildren(h('div', { class: 'lcc-griglia' },
-      scheda('01 · Ricerca universale', 'Ricerca nei dati autorizzati', B('Cerca viaggio', () => void ricerca()), h('form', { submit: ev => { ev.preventDefault(); void ricerca(); } }, h('label', { for: 'lcc-q2' }, 'Cerca container, cliente, autista o data'), campo, R), 'Nessun record aperto arbitrariamente.'),
+      scheda('01 · Ricerca universale', 'Ricerca nei dati autorizzati', B('Cerca viaggio', () => void ricerca()), h('form', { submit: ev => { ev.preventDefault(); void ricerca(); } }, h('label', { for: 'lcc-q2' }, 'Cerca container, cliente, autista, booking o data'), campo, R), 'Nessun record aperto arbitrariamente.'),
       scheda('02 · Anomalie con azione diretta', 'Da avviso a editor, senza ricercare l’autista', B('Rileggi anomalie', () => void elenco(true)), N, 'Dopo il salvataggio si torna alla stessa lista con gli stessi filtri.'),
       scheda('03 · Anteprima della correzione', 'Evidenzia differenze e compenso', B('Apri editor', () => void vai('admin/records')), h('div', {}, U ? tabella(['Campo', 'Prima', 'Dopo'], U.diff.map(d => [d.campo, d.prima, d.dopo])) : h('p', { class: 'lcc-nota' }, 'Apri un viaggio: il confronto compare sotto l’editor mentre modifichi.')), 'Confronto in tempo reale, non un nuovo passaggio obbligatorio.'),
       scheda('04–05 · Revisioni e sincronizzazione', 'Storico, ripristino controllato e acquisizione', B('Vedi storico', () => void vai('admin/records').then(ok => { if (ok) $('records-tabs').querySelector('[data-kind="history"]')?.click(); })), h('div', { class: 'lcc-lista' }, h('p', { class: 'lcc-nota' }, 'Il ripristino di una revisione è solo una proposta, con verifica dei conflitti e conferma.'), ...statiAcq(U).map(stato)), 'Stati verdi solo dopo conferma effettiva.')));

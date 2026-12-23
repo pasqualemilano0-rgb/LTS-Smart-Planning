@@ -26,7 +26,7 @@ Le credenziali dimostrative compaiono all'avvio; non valgono altrove. Serve la r
 | Salvataggio viaggio | `expectedRevision`, 409 in conflitto, audit | Riusato senza modifiche |
 | Audit | Data, azione, motivo, revisioni; **non** autore individuale né campi | Campi e valori precedenti noti solo per le correzioni della sessione |
 | Nota privata | Rimossa dal server | Mai mostrata; conservata al salvataggio |
-| Booking | Non esiste nel Registro | Ricerca booking solo in Smart Planning |
+| Booking | Non esiste nel Registro | La ricerca unica lo trova nel programma di Smart Planning |
 | Centro installazioni | Disattivato nella configurazione reale | Nessuna parità dimostrabile |
 | Sessione Planning | Separata | Unificazione da autorizzare |
 
@@ -40,7 +40,16 @@ Non salvano nulla: scrive solo l'editor originale.
 2. **Anomalia → viaggio esatto** per autista e ID; filtri conservati; «risolta» solo se assente da una nuova lettura.
 3. **Prima/dopo** con le funzioni di calcolo del Registro; la tariffa storica resta invariata finché non viene applicata.
 4. **Storico** dall'audit; il ripristino compila l'editor come nuova correzione e si ferma se il viaggio è cambiato.
-5. **Acquisizione:** Registro verde solo dopo rilettura; Planning e Intelligence «In attesa» finché #26/#27 non confermano.
+5. **Acquisizione:** Registro verde solo se il viaggio riletto coincide; una revisione successiva che lo ha cambiato è un conflitto «Da verificare»; Planning e Intelligence «In attesa» finché #26/#27 non confermano.
+
+## Sicurezza della sessione e giornata
+
+- **Uscita, revoca, blocco:** l'istanza di Planning e le letture in corso sono eliminate. Le bozze (nuovo viaggio, modifica viaggio) restano nell'archivio del loro autore. Gli archivi sono separati per utente ma non cifrati: chi controlla il dispositivo può leggerli.
+- **Seconda copia della sessione:** il Registro importa `account-access.mjs` con e senza versione, quindi in due istanze; il portale chiude anche la seconda, che altrimenti userebbe il token dell'utente uscito.
+- **Ruoli demo:** archivio dimostrativo separato, nessun permesso server. Un solo amministratore gestisce tutto.
+- **Coda:** urgente (blocca domani), oggi, ufficio. Se una fonte manca, la coda è dichiarata parziale.
+- **Foglio piazzale:** nasce dal piano approvato; viaggi modificati o riassegnati dopo la conferma restano fuori e sono contati. AGGANCIA = «Pronto su rimorchio» confermato per quel viaggio; CARICA = a terra; ATTENDI = in scarico, non arrivato o senza numero; RIENTRO = container che arriva al piazzale. «Domani» è il giorno di calendario successivo.
+- **Limite di Planning:** completare un viaggio può revocare l'approvazione; in quel caso il foglio richiede una nuova conferma.
 
 ## Prima dell'integrazione
 

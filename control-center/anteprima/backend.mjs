@@ -1,7 +1,7 @@
 /** Backend SIMULATO in memoria per l'anteprima locale: stessi contratti delle Edge Functions del Registro (vedi inventario.json), dati sintetici, nessuna rete.
  * Le correzioni usano le funzioni reali `applyAdminRecordEdit` e `domain.mjs` del commit fissato. */
 import { randomBytes, randomUUID } from 'node:crypto';
-import { ADMIN, AUTISTI, archivi, letture, maps, richieste, tariffe } from './dati.mjs';
+import { ADMIN, ADMIN2, AUTISTI, archivi, letture, maps, richieste, tariffe } from './dati.mjs';
 
 const EXTRA = ['facchinaggioBilico', 'facchinaggioReefer', 'reefer', 'adr', 'pernotto', 'sabatoPorto', 'sabatoTrasferta', 'preOrario'];
 const b64 = v => Buffer.from(JSON.stringify(v)).toString('base64url');
@@ -23,25 +23,25 @@ export function creaBackend({ domain, applyAdminRecordEdit, validatePayrollPdf =
   const guasti = new Map(), registro = [];
 
   // ——— Sessione e MFA ———
-  const emetti = (sid, aal) => {
-    const s = db.sessioni.get(sid) ?? { attiva: true }; s.aal = aal; s.refresh = randomBytes(24).toString('base64url'); db.sessioni.set(sid, s);
+  const emetti = (sid, aal, id) => {
+    const s = db.sessioni.get(sid) ?? { attiva: true, id }; s.aal = aal; s.refresh = randomBytes(24).toString('base64url'); db.sessioni.set(sid, s);
     const exp = 3600; s.scade = ora() + exp * 1000;
-    return { user_id: ADMIN.id, role: 'admin', access_token: `${b64({ alg: 'none' })}.${b64({ sub: ADMIN.id, session_id: sid, aal })}.${randomBytes(12).toString('base64url')}`, refresh_token: s.refresh, expires_in: exp, mfa_verified: aal === 'aal2' };
+    return { user_id: s.id, role: 'admin', access_token: `${b64({ alg: 'none' })}.${b64({ sub: s.id, session_id: sid, aal })}.${randomBytes(12).toString('base64url')}`, refresh_token: s.refresh, expires_in: exp, mfa_verified: aal === 'aal2' };
   };
   const sessione = h => {
     const t = /^Bearer ([A-Za-z0-9._-]{50,4096})$/.exec(h.authorization || '')?.[1]; if (!t) no(401, 'Accedi nuovamente.');
     let c; try { c = JSON.parse(Buffer.from(t.split('.')[1], 'base64url')); } catch { no(401, 'Accedi nuovamente.'); }
-    const s = db.sessioni.get(c.session_id); if (!s || c.sub !== ADMIN.id) no(401, 'Accedi nuovamente.');
+    const s = db.sessioni.get(c.session_id); if (!s || c.sub !== s.id) no(401, 'Accedi nuovamente.');
     if (!s.attiva) no(403, 'Sessione revocata.'); if (s.scade < ora()) no(401, 'Sessione scaduta.');
     return { sid: c.session_id, s, aal: c.aal };
   };
   /** Ogni endpoint amministrativo richiede sessione viva e MFA iscritta e verificata (428). */
   const admin = h => { const x = sessione(h); if (!db.mfa || x.aal !== 'aal2') no(428, 'Conferma MFA richiesta.'); return x; };
   const accesso = (q, h) => {
-    if (q.action === 'login') { if (String(q.phone).replace(/\D/g, '').replace(/^39(?=3\d{9}$)/, '') !== ADMIN.phone || q.password !== ADMIN.password) no(401, 'Numero o password non corretti.'); return emetti(randomUUID(), 'aal1'); }
+    if (q.action === 'login') { const tel = String(q.phone).replace(/\D/g, '').replace(/^39(?=3\d{9}$)/, ''), u = [ADMIN, ADMIN2].find(a => a.phone === tel && a.password === q.password) ?? no(401, 'Numero o password non corretti.'); return emetti(randomUUID(), 'aal1', u.id); }
     if (q.action === 'refresh') { const [sid, s] = [...db.sessioni].find(([, x]) => x.refresh === q.refresh_token) ?? []; if (!s) no(401, 'Sessione scaduta.'); if (!s.attiva) no(403, 'Sessione revocata.'); return emetti(sid, s.aal); }
     const x = sessione(h);
-    if (q.action === 'session') return { active: true, user_id: ADMIN.id, role: 'admin', mfa_enrolled: db.mfa, mfa_verified: x.aal === 'aal2' };
+    if (q.action === 'session') return { active: true, user_id: x.s.id, role: 'admin', mfa_enrolled: db.mfa, mfa_verified: x.aal === 'aal2' };
     if (q.action === 'logout') { x.s.attiva = false; return { revoked: true, authRefreshRevoked: true }; }
     if (q.action === 'mfa-factors') return { factors: db.fattori };
     if (q.action === 'mfa-enroll' || q.action === 'mfa-enroll-backup') {
