@@ -1,0 +1,186 @@
+{
+ "sintetico": true,
+ "scenari": 200,
+ "autisti": 25,
+ "errori": 0,
+ "viaggi": 32757,
+ "eventi": {
+  "autista_indisponibile": {
+   "colpiti": 296,
+   "scelte": {
+    "sostituzione": 251,
+    "rinvio": 40,
+    "piazzale": 2,
+    "nessuna": 3
+   },
+   "v66": {
+    "assegnati": 152.19,
+    "persi": 1.48,
+    "vuoto": 2747.75,
+    "attesa": 1190.53,
+    "dispersione": 169.43,
+    "cambi": 1.48,
+    "violazioni": 0.0
+   },
+   "v68": {
+    "assegnati": 153.66,
+    "persi": 0.01,
+    "vuoto": 2770.09,
+    "attesa": 1233.61,
+    "dispersione": 169.14,
+    "cambi": 1.47
+   }
+  },
+  "container_non_disponibile": {
+   "colpiti": 200,
+   "scelte": {
+    "rinvio": 79,
+    "sequenza": 118,
+    "nessuna": 3
+   },
+   "v66": {
+    "assegnati": 152.67,
+    "persi": 0.0,
+    "vuoto": 2762.22,
+    "attesa": 1193.5,
+    "dispersione": 169.16,
+    "cambi": 1.0,
+    "violazioni": 0.0
+   },
+   "v68": {
+    "assegnati": 153.66,
+    "persi": 0.01,
+    "vuoto": 2779.32,
+    "attesa": 1233.3,
+    "dispersione": 168.84,
+    "cambi": 0.98
+   }
+  },
+  "accettazione": {
+   "colpiti": 700,
+   "scelte": {
+    "piazzale": 533,
+    "nessuna": 167
+   },
+   "v66": {
+    "assegnati": 150.17,
+    "persi": 3.5,
+    "vuoto": 2764.08,
+    "attesa": 1193.07,
+    "dispersione": 169.21,
+    "cambi": 3.5,
+    "violazioni": 0.0
+   },
+   "v68": {
+    "assegnati": 152.84,
+    "persi": 0.83,
+    "vuoto": 2774.02,
+    "attesa": 1199.73,
+    "dispersione": 168.26,
+    "cambi": 2.67
+   }
+  },
+  "attesa_cliente": {
+   "colpiti": 106,
+   "scelte": {
+    "sostituzione": 59,
+    "nessuna": 38,
+    "piazzale": 3,
+    "rinvio": 4,
+    "sequenza": 2
+   },
+   "v68": {
+    "assegnati": 153.48,
+    "persi": 0.19,
+    "vuoto": 2777.49,
+    "attesa": 1213.02,
+    "dispersione": 168.91,
+    "cambi": 0.34
+   }
+  },
+  "ritardo_rientro": {
+   "colpiti": 132,
+   "scelte": {
+    "nessuna": 58,
+    "sostituzione": 63,
+    "piazzale": 5,
+    "rinvio": 5,
+    "sequenza": 1
+   },
+   "v68": {
+    "assegnati": 153.38,
+    "persi": 0.29,
+    "vuoto": 2776.05,
+    "attesa": 1212.13,
+    "dispersione": 168.97,
+    "cambi": 0.37
+   }
+  },
+  "terminal_chiuso": {
+   "colpiti": 1297,
+   "scelte": {
+    "sequenza": 501,
+    "piazzale": 247,
+    "rinvio": 530,
+    "sostituzione": 18,
+    "nessuna": 1
+   },
+   "v68": {
+    "assegnati": 153.66,
+    "persi": 0.01,
+    "vuoto": 2763.78,
+    "attesa": 1415.8,
+    "dispersione": 167.84,
+    "cambi": 6.48
+   }
+  }
+ },
+ "equita": {
+  "conSuggerimento": 198,
+  "dispersionePrima": 168.81,
+  "dispersioneDopo": 165.55,
+  "peggiorata": 3
+ },
+ "operativo": {
+  "passi": 8000,
+  "rifiuti": 4543,
+  "guasti": 983,
+  "doppi": 2401,
+  "ritirati": 1850,
+  "piazzale": 738
+ },
+ "apprendimento365": {
+  "casi": 20,
+  "osservazioniPerCaso": 4380,
+  "quantili": {
+   "v66": {
+    "copertura": 0.81,
+    "errore": 0.21
+   },
+   "v68": {
+    "copertura": 0.87,
+    "errore": 0.23
+   },
+   "v68p90": {
+    "copertura": 0.92,
+    "errore": 0.27
+   }
+  },
+  "copertureMinime": {
+   "v68": 0.845,
+   "v68p90": 0.894
+  },
+  "piani": {
+   "v66": {
+    "assegnati": 2631,
+    "inRitardo": 185,
+    "vuoto": 44449
+   },
+   "v68": {
+    "assegnati": 2598,
+    "inRitardo": 162,
+    "vuoto": 45337
+   }
+  }
+ }
+}

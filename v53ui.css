@@ -261,5 +261,6 @@ body[data-tab=dash] .t6 td{height:32px}
 .t8-n{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:8px;margin:10px 0}.t8-n dt{font-size:12px;color:var(--mid)}.t8-n dd{margin:0;font-weight:700;font-size:17px}
 .t8-l{margin:10px 0}.t8-b{position:absolute;top:2px;height:29px;min-width:26px;overflow:hidden;border:0;border-radius:6px;font:inherit;font-size:11.5px;font-weight:700;cursor:pointer;background:var(--s-ok);color:var(--ok)}.t8-b.warn{background:var(--s-warn);color:var(--warn)}.t8-b.bad{background:var(--s-bad);color:var(--bad)}.t8-r{font-size:17px;margin:14px 0}
 #t8 :is(button,input,select,summary):focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media(max-width:899px){.t8-dsk{display:none!important}}
 @media(max-width:359px){#t8 .mz-i button{flex:1;padding:0 4px;font-size:12px}}
 @media(max-width:899px){#t8 .t6 td:not(:first-child,:last-child)::before{content:attr(data-l) ": ";color:var(--mid)}#t8 .t6 td:not(:first-child,:last-child){color:var(--ink);font-size:13px}.t8-m{grid-template-columns:repeat(2,minmax(0,1fr))}#t8 .pl6{flex-wrap:wrap;overflow:visible;margin-inline:0;padding-inline:0}#t8 .grid .t8-w{grid-column:auto}#t8 :is(.btn,select,input:not([type=radio],[type=checkbox],[type=hidden])){min-height:44px}}

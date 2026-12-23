@@ -72,6 +72,10 @@ test('viaggi utili: mai iniziati o bloccati, sequenze valide, vuoto non aumentat
   const tr = [T(1, '08:00'), T(2, '12:00'), T(3, '16:00')], env = makeEnv(LOC, TT), p = planTrips(tr, D(2), env, DEFAULTS, { locks: { V1: 'D0', V2: 'D0', V3: 'D0' } }), eco = [{ id: 'D0', proiezione: 900 }, { id: 'D1', proiezione: 0 }], u = viaggiUtili('D1', { plan: p, trips: tr, env, cfg: DEFAULTS, eco });
   for (const x of u) assert.ok(x.vuoto <= 0 && x.valore > 0); assert.equal(viaggiUtili('D1', { plan: p, trips: tr, env, cfg: DEFAULTS, eco, bloccati: { V1: 1, V2: 1, V3: 1 } }).length, 0);
 });
+test('viaggi utili: il programmato già compreso nella proiezione non conta due volte', () => {
+  const tr = [T(1, '08:00'), T(2, '13:00')], env = makeEnv(LOC, TT), p = planTrips(tr, D(2), env, DEFAULTS, { locks: { V1: 'D0', V2: 'D0' } }), f = a => viaggiUtili('D1', { plan: p, trips: tr, env, cfg: DEFAULTS, eco: [{ id: 'D0', proiezione: a }, { id: 'D1', proiezione: 100 }] }).length;
+  assert.deepEqual([f(129), f(130)].map(Boolean), [false, true]);
+});
 test('revisione: accettazione e annullamento esatti in una transazione, rifiutati se i dati cambiano, persistenti alla riapertura', async () => {
   const core = memCore(), apri = async () => { const S = { cfg: {}, locations: structuredClone(LOC), tt: TT, drivers: D(2), inattivi: [], trips: [], sospesi: [], seq: 1, locks: {}, tomb: {}, priv: { loc: {}, tt: {}, prof: {} } }, arch = new Archivio(core).attacca(S); arch.mem = 'reale'; const s = await arch.leggi(); if (s) ripristina(S, s); const mem = await new MemoriaAtomica(arch.memoria('reale'), { origini: ['reale'], vieta: ['simulazione'] }).load(); return { S, arch, mem, unita: async x => { const r = await arch.salva(S, { prima: x.prima, obs: { nome: 'reale', f: x.f } }); assert.ok(r.ok); await mem.sync(); } }; };
   const A = await apri(), { S, mem } = A; S.trips = [T(1, '08:00'), T(2, '11:30')]; S.locks = { V2: 'D0' }; const assign = { V1: 'D0', V2: 'D0' }; await A.arch.salva(S); const puliti = () => JSON.stringify([S.trips.map(({ _h, mod, uv, ...t }) => t), S.locks, S.drivers, S.locations.map(l => l.chiusure ?? null)]), s0 = puliti();

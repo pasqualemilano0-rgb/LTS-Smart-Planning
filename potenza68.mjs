@@ -53,7 +53,7 @@ export function ricalcolaMirato({ trips, drivers, env, cfg, assign = {}, conferm
     const p = e.per.find(x => x.id === t.id), z = n.acc?.z ?? null, ok90 = sicuro(d, L);
     return { tipo, driver: dId, nome: d.nome, patch, L, e, avvisi, margine: n.start + cfg.tolerance - p.arr, cutoff: z == null ? null : z - arrivo(e, n, p.end), vuoto: e.empty - ev[dId].empty, attesa: e.wait - ev[dId].wait, compenso: e.earn - ev[dId].earn, valoreNoto: n.valore != null, tieneP90: ok90, affidabilita: affid(E, mem, e), rischio: ok90 === false ? 'alto' : ok90 ? 'basso' : 'da verificare' };
   };
-  const primoOk = (tipo, t, L, patch, av) => { let b = null; for (const id of L) { const o = prova(tipo, t, id, patch, av); if (!o) continue; const s = [o.rischio === 'alto' ? 1 : 0, Math.round((o.vuoto + o.attesa * 0.3) / 15), (proj[id] ?? 0) + ev[id].earn]; if (!b || s[0] < b.s[0] || (s[0] === b.s[0] && (s[1] < b.s[1] || (s[1] === b.s[1] && s[2] < b.s[2])))) b = { ...o, s }; } return b; };
+  const primoOk = (tipo, t, L, patch, av) => { let b = null; for (const id of L) { const o = prova(tipo, t, id, patch, av); if (!o) continue; const s = [o.rischio === 'alto' ? 1 : 0, Math.round((o.vuoto + o.attesa * 0.3) / 15), (proj[id] ?? prima[id].earn) + ev[id].earn - prima[id].earn]; if (!b || s[0] < b.s[0] || (s[0] === b.s[0] && (s[1] < b.s[1] || (s[1] === b.s[1] && s[2] < b.s[2])))) b = { ...o, s }; } return b; };
   const opzioni = t => {
     const out = [], io = assign[t.id], tutti = Object.keys(D), q = G[t.id], add = o => o && out.push(o), f = q.finestra && [minDi(q.finestra.da), minDi(q.finestra.a)];
     add(primoOk('sostituzione', t, tutti.filter(i => i !== io), {}));
@@ -88,13 +88,13 @@ export function equitaPreventiva({ drivers, trips, assign = {}, cfg, oggi }) {
   const gap = r2(righe.reduce((s, r) => s + r.gap, 0)), liberi = trips.filter(t => t.esec !== 'completato' && !(assign[t.id] ?? t.autista) && t.data?.slice(0, 7) === mese), volume = r2(liberi.reduce((s, t) => s + (+t.valore || 0), 0));
   return { obiettivo: T, righe: righe.sort((a, b) => b.gap - a.gap), gap, volumeLibero: volume, fabbisogno: gap > volume ? { euro: r2(gap - volume), viaggi: medio ? Math.ceil((gap - volume) / medio) : null } : null, valoreMedio: medio };
 }
-/** Viaggi che avvicinano l'autista all'obiettivo: liberi o spostabili (mai iniziati/bloccati), solo se entrambe le sequenze restano valide e il vuoto totale non aumenta (i liberi possono aggiungerne). */
+/** `eco`: proiezioni che comprendono già il piano corrente (equitaPreventiva). Viaggi che avvicinano l'autista all'obiettivo: liberi o spostabili (mai iniziati/bloccati), solo se entrambe le sequenze restano valide e il vuoto totale non aumenta (i liberi possono aggiungerne). */
 export function viaggiUtili(driverId, { plan, trips, env, cfg, bloccati = {}, eco = [] }) {
   const io = plan.byDriver.find(b => b.driver.id === driverId); if (!io) return []; const pj = Object.fromEntries(eco.map(e => [e.id, e.proiezione])), out = [], N = Object.fromEntries(trips.map(t => [t.id, t]));
   const cand = [...plan.unassigned.map(u => [N[u.id], null]), ...plan.byDriver.filter(b => b !== io).flatMap(b => b.trips.map(t => [N[t.id], b]))];
   for (const [t, da] of cand) {
     if (!t || t.esec || bloccati[t.id] || !(+t.valore > 0) || !compat(io.driver, t)) continue; const n = normalizeTrip(t); if (n.start == null || validateTrip(n, env).length) continue; const e = evaluate(io.driver, [...io.trips.map(normalizeTrip), n].sort(by), env, cfg); if (!e.ok) continue; const v1 = e.empty - io.ev.empty;
-    if (da) { if ((pj[da.driver.id] ?? 0) + da.ev.earn - +t.valore < (pj[driverId] ?? 0) + io.ev.earn) continue; const r = evaluate(da.driver, da.trips.filter(x => x.id !== t.id).map(normalizeTrip), env, cfg); if (!r.ok || v1 + r.empty - da.ev.empty > 0) continue; out.push({ id: t.id, da: da.driver.id, valore: +t.valore, vuoto: v1 + r.empty - da.ev.empty }); } else out.push({ id: t.id, da: null, valore: +t.valore, vuoto: v1 });
+    if (da) { if ((pj[da.driver.id] ?? da.ev.earn) - +t.valore < (pj[driverId] ?? io.ev.earn)) continue; const r = evaluate(da.driver, da.trips.filter(x => x.id !== t.id).map(normalizeTrip), env, cfg); if (!r.ok || v1 + r.empty - da.ev.empty > 0) continue; out.push({ id: t.id, da: da.driver.id, valore: +t.valore, vuoto: v1 + r.empty - da.ev.empty }); } else out.push({ id: t.id, da: null, valore: +t.valore, vuoto: v1 });
   }
   return out.sort((a, b) => !!a.da - !!b.da || b.valore - a.valore || a.vuoto - b.vuoto);
 }

@@ -136,7 +136,7 @@ export function creaViste(X) {
     <section class="card m6 seg6"><h2>Da seguire</h2><p>${chip6('wa', da + ' da assegnare')} ${chip6(an ? 'ko' : 'ok', an + (an === 1 ? ' anomalia' : ' anomalie'))}</p><button class="btn pri" data-t2="turni">Apri programmazione</button> <button class="btn alt" data-t2="torre">Centro operativo</button></section>
     ${dashTrips(L)}
     <h3 class="l">Azioni e indicatori operativi</h3>
-    <div class="hact"><button class="btn ok" id="gen2"${S.trips.length ? '' : ' disabled'}>${ico('zap', 16)} Genera programmazione</button>${p && st !== 'approvata' ? `<button class="btn alt" id="apr2">${ico('circle-check', 16)} Approva</button>` : ''}<span class="note">${S.trips.length} viaggi inseriti${p ? ' · programmazione ' + st : ''}</span></div>
+    <div class="hact"><button class="btn ok" id="gen2"${S.trips.length ? '' : ' disabled'}>${ico('zap', 16)} Genera programmazione</button>${p && st !== 'approvata' ? `<button class="btn alt" id="apr2">${ico('circle-check', 16)} Approva</button>` : ''}<button class="btn alt t8-dsk" data-t2="torre">Centro operativo</button><span class="note">${S.trips.length} viaggi inseriti${p ? ' · programmazione ' + st : ''}</span></div>
     <div class="hstat">${stat(toPlan, 'Viaggi da programmare', 'viaggi')}${stat(free, 'Autisti disponibili', 'imp', 0, '/ ' + S.drivers.length)}${stat(cd, 'Container disponibili', 'inv')}${stat(urg, 'Accettazioni urgenti', 'viaggi', urg)}${stat(A.length, 'Criticità', 'torre', A.length)}</div>
     <h3 class="l">Richiede attenzione</h3>${items.slice(0, 6).map(al).join('') || '<p class="empty">Nessuna criticità rilevata.</p>'}${items.length > 6 ? `<p><button class="btn alt sm" data-t2="torre">Vedi tutte (${items.length})</button></p>` : ''}`;
   }
