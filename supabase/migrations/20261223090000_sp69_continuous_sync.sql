@@ -104,6 +104,10 @@ language sql stable security definer set search_path = pg_catalog as $$
   where d.role = 'driver' and d.removed_at is null
   limit 201;
 $$;
+create function sp69.profile_name(p_driver uuid) returns text language sql stable security definer set search_path = pg_catalog as $$
+  select coalesce(nullif(left(btrim(concat_ws(' ', a.payload#>>'{profile,firstName}', a.payload#>>'{profile,lastName}')), 120), ''), 'Autista senza nome')
+  from public.lts_account_archives a where a.user_id = p_driver
+$$;
 -- Firma del contenuto: calcolata solo per gli archivi da leggere o da riverificare (una volta al giorno), mai a ogni ciclo.
 create function sp69.sig(p_driver uuid) returns text language sql stable security definer set search_path = pg_catalog as $$
   select md5(a.payload::text) from public.lts_account_archives a where a.user_id = p_driver
@@ -164,9 +168,9 @@ create function sp69.catalog()
 returns table (key text, kind text, data jsonb)
 language sql stable security definer set search_path = pg_catalog as $$
   with sedi as (
-    (select 'site:maps:' || m.id as key, m.name, m.city, coalesce(m.address, '') as address, coalesce(m.maps_url, '') as maps_url, 'maps' as fonte from public.lts_shared_maps_customers m limit 501)
+    (select 'site:maps:' || m.id as key, m.name, m.city, coalesce(m.address, '') as address, coalesce(m.maps_url, '') as maps_url, 'maps' as fonte from public.lts_shared_maps_customers m)
     union all
-    (select 'site:manual:' || m.id, m.name, m.city, m.address, '', 'manual' from public.lts_shared_customers_manual m limit 501)
+    (select 'site:manual:' || m.id, m.name, m.city, m.address, '', 'manual' from public.lts_shared_customers_manual m)
   )
   (select s.key, 'site', jsonb_build_object('name', s.name, 'city', s.city, 'address', left(s.address, 1000),
      'mapsUrl', case when s.maps_url ~ '^https://(maps\.app\.goo\.gl|(www\.)?google\.[a-z.]+/maps)/' then s.maps_url else '' end, 'fonte', s.fonte,
@@ -174,7 +178,7 @@ language sql stable security definer set search_path = pg_catalog as $$
    from sedi s)
   union all
   (select 'tariff:' || t.id, 'tariff', jsonb_build_object('id', t.id, 'client', t.client, 'city', t.city, 'cents', t.cents, 'revision', t.revision, 'updatedAt', t.updated_at)
-   from public.lts_company_tariffs t limit 501)
+   from public.lts_company_tariffs t)
   union all
   (select 'extra:' || x.service_key, 'extra', jsonb_build_object('serviceKey', x.service_key, 'cents', x.cents, 'revision', x.revision, 'updatedAt', x.updated_at)
    from public.lts_company_extra_rates x
@@ -228,8 +232,9 @@ declare
   slot_now timestamptz := date_bin(interval '15 minutes', p_now, timestamptz '2000-01-01 00:00Z');
   day_utc date := (p_now at time zone 'UTC')::date;
   prior sp69.control%rowtype; rid bigint; v record; prev sp69.archives%rowtype;
-  n_new integer; changed boolean := false; reads integer := 0; daily integer := 0; problems integer := 0;
-  outcome text; affected integer; issue text; sg text;
+  n_new integer; revoked boolean := false; changed boolean := false; reads integer := 0; daily integer := 0;
+  outcome text; affected integer; issue text; sg text; nm text;
+  p_ids uuid[] := '{}'; p_revs bigint[] := '{}'; p_sigs text[] := '{}';
 begin
   if current_setting('transaction_isolation') not in ('repeatable read','serializable') then
     raise exception 'Il job richiede uno snapshot REPEATABLE READ';
@@ -239,90 +244,104 @@ begin
   if not prior.enabled then return 'disattivato'; end if;
   if prior.last_slot is not null and prior.last_slot >= slot_now then return 'gia_eseguito'; end if;
   rid := nextval('sp69.lettura');
-  begin
-    create temp table if not exists sp69_list (driver_id uuid primary key, active boolean, revision bigint, updated_at timestamptz, present boolean) on commit drop;
-    create temp table if not exists sp69_new (trip_id text, day date, c text, l text, c2 text, l2 text, s text[], tot bigint, manca boolean, noto boolean, fp text) on commit drop;
-    truncate sp69_list;
-    insert into sp69_list select * from sp69.drivers();
-    if (select count(*) from sp69_list) > 200 then raise exception using errcode = 'P6902', message = 'LIMITE_PILOTA'; end if;
-    -- Revoca: solo archivi assenti dall'elenco autorevole completo o senza archivio sorgente.
-    delete from sp69.events e where not exists (select 1 from sp69_list l where l.driver_id = e.driver_id and l.present);
-    changed := changed or found;
-    delete from sp69.items i where i.driver_id is not null and not exists (select 1 from sp69_list l where l.driver_id = i.driver_id and l.present);
-    delete from sp69.archives a where not exists (select 1 from sp69_list l where l.driver_id = a.driver_id and l.present);
-    for v in
-      select l.*, a.driver_id is null or (a.revision, a.updated_at) is distinct from (l.revision, l.updated_at) or a.pend_rev is not null as must
-      from sp69_list l left join sp69.archives a using (driver_id)
-      where l.present and (a.driver_id is null or (a.revision, a.updated_at) is distinct from (l.revision, l.updated_at)
-        or a.pend_rev is not null or a.read_day is distinct from day_utc or a.active is distinct from l.active)
-      order by 6 desc, a.read_day nulls first, l.driver_id
-    loop
-      select * into prev from sp69.archives where driver_id = v.driver_id;
-      sg := sp69.sig(v.driver_id);
-      if prev.driver_id is not null and not v.must and prev.sig = sg then
-        update sp69.archives set read_day = day_utc, read_id = rid, active = v.active where driver_id = v.driver_id;
-        if prev.active is distinct from v.active then
-          update sp69.items set data = jsonb_build_object('id', v.driver_id, 'active', v.active) where key = 'driver:' || v.driver_id; changed := true;
+  create temp table if not exists sp69_list (driver_id uuid primary key, active boolean, revision bigint, updated_at timestamptz, present boolean) on commit drop;
+  create temp table if not exists sp69_new (trip_id text, day date, c text, l text, c2 text, l2 text, s text[], tot bigint, manca boolean, noto boolean, fp text) on commit drop;
+  truncate sp69_list;
+  insert into sp69_list select * from sp69.drivers();
+  if (select count(*) from sp69_list) > 200 then
+    outcome := 'LIMITE_PILOTA';
+  else
+    -- Revoche sempre applicate: autisti assenti dall'elenco autorevole (rimossi o non più autisti).
+    delete from sp69.events e where not exists (select 1 from sp69_list l where l.driver_id = e.driver_id);
+    revoked := found;
+    delete from sp69.items i where i.driver_id is not null and not exists (select 1 from sp69_list l where l.driver_id = i.driver_id);
+    revoked := revoked or found;
+    delete from sp69.archives a where not exists (select 1 from sp69_list l where l.driver_id = a.driver_id);
+    -- Nuova generazione solo se TUTTI gli archivi da leggere sono coerenti: altrimenti nulla di parziale (sottotransazione annullata).
+    begin
+      for v in
+        select l.*, a.driver_id is null or (a.revision, a.updated_at) is distinct from (l.revision, l.updated_at) or a.pend_rev is not null as must
+        from sp69_list l left join sp69.archives a using (driver_id)
+        where l.present and (a.driver_id is null or (a.revision, a.updated_at) is distinct from (l.revision, l.updated_at)
+          or a.pend_rev is not null or a.read_day is distinct from day_utc or a.active is distinct from l.active)
+        order by 6 desc, a.read_day nulls first, l.driver_id
+      loop
+        select * into prev from sp69.archives where driver_id = v.driver_id;
+        sg := sp69.sig(v.driver_id);
+        if prev.driver_id is not null and not v.must and prev.sig = sg then
+          update sp69.archives set read_day = day_utc, read_id = rid, active = v.active where driver_id = v.driver_id;
+          changed := changed or prev.active is distinct from v.active;
+          continue;
         end if;
-        continue;
-      end if;
-      if not v.must then exit when daily >= 40; daily := daily + 1; end if;
-      reads := reads + 1; issue := null;
-      if prev.driver_id is not null and prev.revision is not null and (v.revision is null or v.revision < prev.revision) then issue := 'revisione precedente';
-      elsif prev.driver_id is not null and v.revision = prev.revision and sg <> prev.sig and prev.pend_rev is null then issue := 'revisione incoerente';
-      end if;
-      if issue is null then
-        begin
-          truncate sp69_new; insert into sp69_new select * from sp69.project(v.driver_id);
-        exception when sqlstate 'P6901' then issue := 'incompleto';
-        end;
-      end if;
-      if issue is null then
-        select count(*) into n_new from sp69_new;
-        if prev.driver_id is not null and prev.n >= 10 and n_new < prev.n * 0.5
-          and not (prev.pend_rev is not distinct from v.revision and prev.pend_sig = sg and prev.pend_read < rid) then
-          update sp69.archives set pend_rev = v.revision, pend_sig = sg, pend_read = rid
-            where driver_id = v.driver_id and (pend_sig is distinct from sg or pend_rev is distinct from v.revision);
-          issue := 'riduzione anomala';
+        if not v.must then exit when daily >= 40; daily := daily + 1; end if;
+        reads := reads + 1; issue := null;
+        if prev.driver_id is not null and prev.revision is not null and (v.revision is null or v.revision < prev.revision) then issue := 'revisione precedente';
+        elsif prev.driver_id is not null and v.revision = prev.revision and sg <> prev.sig and prev.pend_rev is null then issue := 'revisione incoerente';
         end if;
+        if issue is null then
+          begin
+            truncate sp69_new; insert into sp69_new select * from sp69.project(v.driver_id);
+          exception when sqlstate 'P6901' then issue := 'incompleto';
+          end;
+        end if;
+        if issue is null then
+          select count(*) into n_new from sp69_new;
+          if prev.driver_id is not null and prev.n >= 10 and n_new < prev.n * 0.5
+            and not (prev.pend_rev is not distinct from v.revision and prev.pend_sig = sg and prev.pend_read < rid) then
+            p_ids := p_ids || v.driver_id; p_revs := p_revs || v.revision; p_sigs := p_sigs || sg;
+            issue := 'riduzione anomala';
+          end if;
+        end if;
+        if issue is not null then outcome := coalesce(outcome, upper(replace(issue, ' ', '_'))); continue; end if;
+        delete from sp69.events e where e.driver_id = v.driver_id and not exists (select 1 from sp69_new x where x.trip_id = e.trip_id);
+        insert into sp69.events select v.driver_id, x.* from sp69_new x
+          where prior.retention_days is null or x.day >= day_utc - prior.retention_days
+          on conflict (driver_id, trip_id) do update set day = excluded.day, c = excluded.c, l = excluded.l, c2 = excluded.c2, l2 = excluded.l2,
+            s = excluded.s, tot = excluded.tot, manca = excluded.manca, noto = excluded.noto, fp = excluded.fp
+          where sp69.events.fp is distinct from excluded.fp;
+        insert into sp69.archives values (v.driver_id, v.active, v.revision, v.updated_at, sg, rid, day_utc, n_new, null, null, null)
+          on conflict (driver_id) do update set active = excluded.active, revision = excluded.revision, updated_at = excluded.updated_at, sig = excluded.sig,
+            read_id = excluded.read_id, read_day = excluded.read_day, n = excluded.n, pend_rev = null, pend_sig = null, pend_read = null;
+        nm := sp69.profile_name(v.driver_id);
+        insert into sp69.items values ('driver:' || v.driver_id, 'driver', v.driver_id, jsonb_build_object('id', v.driver_id, 'name', nm))
+          on conflict (key) do update set data = sp69.items.data || jsonb_build_object('name', nm);
+        changed := true;
+      end loop;
+      if outcome is not null then raise exception using errcode = 'P6903', message = outcome; end if;
+      -- Tutti gli autisti autorizzati, anche senza archivio: attivi = pianificazione, disabilitati = solo storico.
+      with up as (insert into sp69.items (key, kind, driver_id, data)
+        select 'driver:' || l.driver_id, 'driver', l.driver_id, jsonb_build_object('id', l.driver_id, 'name', coalesce(i.data->>'name', 'Autista senza nome'),
+          'status', case when l.active then 'active' else 'disabled' end, 'archivio', l.present)
+        from sp69_list l left join sp69.items i on i.key = 'driver:' || l.driver_id
+        on conflict (key) do update set data = excluded.data where sp69.items.data is distinct from excluded.data returning 1)
+      select count(*) into affected from up;
+      changed := changed or affected > 0;
+      if prior.retention_days is not null then delete from sp69.events where day < day_utc - prior.retention_days; changed := changed or found; end if;
+      with cat as materialized (select * from sp69.catalog()),
+      removed as (delete from sp69.items i where i.kind in ('site','tariff','extra') and not exists (select 1 from cat c where c.key = i.key) returning 1),
+      saved as (insert into sp69.items (key, kind, data) select key, kind, data from cat
+        on conflict (key) do update set data = excluded.data where sp69.items.data is distinct from excluded.data returning 1)
+      select (select count(*) from removed) + (select count(*) from saved) into affected;
+      changed := changed or affected > 0;
+      if (select count(*) from sp69.items) > 4000 or (select count(*) from sp69.events) > 60000
+        or (select sum(pg_total_relation_size(x)) from unnest(array['sp69.control'::regclass,'sp69.items'::regclass,'sp69.archives'::regclass,'sp69.events'::regclass,'sp69.runs'::regclass]) x) > 50000000 then
+        raise exception using errcode = 'P6902', message = 'LIMITE_PILOTA';
       end if;
-      if issue is not null then problems := problems + 1; outcome := coalesce(outcome, upper(replace(issue, ' ', '_'))); continue; end if;
-      delete from sp69.events e where e.driver_id = v.driver_id and not exists (select 1 from sp69_new x where x.trip_id = e.trip_id);
-      insert into sp69.events select v.driver_id, x.* from sp69_new x
-        where prior.retention_days is null or x.day >= day_utc - prior.retention_days
-        on conflict (driver_id, trip_id) do update set day = excluded.day, c = excluded.c, l = excluded.l, c2 = excluded.c2, l2 = excluded.l2,
-          s = excluded.s, tot = excluded.tot, manca = excluded.manca, noto = excluded.noto, fp = excluded.fp
-        where sp69.events.fp is distinct from excluded.fp;
-      insert into sp69.archives values (v.driver_id, v.active, v.revision, v.updated_at, sg, rid, day_utc, n_new, null, null, null)
-        on conflict (driver_id) do update set active = excluded.active, revision = excluded.revision, updated_at = excluded.updated_at, sig = excluded.sig,
-          read_id = excluded.read_id, read_day = excluded.read_day, n = excluded.n, pend_rev = null, pend_sig = null, pend_read = null;
-      insert into sp69.items values ('driver:' || v.driver_id, 'driver', v.driver_id, jsonb_build_object('id', v.driver_id, 'active', v.active))
-        on conflict (key) do update set data = excluded.data where sp69.items.data is distinct from excluded.data;
-      changed := true;
-    end loop;
-    if prior.retention_days is not null then delete from sp69.events where day < day_utc - prior.retention_days; changed := changed or found; end if;
-    with cat as materialized (select * from sp69.catalog()),
-    removed as (delete from sp69.items i where i.kind in ('site','tariff','extra') and not exists (select 1 from cat c where c.key = i.key) returning 1),
-    saved as (insert into sp69.items (key, kind, data) select key, kind, data from cat
-      on conflict (key) do update set data = excluded.data where sp69.items.data is distinct from excluded.data returning 1)
-    select (select count(*) from removed) + (select count(*) from saved) into affected;
-    changed := changed or affected > 0;
-    if (select count(*) from sp69.items) > 4000 or (select count(*) from sp69.events) > 60000
-      or (select sum(pg_total_relation_size(x)) from unnest(array['sp69.control'::regclass,'sp69.items'::regclass,'sp69.archives'::regclass,'sp69.events'::regclass,'sp69.runs'::regclass]) x) > 50000000 then
-      raise exception using errcode = 'P6902', message = 'LIMITE_PILOTA';
-    end if;
-    -- Puntatore di generazione pubblicato nella stessa transazione; «fresco» solo senza problemi.
-    update sp69.control set generation = generation + case when changed then 1 else 0 end,
-      last_ok = case when problems = 0 then p_now else last_ok end, last_slot = slot_now, last_attempt = p_now, anomaly = outcome;
-  exception
-    when sqlstate 'P6902' or check_violation then outcome := 'LIMITE_PILOTA'; problems := problems + 1;
-    when serialization_failure or deadlock_detected or query_canceled or lock_not_available then raise;
-    when others then outcome := 'ERRORE_SINCRONIZZAZIONE'; problems := problems + 1;
-  end;
-  if outcome in ('LIMITE_PILOTA', 'ERRORE_SINCRONIZZAZIONE') then
-    update sp69.control set last_slot = slot_now, last_attempt = p_now, anomaly = outcome;
+    exception
+      when sqlstate 'P6903' then changed := false;
+      when sqlstate 'P6902' or check_violation then changed := false; outcome := 'LIMITE_PILOTA';
+      when serialization_failure or deadlock_detected or query_canceled or lock_not_available then raise;
+      when others then changed := false; outcome := 'ERRORE_SINCRONIZZAZIONE';
+    end;
+    -- Riduzioni sospette: segnate anche se la generazione è annullata, confermate solo da una nuova lettura in un ciclo successivo.
+    update sp69.archives a set pend_rev = x.r, pend_sig = x.s, pend_read = rid
+      from unnest(p_ids, p_revs, p_sigs) x(i, r, s)
+      where a.driver_id = x.i and (a.pend_sig is distinct from x.s or a.pend_rev is distinct from x.r);
   end if;
-  insert into sp69.runs values (slot_now, p_now, rid, reads, problems, outcome);
+  -- Puntatore di generazione nella stessa transazione; con anomalie resta lo snapshot precedente (meno le revoche), marcato obsoleto.
+  update sp69.control set generation = generation + case when changed or revoked then 1 else 0 end,
+    last_ok = case when outcome is null then p_now else last_ok end, last_slot = slot_now, last_attempt = p_now, anomaly = outcome;
+  insert into sp69.runs values (slot_now, p_now, rid, reads, case when outcome is null then 0 else 1 end, outcome);
   delete from sp69.runs where slot < slot_now - interval '30 days';
   return coalesce(outcome, 'ok');
 end;
@@ -356,13 +375,14 @@ revoke all on all functions in schema sp69 from public;
 revoke all on function public.sp69_snapshot(bigint, text) from public, anon, service_role;
 grant execute on function sp69.norm(text), sp69.cents_ok(jsonb), sp69.cents(jsonb) to sp69_projection, sp69_worker, authenticated;
 grant execute on function public.sp69_snapshot(bigint, text), sp69.can_read(), sp69.memoria() to authenticated;
-grant execute on function sp69.drivers(), sp69.sig(uuid), sp69.catalog(), sp69.project(uuid), sp69.run_at(timestamptz), sp69.memoria() to sp69_worker;
+grant execute on function sp69.drivers(), sp69.sig(uuid), sp69.profile_name(uuid), sp69.catalog(), sp69.project(uuid), sp69.run_at(timestamptz), sp69.memoria() to sp69_worker;
 grant execute on function sp69.run() to sp69_runner;
 grant create on schema sp69 to sp69_guard, sp69_projection, sp69_worker;
 alter function sp69.can_read() owner to sp69_guard;
 alter function sp69.drivers() owner to sp69_projection;
 alter function sp69.catalog() owner to sp69_projection;
 alter function sp69.sig(uuid) owner to sp69_projection;
+alter function sp69.profile_name(uuid) owner to sp69_projection;
 alter function sp69.project(uuid) owner to sp69_projection;
 alter function sp69.run() owner to sp69_worker;
 revoke create on schema sp69 from sp69_guard, sp69_projection, sp69_worker;

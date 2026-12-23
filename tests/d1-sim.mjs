@@ -7,22 +7,23 @@ import { snapshot, unisci, tomba } from '../lavoro.js';
 import { creaD1, httpTrasporto, righeASnap, baseComune } from '../d1/client.mjs';
 const req = createRequire(import.meta.url); let Miniflare = null; try { ({ Miniflare } = req('miniflare')); } catch {}
 export const haMiniflare = !!Miniflare;
-const ROOT = new URL('..', import.meta.url).pathname, SCHEMA = readFileSync(ROOT + 'd1/schema.sql', 'utf8').split(/;\s*\n\s*\n/).map(s => s.replace(/^(--.*\n)+/, '').trim()).filter(Boolean);
+const ROOT = new URL('..', import.meta.url).pathname, parti = f => readFileSync(ROOT + f, 'utf8').split(/;\s*\n\s*\n/).map(s => s.replace(/^(--.*\n)+/, '').trim()).filter(Boolean);
+export const SCHEMA3 = parti('d1/schema.sql'), MIGRA4 = parti('d1/migrazioni/0004_v69_spazio_condiviso.sql'), ROLLBACK4 = parti('d1/migrazioni/0004_v69_rollback.sql'), SCHEMA = [...SCHEMA3, ...MIGRA4];
 export const U = n => '00000000-0000-4000-9000-' + String(n).padStart(12, '0');
 export const UTENTE = { A: U(901), B: U(902), C: U(903) };
-export async function banco({ profili = ['base', 'p2'], vars = {} } = {}) {
+export async function banco({ profili = ['base', 'p2'], vars = {}, schema = SCHEMA } = {}) {
   const sess = {}, ltsSrv = http.createServer((q, r) => { const t = (q.headers.authorization ?? '').slice(7), s = sess[t]; r.writeHead(s ? 200 : 401, { 'content-type': 'application/json' }); r.end(JSON.stringify(s ?? {})); q.resume(); });
   await new Promise(r => ltsSrv.listen(0, '127.0.0.1', r));
   for (const [k, id] of Object.entries(UTENTE)) sess['lts-token-' + k + '-0123456789'] = { active: true, role: 'admin', mfa_enrolled: true, mfa_verified: true, user_id: id };
   const mf = new Miniflare({ workers: [{ name: 'w', modules: true, scriptPath: ROOT + 'd1/worker.mjs', d1Databases: ['DB'], compatibilityDate: '2025-01-01', bindings: { D1_ATTIVO: '1', LTS_AUTH_URL: 'http://127.0.0.1:' + ltsSrv.address().port + '/s', LTS_AUTH_KEY: 'pubblica', ORIGINE_CONSENTITA: 'https://esempio.test', ...vars } }] });
-  const db = await mf.getD1Database('DB'); for (const s of SCHEMA) await db.prepare(s).run();
+  const db = await mf.getD1Database('DB'); for (const s of schema) await db.prepare(s).run();
   for (const id of Object.values(UTENTE)) await db.prepare('INSERT INTO utenti (id, nome, profili, attivo) VALUES (?, ?, ?, 1)').bind(id, 'prova', JSON.stringify(profili)).run();
   const conta = { l: 0, s: 0, n: 0, qmax: 0, qper: '' };
   /** Contabilità delle risposte: righe lette/scritte (x-d1-righe) e query D1 per invocazione (x-d1-query, limite Free 50: una batch conta come una). */
   const f = async (u, i) => { const r = await mf.dispatchFetch(u, i), h = r.headers.get('x-d1-righe'), q = +r.headers.get('x-d1-query'); if (h) { const [l, s] = h.split('/').map(Number); conta.l += l; conta.s += s; conta.n++; } if (q > conta.qmax) { conta.qmax = q; conta.qper = new URL(u).pathname; } return r; };
   const chiudi = async () => { ltsSrv.close(); await mf.dispose(); };
-  const trasporto = (utente = 'A', profilo = 'base', fx = f) => httpTrasporto('http://d1.local', { credenziale: async () => ({ access: 'lts-token-' + utente + '-0123456789' }), profilo }, fx);
-  return { mf, db, f, conta, sess, trasporto, chiudi, dispositivo: (nome, o = {}) => dispositivo(nome, { trasporto: trasporto(o.utente, o.profilo, o.fetch), ...o }) };
+  const trasporto = (utente = 'A', profilo = 'base', fx = f, o = {}) => httpTrasporto('http://d1.local', { credenziale: async () => ({ access: 'lts-token-' + utente + '-0123456789' }), profilo, ...o }, fx);
+  return { mf, db, f, conta, sess, trasporto, chiudi, dispositivo: (nome, o = {}) => dispositivo(nome, { trasporto: trasporto(o.utente, o.profilo, o.fetch, { spazio: o.spazio, postazione: o.postazione }), ...o }) };
 }
 /** Dispositivo: stato S, Data Core, Archivio e client D1 con adattatore identico a quello dell'app. */
 export function dispositivo(nome, { trasporto, S0 } = {}) {

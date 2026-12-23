@@ -2,7 +2,11 @@ import { collect } from './lts-import.mjs';
 
 const KINDS = ['driver', 'site', 'tariff', 'extra'];
 const MAX_BYTES = 256 * 1024;
-const validVersion = v => typeof v === 'string' && /^\d+:[a-f0-9]{32}$/.test(v);
+/** V6.9: generazione sp69 = intero; V5.1: "n:md5". */
+const validVersion = v => (typeof v === 'string' && /^\d+:[a-f0-9]{32}$/.test(v)) || (Number.isSafeInteger(v) && v > 0);
+const NUM = ['viaggi', 'autisti', 'autistiInattivi', 'viaggiInattivi', 'giorniConDati', 'autistaGiorni', 'clienti', 'localita', 'importiMancanti', 'senzaImporto', 'giorniObiettivo', 'giornateIncomplete', 'mesiObiettivo', 'autistaMesi', 'mesiIncompleti'];
+/** Memoria sp69: solo aggregati numerici (stessi campi del riepilogo memoria67), nessun dato grezzo. */
+const memoria69 = m => (m && typeof m === 'object' && !Array.isArray(m) && NUM.every(k => Number.isSafeInteger(m[k]) && m[k] >= 0) && [m.importoRegistrato, m.mediaGiornoAutista].every(v => v === null || Number.isSafeInteger(v)) ? { ...Object.fromEntries(NUM.map(k => [k, m[k]])), importoRegistrato: m.importoRegistrato, mediaGiornoAutista: m.mediaGiornoAutista, dal: typeof m.dal === 'string' ? m.dal.slice(0, 10) : null, al: typeof m.al === 'string' ? m.al.slice(0, 10) : null } : null);
 
 async function readPages(client, previous) {
   const page = await client.cloudPage(previous?.version ?? null);
@@ -36,7 +40,7 @@ async function readPages(client, previous) {
   const memory = (Array.isArray(page.memory) ? page.memory.slice(0, 20) : []).filter(
     row => typeof row?.city === 'string' && Number.isSafeInteger(row.trips) && row.trips >= 3 && Number.isSafeInteger(row.days) && row.days > 0
   );
-  return { version: page.version, info, memory, buckets };
+  return { version: page.version, info, memory, memoria: memoria69(page.memory), buckets };
 }
 
 export async function readCloud(client, previous = null) {

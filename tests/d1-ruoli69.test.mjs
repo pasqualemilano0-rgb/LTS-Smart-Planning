@@ -1,57 +1,145 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { banco, haMiniflare, UTENTE } from './d1-sim.mjs';
-/** V6.9 Fase 1: spazio operativo condiviso su D1 locale (Miniflare) con ruoli server-side admin/programmatore/piazzale. Dati sintetici, nessuna risorsa cloud. */
-const T = (n, f) => test(n, haMiniflare ? { timeout: 120000 } : { skip: 'Miniflare assente: non eseguito' }, f);
-async function rig() {
-  const b = await banco();
+import { readFileSync } from 'node:fs';
+import { banco, haMiniflare, UTENTE, SCHEMA3, MIGRA4, ROLLBACK4 } from './d1-sim.mjs';
+/** V6.9 Fase 1: spazio operativo condiviso su D1 locale (Miniflare): ruoli server-side, allowlist, validazione profonda, impegni atomici tra dispositivi, postazioni piazzale, migrazione 3→4 e rollback. Dati sintetici, nessuna risorsa cloud. */
+const T = (n, f) => test(n, haMiniflare ? { timeout: 180000 } : { skip: 'Miniflare assente: non eseguito' }, f);
+async function rig(o) {
+  const b = await banco(o);
   for (const [u, r] of [['A', 'admin'], ['B', 'programmatore'], ['C', 'piazzale']]) await b.db.prepare('INSERT INTO ruoli (spazio, utente_id, ruolo) VALUES (?, ?, ?)').bind('lts', UTENTE[u], r).run();
   const api = async (tok, metodo, p, corpo) => { const r = await b.f('http://d1.local' + p, { method: metodo, headers: { 'content-type': 'application/json', ...(tok ? { authorization: 'Bearer ' + tok } : {}) }, body: corpo ? JSON.stringify(corpo) : undefined }); return { stato: r.status, json: await r.json() }; };
   const entra = async (u, o = { spazio: 'lts' }) => api(null, 'POST', '/v1/auth/login', { lts_token: 'lts-token-' + u + '-0123456789', ...o });
   const tok = async u => (await entra(u)).json.sessione;
-  let n = 0; const push = (t, changes) => api(t, 'POST', '/v1/push', { client: 'disp-' + n, opid: 'op-' + String(++n).padStart(8, '0'), changes });
-  const pull = (t, since = 0) => api(t, 'GET', '/v1/pull?since=' + since);
+  let n = 0; const push = (t, changes, opid = 'op-' + String(++n).padStart(8, '0')) => api(t, 'POST', '/v1/push', { client: 'disp-' + n, opid, changes });
+  const pull = (t, since = 0, canale = '') => api(t, 'GET', '/v1/pull?since=' + since + (canale ? '&canale=' + canale : ''));
   return { ...b, api, entra, tok, push, pull };
 }
-const viaggio = (k, base, extra = {}) => ({ t: 'viaggi', k, op: 'put', base, body: { id: 'V' + k.slice(-5), cliente: 'ALFA', valore: 77, tariffaCents: 5000, container: 'MSCU1234567', ...extra } });
-const evento = (tipo, o = {}) => ({ t: 'osservazioni', k: 'ev-' + tipo + '-' + Math.random().toString(36).slice(2, 10), op: 'put', base: 0, body: { tipo, container: 'MSCU1234567', ts: '2027-01-05T08:00:00Z', ...o } });
+let nc = 0; const cont = () => 'MSCU' + String(1000000 + ++nc);
+const viaggio = (k, base, extra = {}) => ({ t: 'viaggi', k, op: 'put', base, body: { id: 'V' + k.slice(-5), cliente: 'ALFA', valore: 77, tariffaCents: 5000, container: cont(), nota: 'nota interna', ...extra } });
+const evento = (tipo, o = {}) => ({ t: 'osservazioni', k: 'ev-' + tipo + '-' + Math.random().toString(36).slice(2, 10), op: 'put', base: 0, body: { tipo, container: 'MSCU1234567', ts: '2027-01-05T08:00:00Z', origine: 'reale', ...o } });
+const booking = (id, qta, rev = 1) => ({ t: 'osservazioni', k: 'bk-' + id + '-' + rev, op: 'put', base: 0, body: { tipo: 'booking', origine: 'reale', cid: 'MSC|T1|' + id, dati: { id, qta, rev, compagnia: 'MSC' }, ts: 1 } });
 
-T('spazio condiviso: PC e smartphone vedono la stessa generazione; revisioni, conflitto 409 senza perdita, idempotenza', async () => {
+T('spazio condiviso: PC e smartphone vedono la stessa generazione; revisioni, conflitto 409 senza perdita, idempotenza; profilo personale isolato', async () => {
   const b = await rig(); try {
     const pc = await b.tok('A'), tel = await b.tok('B'), k = 'viaggio-00000001';
     assert.equal((await b.entra('A')).json.ruolo, 'admin'); assert.equal((await b.entra('A')).json.scopo, (await b.entra('B')).json.scopo, 'stesso spazio');
     assert.equal((await b.push(pc, [viaggio(k, 0)])).stato, 200);
-    const visto = await b.pull(tel); assert.deepEqual(visto.json.righe.map(r => [r.k, r.rev, r.body.valore]), [[k, 1, 77]]);
-    const [x, y] = await Promise.all([b.push(pc, [viaggio(k, 1, { ora: '08:00' })]), b.push(tel, [viaggio(k, 1, { ora: '09:00' })])]);
+    assert.deepEqual((await b.pull(tel)).json.righe.map(r => [r.k, r.rev, r.body.valore]), [[k, 1, 77]]);
+    const c = (await b.pull(pc)).json.righe[0].body.container;
+    const [x, y] = await Promise.all([b.push(pc, [viaggio(k, 1, { ora: '08:00', container: c })]), b.push(tel, [viaggio(k, 1, { ora: '09:00', container: c })])]);
     assert.deepEqual([x.stato, y.stato].sort(), [200, 409], 'una sola modifica vince, l’altra riceve conflitto');
     const fin = (await b.pull(pc)).json.righe.at(-1); assert.equal(fin.rev, 2); assert.ok(['08:00', '09:00'].includes(fin.body.ora));
-    const r1 = await b.api(pc, 'POST', '/v1/push', { client: 'pc', opid: 'ripetuta-0001', changes: [viaggio('viaggio-00000002', 0)] }), r2 = await b.api(pc, 'POST', '/v1/push', { client: 'pc', opid: 'ripetuta-0001', changes: [viaggio('viaggio-00000002', 0)] });
+    const v2 = viaggio('viaggio-00000002', 0), r1 = await b.push(pc, [v2], 'ripetuta-0001'), r2 = await b.push(pc, [v2], 'ripetuta-0001');
     assert.deepEqual([r1.stato, r2.stato, r2.json.replay], [200, 200, true]);
     const pers = (await b.entra('A', { profilo: 'base' })).json.sessione; assert.deepEqual((await b.pull(pers)).json.righe, [], 'profilo personale isolato dallo spazio');
+    assert.equal((await b.push(pers, [viaggio('viaggio-00000003', 0, { container: c })])).stato, 200, 'impegni solo nello spazio condiviso');
   } finally { await b.chiudi(); }
 });
 
-T('ruoli server-side: piazzale senza compensi né config, solo eventi confermati con container; programmatore senza ripristino; revoca immediata', async () => {
+T('allowlist per tabella e ruolo + validazione profonda: extra, note, token sintetici, valori non validi, osservazioni simulate', async () => {
   const b = await rig(); try {
     const adm = await b.tok('A'), prg = await b.tok('B'), pz = await b.tok('C');
-    await b.push(adm, [viaggio('viaggio-00000001', 0), { t: 'config', k: 'tariffe', op: 'put', base: 0, body: { soglia: 1 } }]);
-    const vista = (await b.pull(pz)).json.righe; assert.deepEqual(vista.map(r => r.t), ['viaggi']); assert.equal(JSON.stringify(vista).match(/valore|tariffa|77|5000/), null);
-    assert.equal(vista[0].body.container, 'MSCU1234567');
-    for (const c of [viaggio('viaggio-00000009', 0), evento('aggancio'), evento('arrivo', { container: 'X1' }), evento('arrivo', { valore: 5 }), evento('volo')]) assert.equal((await b.push(pz, [c])).stato, 400, JSON.stringify(c.body));
-    assert.equal((await b.push(pz, [evento('aggancio', { conferma: true }), evento('arrivo')])).stato, 200);
-    assert.equal((await b.api(prg, 'GET', '/v1/pull?since=0&canale=m')).json.righe.length, 2, 'eventi confermati visibili al programmatore');
-    for (const [t, p] of [[pz, '/v1/backup'], [pz, '/v1/manutenzione'], [prg, '/v1/ripristino/inizia'], [prg, '/v1/manutenzione']]) assert.equal((await b.api(t, 'POST', p, {})).stato, 403, p);
-    assert.equal((await b.api(adm, 'POST', '/v1/backup', {})).stato, 200);
-    assert.equal((await b.entra('C', { spazio: 'altro' })).stato, 403, 'nessun ruolo nello spazio');
-    await b.db.prepare("UPDATE ruoli SET ruolo = 'programmatore' WHERE utente_id = ?").bind(UTENTE.C).run(); assert.equal((await b.pull(pz)).stato, 401, 'cambio ruolo: sessione chiusa');
-    await b.db.prepare('UPDATE ruoli SET attivo = 0 WHERE utente_id = ?').bind(UTENTE.B).run(); assert.equal((await b.pull(prg)).stato, 401, 'ruolo revocato: sessione chiusa');
-    assert.equal((await b.entra('B')).stato, 403);
-    const audit = (await b.db.prepare("SELECT evento FROM audit WHERE evento = 'ruolo-negato'").all()).results.length; assert.equal(audit, 4);
+    const aut = { t: 'autisti', k: 'aut-1', op: 'put', base: 0, body: { id: 'aut-1', nome: 'Rossi Mario', targa: 'AB123CD', storico: { totale: 1234, mese: '2027-01' }, compensoGiorno: 120 } };
+    assert.equal((await b.push(adm, [aut, viaggio('viaggio-00000001', 0, { dettagli: { prezzo: 9 } }), { t: 'config', k: 'cfg', op: 'put', base: 0, body: { soglia: 1 } }, evento('arrivo'), booking('BK1', 3)])).stato, 200);
+    const vp = (await b.pull(pz)).json.righe, vm = (await b.pull(pz, 0, 'm')).json.righe;
+    assert.deepEqual(vp.map(r => r.t), ['viaggi'], 'piazzale: niente autisti, config, assegnazioni');
+    assert.deepEqual(Object.keys(vp[0].body).sort(), ['container', 'id'], 'solo campi in allowlist (niente cliente, valore, note, oggetti annidati)');
+    assert.deepEqual(vm.map(r => r.body.tipo), ['arrivo'], 'piazzale: solo eventi di piazzale, niente booking');
+    const ap = (await b.pull(prg)).json.righe.find(r => r.t === 'autisti').body; assert.deepEqual(Object.keys(ap).sort(), ['id', 'nome', 'targa'], 'programmatore: autisti senza compensi');
+    assert.ok((await b.pull(prg)).json.righe.find(r => r.t === 'viaggi').body.valore, 'programmatore: pianificazione completa');
+    assert.equal((await b.push(prg, [{ ...aut, k: 'aut-2', body: { id: 'aut-2', nome: 'X' } }])).stato, 400, 'programmatore: anagrafica autisti in sola lettura');
+    const no = [
+      [adm, viaggio('viaggio-00000009', 0, { extra: { profondo: { token: 'x' } } })], [adm, viaggio('viaggio-00000009', 0, { allegati: [{ a: 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.c2lnbmF0dXJhLWZpbnRh' }] })],
+      [adm, viaggio('viaggio-00000009', 0, { note: 'Bearer abcdef' })], [adm, viaggio('viaggio-00000009', 0, { x: 'a'.repeat(4001) })], [adm, viaggio('viaggio-00000009', 0, { profondo: [[[[[[[[[[1]]]]]]]]]] })],
+      [adm, evento('arrivo', { origine: 'simulazione' })], [adm, evento('arrivo', { origine: undefined })], [adm, viaggio('viaggio-00000009', 0, { meta: { simulata: true } })],
+      [pz, evento('arrivo', { nota: 'ciao' })], [pz, evento('arrivo', { valore: 5 })], [pz, evento('arrivo', { ts: 'ieri' })], [pz, evento('arrivo', { ts: '2027-02-30T08:00:00Z' })],
+      [pz, evento('arrivo', { container: 'MSCU12' })], [pz, evento('arrivo', { conferma: 'si' })], [pz, evento('arrivo', { sede: { via: 'x' } })], [pz, evento('aggancio')], [pz, evento('volo')],
+      [pz, evento('arrivo', { origine: 'pubblica' })], [pz, viaggio('viaggio-00000009', 0)], [pz, booking('BK9', 1)],
+    ];
+    for (const [t, c] of no) assert.equal((await b.push(t, [c])).stato, 400, JSON.stringify(c.body));
+    assert.equal((await b.push(pz, [evento('aggancio', { conferma: true, sede: 'Piazzale Nord' }), evento('arrivo')])).stato, 200);
+    assert.equal((await b.db.prepare("SELECT COUNT(*) AS n FROM viaggi WHERE body LIKE '%eyJ%' OR body LIKE '%Bearer%'").first()).n, 0);
   } finally { await b.chiudi(); }
 });
 
-test('worker D1: nessuna via di scrittura verso Registro/Supabase (solo verifica sessione LTS in lettura)', async () => {
-  const { readFileSync } = await import('node:fs'), src = readFileSync(new URL('../d1/worker.mjs', import.meta.url), 'utf8');
+T('atomicità tra dispositivi: un container su un solo viaggio, booking entro la quantità, anche con invii concorrenti; liberazione su eliminazione', async () => {
+  const b = await rig(); try {
+    const [pc, tel, tab] = [await b.tok('A'), await b.tok('B'), await b.tok('A')], c = 'MSCU7654321';
+    const corsa = await Promise.all([pc, tel, tab].map((t, i) => b.push(t, [viaggio('viaggio-0000010' + i, 0, { container: c })])));
+    assert.deepEqual(corsa.map(r => r.stato).sort(), [200, 409, 409]); assert.ok(corsa.filter(r => r.stato === 409).every(r => r.json.conflitti[0].impegno === 'container'));
+    assert.equal((await b.db.prepare("SELECT COUNT(*) AS n FROM viaggi WHERE eliminato = 0 AND json_extract(body, '$.container') = ?").bind(c).first()).n, 1);
+    assert.equal((await b.push(pc, [viaggio('viaggio-00000201', 0, { container: 'MSCU1111111' }), viaggio('viaggio-00000202', 0, { container: 'MSCU1111111' })])).stato, 409, 'doppione nella stessa operazione');
+    assert.equal((await b.db.prepare("SELECT COUNT(*) AS n FROM viaggi WHERE body LIKE '%MSCU1111111%'").first()).n, 0, 'operazione atomica: nulla scritto');
+    assert.equal((await b.push(pc, [booking('BK1', 2)])).stato, 200);
+    const bk = await Promise.all([pc, tel, tab, pc].map((t, i) => b.push(t, [viaggio('viaggio-0000030' + i, 0, { bk68: 'BK1' })])));
+    assert.deepEqual(bk.map(r => r.stato).sort(), [200, 200, 409, 409]); assert.equal(bk.find(r => r.stato === 409).json.conflitti[0].impegno, 'booking');
+    assert.equal((await b.push(pc, [viaggio('viaggio-00000310', 0, { bk68: 'BK1', mag64: { tipo: 'riutilizzo' } })])).stato, 200, 'riutilizzo non consuma il booking');
+    assert.equal((await b.push(pc, [booking('BK1', 3, 2)])).stato, 200); assert.equal((await b.push(tel, [viaggio('viaggio-00000311', 0, { bk68: 'BK1' })])).stato, 200, 'nuova revisione del booking: quantità 3');
+    const vivo = (await b.pull(pc)).json.righe.find(r => r.t === 'viaggi' && r.body.container === c);
+    assert.equal((await b.push(pc, [{ t: 'viaggi', k: vivo.k, op: 'del', base: vivo.rev, body: vivo.body }])).stato, 200);
+    assert.equal((await b.push(tel, [viaggio('viaggio-00000400', 0, { container: c })])).stato, 200, 'container liberato dall’eliminazione');
+    // Client reale: lo scarto è visibile e la stessa modifica non viene riproposta a ogni sincronizzazione.
+    const P1 = b.dispositivo('P1', { spazio: 'lts' }), P2 = b.dispositivo('P2', { utente: 'B', spazio: 'lts' }); await P1.attiva(); await P2.attiva();
+    P1.crea({ container: 'MSCU2222222' }); P2.crea({ container: 'MSCU2222222', data: '2027-01-06' });
+    await P1.salvaLocale(); await P2.salvaLocale(); await P1.sync(); const s2 = await P2.sync();
+    const sc = [...P2.core.m].find(([k]) => k.endsWith(':d:scarti'))?.[1] ?? [];
+    assert.ok(sc.some(x => x.motivo === 'container-gia-impegnato'), 'scarto visibile ' + JSON.stringify([s2, sc]));
+    const ops = async () => (await b.db.prepare('SELECT COUNT(*) AS n FROM operazioni').first()).n, prima = await ops(); await P2.sync(); await P2.sync();
+    assert.equal(await ops(), prima, 'nessun nuovo invio della modifica scartata');
+    assert.equal((await b.db.prepare("SELECT COUNT(*) AS n FROM viaggi WHERE eliminato = 0 AND json_extract(body, '$.container') = 'MSCU2222222'").first()).n, 1);
+  } finally { await b.chiudi(); }
+});
+
+T('responsabile: gestisce membri e postazioni; piazzale senza account LTS; revoca immediata; nessun accesso di gestione agli altri ruoli', async () => {
+  const b = await rig(); try {
+    const adm = await b.tok('A'), prg = await b.tok('B');
+    for (const p of ['/v1/spazio']) { assert.equal((await b.api(prg, 'GET', p)).stato, 403); assert.equal((await b.api((await b.entra('A', { profilo: 'base' })).json.sessione, 'GET', p)).stato, 403); }
+    const post = await b.api(adm, 'POST', '/v1/spazio/postazione', { nome: 'Piazzale Nord' }); assert.equal(post.stato, 200); assert.match(post.json.segreto, /^[a-f0-9]{64}$/);
+    assert.equal((await b.db.prepare('SELECT COUNT(*) AS n FROM dispositivi WHERE segreto = ?').bind(post.json.segreto).first()).n, 0, 'segreto conservato solo come hash');
+    const login = await b.api(null, 'POST', '/v1/auth/postazione', { segreto: post.json.segreto }); assert.deepEqual([login.stato, login.json.ruolo], [200, 'piazzale']);
+    const pz = login.json.sessione; assert.equal((await b.push(pz, [evento('arrivo')])).stato, 200); assert.equal((await b.push(pz, [viaggio('viaggio-00000001', 0)])).stato, 400);
+    for (const [m, p] of [['POST', '/v1/backup'], ['GET', '/v1/riepilogo'], ['POST', '/v1/manutenzione'], ['GET', '/v1/spazio'], ['POST', '/v1/spazio/postazione']]) assert.equal((await b.api(pz, m, p, m === 'POST' ? {} : undefined)).stato, 403, p);
+    const membri = (await b.api(adm, 'GET', '/v1/spazio')).json.membri; assert.deepEqual(membri.map(m => [m.ruolo, !!m.postazione]).sort(), [['admin', false], ['piazzale', false], ['piazzale', true], ['programmatore', false]]);
+    assert.equal((await b.api(adm, 'POST', '/v1/spazio/ruolo', { utente: UTENTE.A, ruolo: null })).stato, 400, 'nessuna auto-revoca');
+    assert.equal((await b.api(adm, 'POST', '/v1/spazio/ruolo', { utente: post.json.id, ruolo: 'admin' })).stato, 400, 'postazione solo piazzale');
+    assert.equal((await b.api(adm, 'POST', '/v1/spazio/ruolo', { utente: UTENTE.B, ruolo: 'piazzale' })).stato, 200); assert.equal((await b.pull(prg)).stato, 401, 'cambio ruolo: sessione chiusa');
+    assert.equal((await b.api(adm, 'POST', '/v1/spazio/ruolo', { utente: post.json.id, ruolo: null })).stato, 200);
+    assert.equal((await b.pull(pz)).stato, 401); assert.equal((await b.api(null, 'POST', '/v1/auth/postazione', { segreto: post.json.segreto })).stato, 401, 'postazione revocata');
+    assert.equal((await b.api(null, 'POST', '/v1/auth/postazione', { segreto: 'f'.repeat(64) })).stato, 401);
+    const ev = (await b.db.prepare("SELECT evento FROM audit WHERE evento IN ('postazione-creata', 'accesso-postazione', 'ruolo-assegnato', 'ruolo-revocato', 'ruolo-negato') ORDER BY id").all()).results.map(r => r.evento);
+    assert.ok(['postazione-creata', 'accesso-postazione', 'ruolo-assegnato', 'ruolo-revocato', 'ruolo-negato'].every(e => ev.includes(e)));
+  } finally { await b.chiudi(); }
+});
+
+T('migrazione D1 schema 3 → 4 additiva con dati preesistenti, poi rollback 4 → 3: dati e revisioni intatti', async () => {
+  const b = await banco({ schema: SCHEMA3 }); try {
+    const { db } = b, P = UTENTE.A + '|base|', impronta = async () => JSON.stringify(await Promise.all(['viaggi', 'assegnazioni', 'autisti', 'osservazioni', 'config', 'backup', 'utenti', 'operazioni'].map(async t => (await db.prepare(`SELECT * FROM ${t} ORDER BY 1`).all()).results)));
+    await db.prepare("INSERT INTO autisti (id, rev, eliminato, body) VALUES (?, 3, 0, '{\"id\":\"D1\",\"nome\":\"Autista\"}')").bind(P + 'D1').run();
+    for (let i = 0; i < 50; i++) await db.prepare('INSERT INTO viaggi (uid, id, sospeso, rev, eliminato, body) VALUES (?, ?, 0, ?, 0, ?)').bind(P + 'u' + String(i).padStart(8, '0'), P + 'V' + i, 1 + (i % 4), JSON.stringify({ id: 'V' + i, container: 'MSCU0000001', cliente: 'C' })).run();
+    await db.prepare("INSERT INTO assegnazioni (viaggio_uid, autista_id, rev, eliminato, body) VALUES (?, ?, 2, 0, '{\"autista\":\"D1\"}')").bind(P + 'u00000001', P + 'D1').run();
+    await db.prepare("INSERT INTO sessioni (hash, utente_id, profilo, creata, scade, ultimo_uso, lts_verificato) VALUES (?, ?, 'base', 1, 9e15, 1, 1)").bind('a'.repeat(64), UTENTE.A).run();
+    assert.equal((await db.prepare("SELECT v FROM meta WHERE k = 'schema'").first()).v, '3'); const prima = await impronta();
+    for (const s of MIGRA4) await db.prepare(s).run();
+    assert.equal((await db.prepare("SELECT v FROM meta WHERE k = 'schema'").first()).v, '4'); assert.equal(await impronta(), prima, 'upgrade additivo: nessuna riga cambiata');
+    const tok = (await (await b.f('http://d1.local/v1/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ lts_token: 'lts-token-A-0123456789', profilo: 'base' }) })).json()).sessione;
+    const pull = await (await b.f('http://d1.local/v1/pull?since=0&limit=500', { headers: { authorization: 'Bearer ' + tok } })).json();
+    assert.equal(pull.righe.filter(x => x.t === 'viaggi').length, 50, 'dati V6.8 leggibili dal Worker V6.9');
+    await db.prepare("INSERT INTO ruoli (spazio, utente_id, ruolo) VALUES ('lts', ?, 'admin')").bind(UTENTE.A).run();
+    const st = (await (await b.f('http://d1.local/v1/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ lts_token: 'lts-token-A-0123456789', spazio: 'lts' }) })).json()).sessione;
+    const w = await b.f('http://d1.local/v1/push', { method: 'POST', headers: { authorization: 'Bearer ' + st, 'content-type': 'application/json' }, body: JSON.stringify({ client: 'pc', opid: 'op-condiviso-1', changes: [viaggio('viaggio-00000001', 0)] }) });
+    assert.equal(w.status, 200); const conCondiviso = await impronta();
+    for (const s of ROLLBACK4) await db.prepare(s).run();
+    assert.equal((await db.prepare("SELECT v FROM meta WHERE k = 'schema'").first()).v, '3'); assert.equal(await impronta(), conCondiviso, 'rollback: dati e revisioni conservati (anche dello spazio condiviso)');
+    const tabelle = (await db.prepare("SELECT name FROM sqlite_master WHERE name IN ('ruoli', 'dispositivi', 'vincoli', 'viaggi_container_s')").all()).results; assert.deepEqual(tabelle, []);
+    assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM pragma_table_info('sessioni') WHERE name = 'ruolo'").first()).n, 0);
+    assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM sessioni').first()).n, 2, 'sessioni personali conservate, condivise chiuse');
+    for (const s of MIGRA4) await db.prepare(s).run(); assert.equal((await db.prepare("SELECT v FROM meta WHERE k = 'schema'").first()).v, '4', 'riapplicabile dopo rollback');
+    assert.doesNotMatch(readFileSync(new URL('../d1/migrazioni/0004_v69_spazio_condiviso.sql', import.meta.url), 'utf8'), /\b(DROP|DELETE)\b/, 'upgrade solo additivo');
+  } finally { await b.chiudi(); }
+});
+
+test('worker D1: nessuna via di scrittura verso Registro/Supabase (solo verifica sessione LTS in lettura)', () => {
+  const src = readFileSync(new URL('../d1/worker.mjs', import.meta.url), 'utf8');
   assert.deepEqual([...src.matchAll(/\bfetch\((?!req, env0\))([^,]+),/g)].map(m => m[1]), ['env.LTS_AUTH_URL'], 'unica chiamata esterna: verifica sessione');
   assert.doesNotMatch(src, /lts_account|lts_company|lts_shared|\/rest\/v1|service_role|SUPABASE/i);
 });

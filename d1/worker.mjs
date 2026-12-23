@@ -20,17 +20,65 @@ function valida(c) {
   if (c.t === 'assegnazioni' && typeof c.body?.autista !== 'string') return 'assegnazione senza autista';
   return null;
 }
-/** V6.9 spazio condiviso: permessi lato server per ruolo (la UI locale non è un controllo di sicurezza). */
-const EVENTI = ['arrivo', 'sgancio', 'aggancio', 'disponibile', 'attesa', 'consegna', 'pronto_rimorchio'], CONTAINER = /^[A-Z]{4}\d{7}$/, COMPENSI = /valore|tariff|compens|cent|importo|prezzo|euro/i;
-const VIETATO = { programmatore: /^\/v1\/(ripristino\/|manutenzione)/, piazzale: /^\/v1\/(ripristino\/|manutenzione|backup)/ };
-function permesso(ses, c) {
-  if (ses.ruolo !== 'piazzale') return null;
-  if (c.t !== 'osservazioni') return 'piazzale: solo eventi operativi';
-  const b = c.body; if (!b || !EVENTI.includes(b.tipo) || !CONTAINER.test(b.container ?? '')) return 'piazzale: evento o container non valido';
-  if (['aggancio', 'pronto_rimorchio'].includes(b.tipo) && b.conferma !== true) return 'piazzale: serve la conferma fisica';
-  return Object.keys(b).some(k => COMPENSI.test(k)) ? 'piazzale: compensi non ammessi' : null;
+/** V6.9 spazio condiviso: permessi lato server per ruolo (la UI locale non è un controllo di sicurezza). Allowlist per tabella e ruolo in lettura; validazione profonda in scrittura. */
+const EVENTI = ['arrivo', 'sgancio', 'aggancio', 'disponibile', 'attesa', 'consegna', 'pronto_rimorchio'], CONTAINER = /^[A-Z]{4}\d{7}$/, ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?Z$/;
+const VIETATO = { programmatore: /^\/v1\/(ripristino\/|manutenzione|spazio)/, piazzale: /^\/v1\/(ripristino\/|manutenzione|backup|riepilogo|spazio)/ };
+const LEGGI = {
+  piazzale: { viaggi: ['id', 'container', 'formato', 'tipo', 'data', 'ora', 'booking', 'compagnia', 'riconsegna', 'ritiro', 'esec'], osservazioni: ['tipo', 'container', 'ts', 'conferma', 'sede', 'origine'] },
+  programmatore: { viaggi: '*', assegnazioni: '*', strutture: '*', osservazioni: '*', config: '*', lapidi: '*', autisti: ['id', 'nome', 'nomeP', 'cognome', 'targa', 'semirimorchio', 'fonte', 'ref', 'attivo'] },
+};
+const SCRIVE = { programmatore: ['viaggi', 'assegnazioni', 'strutture', 'osservazioni', 'config', 'lapidi'], piazzale: ['osservazioni'] };
+/** Proiezione per ruolo: tabella fuori allowlist ⇒ riga esclusa; campi fuori allowlist ⇒ rimossi (anche annidati: si copiano solo i campi ammessi, per intero solo con '*'). */
+function proietta(ruolo, r) {
+  const L = LEGGI[ruolo]; if (!L) return r; const a = L[r.t]; if (!a) return null; if (a === '*') return r;
+  if (r.t === 'osservazioni' && !EVENTI.includes(r.body?.tipo)) return null;
+  const b = {}; for (const k of a) { const v = r.body?.[k]; if (v !== undefined && (v === null || typeof v !== 'object')) b[k] = v; } return { ...r, body: b };
 }
-const oscura = b => Object.fromEntries(Object.entries(b ?? {}).filter(([k]) => !COMPENSI.test(k)));
+const SEGRETO_K = /^(token|segreto|secret|password|passwd|pwd|jwt|authorization|apikey|api_key|access_token|refresh_token|cookie|otp|pin)$/i, SEGRETO_V = /\beyJ[\w-]{8,}\.[\w-]{8,}\.|^(bearer|basic)\s|sb_secret_|sk_live_|-----BEGIN/i, SIMULATO = /^(sim|simulat[oa]|simulazione|sintetic[oa]|fixture|lab)$/i;
+/** Validazione profonda (oggetti e array annidati): profondità, dimensioni, tipi, nessuna credenziale, nessun dato simulato nello spazio reale. */
+function profondo(v, d = 0) {
+  if (d > 8) return 'struttura troppo profonda';
+  if (v === null || typeof v === 'boolean') return null;
+  if (typeof v === 'number') return Number.isFinite(v) ? null : 'numero non valido';
+  if (typeof v === 'string') return v.length > 4000 ? 'testo troppo lungo' : SEGRETO_V.test(v) ? 'credenziale non ammessa' : null;
+  if (Array.isArray(v)) { if (v.length > 2000) return 'elenco troppo lungo'; for (const x of v) { const e = profondo(x, d + 1); if (e) return e; } return null; }
+  if (typeof v !== 'object') return 'tipo non ammesso';
+  for (const [k, x] of Object.entries(v)) { if (k.length > 80 || SEGRETO_K.test(k)) return 'campo non ammesso: ' + sano(k); if (SIMULATO.test(k) && x) return 'dato simulato non ammesso nello spazio reale'; const e = profondo(x, d + 1); if (e) return e; }
+  return null;
+}
+function permesso(ses, c) {
+  if (!ses.ruolo) return null;
+  if (ses.ruolo !== 'admin' && !SCRIVE[ses.ruolo].includes(c.t)) return ses.ruolo + ': scrittura non consentita su ' + c.t;
+  const e = profondo(c.body); if (e) return e;
+  if (c.t === 'osservazioni' && !['reale', 'pubblica'].includes(c.body?.origine)) return 'osservazione simulata o senza origine reale: usare un laboratorio separato';
+  if (ses.ruolo !== 'piazzale') return null;
+  const b = c.body, extra = Object.keys(b).filter(k => !LEGGI.piazzale.osservazioni.includes(k));
+  if (extra.length) return 'piazzale: campi non ammessi (' + sano(extra.join(' ')) + ')';
+  if (!EVENTI.includes(b.tipo) || !CONTAINER.test(b.container ?? '') || b.origine !== 'reale' || !ISO.test(b.ts ?? '') || new Date(Date.parse(b.ts) || 0).toISOString().slice(0, 16) !== b.ts.slice(0, 16)) return 'piazzale: evento, container, origine o orario non valido';
+  if (b.conferma !== undefined && b.conferma !== true || b.sede !== undefined && (typeof b.sede !== 'string' || b.sede.length > 80)) return 'piazzale: valore non valido';
+  return ['aggancio', 'pronto_rimorchio'].includes(b.tipo) && b.conferma !== true ? 'piazzale: serve la conferma fisica' : null;
+}
+/** Atomicità tra dispositivi nello spazio condiviso: un container su un solo viaggio vivo; viaggi di un booking entro la quantità autorizzata (ultima revisione). Valutato nella stessa DB.batch, quindi serializzato. */
+const CONT = b => (typeof b?.container === 'string' && b.container ? b.container : null), BK = b => (typeof b?.bk68 === 'string' && b.bk68 && b.mag64?.tipo !== 'riutilizzo' ? b.bk68 : null);
+const QTA = "(SELECT json_extract(body, '$.dati.qta') FROM osservazioni WHERE substr(id, 1, ?) = ? AND json_extract(body, '$.tipo') = 'booking' AND json_extract(body, '$.dati.id') = ? AND COALESCE(json_extract(body, '$.annullata'), 0) = 0 ORDER BY json_extract(body, '$.dati.rev') DESC LIMIT 1)";
+const USATI = "(SELECT COUNT(*) FROM viaggi WHERE substr(uid, 1, ?) = ? AND uid <> ? AND eliminato = 0 AND json_extract(body, '$.bk68') = ? AND COALESCE(json_extract(body, '$.mag64.tipo'), '') <> 'riutilizzo')";
+function vincoli(DB, P, c) {
+  const out = [], N = P.length; if (c.t !== 'viaggi' || c.op === 'del' || !P.startsWith('S:')) return out;
+  if (CONT(c.body)) out.push(DB.prepare("INSERT INTO vincoli (ok) SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM viaggi WHERE substr(uid, 1, ?) = ? AND uid <> ? AND eliminato = 0 AND json_extract(body, '$.container') = ?) THEN 1 END").bind(N, P, c.k, CONT(c.body)));
+  if (BK(c.body)) out.push(DB.prepare(`INSERT INTO vincoli (ok) SELECT CASE WHEN q IS NULL OR ${USATI} < q THEN 1 END FROM (SELECT ${QTA} AS q)`).bind(N, P, c.k, BK(c.body), N, P, BK(c.body)));
+  return out;
+}
+/** Quali cambiamenti violano un impegno (stato del server + cambiamenti precedenti della stessa operazione). */
+async function impegnati(DB, P, ext) {
+  const N = P.length, vv = ext.filter(c => c.t === 'viaggi' && c.op !== 'del'), occ = new Map(), uso = new Map(), out = [];
+  const rr = await DB.batch(vv.flatMap(c => [DB.prepare("SELECT uid FROM viaggi WHERE substr(uid, 1, ?) = ? AND uid <> ? AND eliminato = 0 AND json_extract(body, '$.container') = ?").bind(N, P, c.k, CONT(c.body) ?? ''), DB.prepare(`SELECT ${USATI} AS n, ${QTA} AS q`).bind(N, P, c.k, BK(c.body) ?? '', N, P, BK(c.body) ?? '')]));
+  vv.forEach((c, i) => {
+    const ct = CONT(c.body), bk = BK(c.body), altri = rr[2 * i].results.length, { n, q } = rr[2 * i + 1].results[0];
+    if (ct && (altri || occ.has(ct))) out.push({ t: 'viaggi', k: c.k.slice(N), impegno: 'container' }); else if (ct) occ.set(ct, c.k);
+    if (bk && q != null) { const u = (uso.get(bk) ?? n) + 1; if (u > q) out.push({ t: 'viaggi', k: c.k.slice(N), impegno: 'booking' }); else uso.set(bk, u); }
+  });
+  return out;
+}
 const SCRIVI = {
   viaggi: [c => `INSERT INTO viaggi (uid, id, sospeso, rev, eliminato, body) VALUES (?, ?, ?, 1, ?, ?)`, c => [c.k, c.num, c.sosp ?? 0, c.op === 'del' ? 1 : 0, JSON.stringify(c.body)], c => `UPDATE viaggi SET id = ?, sospeso = ?, eliminato = ?, body = ?, rev = rev + 1 WHERE uid = ?`, c => [c.num, c.sosp ?? 0, c.op === 'del' ? 1 : 0, JSON.stringify(c.body), c.k]],
   assegnazioni: [c => `INSERT INTO assegnazioni (viaggio_uid, autista_id, rev, eliminato, body) VALUES (?, ?, 1, ?, ?)`, c => [c.k, c.aut, c.op === 'del' ? 1 : 0, JSON.stringify(c.body)], c => `UPDATE assegnazioni SET autista_id = ?, eliminato = ?, body = ?, rev = rev + 1 WHERE viaggio_uid = ?`, c => [c.aut, c.op === 'del' ? 1 : 0, JSON.stringify(c.body), c.k]],
@@ -62,12 +110,13 @@ async function push(env, ses, corpo) {
     if (T === 'osservazioni') { st.push(DB.prepare('INSERT OR IGNORE INTO osservazioni (id, rev, eliminato, body) VALUES (?, 1, 0, ?)').bind(c.k, JSON.stringify(c.body))); revs[id] = 1; continue; }
     if (T === 'lapidi') { st.push(DB.prepare('INSERT INTO lapidi (id, rev, body) VALUES (?, 1, ?) ON CONFLICT(id) DO UPDATE SET body = excluded.body, rev = lapidi.rev + 1 WHERE excluded.body > lapidi.body').bind(c.k, JSON.stringify(c.body))); continue; }
     st.push(DB.prepare(c.base === 0 ? `INSERT INTO guardia (ok) SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM ${T} WHERE ${K} = ?) THEN 1 END` : `INSERT INTO guardia (ok) SELECT CASE WHEN EXISTS (SELECT 1 FROM ${T} WHERE ${K} = ? AND rev = ?) THEN 1 END`).bind(...(c.base === 0 ? [c.k] : [c.k, c.base])));
-    const [ins, bi, upd, bu] = SCRIVI[T]; st.push(c.base === 0 ? DB.prepare(ins(c)).bind(...bi(c)) : DB.prepare(upd(c)).bind(...bu(c))); revs[id] = c.base + 1;
+    st.push(...vincoli(DB, P, c)); const [ins, bi, upd, bu] = SCRIVI[T]; st.push(c.base === 0 ? DB.prepare(ins(c)).bind(...bi(c)) : DB.prepare(upd(c)).bind(...bu(c))); revs[id] = c.base + 1;
   }
   st.push(DB.prepare('INSERT INTO operazioni (opid, client, ts, esito) VALUES (?, ?, ?, ?)').bind(opid, corpo.client, ora(), JSON.stringify({ ok: true, revs })));
   let res; try { res = await DB.batch(st); } catch (e) {
     const m = String(e?.message ?? e);
     if (/operazioni|guardia|UNIQUE|PRIMARY KEY/.test(m)) { const g = await DB.prepare('SELECT esito FROM operazioni WHERE opid = ?').bind(opid).first(); if (g) return risp(200, { ...JSON.parse(g.esito), replay: true }); }
+    if (/vincoli|viaggi_container_s/.test(m)) return risp(409, { errore: 'container o booking già impegnato da un altro dispositivo', conflitti: await impegnati(DB, P, ext) });
     if (/guardia/.test(m) || /UNIQUE constraint failed: (viaggi\.id|autisti\.id|strutture\.id|config\.id|viaggi\.uid|assegnazioni\.viaggio_uid)/.test(m)) {
       /** V6.2.1: righe in conflitto lette in UNA `DB.batch()` (una sola query per il limite di 50 per invocazione, qualunque sia il numero di cambiamenti). */
       const conflitti = [], cc = ext.filter(c => TAB[c.t] && c.t !== 'osservazioni' && c.t !== 'lapidi'), cv = /viaggi\.id/.test(m) ? ext.filter(x => x.t === 'viaggi') : [];
@@ -89,7 +138,7 @@ async function pull(env, ses, url) {
   if (pagina.length) { const rr = await DB.batch(pagina.map(x => DB.prepare(`SELECT * FROM ${x.tabella} WHERE ${TAB[x.tabella]} = ?`).bind(x.chiave))); pagina.forEach((x, i) => { const r = rr[i].results[0]; if (r) righe.push({ ...formato(x.tabella, r, N), seq: x.seq }); }); }
   const noti = new Set(righe.filter(r => r.t === 'viaggi').map(r => r.k)), manca = [...new Set(righe.filter(r => r.t === 'assegnazioni' && !noti.has(r.k)).map(r => r.k))];
   if (manca.length) { const rr = await DB.batch(manca.map(k => DB.prepare('SELECT * FROM viaggi WHERE uid = ?').bind(P + k))); rr.forEach(x => { if (x.results[0]) righe.push({ ...formato('viaggi', x.results[0], N), seq: 0, contesto: true }); }); }
-  const vis = ses.ruolo === 'piazzale' ? righe.filter(r => r.t !== 'config').map(r => ({ ...r, body: oscura(r.body) })) : righe;
+  const vis = righe.map(r => proietta(ses.ruolo, r)).filter(Boolean);
   return risp(200, { righe: vis, seq: pagina.length ? pagina[pagina.length - 1].seq : da, altri });
 }
 
@@ -239,11 +288,40 @@ async function accedi(env, corpo) {
 /** Sessione individuale: hash del token (mai il token), scadenza, revoca, utente ancora abilitato; ogni RIVERIFICA_MS serve una nuova prova LTS (revoca LTS ⇒ sessione chiusa). */
 async function sessione(env, req) {
   const a = req.headers.get('authorization') ?? ''; if (!a.startsWith('Bearer ') || a.length < 40 || a.length > 200) return { err: risp(401, { errore: 'non autorizzato' }) };
-  const { DB } = env, h = await hash(a.slice(7)), s = await DB.prepare('SELECT s.*, u.attivo, r.ruolo AS attuale FROM sessioni s JOIN utenti u ON u.id = s.utente_id LEFT JOIN ruoli r ON s.ruolo IS NOT NULL AND r.spazio = s.profilo AND r.utente_id = s.utente_id AND r.attivo = 1 WHERE s.hash = ?').bind(h).first(), ts = Date.now();
+  const { DB } = env, h = await hash(a.slice(7)), s = await DB.prepare('SELECT s.*, u.attivo, r.ruolo AS attuale, d.id AS disp FROM sessioni s JOIN utenti u ON u.id = s.utente_id LEFT JOIN ruoli r ON s.ruolo IS NOT NULL AND r.spazio = s.profilo AND r.utente_id = s.utente_id AND r.attivo = 1 LEFT JOIN dispositivi d ON d.id = s.utente_id AND d.spazio = s.profilo WHERE s.hash = ?').bind(h).first(), ts = Date.now();
   if (!s || s.revocata || !s.attivo || s.scade < ts || s.ruolo && s.attuale !== s.ruolo) return { err: risp(401, { errore: 'sessione non valida, scaduta o revocata' }) };
-  if (ts - s.lts_verificato > RIVERIFICA_MS) return { err: risp(401, { errore: 'rinnovo-lts-richiesto' }) };
+  if (!s.disp && ts - s.lts_verificato > RIVERIFICA_MS) return { err: risp(401, { errore: 'rinnovo-lts-richiesto' }) };
   if (ts - s.ultimo_uso > 300e3) await DB.prepare('UPDATE sessioni SET ultimo_uso = ? WHERE hash = ?').bind(ts, h).run();
   return { s: { hash: h, utente: s.utente_id, profilo: s.profilo, ruolo: s.ruolo, scope: s.ruolo ? 'S:' + s.profilo : s.utente_id + '|' + s.profilo } };
+}
+/** Postazione piazzale senza account LTS: il responsabile (admin) la abilita e riceve un segreto individuale, revocabile, mostrato una sola volta (conservato solo come hash). */
+async function accediDispositivo(env, corpo) {
+  const { DB } = env, seg = corpo?.segreto; if (typeof seg !== 'string' || !/^[a-f0-9]{64}$/.test(seg)) return risp(401, { errore: 'postazione non valida' });
+  const d = await DB.prepare("SELECT d.id, d.spazio FROM dispositivi d JOIN utenti u ON u.id = d.id AND u.attivo = 1 JOIN ruoli r ON r.utente_id = d.id AND r.spazio = d.spazio AND r.attivo = 1 AND r.ruolo = 'piazzale' WHERE d.segreto = ?").bind(await hash(seg)).first();
+  if (!d) return risp(401, { errore: 'postazione non abilitata o revocata' });
+  const t = token(), ts = Date.now();
+  await DB.prepare("INSERT INTO sessioni (hash, utente_id, profilo, creata, scade, ultimo_uso, lts_verificato, revocata, ruolo) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 'piazzale')").bind(await hash(t), d.id, d.spazio, ts, ts + SESSIONE_MS, ts, ts).run();
+  await audit(DB, d.id, 'accesso-postazione', d.spazio); return risp(200, { ok: true, sessione: t, scade: ts + SESSIONE_MS, profilo: d.spazio, ruolo: 'piazzale', scopo: (await sha('scope|S:' + d.spazio)).slice(0, 24) });
+}
+/** Gestione dello spazio riservata al responsabile (admin): membri, ruoli, postazioni piazzale. Nessuna modifica dei permessi del Registro. */
+async function spazio(env, ses, p, corpo) {
+  const { DB } = env;
+  if (p === '/v1/spazio' && !corpo) return risp(200, { spazio: ses.profilo, membri: (await DB.prepare('SELECT r.utente_id AS id, u.nome, r.ruolo, r.attivo, d.id IS NOT NULL AS postazione FROM ruoli r JOIN utenti u ON u.id = r.utente_id LEFT JOIN dispositivi d ON d.id = r.utente_id WHERE r.spazio = ? ORDER BY r.ruolo, u.nome').bind(ses.profilo).all()).results });
+  if (p === '/v1/spazio/ruolo') {
+    const { utente, ruolo } = corpo ?? {}; if (typeof utente !== 'string' || utente === ses.utente || !(ruolo === null || ['admin', 'programmatore', 'piazzale'].includes(ruolo))) return risp(400, { errore: 'utente o ruolo non valido (non si modifica il proprio ruolo)' });
+    const u = await DB.prepare('SELECT u.id, d.id AS disp FROM utenti u LEFT JOIN dispositivi d ON d.id = u.id WHERE u.id = ?').bind(utente).first(); if (!u) return risp(404, { errore: 'utente non abilitato a D1' });
+    if (u.disp && ruolo && ruolo !== 'piazzale') return risp(400, { errore: 'una postazione può avere solo il ruolo piazzale' });
+    await DB.batch(ruolo ? [DB.prepare('INSERT INTO ruoli (spazio, utente_id, ruolo, attivo) VALUES (?, ?, ?, 1) ON CONFLICT (spazio, utente_id) DO UPDATE SET ruolo = excluded.ruolo, attivo = 1').bind(ses.profilo, utente, ruolo)]
+      : [DB.prepare('UPDATE ruoli SET attivo = 0 WHERE spazio = ? AND utente_id = ?').bind(ses.profilo, utente), DB.prepare('UPDATE sessioni SET revocata = 1 WHERE utente_id = ? AND profilo = ? AND ruolo IS NOT NULL').bind(utente, ses.profilo)]);
+    await audit(DB, ses.utente, ruolo ? 'ruolo-assegnato' : 'ruolo-revocato', utente.slice(0, 40) + ' ' + (ruolo ?? '')); return risp(200, { ok: true });
+  }
+  if (p === '/v1/spazio/postazione') {
+    const nome = String(corpo?.nome ?? '').trim().slice(0, 60); if (!nome) return risp(400, { errore: 'nome postazione richiesto' });
+    const id = 'disp-' + token().slice(0, 24), seg = token();
+    await DB.batch([DB.prepare("INSERT INTO utenti (id, nome, profili, attivo) VALUES (?, ?, '[]', 1)").bind(id, nome), DB.prepare("INSERT INTO ruoli (spazio, utente_id, ruolo, attivo) VALUES (?, ?, 'piazzale', 1)").bind(ses.profilo, id), DB.prepare('INSERT INTO dispositivi (id, spazio, segreto, creato_da, creato) VALUES (?, ?, ?, ?, ?)').bind(id, ses.profilo, await hash(seg), ses.utente, ora())]);
+    await audit(DB, ses.utente, 'postazione-creata', id); return risp(200, { ok: true, id, segreto: seg });
+  }
+  return risp(404, { errore: 'percorso inesistente' });
 }
 async function rinnova(env, req, corpo) {
   const { DB } = env, a = req.headers.get('authorization') ?? '', h = a.startsWith('Bearer ') ? await hash(a.slice(7)) : '', s = await DB.prepare('SELECT s.*, u.attivo FROM sessioni s JOIN utenti u ON u.id = s.utente_id WHERE s.hash = ?').bind(h).first(), ts = Date.now();
@@ -270,9 +348,11 @@ async function instrada(req, env, url, p) {
   let corpo = null; if (req.method === 'POST') { const testo = await req.text(); if (testo.length > MAX_CORPO) return risp(413, { errore: 'corpo troppo grande' }); try { corpo = JSON.parse(testo); } catch { return risp(400, { errore: 'JSON non valido' }); } }
   if (req.method === 'POST' && p === '/v1/auth/login') return accedi(env, corpo);
   if (req.method === 'POST' && p === '/v1/auth/rinnova') return rinnova(env, req, corpo);
+  if (req.method === 'POST' && p === '/v1/auth/postazione') return accediDispositivo(env, corpo);
   const { s: ses, err } = await sessione(env, req); if (err) return err; const DB = env.DB;
   if (req.method === 'POST' && p === '/v1/auth/logout') { await DB.prepare('UPDATE sessioni SET revocata = 1 WHERE hash = ?').bind(ses.hash).run(); await audit(DB, ses.utente, 'uscita'); return risp(200, { ok: true }); }
-  if (VIETATO[ses.ruolo]?.test(p)) { await audit(DB, ses.utente, 'ruolo-negato', ses.ruolo + ' ' + p); return risp(403, { errore: 'operazione non consentita al ruolo ' + ses.ruolo }); }
+  if (p.startsWith('/v1/spazio') && ses.ruolo === 'admin') return spazio(env, ses, p, req.method === 'POST' ? corpo : null);
+  if (VIETATO[ses.ruolo]?.test(p) || !ses.ruolo && p.startsWith('/v1/spazio')) { await audit(DB, ses.utente, 'ruolo-negato', ses.ruolo + ' ' + p); return risp(403, { errore: 'operazione non consentita al ruolo ' + ses.ruolo }); }
   const q = perc(await quotaOggi(DB)), scrittura = req.method === 'POST' && !['/v1/ripristino/annulla', '/v1/manutenzione'].includes(p);
   if (scrittura && (q.righe_scritte >= SOGLIA_BLOCCO || q.richieste >= SOGLIA_BLOCCO)) return risp(429, { errore: 'quota gratuita quasi esaurita: scritture sospese', quota: q }, { 'retry-after': '3600' });
   if (scrittura) { const b = await archivioByte(DB); if (b != null && b >= limiteArchivio(env) * SOGLIA_BLOCCO) return risp(507, { errore: 'archivio D1 quasi pieno (limite 500 MB per database): scritture sospese', archivio_byte: b }); }

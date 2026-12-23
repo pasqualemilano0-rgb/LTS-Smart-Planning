@@ -35,13 +35,14 @@ export async function riepilogoLocale(ent) {
 /** Trasporto con sessione individuale: `credenziale()` restituisce il token LTS PERSONALE (solo in memoria); il Worker lo verifica presso LTS e rilascia un token opaco, tenuto qui solo in memoria. */
 /** V6.2.1: errori TRANSITORI (rete, 5xx, 503 non «D1 disabilitato») ritentati fino a RIPROVA volte con attesa crescente (le richieste sono idempotenti: GET, push con opid, blocchi numerati); 429 e 507 mai ritentati subito: il chiamante riceve `ritenta` (secondi, da Retry-After). */
 export const RIPROVA = 2, disabilitato = r => r.stato === 503 && /^D1 disabilitato/.test(r.json?.errore ?? ''), transitorio = r => r.stato === 0 || r.stato >= 500 && r.stato !== 507 && !disabilitato(r);
-export const httpTrasporto = (base, { credenziale, profilo = 'base', attesa = ms => new Promise(r => setTimeout(r, ms)) }, f = fetch) => {
-  let sess = null, scopo = null, tok = null, ko = null;
+/** V6.9: `spazio` = spazio operativo condiviso (ruolo assegnato dal server); `postazione` = funzione che restituisce il segreto di una postazione piazzale (nessun account LTS). */
+export const httpTrasporto = (base, { credenziale, profilo = 'base', spazio = null, postazione = null, attesa = ms => new Promise(r => setTimeout(r, ms)) }, f = fetch) => {
+  let sess = null, scopo = null, tok = null, ko = null, ruolo = null;
   const raw = async (m, p, corpo, tok) => { try { const r = await f(base + p, { method: m, headers: { ...(tok ? { authorization: 'Bearer ' + tok } : {}), ...(corpo ? { 'content-type': 'application/json' } : {}) }, body: corpo ? JSON.stringify(corpo) : undefined }); const ra = parseInt(r.headers?.get?.('retry-after') ?? '', 10); return { stato: r.status, json: await r.json().catch(() => ({})), ...(ra > 0 ? { ritenta: ra } : {}) }; } catch (e) { return { stato: 0, json: { errore: String(e?.message ?? e) } }; } };
   const lts = async () => { try { return (await credenziale())?.access ?? null; } catch { return null; } };
-  const accedi = async () => { const t = await lts(); if (!t) return { stato: 401, json: { errore: 'accesso LTS con Authenticator richiesto' } }; const r = await raw('POST', '/v1/auth/login', { lts_token: t, profilo }); if (r.stato === 200) { sess = r.json.sessione; scopo = r.json.scopo; tok = t; ko = null; } else ko = r; return r; };
+  const accedi = async () => { const seg = postazione && (await postazione().catch(() => null)), t = seg ? 'postazione' : await lts(); if (!t) return { stato: 401, json: { errore: postazione ? 'postazione non abilitata' : 'accesso LTS con Authenticator richiesto' } }; const r = seg ? await raw('POST', '/v1/auth/postazione', { segreto: seg }) : await raw('POST', '/v1/auth/login', { lts_token: t, profilo, ...(spazio ? { spazio } : {}) }); if (r.stato === 200) { sess = r.json.sessione; scopo = r.json.scopo; ruolo = r.json.ruolo ?? null; tok = t; ko = null; } else ko = r; return r; };
   const ch = async (m, p, corpo, tentativo = 0) => {
-    if (sess) { const t = await lts(); if (t !== tok) sess = null; }
+    if (sess && !postazione) { const t = await lts(); if (t !== tok) sess = null; }
     if (!sess) { let r = await accedi(); for (let n = 0; transitorio(r) && n < RIPROVA; n++) { await attesa(250 * 4 ** n); r = await accedi(); } if (r.stato !== 200) return r; }
     let r = await raw(m, p, corpo, sess); for (let n = 0; transitorio(r) && n < RIPROVA; n++) { await attesa(250 * 4 ** n); r = await raw(m, p, corpo, sess); }
     if (r.stato === 401 && tentativo === 0) {
@@ -57,7 +58,8 @@ export const httpTrasporto = (base, { credenziale, profilo = 'base', attesa = ms
     return ch('POST', '/v1/ripristino/convalida', { rid });
   };
   return { push: c => ch('POST', '/v1/push', c), pull: (da, lim = 200, canale = 'd') => ch('GET', `/v1/pull?since=${da}&limit=${lim}&canale=${canale}`), riepilogo: () => ch('GET', '/v1/riepilogo'), quota: () => ch('GET', '/v1/quota'), elenco: () => ch('GET', '/v1/backup'), backup: (completo = false) => ch('POST', '/v1/backup', { completo, opid: 'bk-' + crypto.randomUUID() }), verificaBackup: id => ch('GET', `/v1/backup/${id}/verifica`), ripristina, manutenzione: () => ch('POST', '/v1/manutenzione', {}),
-    async scopo() { if (sess) { const t = await lts(); if (t !== tok) sess = null; } if (!sess) { const r = await accedi(); if (r.stato !== 200) return null; } return scopo; },
+    spazio: (m, p = '', corpo) => ch(m, '/v1/spazio' + p, corpo), ruolo: () => ruolo,
+    async scopo() { if (sess && !postazione) { const t = await lts(); if (t !== tok) sess = null; } if (!sess) { const r = await accedi(); if (r.stato !== 200) return null; } return scopo; },
     /** Ultimo accesso rifiutato (per distinguere D1 disabilitato, quota, rete e autorizzazione). */
     ultimoRifiuto: () => ko,
     async esci() { const s = sess; sess = null; if (s) await raw('POST', '/v1/auth/logout', {}, s); }, attiva: () => !!sess };
@@ -79,9 +81,9 @@ export function creaD1(core, { trasporto, client = uuid() } = {}) {
   /** Accoda solo le differenze fra stato locale e ultima versione nota del server (più le operazioni già in coda). Nessuna eliminazione per righe mai viste localmente. */
   async function accoda(snap, obs = []) {
     const p = await pronto(); if (p) return { accodate: 0, ...p }; const des = entita(snap, []), dm = entita({}, obs); let n = 0;
-    await core.tx([K('d', 'ack'), K('d', 'coda'), K('m', 'ack'), K('m', 'coda')], cur => {
-      const ack = { ...(cur[K('d', 'ack')] ?? {}) }, coda = cur[K('d', 'coda')] ?? [], om = ombra(ack, coda), cambi = [], out = []; let toccato = false;
-      for (const [k, e] of Object.entries(des)) { const b = canon(e.body), a = ack[k]; if (a && !a.l) { ack[k] = { ...a, l: 1 }; toccato = true; } if (a?.e && e.t === 'viaggi') continue; if (sh(om[k]) !== sh(b)) cambi.push({ t: e.t, k: e.k, op: 'put', body: e.body, ...(e.t === 'viaggi' ? { sosp: e.sosp } : {}) }); }
+    await core.tx([K('d', 'ack'), K('d', 'coda'), K('m', 'ack'), K('m', 'coda'), K('d', 'bloccati')], cur => {
+      const ack = { ...(cur[K('d', 'ack')] ?? {}) }, coda = cur[K('d', 'coda')] ?? [], om = ombra(ack, coda), bl = cur[K('d', 'bloccati')] ?? {}, cambi = [], out = []; let toccato = false;
+      for (const [k, e] of Object.entries(des)) { const b = canon(e.body), a = ack[k]; if (a && !a.l) { ack[k] = { ...a, l: 1 }; toccato = true; } if (a?.e && e.t === 'viaggi') continue; if (sh(om[k]) !== sh(b) && bl[k] !== b) cambi.push({ t: e.t, k: e.k, op: 'put', body: e.body, ...(e.t === 'viaggi' ? { sosp: e.sosp } : {}) }); }
       for (const [k, a] of Object.entries(ack)) { if (a.e || !a.l || des[k] || om[k] == null) continue; const [t, ...r] = k.split('|'); if (IMM.has(t)) continue; cambi.push({ t, k: r.join('|'), op: 'del', body: JSON.parse(a.b), ...(t === 'viaggi' ? { sosp: a.s ?? 0 } : {}) }); }
       cambi.sort((a, b) => ORDINE.indexOf(a.t) - ORDINE.indexOf(b.t) || (a.op === 'del') - (b.op === 'del'));
       if (cambi.length) { const nuove = []; for (let i = 0; i < cambi.length; i += MAX_CAMBI) nuove.push({ opid: uuid(), t: Date.now(), tentativi: 0, changes: cambi.slice(i, i + MAX_CAMBI) }); n += nuove.length; out.push([K('d', 'coda'), [...coda, ...nuove]]); }
@@ -108,9 +110,13 @@ export function creaD1(core, { trasporto, client = uuid() } = {}) {
   async function drena() { const p = await pronto(); if (p) return { inviate: 0, ...p }; const d = await drenaCanale('d'), m = await drenaCanale('m'); return { inviate: d.inviate + m.inviate, conflitti: d.conflitti, rinumera: d.rinumera, d, m, ...(d.fermo ?? m.fermo ? { fermo: d.fermo ?? m.fermo } : {}) }; }
   /** Conflitto: la cancellazione prevale; vince la modifica più recente (`mod`); contenuto identico ⇒ si adotta la revisione senza scarti. Numero duplicato ⇒ la modifica NON si scarta: si ritira dalla coda (con le sue assegnazioni) e dopo la prossima ricezione, che rinumera in locale, viene riproposta con il nuovo numero. Ritorna true se serve rinumerare. */
   async function risolvi(op, conflitti) {
-    let rinumera = false; const kA = K('d', 'ack'), kQ = K('d', 'coda'), kS = K('d', 'scarti');
-    await core.tx([kA, kQ, kS], cur => {
-      const a = { ...(cur[kA] ?? {}) }, coda = cur[kQ] ?? [], sc = cur[kS] ?? [], per = new Map(conflitti.filter(x => !x.numero).map(x => [kk(x.t, x.k), x])), num = new Set(conflitti.filter(x => x.numero).map(x => x.per)), tieni = [];
+    let rinumera = false; const kA = K('d', 'ack'), kQ = K('d', 'coda'), kS = K('d', 'scarti'), kB = K('d', 'bloccati');
+    await core.tx([kA, kQ, kS, kB], cur => {
+      /** V6.9 impegno (container o booking già preso da un altro dispositivo): nessuna sovrascrittura, scarto visibile; la stessa modifica non si ripropone finché non cambia. */
+      const bl = { ...(cur[kB] ?? {}) }, sx = [...(cur[kS] ?? [])], imp = new Map(conflitti.filter(x => x.impegno).map(x => [kk(x.t, x.k), x.impegno]));
+      for (const c of op.changes) if (imp.has(kk(c.t, c.k))) { bl[kk(c.t, c.k)] = canon(c.body); sx.push({ opid: op.opid, motivo: imp.get(kk(c.t, c.k)) === 'booking' ? 'booking-esaurito' : 'container-gia-impegnato', t: c.t, k: c.k }); }
+      op = { ...op, changes: op.changes.filter(c => !imp.has(kk(c.t, c.k))) };
+      const a = { ...(cur[kA] ?? {}) }, coda = cur[kQ] ?? [], sc = sx, per = new Map(conflitti.filter(x => !x.numero && !x.impegno).map(x => [kk(x.t, x.k), x])), num = new Set(conflitti.filter(x => x.numero).map(x => x.per)), tieni = [];
       for (const c of op.changes) {
         if (c.t === 'viaggi' && num.has(c.k) || c.t === 'assegnazioni' && num.has(c.k)) { rinumera = true; continue; }
         const s = per.get(kk(c.t, c.k)); if (!s) { tieni.push(c); continue; }
@@ -121,7 +127,7 @@ export function creaD1(core, { trasporto, client = uuid() } = {}) {
         const locale = !s.eliminato && (c.op === 'del' || piuRecente(c.body, s.body)); if (locale) tieni.push(c); else sc.push({ opid: op.opid, motivo: s.eliminato ? 'eliminato-sul-server' : 'modifica-piu-recente-sul-server', t: c.t, k: c.k });
       }
       const nuova = tieni.length && op.tentativi + 1 < MAX_TENTATIVI ? [{ ...op, opid: uuid(), tentativi: op.tentativi + 1, changes: tieni }] : []; if (tieni.length && !nuova.length) sc.push({ opid: op.opid, motivo: 'troppi-conflitti' });
-      return [[kA, a], [kQ, coda.flatMap(x => (x.opid === op.opid ? nuova : [x]))], [kS, sc.slice(-200)]];
+      return [[kA, a], [kQ, coda.flatMap(x => (x.opid === op.opid ? nuova : [x]))], [kS, sc.slice(-200)], [kB, bl]];
     });
     return rinumera;
   }

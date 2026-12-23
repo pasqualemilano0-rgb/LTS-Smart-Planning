@@ -91,7 +91,7 @@ export function createClient(config = LTS_ENDPOINTS, fetchImpl = globalThis.fetc
     signal.addEventListener('abort', abort, { once: true });
     const timer = setTimeout(abort, TIMEOUT_MS);
     try {
-      const url = cloud ? new URL('/rest/v1/rpc/sp51_snapshot', ep.loginEndpoint).href : ep[which];
+      const url = cloud ? new URL('/rest/v1/rpc/sp69_snapshot', ep.loginEndpoint).href : ep[which];
       const r = await fetchImpl(url, {
         signal: req.signal, method: 'POST', credentials: 'omit', redirect: 'error', mode: 'cors', cache: 'no-store',
         headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...(cloud ? { apikey: DATA_API_KEY } : {}), ...(bearer ? { Authorization: 'Bearer ' + bearer } : {}) },

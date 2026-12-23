@@ -162,7 +162,7 @@ test('E2E V5.1: job distinto dalla sessione, anteprima cloud e stop del lettore'
   const { T, p } = await boot('android');
   try {
     let calls = 0, enabled = true;
-    const url = 'https://' + AUTH_HOST + '/rest/v1/rpc/sp51_snapshot';
+    const url = 'https://' + AUTH_HOST + '/rest/v1/rpc/sp69_snapshot';
     await p.route(url, route => {
       const req = route.request();
       if (req.method() === 'OPTIONS') return route.fulfill({ status:204, headers:CORS(req.headers().origin) });

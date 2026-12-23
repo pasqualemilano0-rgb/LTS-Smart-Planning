@@ -32,9 +32,7 @@ CREATE TABLE IF NOT EXISTS backup_parti (backup_id INTEGER NOT NULL REFERENCES b
 
 CREATE TABLE IF NOT EXISTS utenti (id TEXT PRIMARY KEY CHECK (length(id) BETWEEN 8 AND 64), nome TEXT NOT NULL DEFAULT '', profili TEXT NOT NULL CHECK (json_valid(profili)), attivo INTEGER NOT NULL DEFAULT 1 CHECK (attivo IN (0, 1)));
 
-CREATE TABLE IF NOT EXISTS sessioni (hash TEXT PRIMARY KEY CHECK (length(hash) = 64), utente_id TEXT NOT NULL REFERENCES utenti (id), profilo TEXT NOT NULL, creata INTEGER NOT NULL, scade INTEGER NOT NULL, ultimo_uso INTEGER NOT NULL, lts_verificato INTEGER NOT NULL, revocata INTEGER NOT NULL DEFAULT 0 CHECK (revocata IN (0, 1)), ruolo TEXT CHECK (ruolo IS NULL OR ruolo IN ('admin', 'programmatore', 'piazzale')));
-
-CREATE TABLE IF NOT EXISTS ruoli (spazio TEXT NOT NULL CHECK (length(spazio) BETWEEN 1 AND 40), utente_id TEXT NOT NULL REFERENCES utenti (id), ruolo TEXT NOT NULL CHECK (ruolo IN ('admin', 'programmatore', 'piazzale')), attivo INTEGER NOT NULL DEFAULT 1 CHECK (attivo IN (0, 1)), PRIMARY KEY (spazio, utente_id)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS sessioni (hash TEXT PRIMARY KEY CHECK (length(hash) = 64), utente_id TEXT NOT NULL REFERENCES utenti (id), profilo TEXT NOT NULL, creata INTEGER NOT NULL, scade INTEGER NOT NULL, ultimo_uso INTEGER NOT NULL, lts_verificato INTEGER NOT NULL, revocata INTEGER NOT NULL DEFAULT 0 CHECK (revocata IN (0, 1)));
 
 CREATE INDEX IF NOT EXISTS sessioni_utente ON sessioni (utente_id);
 
@@ -76,4 +74,4 @@ CREATE TRIGGER IF NOT EXISTS reg_lapidi_i AFTER INSERT ON lapidi BEGIN INSERT IN
 
 CREATE TRIGGER IF NOT EXISTS reg_lapidi_u AFTER UPDATE ON lapidi BEGIN INSERT INTO registro (tabella, chiave) VALUES ('lapidi', NEW.id); END;
 
-INSERT OR IGNORE INTO meta (k, v) VALUES ('schema', '4');
+INSERT OR IGNORE INTO meta (k, v) VALUES ('schema', '3');
