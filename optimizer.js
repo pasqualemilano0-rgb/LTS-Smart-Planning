@@ -4,7 +4,7 @@ import { reuseEval } from './flow.js';
 
 const clone = o => structuredClone(o);
 const mtOf = t => { const n = normalizeTrip(t); return n.start; };
-const setStart = (t, start) => ({ ...t, data: dayToDate(Math.floor(start / 1440)), ora: String(Math.floor((start % 1440) / 60)).padStart(2, '0') + ':' + String(start % 60).padStart(2, '0') });
+export const setStart = (t, start) => ({ ...t, data: dayToDate(Math.floor(start / 1440)), ora: String(Math.floor((start % 1440) / 60)).padStart(2, '0') + ':' + String(start % 60).padStart(2, '0') });
 const byStart = (a, b) => a.start - b.start || String(a.id).localeCompare(String(b.id));
 const winOf = t => { if (!t.finestra) return null; const a = tsOf(t.finestra.da.slice(0, 10), t.finestra.da.slice(11, 16)), z = tsOf(t.finestra.a.slice(0, 10), t.finestra.a.slice(11, 16)); return a == null || z == null || z < a ? null : [a, z]; };
 export const candidateStarts = (t, nominal, step = 30) => { const w = winOf(t); if (!w) return [nominal]; const out = new Set([nominal]); for (let s = w[0]; s <= w[1]; s += step) out.add(s); out.add(w[0]); out.add(w[1]); return [...out].filter(s => s >= w[0] && s <= w[1]).sort((a, b) => Math.abs(a - nominal) - Math.abs(b - nominal)); };
@@ -209,16 +209,25 @@ export function alns(plan, trips, drivers, env, cfg, opts, seed, iters) {
   return p2.unassigned.length <= plan.unassigned.length ? p2 : null;
 }
 
-/** Ricalcolo dinamico: applica l'evento ai dati, mantiene bloccate TUTTE le assegnazioni approvate (quelle non più valide risultano BLOCCO_NON_VALIDO e richiedono l'autorizzazione dell'amministratore). Propone, non applica. */
-export function replan(trips, drivers, env, cfg, ctx, { approved = {}, evento }) {
-  let T = trips.map(t => ({ ...t })), D = drivers.map(d => ({ ...d })), byNum = { ...ctx.byNum };
-  const e = evento;
+/** Applica un evento a COPIE dei dati (nessun effetto sugli originali). Ritardo = appuntamento spostato; attesa/rientro = durata aggiunta al viaggio. */
+export function applicaEvento({ trips, drivers, env, byNum = {} }, e) {
+  let T = trips.map(t => ({ ...t })), D = drivers.map(d => ({ ...d })); byNum = { ...byNum };
+  const ids = e.tripIds ?? [e.tripId], min = Math.max(0, +e.minuti || 0), piu = k => { T = T.map(t => (ids.includes(t.id) ? { ...t, [k]: (t[k] || 0) + min } : t)); }, luoghi = f => { const L = env.locations.map(l => (l.id === e.sito ? f(l) : l)); env = { ...env, locations: L, loc: Object.fromEntries(L.map(l => [l.id, l])) }; };
   if (e.tipo === 'ritardo') T = T.map(t => (t.id === e.tripId ? { ...setStart(t, mtOf(t) + (+e.minuti || 0)), spostatoDa: t.ora } : t));
+  else if (e.tipo === 'attesa_cliente') piu('attesaExtra');
+  else if (e.tipo === 'ritardo_rientro') piu('ritardoFine');
   else if (e.tipo === 'autista_indisponibile') D = D.map(d => (d.id === e.driverId ? { ...d, indisponibile: [...(d.indisponibile || []), e.data] } : d));
+  else if (e.tipo === 'terminal_chiuso') luoghi(l => ({ ...l, chiusure: [...(l.chiusure || []), { data: e.data, da: e.da ?? null, a: e.a ?? null, motivo: e.motivo || 'chiusura comunicata' }] }));
   else if (e.tipo === 'container_non_disponibile') byNum[e.numero] = { ...byNum[e.numero], dispPrevista: e.fino, dispConfermata: undefined };
   else if (e.tipo === 'cutoff') T = T.map(t => (t.booking === e.booking && t.accettazione ? { ...t, accettazione: { ...t.accettazione, cutoff: e.cutoff } } : t));
+  else if (e.tipo === 'accettazione') T = T.map(t => (t.booking === e.booking ? { ...t, accettazione: { ...t.accettazione, ...(e.apertura ? { apertura: e.apertura } : {}), ...(e.cutoff ? { cutoff: e.cutoff } : {}) } } : t));
   else throw new Error('Evento non gestito: ' + e.tipo);
-  const R = runStrategies(T, D, env, cfg, { ...ctx, byNum }, { locks: approved });
+  return { trips: T, drivers: D, env, byNum };
+}
+/** Ricalcolo dinamico: applica l'evento ai dati, mantiene bloccate TUTTE le assegnazioni approvate (quelle non più valide risultano BLOCCO_NON_VALIDO e richiedono l'autorizzazione dell'amministratore). Propone, non applica. */
+export function replan(trips, drivers, env, cfg, ctx, { approved = {}, evento }) {
+  const { trips: T, drivers: D, env: E, byNum } = applicaEvento({ trips, drivers, env, byNum: ctx.byNum }, evento);
+  const R = runStrategies(T, D, E, cfg, { ...ctx, byNum }, { locks: approved });
   const asg = Object.fromEntries(R.best.plan.byDriver.flatMap(b => b.trips.map(t => [t.id, b.driver.id]))), cambi = [];
   for (const [id, d] of Object.entries(approved)) if (asg[id] !== d) cambi.push({ id, da: d, a: asg[id] || null, motivo: R.best.plan.unassigned.find(u => u.id === id)?.reason || 'riassegnato' });
   return { ...R, cambi, richiedeAutorizzazione: cambi.length > 0 };

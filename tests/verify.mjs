@@ -1,5 +1,6 @@
 import { isOpen } from '../terminals.js';
 import { compat, travel, weekKey, normalizeTrip } from '../engine.js';
+import { dirOf } from '../flow.js';
 
 const night = (a, b) => { for (let d = Math.floor(a / 1440); d <= Math.floor(b / 1440); d++) if (a < d * 1440 + 240 && b > d * 1440) return true; return false; };
 export function verify(plan, trips, env) {
@@ -26,7 +27,7 @@ export function verify(plan, trips, env) {
       if (x.k === 'guida-vuoto' || x.k === 'guida-carico') {
         cont += m; cur.drive += m; cur.work += m; wk[w] = (wk[w] || 0) + m; work[w] = (work[w] || 0) + m;
         if (cont > cfg.breakAfter) err.push('guida continua ' + driver.id);
-        if (x.k === 'guida-carico' && travel(env, x.a, x.b) !== m) err.push('percorrenza alterata ' + x.trip);
+        if (x.k === 'guida-carico' && travel(env, x.a, x.b, env.adj?.ctx ? { at: x.from, dir: dirOf(byId[x.trip]), pv: x.pv } : undefined) !== m) err.push('percorrenza alterata ' + x.trip);
         for (const v of cfg.divieti || []) { const d0 = Math.floor(Date.parse(v.data + 'T00:00:00Z') / 86400000) * 1440; if (x.from < d0 + 1440 && x.to > d0) err.push('divieto ' + driver.id); }
       } else if (x.k === 'servizio') { cur.work += m; work[w] = (work[w] || 0) + m; }
     }

@@ -40,9 +40,19 @@ export function passi6(C, mode, fine) {
 }
 export const menu6 = () => `<nav class="me6" aria-label="Tutte le sezioni">${[['clitar', 'Clienti e compagnie'], ['aut', 'Autisti'], ['terminal', 'Porti e terminal'], ['risorse', 'Risorse e container'], ['compensi', 'Compensi autisti'], ['appren', 'Apprendimento'], ['arch', 'Archivio viaggi'], ['sett', 'Impostazioni e backup'], ['lts', 'Collegamento LTS']].map(([k, n]) => `<button type="button" data-nav="${k}">${n}<i aria-hidden="true">›</i></button>`).join('')}</nav>`;
 
+/** Recupero dei dati LTS prima che siano disponibili: { k: 'corso' | 'errore', t, d } oppure null (dati presenti, o app non collegata). Solo testi di stato, mai dati. */
+export function recuperoLts({ live, stato, client, avviando, occupato, tentato, esito, offline, modifica }) {
+  const err = (t, d) => ({ k: 'errore', t, d }), corso = { k: 'corso', t: 'Sincronizzazione in corso…', d: 'I dati compaiono da soli al termine.' }; if (live) return null;
+  if (!client) return stato === 'sessione terminata' ? err('Sessione LTS terminata.', 'Accedi di nuovo da Impostazioni → Collegamento LTS.') : avviando ? corso : null;
+  if (!client.authenticated && !client.inRipresa) return null;
+  if (offline) return err('Rete assente.', 'La sincronizzazione LTS riprende da sola con la connessione.');
+  if (client.inRipresa) return /ripresa automatica/.test(stato) ? err('LTS non raggiungibile.', 'Nuovo tentativo automatico. I dati tornano solo dopo la verifica della sessione.') : corso;
+  if (occupato) return corso; if (tentato) return err('Sincronizzazione non riuscita.', esito || 'Riprova da Impostazioni → Collegamento LTS.');
+  return modifica ? err('Sincronizzazione in attesa.', 'Riparte quando chiudi la modifica in corso.') : corso;
+}
 /** Viste che leggono lo stato dell’app: X espone stato e funzioni di app.js (tab, ltsState e client sempre aggiornati). */
 export function creaViste(X) {
-  const { $, CONT, D1, NAVI, S, SES, alerts, blockers, cfgEff, doneTrips, dt, fdate, flashMsg, hd, nowMin, render, replanPanel, status, tbl, today, trCtx, tripOf, vw } = X;
+  const { $, CONT, D1, NAVI, S, SES, alerts, blockers, cfgEff, doneTrips, dt, fdate, flashMsg, hd, nowMin, recupero, render, torre68, status, tbl, today, trCtx, tripOf, vw } = X;
   /** Schede di sezione: [vista[#ancora], etichetta, etichetta telefono]. */
   const PILLS = {
     turni: [['turni', 'Timeline', 'Piano'], ['cal', 'Calendario'], ['mappa', 'Mappa'], ['opt', 'Ottimizzatore'], ['abbin', 'Abbinamenti'], ['genera', 'Imprevisti']],
@@ -108,37 +118,38 @@ export function creaViste(X) {
   /** Giorno mostrato in dashboard: oggi se ha viaggi, altrimenti il primo giorno successivo con viaggi aperti. */
   const dashDay = () => { const o = today(), g = S.trips.map(t => t.data).filter(d => d >= o).sort(); return g[0] ?? o; };
   const dashLab = d => (d === today() ? 'Oggi' : fdate(d));
-  function dashTl(p, giorno) {
+  function dashTl(p, giorno, vuoto) {
     const d = dayIndex(giorno), d0 = d * 1440, on = x => x.end > d0 && x.begin < d0 + 1440, rows = (p?.byDriver ?? []).map(b => ({ b, per: b.ev.per.filter(on) })).filter(r => r.per.length);
     const W = dayWindow(rows.flatMap(r => r.per.map(x => ({ from: x.begin, to: x.end }))), d0); W.a = Math.min(W.a, d0 + 360); W.z = Math.max(W.z, d0 + 1080); const w = W.z - W.a, step = 240, ticks = Array.from({ length: Math.floor(w / step) + 1 }, (_, i) => i * step);
     const pos = (v, z) => `left:${((Math.max(v, W.a) - W.a) / w * 100).toFixed(2)}%;width:${((Math.min(z, W.z) - Math.max(v, W.a)) / w * 100).toFixed(2)}%`, ora = (a, z) => hd(a) + '–' + hd(z);
-    return `<section class="card dtl"><h2>Timeline operativa</h2><p class="s6">Viaggi, attese e margini del piano proposto</p>${rows.length ? `<div class="dscr"><div class="dtr dax" aria-hidden="true"><span></span><div>${ticks.map(k => `<i style="left:${(k / w * 100).toFixed(2)}%">${hd(W.a + k)}</i>`).join('')}</div></div>${rows.map(({ b, per }) => `<div class="dtr"><span>${esc(b.driver.nome)}</span><div class="dbar" style="--st:${(step / w * 100).toFixed(3)}%">${b.ev.seg.filter(g => (g.k === 'attesa' || g.k === 'pausa') && g.to > W.a && g.from < W.z).map(g => { const l = g.k === 'attesa' ? 'ATTESA' : 'PAUSA'; return `<i class="wt" role="img" aria-label="${l} ${ora(g.from, g.to)}" title="${l} ${ora(g.from, g.to)}" style="${pos(g.from, g.to)}">${l}</i>`; }).join('')}${per.map(x => { const t = tripOf(x.id), l = `${DIRL[dirOf(t)]} ${ora(x.begin, x.end)} ${t.cliente}`; return `<i class="${dcls(t)}" role="img" aria-label="${esc(l)}" title="${esc(l)}" style="${pos(x.begin, x.end)}">${DIRL[dirOf(t)]}</i>`; }).join('')}</div></div>`).join('')}</div>` : '<p class="note">Genera la programmazione per vedere viaggi, attese e assegnazioni.</p>'}</section>`;
+    return `<section class="card dtl"><h2>Timeline operativa</h2><p class="s6">Viaggi, attese e margini del piano proposto</p>${rows.length ? `<div class="dscr"><div class="dtr dax" aria-hidden="true"><span></span><div>${ticks.map(k => `<i style="left:${(k / w * 100).toFixed(2)}%">${hd(W.a + k)}</i>`).join('')}</div></div>${rows.map(({ b, per }) => `<div class="dtr"><span>${esc(b.driver.nome)}</span><div class="dbar" style="--st:${(step / w * 100).toFixed(3)}%">${b.ev.seg.filter(g => (g.k === 'attesa' || g.k === 'pausa') && g.to > W.a && g.from < W.z).map(g => { const l = g.k === 'attesa' ? 'ATTESA' : 'PAUSA'; return `<i class="wt" role="img" aria-label="${l} ${ora(g.from, g.to)}" title="${l} ${ora(g.from, g.to)}" style="${pos(g.from, g.to)}">${l}</i>`; }).join('')}${per.map(x => { const t = tripOf(x.id), l = `${DIRL[dirOf(t)]} ${ora(x.begin, x.end)} ${t.cliente}`; return `<i class="${dcls(t)}" role="img" aria-label="${esc(l)}" title="${esc(l)}" style="${pos(x.begin, x.end)}">${DIRL[dirOf(t)]}</i>`; }).join('')}</div></div>`).join('')}</div>` : `<p class="note">${vuoto || 'Genera la programmazione per vedere viaggi, attese e assegnazioni.'}</p>`}</section>`;
   }
   function dashEco() {
     const E = comp6();
     return `<section class="card deco"><h2>Equità economica</h2><p class="s6 d6">Obiettivo per autista</p><p class="dob d6">${eur0(E.t).replace(' ', '')}</p>${bar6(E.ok, E.n, '', 'Autisti in obiettivo')}<p class="g d6">${E.ok == null ? '—' : E.ok + ' / ' + E.n} in obiettivo</p><p class="d6">${E.no ?? '—'} da riequilibrare</p><p class="m6">${E.ok == null ? '—' : E.ok + ' / ' + E.n} autisti in obiettivo</p></section>`;
   }
-  function dashTrips(L) {
-    return `<section class="card dtb"><h2>Viaggi da seguire</h2>${tb6(['Tipo', 'Cliente', 'Itinerario', 'Ora', 'Stato'], L.slice(0, 8).map(t => `<tr><td><span class="dtag ${dcls(t)}">${DIRL[dirOf(t)]}</span></td><td><button class="dop" data-open="${esc(t.id)}">${esc(t.cliente)}</button></td><td>${esc(itin(t))}</td><td>${esc(t.ora || '—')}</td><td>${statoB(tripStateP(t, trCtx(t)))}</td></tr>`), 'Nessun viaggio inserito. Premi <b>Nuovo viaggio</b> per iniziare.')}${L.length > 8 ? `<p><button class="lnk" data-t2="viaggi">Vedi tutti (${L.length}) →</button></p>` : ''}</section>`;
+  function dashTrips(L, vuoto) {
+    return `<section class="card dtb"><h2>Viaggi da seguire</h2>${tb6(['Tipo', 'Cliente', 'Itinerario', 'Ora', 'Stato'], L.slice(0, 8).map(t => `<tr><td><span class="dtag ${dcls(t)}">${DIRL[dirOf(t)]}</span></td><td><button class="dop" data-open="${esc(t.id)}">${esc(t.cliente)}</button></td><td>${esc(itin(t))}</td><td>${esc(t.ora || '—')}</td><td>${statoB(tripStateP(t, trCtx(t)))}</td></tr>`), vuoto || 'Nessun viaggio inserito. Premi <b>Nuovo viaggio</b> per iniziare.')}${L.length > 8 ? `<p><button class="lnk" data-t2="viaggi">Vedi tutti (${L.length}) →</button></p>` : ''}</section>`;
   }
   function home3() {
+    const R = recupero(), corso = R?.k === 'corso', nd = R && (corso ? 'In attesa dei dati LTS.' : 'Dati LTS non disponibili.'), q = v => (R && (corso || !v) ? '—' : v);
     const p = S.plan, st = status(), bl = p ? blockers(S) : [], A = alerts().filter(a => a.lv !== 'ok'), open = S.trips.filter(t => t.esec !== 'completato');
     const toPlan = open.filter(t => !S.assign?.[t.id]).length, free = driversFree(S.drivers, vw.date).length, cd = inventory(CONT(), nowMin()).oggi.length, urg = urgentAcceptances(Object.values(NAVI()), nowMin(), tsOf).length;
     const stat = (b, l, go, w, sub = '') => `<button class="hs${w ? ' w' : ''}" data-t2="${go}"><small>${l}</small><b>${b}${sub ? ` <i>${sub}</i>` : ''}</b></button>`;
-    const al = a => `<div class="al ${a.lv}">${ico('triangle-alert', 18)}<span><b>${esc(a.msg)}</b><small>${esc(a.cat)}</small></span><button class="btn alt sm" data-t2="${a.go}">Apri</button></div>`;
+    const al = a => `<div class="al ${a.lv}">${ico('triangle-alert', 18)}<span><b>${esc(a.msg)}</b><small>${esc(a.cat)}</small></span><button class="btn alt sm" data-t2="${a.go}"${a.m ? ` data-m68="${a.m}"` : ''}>Apri</button></div>`;
     const items = [...(bl.length ? [{ lv: 'bad', msg: 'Approvazione bloccata: ' + bl[0], cat: 'Programmazione', go: 'turni' }] : []), ...A];
     const g = dashDay(), L = S.trips.filter(t => t.data === g).sort((x, y) => String(x.ora ?? '').localeCompare(String(y.ora ?? ''))), as = p ? L.filter(t => S.assign?.[t.id]).length : 0, lib = driversFree(S.drivers, g).length;
     const da = L.filter(t => !S.assign?.[t.id]).length, an = A.filter(a => a.lv === 'bad').length;
     return `${flashMsg()}
-    ${S.drivers.length || S.live ? '' : `<p class="al warn">${ico('info', 18)}<span><b>Nessun dato caricato.</b><small>Collega LTS (Impostazioni) o inserisci autisti, tariffe e percorrenze a mano.</small></span></p>`}
-    ${k46([['Viaggi totali', L.length, esc(dashLab(g)), 'Viaggi'], ['Assegnati', p ? as : '—', p && L.length ? (as / L.length * 100).toLocaleString('it-IT', { maximumFractionDigits: 1 }) + '% del totale' : 'Da programmare'], ['Autisti', lib, 'Disponibili'], ['Media autista', eur0(comp6().media), 'Obiettivo giornaliero ' + eur0(targets(cfgEff()).feriale), 'Media']])}
-    <div class="dgrid">${dashTl(p, g)}${dashEco()}</div>
-    <section class="card m6 seg6"><h2>Da seguire</h2><p>${chip6('wa', da + ' da assegnare')} ${chip6(an ? 'ko' : 'ok', an + (an === 1 ? ' anomalia' : ' anomalie'))}</p><button class="btn pri" data-t2="turni">Apri programmazione</button></section>
-    ${dashTrips(L)}
+    ${R ? `<p class="al ${corso ? 'inf' : 'warn'}" id="h-lts" role="status">${ico('info', 18)}<span><b>${esc(R.t)}</b><small>${esc(R.d)}${corso ? '' : ' Qui sotto solo i dati salvati su questo dispositivo.'}</small></span></p>` : S.drivers.length || S.live ? '' : `<p class="al warn">${ico('info', 18)}<span><b>Nessun dato caricato.</b><small>Collega LTS (Impostazioni) o inserisci autisti, tariffe e percorrenze a mano.</small></span></p>`}
+    ${k46([['Viaggi totali', q(L.length), esc(dashLab(g)), 'Viaggi'], ['Assegnati', p ? q(as) : '—', nd ? nd : p && L.length ? (as / L.length * 100).toLocaleString('it-IT', { maximumFractionDigits: 1 }) + '% del totale' : 'Da programmare'], ['Autisti', q(lib), 'Disponibili'], ['Media autista', corso ? '—' : eur0(comp6().media), 'Obiettivo giornaliero ' + eur0(targets(cfgEff()).feriale), 'Media']])}
+    <div class="dgrid">${dashTl(corso ? null : p, g, nd)}${corso ? '' : dashEco()}</div>
+    <section class="card m6 seg6"><h2>Da seguire</h2><p>${nd && (corso || !L.length) ? nd : chip6('wa', da + ' da assegnare')} ${corso || (nd && !an) ? '' : chip6(an ? 'ko' : 'ok', an + (an === 1 ? ' anomalia' : ' anomalie'))}</p><button class="btn pri" data-t2="turni">Apri programmazione</button> <button class="btn alt" data-t2="torre">Centro operativo</button></section>
+    ${dashTrips(corso ? [] : L, nd)}
     <h3 class="l">Azioni e indicatori operativi</h3>
-    <div class="hact"><button class="btn ok" id="gen2"${S.trips.length ? '' : ' disabled'}>${ico('zap', 16)} Genera programmazione</button>${p && st !== 'approvata' ? `<button class="btn alt" id="apr2">${ico('circle-check', 16)} Approva</button>` : ''}<span class="note">${S.trips.length} viaggi inseriti${p ? ' · programmazione ' + st : ''}</span></div>
-    <div class="hstat">${stat(toPlan, 'Viaggi da programmare', 'viaggi')}${stat(free, 'Autisti disponibili', 'imp', 0, '/ ' + S.drivers.length)}${stat(cd, 'Container disponibili', 'inv')}${stat(urg, 'Accettazioni urgenti', 'viaggi', urg)}${stat(A.length, 'Criticità', 'torre', A.length)}</div>
-    <h3 class="l">Richiede attenzione</h3>${items.slice(0, 6).map(al).join('') || '<p class="empty">Nessuna criticità rilevata.</p>'}${items.length > 6 ? `<p><button class="btn alt sm" data-t2="torre">Vedi tutte (${items.length})</button></p>` : ''}`;
+    <div class="hact"><button class="btn ok" id="gen2"${S.trips.length ? '' : ' disabled'}>${ico('zap', 16)} Genera programmazione</button>${p && st !== 'approvata' ? `<button class="btn alt" id="apr2">${ico('circle-check', 16)} Approva</button>` : ''}<button class="btn alt t8-dsk" data-t2="torre">Centro operativo</button><span class="note">${q(S.trips.length)} viaggi inseriti${p ? ' · programmazione ' + st : ''}</span></div>
+    <div class="hstat">${stat(q(toPlan), 'Viaggi da programmare', 'viaggi')}${stat(q(free), 'Autisti disponibili', 'imp', 0, '/ ' + q(S.drivers.length))}${stat(q(cd), 'Container disponibili', 'inv')}${stat(q(urg), 'Accettazioni urgenti', 'viaggi', !corso && urg)}${stat(q(A.length), 'Criticità', 'torre', !corso && A.length)}</div>
+    <h3 class="l">Richiede attenzione</h3>${(corso ? '' : items.slice(0, 6).map(al).join('')) || `<p class="empty">${nd || 'Nessuna criticità rilevata.'}</p>`}${!corso && items.length > 6 ? `<p><button class="btn alt sm" data-t2="torre">Vedi tutte (${items.length})</button></p>` : ''}`;
   }
   function aut6() {
     const g = dashDay(), d = dayIndex(g), E = comp6(), lib = driversFree(S.drivers, g), p = S.plan;
@@ -155,10 +166,10 @@ export function creaViste(X) {
   function torre() {
     const A = alerts(), n = lv => A.filter(a => a.lv === lv).length, open = S.trips.filter(t => t.esec !== 'completato'), st = open.map(t => tripStateP(t, trCtx(t))), as = open.filter(t => S.assign?.[t.id]).length, no = open.length - as;
     return `${flashMsg()}${k46([['In corso', st.filter(k => stateOf(k).c === 'run').length, 'Viaggi attivi'], ['Da assegnare', no, no ? 'Richiedono attenzione' : 'Tutti assegnati'], ['In attesa', st.filter(k => k === 'attesa_disp').length, 'Aggiornamenti da verificare'], ['Anomalie', n('bad'), n('warn') + ' avvisi · ' + n('ok') + ' opportunità']])}
-    <div class="dgrid g3"><section class="card pr6"><h2>Attività prioritarie</h2>${A.length ? `<ul>${A.map(a => `<li><button data-t2="${a.go}"><i class="${a.lv}"></i><span><b>${esc(a.cat)}</b><small>${esc(a.msg)}</small></span>${chip6({ bad: 'ko', warn: 'wa', ok: 'ok' }[a.lv], { bad: 'Critico', warn: 'Attenzione', ok: 'Opportunità' }[a.lv])}</button></li>`).join('')}</ul>` : '<p class="note">Nessun avviso.</p>'}</section>
+    ${torre68()}
+    <div class="dgrid g3"><section class="card pr6"><h2>Attività prioritarie</h2>${A.length ? `<ul>${A.map(a => `<li><button data-t2="${a.go}"${a.m ? ` data-m68="${a.m}"` : ''}><i class="${a.lv}"></i><span><b>${esc(a.cat)}</b><small>${esc(a.msg)}</small></span>${chip6({ bad: 'ko', warn: 'wa', ok: 'ok' }[a.lv], { bad: 'Critico', warn: 'Attenzione', ok: 'Opportunità' }[a.lv])}</button></li>`).join('')}</ul>` : '<p class="note">Nessun avviso.</p>'}</section>
     <section class="card sp6"><h2>Stato programmazione</h2><p class="s6">${S.plan ? 'Programmazione ' + esc(status()) : 'Programmazione non generata'}</p><p class="dob">${as} / ${open.length}</p>${bar6(as, open.length, 'te', 'Viaggi assegnati')}<p>${no} viaggi senza assegnazione</p><button class="btn pri" id="gen2"${S.trips.length ? '' : ' disabled'}>Genera programmazione</button></section></div>
-    <section class="card"><h2>Controllo prima della conferma</h2><p class="s6">Calendario • vincoli di guida • disponibilità autisti • finestre terminal</p><p class="ch6">${chip6('wa', 'Verifica manuale anomalie')}${chip6('gy', 'Nessun invio al Registro Viaggi')}</p><p class="note">Solo suggerimenti: le assegnazioni approvate non vengono modificate automaticamente.</p></section>
-    ${replanPanel()}`;
+    <section class="card"><h2>Controllo prima della conferma</h2><p class="s6">Calendario • vincoli di guida • disponibilità autisti • finestre terminal</p><p class="ch6">${chip6('wa', 'Verifica manuale anomalie')}${chip6('gy', 'Nessun invio al Registro Viaggi')}</p><p class="note">Solo suggerimenti: le assegnazioni approvate non vengono modificate automaticamente.</p></section>`;
   }
   function sett53() {
     const on = X.ltsState === 'connesso', sv = SES.st.saved;

@@ -8,10 +8,13 @@ import { routeCost } from './truck.js';
 
 export { inMagazzino };
 export class ErroreMag extends Error { constructor(m, extra = {}) { super(m); this.mag = true; Object.assign(this, extra); } }
-const no = (m, x) => { throw new ErroreMag(m, x); }, nz = s => String(s ?? '').trim().toUpperCase(), uuid = () => globalThis.crypto.randomUUID();
+export const no = (m, x) => { throw new ErroreMag(m, x); }, nz = s => String(s ?? '').trim().toUpperCase(), uuid = () => globalThis.crypto.randomUUID();
 const minDi = v => (v ? tsOf(String(v).slice(0, 10), String(v).slice(11, 16)) : null);
 const CAMPI = { compagnia: 'compagnia', formato: 'formato', scadenzaRiconsegna: 'scadenza', condizioni: 'condizioni', riconsegnaA: 'terminal di restituzione', streetTurn: 'autorizzazione' };
 export const INTENTI = { riutilizzo: 'Riutilizzo', riconsegna: 'Riconsegna' };
+/** Etichetta del collegamento viaggio–container (gli intenti del vuoto più i due flussi dei pieni). */
+export const TIPI_MAG = { ...INTENTI, consegna: 'Consegna import', porto: 'Lavorato Porto' };
+const PROPRI = ['riconsegna', 'porto']; // viaggi nati dal magazzino: annullati con la prenotazione
 const STATO_INT = { riutilizzo: 'vuoto_disponibile', riconsegna: 'vuoto_da_riconsegnare' };
 
 /** Versione valida di ogni container: ultima scritta, ma mai una permanenza più vecchia (ciclo, revisione) di una già nota: importazioni e unioni non riportano indietro il magazzino. */
@@ -27,33 +30,35 @@ export const attivi = (S, numero) => vivi(S).filter(t => t.container === numero 
 /** Viaggio che impegna la permanenza corrente (uno solo). */
 export const prenotato = (c, S) => { const a = attivi(S, c.numero).filter(t => t.mag64?.ciclo === c.mag?.ciclo); return a.find(t => t.uid === c.mag?.pren?.uid) ?? a[0] ?? null; };
 const consumato = (c, S) => vivi(S).find(t => t.container === c.numero && t.esec === 'completato' && t.mag64?.ciclo === c.mag?.ciclo);
-export const categoria = (c, S) => (!c.mag ? null : !inMagazzino(c) || consumato(c, S) ? 'usciti' : c.mag.fase === 'scarico' ? 'scarico' : prenotato(c, S) ? 'riservati' : c.mag.intento === 'riconsegna' ? 'riconsegna' : 'disponibili');
-export const CATEGORIE = [['scarico', 'In scarico'], ['disponibili', 'Vuoti disponibili'], ['riconsegna', 'Da riconsegnare'], ['riservati', 'Riservati'], ['usciti', 'Usciti / storico']];
-export const saldo = (list, S) => { const o = Object.fromEntries(CATEGORIE.map(([k]) => [k, 0])); for (const c of list) { const k = categoria(c, S); if (k) o[k]++; } return { ...o, presenti: o.scarico + o.disponibili + o.riconsegna + o.riservati }; };
+export const categoria = (c, S) => (!c.mag ? null : !inMagazzino(c) || consumato(c, S) ? 'usciti' : c.mag.fase === 'scarico' ? 'scarico' : prenotato(c, S) ? 'riservati' : c.mag.fase === 'pieno' ? (c.direzione === 'export' ? 'export' : 'consegna') : c.mag.intento === 'riconsegna' ? 'riconsegna' : 'disponibili');
+export const CATEGORIE = [['scarico', 'In scarico'], ['disponibili', 'Vuoti disponibili'], ['riconsegna', 'Da riconsegnare'], ['consegna', 'Pieni import'], ['export', 'Pieni export'], ['riservati', 'Riservati'], ['usciti', 'Usciti / storico']];
+export const saldo = (list, S) => { const o = Object.fromEntries(CATEGORIE.map(([k]) => [k, 0])); for (const c of list) { const k = categoria(c, S); if (k) o[k]++; } return { ...o, presenti: o.consegna + o.export + o.scarico + o.disponibili + o.riconsegna + o.riservati }; };
 export const ignoti = c => [!c.compagnia && 'compagnia', !c.formato && 'formato', !c.condizioni && 'condizioni', !autorizzato(c) && 'autorizzazione al riutilizzo', !c.riconsegnaA && 'terminal di restituzione', !c.scadenzaRiconsegna && 'scadenza'].filter(Boolean);
 export const autorizzato = c => !!(c.streetTurn?.autorizzato && String(c.streetTurn.riferimento || '').trim());
 
-const tocca = (c, patch, ev, nota, now) => addEvent({ ...c, mag: { ...c.mag, ...patch, rev: c.mag.rev + 1 } }, 'Magazzino: ' + ev, nota, now);
+/** Ogni cambio di fase, destinazione o prenotazione revoca «Pronto su rimorchio». */
+const tocca = (c, patch, ev, nota, now) => addEvent({ ...c, mag: { ...c.mag, ...(c.mag.pronto && ['fase', 'intento', 'pren'].some(k => k in patch) ? { pronto: null } : {}), ...patch, rev: c.mag.rev + 1 } }, 'Magazzino: ' + ev, nota, now);
 const presente = c => (inMagazzino(c) ? c : no('Il container non è in magazzino.'));
 const libero = (c, S, extra = '') => { const v = consumato(c, S) ?? attivi(S, c.numero)[0]; if (v) no(`Il container è ${v.esec === 'completato' ? 'già uscito con' : 'nel'} viaggio ${v.id}${extra || ': liberalo prima.'}`); return c; };
 const iniziato = t => t.esec && no(`Il viaggio ${t.id} è già ${t.esec === 'completato' ? 'completato' : 'iniziato'}: nessuna modifica automatica. Correggi prima lo stato del viaggio in Viaggi.`);
 const intatto = (S, t) => { if (!S.trips.some(x => x.uid === t.uid)) no(`Il viaggio ${t.id} contiene dati LTS sospesi: collega LTS prima di modificarlo.`); };
 /** Effetto sul viaggio quando si libera la prenotazione: la riconsegna nata dal magazzino si annulla, l'ordine del cliente resta e perde solo il container. */
-const rilascio = t => (t.mag64.tipo === 'riconsegna' ? { elimina: [t.uid] } : { modifica: [{ uid: t.uid, patch: t.mag64.ritiroPrima !== undefined && t.ritiro === t.mag64.magazzino ? { ritiro: t.mag64.ritiroPrima } : {}, togli: ['container', 'mag64'] }] });
-export const conseguenza = t => (t.mag64.tipo === 'riconsegna' ? `Il viaggio di riconsegna ${t.id} (${t.data} ${t.ora}) sarà annullato.` : `L’ordine ${t.id} (${t.cliente || 'cliente'} ${t.data} ${t.ora}) resta in Viaggi, senza container e con il ritiro precedente.`) + ' La programmazione andrà rigenerata.';
+const rilascio = t => (PROPRI.includes(t.mag64.tipo) ? { elimina: [t.uid] } : { modifica: [{ uid: t.uid, patch: t.mag64.ritiroPrima !== undefined && t.ritiro === t.mag64.magazzino ? { ritiro: t.mag64.ritiroPrima } : {}, togli: ['container', 'mag64'] }] });
+export const conseguenza = t => (PROPRI.includes(t.mag64.tipo) ? `Il viaggio di ${t.mag64.tipo === 'porto' ? 'consegna al porto' : 'riconsegna'} ${t.id} (${t.data} ${t.ora}) sarà annullato.` : `L’ordine ${t.id} (${t.cliente || 'cliente'} ${t.data} ${t.ora}) resta in Viaggi, senza container e con il ritiro precedente.`) + ' La programmazione andrà rigenerata.';
 const libera = (c, S, conferma) => { const t = prenotato(c, S); if (!t) return null; iniziato(t); intatto(S, t); if (!conferma) no(conseguenza(t), { conferma: true }); return { t, viaggi: rilascio(t) }; };
 
 /** Operazioni: (container corrente, stato, argomenti, contesto) → { c: nuovo container, viaggi: effetti sui viaggi, msg }. Un errore non modifica nulla. */
 export const OPS = {
   ingresso(c, S, a, { now }) {
     const v = validateIso6346(a.numero); if (!v.ok) no('Numero container: ' + v.motivo); if (inMagazzino(c) && !consumato(c, S)) no(v.numero + ' è già in magazzino.'); if (c?.stato === 'bloccato') no('Container bloccato: sbloccalo prima nella scheda Container.');
+    const ex = a.flusso === 'export', pieno = ex || a.flusso === 'consegna', o = vivi(S).filter(t => t.container === v.numero && !t.mag64?.uscita && (ex ? t.deposito68 : t.esec !== 'completato')).at(-1); if (a.flusso && !pieno && a.flusso !== 'scarico') no('Flusso non valido.');
     const chiuso = !c || c.mag || ['riconsegnato', 'completato'].includes(c.stato), base = chiuso ? { compagnia: c?.compagnia, formato: c?.formato, storico: c?.storico } : c, t = consumato(c ?? {}, S);
-    const cicli = [...(c?.magCicli ?? []), ...(c?.mag ? [{ ...c.mag, ...(t ? { esito: 'uscito con ' + t.id } : {}) }] : [])], mag = { ciclo: uuid(), n: (c?.mag?.n ?? 0) + 1, rev: 1, fase: 'scarico', intento: null, ingresso: now, vuoto: null, uscita: null, pren: null };
-    const { errori, rec } = normContainer({ ...base, compagnia: a.compagnia?.trim() || base.compagnia || '', formato: a.formato || base.formato || '', numero: v.numero, direzione: 'import', pienoVuoto: 'pieno', stato: 'in_scarico', posizione: undefined, sganciatoPresso: undefined, disponibilePerAggancio: undefined, prontoConfermato: undefined, mag, magCicli: cicli }); if (errori.length) no(errori.join('; '));
-    return { c: addEvent(rec, 'Magazzino: in scarico', c ? 'permanenza n. ' + mag.n : 'inserimento manuale', now), msg: v.numero + ' in scarico.' };
+    const cicli = [...(c?.magCicli ?? []), ...(c?.mag ? [{ ...c.mag, ...(t ? { esito: 'uscito con ' + t.id } : {}) }] : [])], mag = { ciclo: uuid(), n: (c?.mag?.n ?? 0) + 1, rev: 1, fase: pieno ? 'pieno' : 'scarico', intento: null, ingresso: now, vuoto: null, uscita: null, pren: null, ...(ex ? { booking: o?.booking || nz(a.booking) || undefined, da: o?.id, acc: o?.acc68 ? { stato: o.acc68.stato, fonte: o.acc68.fonte, ts: o.acc68.ts } : null, porto: o?.deposito68?.porto } : {}) };
+    const { errori, rec } = normContainer({ ...base, compagnia: a.compagnia?.trim() || base.compagnia || o?.compagnia || '', formato: a.formato || base.formato || o?.formato || '', numero: v.numero, direzione: ex ? 'export' : 'import', pienoVuoto: 'pieno', stato: pieno ? 'pieno_piazzale' : 'in_scarico', posizione: undefined, sganciatoPresso: undefined, disponibilePerAggancio: undefined, prontoConfermato: undefined, mag, magCicli: cicli }); if (errori.length) no(errori.join('; '));
+    return { c: addEvent(rec, 'Magazzino: ' + (ex ? 'pieno export in ingresso' : pieno ? 'pieno import in ingresso' : 'in scarico'), c ? 'permanenza n. ' + mag.n : 'inserimento manuale', now), msg: v.numero + (ex ? ' al piazzale: pieno export.' : pieno ? ' al piazzale: pieno import da consegnare.' : ' in scarico.') };
   },
   vuoto(c, S, a, { now }) {
-    presente(c); if (a.si === (c.mag.fase === 'vuoto')) return null;
+    presente(c); if (c.mag.fase === 'pieno') no(c.direzione === 'export' ? 'È un pieno export: non si scarica qui.' : 'Prima sposta il container in scarico.'); if (a.si === (c.mag.fase === 'vuoto')) return null;
     if (a.si) return { c: tocca(setStato({ ...c, pienoVuoto: 'vuoto' }, STATO_INT.riutilizzo, {}, '', now), { fase: 'vuoto', intento: 'riutilizzo', vuoto: now }, 'vuoto, disponibile per riutilizzo', '', now), msg: c.numero + ' vuoto: disponibile per i prossimi riutilizzi.' };
     if (consumato(c, S) || prenotato(c, S)) libero(c, S);
     return { c: tocca({ ...c, stato: 'in_scarico', pienoVuoto: 'pieno' }, { fase: 'scarico', intento: null, vuoto: null, pren: null }, 'correzione, di nuovo in scarico', '', now), msg: c.numero + ' riportato in scarico.' };
@@ -74,9 +79,10 @@ export const OPS = {
     return { c: tocca({ ...c, riconsegnaA: t.riconsegna }, { pren: { uid: t.uid, id: t.id, tipo: 'riconsegna', ts: x.now } }, 'riconsegna confermata', t.id + ' ' + t.data + ' ' + t.ora, x.now), viaggi: { aggiungi: [t], seq: n + 1 }, msg: `Viaggio di riconsegna ${t.id} creato per ${c.numero}: genera la programmazione per assegnarlo.` };
   },
   uscita(c, S, a, { now }) {
-    presente(c); if (c.mag.fase !== 'vuoto') no('Il container è ancora in scarico.'); const t = prenotato(c, S); if (!t) libero(c, S); const tipo = t?.mag64.tipo ?? c.mag.intento;
-    if (!a.conferma) no(t ? `Confermi l’uscita effettiva di ${c.numero} con il viaggio ${t.id}?` : `Nessun viaggio collegato: confermi che ${c.numero} è già uscito (${INTENTI[tipo].toLowerCase()})?`, { conferma: true });
-    return { c: tocca(setStato(c, t ? 'in_viaggio' : tipo === 'riconsegna' ? 'riconsegnato' : 'completato', {}, '', now), { fase: 'uscito', uscita: now, esito: INTENTI[tipo] + (t ? ' con ' + t.id : ' senza viaggio registrato') }, 'uscita confermata', t?.id ?? 'senza viaggio registrato', now), msg: c.numero + ' uscito dal magazzino.' };
+    presente(c); if (c.mag.fase === 'scarico') no('Il container è ancora in scarico.'); const t = prenotato(c, S); if (!t) libero(c, S); const tipo = t?.mag64.tipo ?? c.mag.intento ?? (c.direzione === 'export' ? 'porto' : 'consegna'), P = statoPronto(c, S, now);
+    if (c.mag.fase === 'pieno' && !t) no('Pieno senza viaggio collegato: assegnalo prima dell’uscita.');
+    if (!a.conferma) no(t ? `${P.ok ? '' : c.numero + ' non risulta pronto su rimorchio. '}Confermi l’uscita effettiva di ${c.numero} con il viaggio ${t.id}?` : `Nessun viaggio collegato: confermi che ${c.numero} è già uscito (${TIPI_MAG[tipo].toLowerCase()})?`, { conferma: true });
+    return { c: tocca(setStato(c, t ? 'in_viaggio' : tipo === 'riconsegna' ? 'riconsegnato' : 'completato', {}, '', now), { fase: 'uscito', uscita: now, dopo: c.mag.fase, esito: TIPI_MAG[tipo] + (t ? ' con ' + t.id : ' senza viaggio registrato') }, 'uscita confermata', t?.id ?? 'senza viaggio registrato', now), msg: c.numero + ' uscito dal magazzino.' };
   },
   annullaUscita(c, S, a, { now }) {
     if (c?.mag?.fase !== 'uscito') no('Nessuna uscita da annullare.'); const x = consumato(c, S), t = prenotato(c, S); if (x) iniziato(x); if (t) iniziato(t); else libero(c, S); if (!a.conferma) no(`Correggere l’uscita di ${c.numero}? Tornerà in magazzino${t ? ', riservato a ' + t.id : ''}.`, { conferma: true });
@@ -89,9 +95,9 @@ export const OPS = {
     return { c: tocca(rec, {}, 'dati aggiornati', diff.map(k => CAMPI[k]).join(', '), now), msg: c.numero + ' aggiornato.' };
   }
 };
-const riapri = (c, t, now) => { const i = t?.mag64.tipo ?? c.mag.intento ?? 'riutilizzo'; return tocca({ ...c, ...(c.mag.prima ? { direzione: c.mag.prima.direzione, riconsegnaA: c.mag.prima.riconsegnaA, sganciatoPresso: undefined, posizione: undefined } : {}), stato: STATO_INT[i] }, { prima: undefined, booking: undefined, fase: 'vuoto', intento: i, uscita: null, esito: undefined, pren: t ? { uid: t.uid, id: t.id, tipo: i, ts: now } : null }, 'correzione, uscita annullata', t?.id ?? '', now); };
+const riapri = (c, t, now) => { const pieno = c.mag.dopo === 'pieno', tp = t?.mag64.tipo ?? c.mag.intento ?? (pieno ? 'consegna' : 'riutilizzo'), i = pieno ? null : tp; return tocca({ ...c, ...(c.mag.prima ? { direzione: c.mag.prima.direzione, riconsegnaA: c.mag.prima.riconsegnaA, sganciatoPresso: undefined, posizione: undefined } : {}), stato: pieno ? 'pieno_piazzale' : STATO_INT[i] }, { prima: undefined, dopo: undefined, ...(pieno ? {} : { booking: undefined }), fase: pieno ? 'pieno' : 'vuoto', intento: i, uscita: null, esito: undefined, pren: t ? { uid: t.uid, id: t.id, tipo: tp, ts: now } : null }, 'correzione, uscita annullata', t?.id ?? '', now); };
 /** Viaggio completato (o completamento annullato): container aggiornato nella stessa unità di lavoro; null se la permanenza è già un'altra. */
-export const chiudiConViaggio = (c, t, now = Date.now()) => (c.mag?.ciclo !== t.mag64?.ciclo ? null : tocca(t.tipo === 'sgancio' ? { ...c, stato: 'sganciato_cliente', direzione: 'export', sganciatoPresso: t.destinazione, posizione: t.destinazione, riconsegnaA: t.riconsegna || undefined } : { ...c, stato: 'riconsegnato' }, { ...(t.tipo === 'sgancio' ? { prima: { direzione: c.direzione, riconsegnaA: c.riconsegnaA }, booking: t.booking } : {}), fase: 'uscito', uscita: c.mag.uscita ?? now, pren: { uid: t.uid, id: t.id, tipo: t.mag64.tipo, ts: c.mag.pren?.ts ?? now }, esito: INTENTI[t.mag64.tipo] + ' con ' + t.id + (t.tipo === 'sgancio' ? ', sganciato dal cliente' : '') }, t.tipo === 'sgancio' ? 'sganciato dal cliente, consegna al porto da programmare' : 'viaggio completato', t.id, now));
+export const chiudiConViaggio = (c, t, now = Date.now()) => (c.mag?.ciclo !== t.mag64?.ciclo ? null : tocca(t.tipo === 'sgancio' ? { ...c, stato: 'sganciato_cliente', direzione: t.mag64.tipo === 'consegna' ? 'import' : 'export', sganciatoPresso: t.destinazione, posizione: t.destinazione, riconsegnaA: t.riconsegna || undefined } : { ...c, stato: 'riconsegnato' }, { ...(t.tipo === 'sgancio' ? { prima: { direzione: c.direzione, riconsegnaA: c.riconsegnaA }, booking: t.booking } : {}), dopo: c.mag.dopo ?? c.mag.fase, fase: 'uscito', uscita: c.mag.uscita ?? now, pren: { uid: t.uid, id: t.id, tipo: t.mag64.tipo, ts: c.mag.pren?.ts ?? now }, esito: TIPI_MAG[t.mag64.tipo] + ' con ' + t.id + (t.tipo === 'sgancio' ? ', sganciato dal cliente' : '') }, t.tipo === 'sgancio' ? t.mag64.tipo === 'consegna' ? 'sganciato dal cliente, recupero da programmare' : 'sganciato dal cliente, consegna al porto da programmare' : 'viaggio completato', t.id, now));
 export const riapriConViaggio = (c, t, now = Date.now()) => (c.mag?.ciclo !== t.mag64?.ciclo || c.mag.fase !== 'uscito' || c.stato !== (t.tipo === 'sgancio' ? 'sganciato_cliente' : 'riconsegnato') ? null : riapri(c, t, now));
 
 const bloccato = (S, t) => !!(S.locks?.[t.id] || (S.approval && S.conf53?.[t.id])), motivi = e => e.map(x => x[1]);
@@ -112,7 +118,7 @@ function tempi(n, x, scad, tardi) {
   return { b, av: [...new Set(av)] };
 }
 /** Accettazione nave: per ogni campo prevale il dato del booking, poi quello del viaggio. */
-const accettazione = (t, x) => { const v = x.navi?.[t.booking], a = { apertura: v?.apertura || t.accettazione?.apertura || null, cutoff: v?.cutoff || t.accettazione?.cutoff || null }; return a.apertura || a.cutoff ? a : null; };
+const accettazione = (t, x) => { const v = x.finestra?.(t) ?? x.navi?.[t.booking], a = { apertura: v?.apertura || t.accettazione?.apertura || null, cutoff: v?.cutoff || t.accettazione?.cutoff || null }; return a.apertura || a.cutoff ? a : null; };
 /** Riutilizzo su un ordine EXPORT esistente: stesse regole Street Turn, con autorizzazione reale obbligatoria. */
 export function valutaRiuso(c, t, S, x) {
   const b = [], av = [], acc = accettazione(t, x); magOk(x, b);
@@ -165,6 +171,55 @@ export function filtraImportati(S, prima, list) {
   return tolti;
 }
 
+/* ——— V6.8 PIAZZALE: pieni, preparazione entro la chiusura, viste per ruolo. Movimenti solo confermati: un piano non sposta nulla. ——— */
+export const FINE_PIAZZALE = 1080, RUOLI68 = { programmatore: null, operatore: ['ingresso', 'vuoto', 'scarico', 'pronto', 'aTerra', 'uscita', 'annullaUscita'], autista: [] };
+const locale = now => Math.floor(now / 6e4) - new Date(now).getTimezoneOffset(), giorno = m => new Date(m * 6e4).toISOString().slice(0, 10), firmaPr = t => [t.uid, t.data, t.ora, t.ritiro, t.destinazione, t.riconsegna, t.container].join('|');
+/** «Pronto su rimorchio» vale solo per lo stesso viaggio, invariato, con il container ancora presente. */
+export function statoPronto(c, S) { const t = inMagazzino(c) ? prenotato(c, S) : null, ok = !!(t && c.mag.pronto && c.mag.pronto.firma === firmaPr(t)); return { ok, t, ts: ok ? c.mag.pronto.ts : null, testo: ok ? 'Pronto su rimorchio' : 'Da preparare' }; }
+Object.assign(OPS, {
+  /** Pieno import da scaricare qui invece che consegnare. */
+  scarico(c, S, a, { now }) { presente(c); if (c.mag.fase === 'scarico') return null; if (c.mag.fase !== 'pieno' || c.direzione !== 'import') no('Solo un pieno import può andare in scarico.'); libero(c, S); return { c: tocca({ ...c, stato: 'in_scarico' }, { fase: 'scarico' }, 'spostato in scarico', '', now), msg: c.numero + ' in scarico.' }; },
+  pronto(c, S, a, { now }) {
+    presente(c); if (c.mag.fase === 'scarico') no('Il container è ancora in scarico.'); const p = statoPronto(c, S); if (p.ok) return null; const t = p.t ?? no(`${c.numero} non ha un viaggio assegnato: nulla da preparare.`); iniziato(t);
+    if (locale(now) % 1440 >= FINE_PIAZZALE && !a.conferma) no(`Il piazzale chiude alle ${hm(FINE_PIAZZALE)}. ${c.numero} è già fisicamente sul rimorchio?`, { conferma: true });
+    return { c: tocca(c, { pronto: { ts: now, viaggio: t.id, firma: firmaPr(t) } }, 'pronto su rimorchio', t.id, now), msg: `${c.numero} pronto su rimorchio per ${t.id}.` };
+  },
+  aTerra(c, S, a, { now }) { presente(c); if (!c.mag.pronto) return null; return { c: tocca(c, { pronto: null }, 'tolto dal rimorchio', '', now), msg: c.numero + ' a terra: da preparare.' }; },
+  /** Accettazione del pieno depositato: sempre con fonte. */
+  accettaPieno(c, S, a, { now }) { presente(c); if (c.mag.fase !== 'pieno' || c.direzione !== 'export') no('Non è un pieno export.'); if (!['accettato', 'non_accettato'].includes(a.stato)) no('Stato non valido.'); if (!String(a.fonte ?? '').trim()) no('Indica la fonte della conferma.'); if (c.mag.acc?.stato === a.stato && c.mag.acc.fonte === a.fonte) return null; const t = prenotato(c, S); if (t && a.stato !== 'accettato') no(`Già nel viaggio ${t.id}: annulla prima la prenotazione.`); return { c: tocca(c, { acc: { stato: a.stato, fonte: a.fonte, ts: now } }, 'pieno ' + a.stato.replace('_', ' '), a.fonte, now), msg: `${c.numero}: ${a.stato.replace('_', ' ')}.` }; },
+  consegna(c, S, a, x) { const t = S.trips.find(y => y.uid === a.uid) ?? no('Viaggio non trovato.'), r = valutaConsegna(presente(c), t, S, x); if (r.blocchi.length) no('Consegna non possibile: ' + r.blocchi.join('; ') + '.'); if (r.avvisi.length && !a.conferma) no('Da verificare: ' + r.avvisi.join('; ') + '.', { conferma: true }); return { c: tocca(c, { pren: { uid: t.uid, id: t.id, tipo: 'consegna', ts: x.now } }, 'assegnato alla consegna', t.id, x.now), viaggi: { modifica: [{ uid: t.uid, patch: r.patch, togli: [] }] }, msg: `${c.numero} assegnato a ${t.id}.` }; },
+  /** Lavorato Porto: servizio distinto dall'export, compenso mai copiato né stimato. */
+  porto(c, S, a, x) {
+    const r = valutaPorto(presente(c), a, S, x); if (r.blocchi.length) no('Consegna al porto non programmabile: ' + r.blocchi.join('; ') + '.'); if (r.avvisi.length && !a.conferma) no('Da verificare: ' + r.avvisi.join('; ') + '.', { conferma: true });
+    let n = +S.seq || 1; const id = () => 'R' + String(n).padStart(4, '0'); while (vivi(S).some(t => t.id === id())) n++; const t = { ...r.trip, id: id(), uid: a.uid ?? uuid(), uv: 2 };
+    return { c: tocca(c, { pren: { uid: t.uid, id: t.id, tipo: 'porto', ts: x.now } }, 'Lavorato Porto programmato', t.id + ' ' + t.data + ' ' + t.ora, x.now), viaggi: { aggiungi: [t], seq: n + 1 }, msg: `Viaggio ${t.id} «Lavorato Porto» creato: compenso da fonte ufficiale.` };
+  }
+});
+export function valutaConsegna(c, t, S, x) {
+  const b = [], av = [], occ = consumato(c, S) ?? attivi(S, c.numero).find(y => y.uid !== t.uid || y.mag64); magOk(x, b); if (c.mag?.fase !== 'pieno' || c.direzione !== 'import') b.push('non è un pieno import'); if (occ) b.push('container già nel viaggio ' + occ.id);
+  if (dirOf(t) !== 'import' || t.recupero) b.push('il viaggio non è una consegna import'); if (t.esec) b.push('viaggio già iniziato'); if (t.container && t.container !== c.numero) b.push('viaggio con un altro container'); if (bloccato(S, t)) b.push('viaggio confermato: sbloccalo prima'); if (!c.compagnia || !c.formato) b.push('compagnia o formato non noti'); else { if (nz(c.compagnia) !== nz(t.compagnia)) b.push('compagnia diversa'); if (c.formato !== t.formato) b.push('formato diverso'); }
+  const patch = { container: c.numero, ritiro: x.magazzino, mag64: { ciclo: c.mag?.ciclo, tipo: 'consegna', magazzino: x.magazzino, ritiroPrima: t.ritiro } }; if (x.fermo?.({ ...t, ...patch })) b.push('cliente o sede rimossi dal catalogo aziendale');
+  if (x.env.loc[x.magazzino]) { const n = normalizeTrip({ ...t, ...patch }), v = motivi(validateTrip(n, x.env)); b.push(...v); if (!v.length) { const r = tempi({ ...n, acc: null }, x, [['riconsegna', minDi(c.scadenzaRiconsegna)]], (b, av) => av); b.push(...r.b); av.push(...(n.tipo === 'sgancio' ? r.av.filter(s => !/consegna al porto/.test(s)) : r.av)); } }
+  return { t, blocchi: [...new Set(b)], avvisi: av, patch };
+}
+export function valutaPorto(c, a, S, x) {
+  const b = [], av = [], T = a.terminal || c.mag?.porto || '', L = x.env.loc[T], M = magOk(x, b), nv = x.finestra?.({ booking: c.mag?.booking, compagnia: c.compagnia, riconsegna: T }) ?? x.navi?.[c.mag?.booking], occ = consumato(c, S) ?? attivi(S, c.numero).find(t => !t.deposito68); if (c.mag?.fase !== 'pieno' || c.direzione !== 'export') b.push('non è un pieno export'); if (occ) b.push('container già nel viaggio ' + occ.id); if (attivi(S, c.numero).some(t => t.deposito68)) b.push('viaggio di deposito non ancora completato');
+  if (c.mag?.acc?.stato !== 'accettato') b.push(c.mag?.acc?.stato === 'non_accettato' ? 'pieno non accettato: resta in attesa' : 'accettazione del pieno da verificare'); if (!T || !L) b.push('terminal portuale da indicare'); if (!c.compagnia || !c.formato) b.push('compagnia o formato non noti'); if (!a.data || !a.ora || tsOf(a.data, a.ora) == null) b.push('data e ora da indicare');
+  const acc = nv?.apertura || nv?.cutoff ? { apertura: nv.apertura || null, cutoff: nv.cutoff || null } : null, trip = { ...recoveryTrip({ ...c, sganciatoPresso: x.magazzino, riconsegnaA: T }, 0, { data: a.data, ora: a.ora }), cliente: M?.cliente || M?.nome || '', ...(c.mag?.booking ? { booking: c.mag.booking } : {}), valore: null, servizio: 'Lavorato Porto', mag64: { ciclo: c.mag?.ciclo, tipo: 'porto', magazzino: x.magazzino } }; if (x.fermo?.(trip)) b.push('cliente o sede rimossi dal catalogo aziendale');
+  if (M && L && a.data && a.ora) { const n = normalizeTrip({ ...trip, ...(acc ? { accettazione: acc } : {}) }), v = motivi(validateTrip(n, x.env)); b.push(...v); if (!v.length) { const r = tempi(n, x, [], (b, av) => b); b.push(...r.b); av.push(...r.av); } } if (!acc?.cutoff) av.push('cut-off non noto');
+  return { blocchi: [...new Set(b)], avvisi: av, trip };
+}
+/** Lista «da preparare» per il prossimo giorno di lavoro con viaggi (entro 3 giorni): chi parte dal piazzale, con o senza numero. */
+export function preparazione(list, S, { now, magazzino, assign = {}, nome = x => x }) {
+  const ora = locale(now), oggi = giorno(ora), lim = giorno(ora + 3 * 1440), V = S.trips.filter(t => t.mag64 && !t.esec && t.ritiro === t.mag64.magazzino && t.data > oggi && t.data <= lim), data = V.map(t => t.data).sort()[0] ?? null, by = Object.fromEntries(list.map(c => [c.numero, c]));
+  const voci = data ? V.filter(t => t.data === data).sort((a, b) => a.ora.localeCompare(b.ora)).map(t => { const c = by[t.container], p = c && statoPronto(c, S); return { id: t.id, uid: t.uid, ora: t.ora, numero: t.container, autista: assign[t.id] ? nome(assign[t.id]) : null, destinazione: t.destinazione, tipo: t.mag64.tipo, pronto: !!p?.ok, presente: !!c && inMagazzino(c) && c.mag.ciclo === t.mag64.ciclo }; }) : [];
+  return { data, voci, pronti: voci.filter(v => v.pronto).length, minutiAlleDiciotto: Math.max(0, FINE_PIAZZALE - (ora % 1440)), chiuso: ora % 1440 >= FINE_PIAZZALE };
+}
+/** Risposta all'autista che cerca il container per numero, anche a piazzale chiuso. */
+export function cercaNumero(list, S, numero) { const v = validateIso6346(numero), c = v.ok && list.find(q => q.numero === v.numero); if (!v.ok) return { ok: false, testo: 'Numero non valido' }; if (!c || !inMagazzino(c)) return { ok: false, testo: 'Non presente al piazzale' }; const p = statoPronto(c, S); return { ok: p.ok, numero: c.numero, viaggio: p.t?.id ?? null, testo: p.t ? p.testo : 'Nessun viaggio assegnato' }; }
+/** Contratto interoperabile (predisposto, non trasmesso): evento idempotente per container, permanenza e revisione. */
+export const evento68 = (op, c, ruolo = 'programmatore') => ({ v: 1, id: c.mag.ciclo + '#' + c.mag.rev, op, ruolo, numero: c.numero, ciclo: c.mag.ciclo, rev: c.mag.rev, fase: c.mag.fase, pronto: c.mag.pronto?.viaggio ?? null, ts: c.storico.at(-1)?.ts ?? null, stato: 'locale' });
+
 /** Applica gli effetti ai viaggi e restituisce l'annullamento esatto (solo ciò che è stato toccato). */
 export function applica(S, v) {
   const u = []; if (!v) return () => {}; const pos = uid => S.trips.findIndex(t => t.uid === uid);
@@ -173,13 +228,14 @@ export function applica(S, v) {
   for (const t of v.aggiungi ?? []) { const q = S.seq; S.trips.push(t); S.seq = Math.max(+S.seq || 1, v.seq ?? 1); u.push(() => { const i = pos(t.uid); if (i >= 0) S.trips.splice(i, 1); S.seq = q; }); }
   return () => u.reverse().forEach(f => f());
 }
-const nuovaObs = (obs, c, now) => ({ id: 'M' + (obs.reduce((m, o) => Math.max(m, parseInt(String(o.id).slice(1), 10) || 0), 0) + 1) + '-' + uuid().slice(0, 8), tipo: 'container', origine: 'reale', cid: c.numero, dati: c, ts: now });
+export const nuovaObs = (obs, c, now, tipo = 'container', cid = c.numero) => ({ id: 'M' + (obs.reduce((m, o) => Math.max(m, parseInt(String(o.id).slice(1), 10) || 0), 0) + 1) + '-' + uuid().slice(0, 8), tipo, origine: 'reale', cid, dati: c, ts: now });
 export const versione = c => (c?.mag ? c.mag.ciclo + '#' + c.mag.rev : '');
 /** Esecuzione atomica: viaggi e container in UNA transazione. `atteso` = versione mostrata all'operatore: se un'altra scheda o un doppio clic l'ha già cambiata, nulla viene scritto. */
 export async function esegui({ S, ses, mem, ctx }, op, numero, args = {}) {
+  const R = RUOLI68[args.ruolo ?? 'programmatore']; if (R === undefined || (R && !R.includes(op))) no('Operazione non prevista per questo ruolo.');
   numero = validateIso6346(numero).numero; await ses.aggiorna(); await mem.sync(); let esito = null, base = null; const x = ctx(), CONFL = 'Il container è stato aggiornato nel frattempo: controlla e ripeti.';
   const calcola = () => { const c = testa(mem.obs, numero); if (args.atteso !== undefined && args.atteso !== versione(c)) no(CONFL, { conflitto: true }); base = JSON.stringify(c); return OPS[op](c, S, { ...args, numero }, x); };
   if (!calcola()) return { invariato: true };
-  await ses.unita({ prima: () => { esito = calcola(); return applica(S, esito.viaggi); }, f: o => { const obs = o ?? []; if (JSON.stringify(testa(obs, numero)) !== base) no(CONFL, { conflitto: true }); return [...obs, nuovaObs(obs, esito.c, x.now)]; } });
-  await mem.sync(); return { ...esito, viaggiCambiati: !!esito.viaggi };
+  try { await ses.unita({ prima: () => { esito = calcola(); return applica(S, esito.viaggi); }, f: o => { const obs = o ?? []; if (JSON.stringify(testa(obs, numero)) !== base) no(CONFL, { conflitto: true }); return [...obs, nuovaObs(obs, esito.c, x.now)]; } }); } finally { await mem.sync(); }
+  return { ...esito, viaggiCambiati: !!esito.viaggi };
 }

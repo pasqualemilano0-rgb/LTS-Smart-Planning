@@ -1,12 +1,13 @@
 import { RULES } from './legal.js';
-import { buildModel, estimate as etaEstimate, wquantile as wq2 } from './eta.js';
+import { buildModel, estimate as etaEstimate, wquantile as wq2, fasciaOf, dayType } from './eta.js';
 export const SCHEMA = 'lts-sp-memory/1';
-export const META = ['compagnia', 'anagrafica', 'tratta', 'profilo', 'container', 'nave', 'risorsa', 'config', 'restrizione', 'veicolo'];
+export const META = ['compagnia', 'anagrafica', 'tratta', 'profilo', 'container', 'nave', 'risorsa', 'config', 'restrizione', 'veicolo', 'booking'];
 export const ORIGINI = ['reale', 'pubblica', 'stima', 'simulazione'];
-const TIPI = ['permanenza', 'percorrenza', 'ritardo', 'combinazione', 'correzione', 'previsione', 'cliente', 'terminale', 'compagnia', 'anagrafica', 'tratta', 'profilo', 'container', 'recupero', 'nave', 'risorsa', 'config', 'restrizione', 'veicolo', 'compenso'];
+const TIPI = ['permanenza', 'percorrenza', 'ritardo', 'combinazione', 'correzione', 'previsione', 'cliente', 'terminale', 'compagnia', 'anagrafica', 'tratta', 'profilo', 'container', 'recupero', 'nave', 'risorsa', 'config', 'restrizione', 'veicolo', 'compenso', 'booking'];
 const norm = v => String(v ?? '').normalize('NFC').trim().replace(/\s+/gu, ' ').toLocaleUpperCase('it-IT');
 export const fascia = min => (min < 360 ? 'notte' : min < 720 ? 'mattina' : min < 1080 ? 'pomeriggio' : 'sera');
 const tm = s => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(s || '')); return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : null; };
+const hm5 = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(Math.floor(m % 60)).padStart(2, '0');
 /** Permanenza arrivo→partenza con passaggio della mezzanotte (massimo 24 h: partenza uguale all'arrivo = 0). */
 export function dwellMinutes(arrivo, partenza) { const a = tm(arrivo), p = tm(partenza); return a == null || p == null ? null : (p - a + 1440) % 1440; }
 
@@ -131,6 +132,25 @@ export class Memory {
   etaEstimate(a, b, base, when, opt) { return etaEstimate(this.etaModel(), a, b, base, when, opt); }
   /** Hook per il motore: quantile q del rapporto effettivi/previsti per tratta (solo con ≥minN osservazioni), altrimenti valore invariato. */
   etaHook(q = 0.8) { return (a, b, v) => { const M = this.etaModel(), g = M.get(a + '>' + b) || M.get(b + '>' + a); return g && g.rs.length >= this.minN && v > 0 ? v * wq2(g.rs, g.ws, q) : v; }; }
+  /** V6.8 ETA contestuale: direzione, giorno, fascia, flusso e pieno/vuoto dove noti; altrimenti il livello più generale con ≥minN osservazioni REALI. La direzione inversa è solo un ripiego dichiarato (affidabilità bassa) e non accorcia mai il tempo previsto. */
+  /** P80/P90 corretti per campione finito (numerosità efficace): con poche prove il quantile grezzo sarebbe ottimista. */
+  etaInfo(a, b, base, when = {}) {
+    if (!(base > 0)) return { min: base, fonte: 'stima', livello: 'nessuno', n: 0, affidabilita: 'nessuna' };
+    const { at, dir, pv } = when ?? {}, giorno = at == null ? null : Math.floor(at / 1440), ora = at == null ? undefined : hm5(at - giorno * 1440), dow = giorno == null ? null : (giorno + 4) % 7; this._c ||= new Map();
+    const f = at == null ? '' : fascia(at - giorno * 1440) + (dow === 0 ? 'f' : dow === 6 ? 's' : ''), key = ['I', a, b, f, dir, pv].join('|'); let r = this._c.get(key);
+    if (!r) {
+      let T = this._c.get('IT'); if (!T) { T = new Map(); for (const o of this.live('percorrenza')) if (o.previsti > 0 && o.effettivi > 0) { const k = o.a + '>' + o.b; T.has(k) ? T.get(k).push(o) : T.set(k, [o]); } this._c.set('IT', T); }
+      const oss = [...(T.get(a + '>' + b) ?? [])], prova = (L, x, y, w) => { if (L.length < this.minN) return null; const M = buildModel(L.map(o => ({ ...o, effettivi: o.guidaMin > 0 ? o.guidaMin : o.effettivi })), { now: this.nowc() }), k = x + '>' + y, F = w && ora ? k + '|' + fasciaOf(at - giorno * 1440) : '';
+        for (const [q, n, lv] of [[F && F + '|' + dayType(dow), 6, 'tratta×fascia×giorno'], [F, 6, 'tratta×fascia'], [k, this.minN, 'tratta']]) { const g = q && M.get(q); if (g && g.rs.length >= n) return { g, lv }; } return null; };
+      const sel = oss.filter(o => (!dir || o.dir === dir) && (!pv || o.pienoVuoto === pv)), v = (dir || pv ? prova(sel, a, b, true) : null), w = v ?? prova(oss, a, b, true), z = w ? null : prova(T.get(b + '>' + a) ?? [], b, a, false), h = w ?? z;
+      r = h ? { q: [0.5, 0.8, 0.9].map(p => wq2(h.g.rs, h.g.ws, p === 0.5 ? p : Math.min(1, p * (1 + h.g.ws.reduce((x, y) => x + y * y, 0) / h.g.ws.reduce((x, y) => x + y, 0) ** 2)))).map(x => (z ? Math.max(1, x) : x)), n: h.g.rs.length, scartate: h.g.anomalie, livello: z ? 'direzione inversa' : h.lv + (v ? ' · ' + [dir, pv].filter(Boolean).join('/') : ''), affidabilita: z ? 'bassa' : h.g.rs.length >= 12 ? 'alta' : h.g.rs.length >= 6 ? 'media' : 'bassa', ultima: (z ? T.get(b + '>' + a) : oss).map(o => o.data).filter(Boolean).sort().at(-1) ?? null } : { q: null, n: oss.length };
+      this._c.set(key, r);
+    }
+    if (!r.q) return { min: base, p50: base, p80: Math.round(base * 1.2), p90: Math.round(base * 1.4), n: r.n, livello: 'nessuno', fonte: 'stima', affidabilita: 'nessuna', ultima: null };
+    const [p50, p80, p90] = r.q.map(x => Math.round(base * x)); return { min: p80, p50, p80, p90, n: r.n, scartate: r.scartate, livello: r.livello, fonte: r.livello === 'direzione inversa' ? 'stima da direzione inversa' : 'osservazioni reali', affidabilita: r.affidabilita, ultima: r.ultima };
+  }
+  /** Hook contestuale del motore. `prudente`: senza misure usa il margine dichiarato (+20% a P80, +40% a P90) invece del valore di tabella. */
+  etaCtx(q = 0.8, { prudente = false } = {}) { const k = q >= 0.9 ? 'p90' : q <= 0.5 ? 'p50' : 'p80', h = (a, b, v, when) => { const e = this.etaInfo(a, b, v, when); return e.fonte === 'stima' && !prudente ? v : e[k] ?? v; }; h.ctx = true; return h; }
   dwellHook() { return t => this.dwellEstimate(t); }
   travelRatio(a, b) {
     this._c ||= new Map(); const k = 'T' + (a < b ? a + '|' + b : b + '|' + a);

@@ -22,6 +22,8 @@ export function creaCassa({ host, archivio = () => globalThis.sessionStorage, lo
     && Number.isFinite(r.exp) && Number.isFinite(r.salvata) && r.salvata <= now() + 300000 && r.exp > r.salvata && r.exp - r.salvata <= GIORNO;
   return {
     get attiva() { return attiva; },
+    /** Solo un indizio per la vista: la credenziale resta da verificare. */
+    get presente() { return attiva && !!leggiJson(K); },
     salva({ uid, access, refresh, exp }) {
       if (!attiva) return false;
       if (!sid) { const mio = sid = crypto.randomUUID(); possiedi(mio).then(r => { if (sid === mio) lascia = r; else r?.(); }); }
