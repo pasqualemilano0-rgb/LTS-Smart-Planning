@@ -133,7 +133,7 @@ export function creaViste(X) {
     ${S.drivers.length || S.live ? '' : `<p class="al warn">${ico('info', 18)}<span><b>Nessun dato caricato.</b><small>Collega LTS (Impostazioni) o inserisci autisti, tariffe e percorrenze a mano.</small></span></p>`}
     ${k46([['Viaggi totali', L.length, esc(dashLab(g)), 'Viaggi'], ['Assegnati', p ? as : '—', p && L.length ? (as / L.length * 100).toLocaleString('it-IT', { maximumFractionDigits: 1 }) + '% del totale' : 'Da programmare'], ['Autisti', lib, 'Disponibili'], ['Media autista', eur0(comp6().media), 'Obiettivo giornaliero ' + eur0(targets(cfgEff()).feriale), 'Media']])}
     <div class="dgrid">${dashTl(p, g)}${dashEco()}</div>
-    <section class="card m6 seg6"><h2>Da seguire</h2><p>${chip6('wa', da + ' da assegnare')} ${chip6(an ? 'ko' : 'ok', an + (an === 1 ? ' anomalia' : ' anomalie'))}</p><button class="btn pri" data-t2="turni">Apri programmazione</button></section>
+    <section class="card m6 seg6"><h2>Da seguire</h2><p>${chip6('wa', da + ' da assegnare')} ${chip6(an ? 'ko' : 'ok', an + (an === 1 ? ' anomalia' : ' anomalie'))}</p><button class="btn pri" data-t2="turni">Apri programmazione</button> <button class="btn alt" data-t2="torre">Centro operativo</button></section>
     ${dashTrips(L)}
     <h3 class="l">Azioni e indicatori operativi</h3>
     <div class="hact"><button class="btn ok" id="gen2"${S.trips.length ? '' : ' disabled'}>${ico('zap', 16)} Genera programmazione</button>${p && st !== 'approvata' ? `<button class="btn alt" id="apr2">${ico('circle-check', 16)} Approva</button>` : ''}<span class="note">${S.trips.length} viaggi inseriti${p ? ' · programmazione ' + st : ''}</span></div>
