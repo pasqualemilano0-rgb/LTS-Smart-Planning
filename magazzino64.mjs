@@ -118,7 +118,7 @@ function tempi(n, x, scad, tardi) {
   return { b, av: [...new Set(av)] };
 }
 /** Accettazione nave: per ogni campo prevale il dato del booking, poi quello del viaggio. */
-const accettazione = (t, x) => { const v = x.navi?.[t.booking], a = { apertura: v?.apertura || t.accettazione?.apertura || null, cutoff: v?.cutoff || t.accettazione?.cutoff || null }; return a.apertura || a.cutoff ? a : null; };
+const accettazione = (t, x) => { const v = x.finestra?.(t) ?? x.navi?.[t.booking], a = { apertura: v?.apertura || t.accettazione?.apertura || null, cutoff: v?.cutoff || t.accettazione?.cutoff || null }; return a.apertura || a.cutoff ? a : null; };
 /** Riutilizzo su un ordine EXPORT esistente: stesse regole Street Turn, con autorizzazione reale obbligatoria. */
 export function valutaRiuso(c, t, S, x) {
   const b = [], av = [], acc = accettazione(t, x); magOk(x, b);
@@ -203,7 +203,7 @@ export function valutaConsegna(c, t, S, x) {
   return { t, blocchi: [...new Set(b)], avvisi: av, patch };
 }
 export function valutaPorto(c, a, S, x) {
-  const b = [], av = [], T = a.terminal || c.mag?.porto || '', L = x.env.loc[T], M = magOk(x, b), nv = x.navi?.[c.mag?.booking], occ = consumato(c, S) ?? attivi(S, c.numero).find(t => !t.deposito68); if (c.mag?.fase !== 'pieno' || c.direzione !== 'export') b.push('non è un pieno export'); if (occ) b.push('container già nel viaggio ' + occ.id); if (attivi(S, c.numero).some(t => t.deposito68)) b.push('viaggio di deposito non ancora completato');
+  const b = [], av = [], T = a.terminal || c.mag?.porto || '', L = x.env.loc[T], M = magOk(x, b), nv = x.finestra?.({ booking: c.mag?.booking, compagnia: c.compagnia, riconsegna: T }) ?? x.navi?.[c.mag?.booking], occ = consumato(c, S) ?? attivi(S, c.numero).find(t => !t.deposito68); if (c.mag?.fase !== 'pieno' || c.direzione !== 'export') b.push('non è un pieno export'); if (occ) b.push('container già nel viaggio ' + occ.id); if (attivi(S, c.numero).some(t => t.deposito68)) b.push('viaggio di deposito non ancora completato');
   if (c.mag?.acc?.stato !== 'accettato') b.push(c.mag?.acc?.stato === 'non_accettato' ? 'pieno non accettato: resta in attesa' : 'accettazione del pieno da verificare'); if (!T || !L) b.push('terminal portuale da indicare'); if (!c.compagnia || !c.formato) b.push('compagnia o formato non noti'); if (!a.data || !a.ora || tsOf(a.data, a.ora) == null) b.push('data e ora da indicare');
   const acc = nv?.apertura || nv?.cutoff ? { apertura: nv.apertura || null, cutoff: nv.cutoff || null } : null, trip = { ...recoveryTrip({ ...c, sganciatoPresso: x.magazzino, riconsegnaA: T }, 0, { data: a.data, ora: a.ora }), cliente: M?.cliente || M?.nome || '', ...(c.mag?.booking ? { booking: c.mag.booking } : {}), valore: null, servizio: 'Lavorato Porto', mag64: { ciclo: c.mag?.ciclo, tipo: 'porto', magazzino: x.magazzino } }; if (x.fermo?.(trip)) b.push('cliente o sede rimossi dal catalogo aziendale');
   if (M && L && a.data && a.ora) { const n = normalizeTrip({ ...trip, ...(acc ? { accettazione: acc } : {}) }), v = motivi(validateTrip(n, x.env)); b.push(...v); if (!v.length) { const r = tempi(n, x, [], (b, av) => b); b.push(...r.b); av.push(...r.av); } } if (!acc?.cutoff) av.push('cut-off non noto');

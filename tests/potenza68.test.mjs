@@ -89,3 +89,7 @@ test('revisione: accettazione e annullamento esatti in una transazione, rifiutat
   }
   assert.deepEqual(revisioni(mem.obs).map(r => r.n), [3, 2, 1]);
 });
+test('ricalcolo: la consegna diretta di un pieno al piazzale rispetta la finestra corrente', () => {
+  const t = T(1, '08:00', { riconsegna: 'MAG', deposito68: { porto: 'NA' } }), a = base([t], 2, { assign: { V1: 'D0' } }), ev = { tipo: 'autista_indisponibile', driverId: 'D0', data: G }, dir = acc => ricalcolaMirato({ ...a, evento: ev, accettato: () => acc }).colpiti[0].opzioni.some(o => o.tipo === 'diretta');
+  assert.deepEqual([null, {}, { accettazione: { apertura: '2027-01-12T06:00', cutoff: '2027-01-12T20:00' } }, { accettazione: { apertura: '2027-01-14T08:00' } }, { accettazione: { cutoff: '2027-01-12T07:00' } }].map(dir), [false, true, true, false, false]);
+});

@@ -37,8 +37,8 @@ export function margini(plan, env, envP, cfg, mem) {
 /** Attesa dal cliente: misurata (≥3 permanenze reali) oppure ipotesi dichiarata, mai una media inventata. */
 export function attesaCliente(mem, t) { const s = mem?.dwellEstimate?.(normalizeTrip(t)); return s?.n >= 3 ? { misurata: true, min: s.min, mediana: s.mediana, p90: s.p90, n: s.n } : { misurata: false, n: 0 }; }
 
-/** RICALCOLO MIRATO. Tocca solo i viaggi che l'evento rende ineseguibili; iniziati mai spostati; confermati solo con autorizzazione. Per ogni viaggio colpito elenca le alternative valide e compone la proposta. */
-export function ricalcolaMirato({ trips, drivers, env, cfg, assign = {}, confermati = {}, evento, byNum = {}, magazzino = '', accettato = () => false, scelte = {}, mem = null, envPrudente = null, eco = [], fermo = () => false, ammesso = () => true }) {
+/** RICALCOLO MIRATO. `accettato(t)`: { accettazione } se il pieno al piazzale è confermato, così la consegna diretta rispetta la finestra all'arrivo. Tocca solo i viaggi che l'evento rende ineseguibili; iniziati mai spostati; confermati solo con autorizzazione. Per ogni viaggio colpito elenca le alternative valide e compone la proposta. */
+export function ricalcolaMirato({ trips, drivers, env, cfg, assign = {}, confermati = {}, evento, byNum = {}, magazzino = '', accettato = () => null, scelte = {}, mem = null, envPrudente = null, eco = [], fermo = () => false, ammesso = () => true }) {
   const att = trips.filter(t => assign[t.id] && t.esec !== 'completato'), A = applicaEvento({ trips: att, drivers, env, byNum }, evento), E = A.env, EP = envPrudente ? { ...envPrudente, locations: E.locations, loc: E.loc } : null, D = Object.fromEntries(A.drivers.map(d => [d.id, d]));
   const N = Object.fromEntries(A.trips.map(t => [t.id, normalizeTrip(t)])), G = Object.fromEntries(A.trips.map(t => [t.id, t])), iniz = new Set(att.filter(t => t.esec).map(t => t.id)), proj = Object.fromEntries(eco.map(e => [e.id, e.proiezione]));
   const seq = {}, ev = {}, prima = {}, colpiti = new Map(), inCorso = [], O = Object.fromEntries(att.map(t => [t.id, normalizeTrip(t)]));
@@ -58,7 +58,7 @@ export function ricalcolaMirato({ trips, drivers, env, cfg, assign = {}, conferm
     const out = [], io = assign[t.id], tutti = Object.keys(D), q = G[t.id], add = o => o && out.push(o), f = q.finestra && [minDi(q.finestra.da), minDi(q.finestra.a)];
     add(primoOk('sostituzione', t, tutti.filter(i => i !== io), {}));
     for (let k = 15; k <= 240; k += 15) { const s = t.start + k, o = Math.floor(s / 1440) === Math.floor(t.start / 1440) && prova('sequenza', t, io, orari(setStart(q, s)), f && s >= f[0] && s <= f[1] ? [] : ['orario +' + k + ' min da concordare con il cliente']); if (o) { add(o); break; } }
-    if (q.deposito68?.porto && accettato(q)) add(primoOk('diretta', t, tutti, { riconsegna: q.deposito68.porto, deposito68: undefined }));
+    const ac = q.deposito68?.porto && accettato(q); if (ac) add(primoOk('diretta', t, tutti, { riconsegna: q.deposito68.porto, deposito68: undefined, ...(ac.accettazione ? { accettazione: { ...ac.accettazione, ...q.accettazione } } : {}) }));
     if (magazzino && dirOf(q) === 'export' && q.tipo === 'diretto' && !q.recupero && !q.deposito68 && q.riconsegna !== magazzino) add(primoOk('piazzale', t, tutti, { riconsegna: magazzino, deposito68: { porto: q.riconsegna } }, ['consegna al porto da programmare come viaggio distinto']));
     for (let g = 1; g <= 4; g++) { const s = t.start + g * 1440; if (new Date(Math.floor(s / 1440) * 864e5).getUTCDay() === 0) continue; const o = primoOk('rinvio', t, tutti, orari(setStart(q, s)), ['nuova data da concordare: ' + (colpiti.get(t.id) || 'evento')]); if (o) { add(o); break; } }
     return out;
