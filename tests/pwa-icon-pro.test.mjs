@@ -12,7 +12,7 @@ test('Icona Pro: URL nuovi, identità PWA invariata', () => {
 });
 test('Icona Pro: asset validi e tutti compresi nel precache', () => {
   const files = [...sw.match(/const FILES = \[([^\]]+)\]/)[1].matchAll(/'([^']+)'/g)].map(m => m[1]);
-  assert.equal(new Set(files.map(f => f === './' ? 'index.html' : f)).size, 66);
+  assert.equal(new Set(files.map(f => f === './' ? 'index.html' : f)).size, 67);
   for (const f of icons) assert.ok(files.includes(f) && read(f).length > 0);
   for (const n of [192, 512]) { const p = read(`icons/icon-pro-${n}.png`); assert.equal(p.subarray(0, 8).toString('hex'), '89504e470d0a1a0a'); assert.equal(p.readUInt32BE(16), n); assert.equal(p.readUInt32BE(20), n); }
   assert.match(read('icons/icon-pro.svg').toString(), /viewBox="0 0 1024 1024"/);
