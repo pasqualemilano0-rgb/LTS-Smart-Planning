@@ -116,3 +116,58 @@ test('V7.1 ricarica e schede concorrenti: ripresa solo dell’account della sche
   // Accesso LTS Admin attivo nella scheda: Direct Sync non diventa seconda sorgente.
   D.admin = true; const z = scheda(D, srv); await z.entra(); assert.deepEqual([z.c.autenticato, z.a.dati], [false, null]); assert.match(z.a.carta(), /amministratore LTS attivo/);
 });
+
+/** Server con intercettazione per chiamata sp71 (n = progressivo): consente revoche, cambi di ambito e guasti a metà paginazione. */
+const conGancio = (srv, g) => { let n = 0; return { f: async (u, o) => { if (/sp71/.test(u)) { const x = await g(++n, JSON.parse(o.body)); if (x) throw x; } return srv.f(u, o); } }; };
+const rete = () => new TypeError('Failed to fetch');
+
+test('V7.1 prima risposta: permessi ridotti tolti e salvati subito anche con nuova generazione e seconda pagina irraggiungibile', async () => {
+  const srv = server(), D = dispositivo(); let g = () => null; const t = scheda(D, conGancio(srv, (n, b) => g(n, b))); await t.entra();
+  srv.S.ambiti.set(A, ['clienti']); srv.S.gen = 2; const log = []; g = (n, b) => (log.push(b.p_version + ':' + (b.p_after ?? '-')), b.p_after ? rete() : null);
+  await t.a.leggi();
+  assert.deepEqual(log, ['1:-', 'null:-', '2:site:manual:007'], 'prima risposta, rilettura completa, seconda pagina irraggiungibile');
+  const s = D.m.get('snap:' + A).dati; assert.deepEqual([s.version, s.scopes, s.memoria, s.buckets.tariff, s.buckets.site.length], [1, ['clienti'], null, [], 11], 'ultimo snapshot valido, senza dati non più permessi');
+  assert.deepEqual([t.a.dati.memoria, t.a.dati.buckets.tariff, t.h.applicati.at(-1).buckets.tariff, t.h.ritirati.at(-1)], [null, [], [], 'ambiti cambiati']); assert.match(t.a.carta(), /Rete assente/);
+});
+
+test('V7.1 ambiti cambiati durante la paginazione: lettura parziale scartata, rilettura con i nuovi permessi', async () => {
+  const srv = server(), D = dispositivo(); let g = () => null; const t = scheda(D, conGancio(srv, (n, b) => g(n, b))); await t.entra();
+  srv.S.gen = 2; const log = []; let fatto = false;
+  g = (n, b) => { log.push(b.p_version + ':' + (b.p_after ?? '-')); if (b.p_after && !fatto) { fatto = true; srv.S.ambiti.set(A, ['clienti', 'tariffe']); } return null; };
+  await t.a.leggi();
+  assert.deepEqual(log, ['1:-', '2:site:manual:007', 'null:-', '2:site:manual:007'], 'pagina 2 con ambiti diversi ⇒ rilettura completa');
+  const s = D.m.get('snap:' + A).dati; assert.deepEqual([s.version, s.scopes, s.memoria, s.buckets.tariff.length, s.buckets.site.length], [2, ['clienti', 'tariffe'], null, 1, 11]);
+  assert.equal(t.a.dati.memoria, null); assert.match(t.a.carta(), /Snapshot aggiornato/);
+  // Cambi continui: al terzo tentativo si ferma, senza salvare letture parziali; i permessi ridotti restano applicati.
+  srv.S.gen = 3; let k = 0; g = (n, b) => { if (b.p_after) srv.S.ambiti.set(A, ++k % 2 ? ['clienti'] : ['clienti', 'tariffe']); return null; };
+  await t.a.leggi(); assert.match(t.a.carta(), /Ambiti cambiati durante la lettura/); assert.equal(D.m.get('snap:' + A).dati.version, 2); assert.deepEqual(D.m.get('snap:' + A).dati.buckets.tariff, []);
+});
+
+test('V7.1 revoca durante la paginazione: 403 sulla seconda pagina ⇒ nessun dato parziale, snapshot bloccato e nascosto, sessione chiusa', async () => {
+  const srv = server(), D = dispositivo(); let g = () => null; const t = scheda(D, conGancio(srv, (n, b) => g(n, b))); await t.entra();
+  srv.S.gen = 2; g = (n, b) => { if (b.p_after) srv.S.ambiti.delete(A); return null; };
+  await t.a.leggi();
+  const s = D.m.get('snap:' + A); assert.deepEqual([s.bloccato, s.dati.version, t.a.dati, t.c.autenticato, t.ss.has('k'), t.h.ritirati.at(-1)], [true, 1, null, false, false, 'accesso revocato']);
+});
+
+test('V7.1 errore di rete a metà paginazione con ambiti invariati: ultimo snapshot intatto, nulla di parziale', async () => {
+  const srv = server(), D = dispositivo(); let g = () => null; const t = scheda(D, conGancio(srv, (n, b) => g(n, b))); await t.entra();
+  const prima = JSON.stringify(D.m.get('snap:' + A).dati); srv.S.rows[A] = righe(14, 'Nuovo '); srv.S.gen = 2; g = (n, b) => (b.p_after ? rete() : null);
+  await t.a.leggi(); assert.equal(JSON.stringify(D.m.get('snap:' + A).dati), prima); assert.equal(t.a.dati.buckets.site[0].name, 'Cliente 0'); assert.match(t.a.carta(), /Rete assente/);
+  g = () => null; await t.a.leggi(); assert.deepEqual([t.a.dati.version, t.a.dati.buckets.site.length], [2, 14]);
+});
+
+test('V7.1 schede concorrenti dello stesso account: letture simultanee con permessi ridotti, nessuna scheda mostra dati non più permessi', async () => {
+  const srv = server(), D = dispositivo(), t1 = scheda(D, srv); await t1.entra(); const t2 = scheda(D, srv); await t2.entra();
+  srv.S.ambiti.set(A, ['clienti']); srv.S.gen = 2; await Promise.all([t1.a.leggi(), t2.a.leggi()]);
+  for (const t of [t1, t2]) assert.deepEqual([t.a.dati.version, t.a.dati.scopes, t.a.dati.memoria, t.a.dati.buckets.tariff], [2, ['clienti'], null, []]);
+  assert.deepEqual(D.m.get('snap:' + A).dati.scopes, ['clienti']);
+  // La scheda con lettura ancora sui vecchi ambiti non può salvare dati non permessi: ogni salvataggio è filtrato dagli ambiti della sua risposta.
+  assert.ok([...D.m.values()].every(v => !v?.dati || v.dati.buckets.tariff.length === 0 || v.dati.scopes.includes('tariffe')));
+});
+
+test('V7.1 server senza sp71 (rollback a V6.9) o Direct Sync non installato: 404 non cancella né sblocca nulla', async () => {
+  const srv = server(), D = dispositivo(); let g = () => null; const t = scheda(D, conGancio(srv, (n, b) => g(n, b))); await t.entra();
+  const prima = JSON.stringify(D.m.get('snap:' + A)); g = () => null; const orig = srv.f; srv.f = async (u, o) => (/sp71/.test(u) ? { ok: false, status: 404, json: async () => ({}) } : orig(u, o));
+  const t2 = scheda(D, { f: (u, o) => srv.f(u, o) }); await t2.entra(); assert.match(t2.a.carta(), /Servizio non disponibile \(404\)/); assert.equal(JSON.stringify(D.m.get('snap:' + A)), prima); assert.equal(t2.c.autenticato, true);
+});

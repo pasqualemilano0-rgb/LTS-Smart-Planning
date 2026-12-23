@@ -10,7 +10,7 @@ let browser = null, skip = !pw ? 'playwright assente' : !haMiniflareUI ? 'minifl
 const aperti = []; after(async () => { await browser?.close(); for (const a of aperti) await a(); });
 const T = (n, f) => test(n, { skip, timeout: 240000 }, f);
 const PC = { viewport: { width: 1366, height: 900 } }, MOBILE = () => pw.devices['Pixel 7'], IPHONE = () => ({ ...pw.devices['iPhone 13'], defaultBrowserType: undefined });
-const RPC = 'https://' + new URL(LTS_ENDPOINTS.loginEndpoint).hostname + '/rest/v1/rpc/sp71_snapshot';
+const RPC = 'https://' + new URL(LTS_ENDPOINTS.loginEndpoint).hostname + '/rest/v1/rpc/sp69_snapshot';
 const cors = o => ({ 'access-control-allow-origin': o || '*', 'access-control-allow-headers': 'authorization, content-type, apikey', 'access-control-allow-methods': 'POST, OPTIONS' });
 const msg = (p, sel = '#c69-msg') => p.textContent(sel);
 

@@ -85,27 +85,35 @@ export function creaAccesso71({ attivo = ATTIVO71, cliente = creaClient71(), cor
   const K = uid => 'snap:' + uid, mio = () => !!cliente.uid && cliente.uid === host.account();
   const mostra = async uid => { const x = await core().get(K(uid)); snap = x && !x.bloccato ? x : null; if (snap) { const e = host.applica(snap.dati); if (e) msg = e; } };
   const via = (motivo, m) => { snap = null; host.ritira(motivo); msg = m; };
+  /** Ambiti verificati su ogni pagina. Alla prima risposta i dati non più permessi sono tolti e salvati subito (qualunque generazione, anche se le pagine successive falliscono);
+   *  ambiti diversi dal salvato o cambiati durante la lettura ⇒ lettura parziale scartata e rilettura completa con i nuovi permessi. */
   async function leggi() {
     const uid = cliente.uid, ep = cliente.epoch; if (!uid) throw errore('Accedi prima.', 401);
-    const prec = (await core().get(K(uid))) ?? null, base = prec && !prec.bloccato ? prec.dati : null; let scopes = [];
-    const lettore = { cloudPage: async (v, a) => { const p = await cliente.cloudPage(v, a); if (!a) scopes = ambitiDi(p); return p; } };
+    const prec = (await core().get(K(uid))) ?? null, base = prec && !prec.bloccato ? prec.dati : null, cambiati = Object.assign(new Error('Ambiti cambiati durante la lettura: riprova.'), { ambiti: true });
+    const riduci = async sc => {
+      const cur = await core().get(K(uid)), ok = (cur?.dati?.scopes ?? []).filter(x => sc.includes(x)); if (!cur || cur.bloccato || ok.length === cur.dati.scopes.length) return;
+      const x = { ...cur, dati: filtra(cur.dati, ok) }; await core().put([[K(uid), x]]);
+      if (ep === cliente.epoch && mio()) { snap = x; host.ritira('ambiti cambiati'); host.applica(x.dati); }
+    };
+    let scopes = null, prev = base;
+    const lettore = { cloudPage: async (v, a) => {
+      const p = await cliente.cloudPage(v, a), sc = ambitiDi(p);
+      if (!a) { scopes = sc; await riduci(sc); if (prev && sc.join() !== (prev.scopes ?? []).join()) { prev = null; throw cambiati; } }
+      else if (sc.join() !== scopes.join()) { await riduci(sc); throw cambiati; }
+      return p;
+    } };
     try {
-      let r = await readCloud(lettore, base);
-      if (base && r.buckets && r.version === base.version && scopes.join() !== (base.scopes ?? []).join()) {
-        // Ambiti cambiati a generazione invariata: subito via i dati non più permessi, poi rilettura completa.
-        const ridotto = { ...prec, dati: filtra(base, scopes.filter(x => (base.scopes ?? []).includes(x))) }; await core().put([[K(uid), ridotto]]);
-        if (ep === cliente.epoch && mio()) { snap = ridotto; host.ritira('ambiti cambiati'); host.applica(ridotto.dati); }
-        r = await readCloud(lettore, null);
-      }
+      let r = null;
+      for (let n = 0; !r; n++) { try { r = await readCloud(lettore, prev); } catch (e) { if (!e.ambiti || n >= 2 || ep !== cliente.epoch) throw e; prev = null; } }
       if (!r.buckets) { msg = r.info?.enabled === false ? 'Aggiornamento server non attivo: resta l’ultimo snapshot valido.' : 'Primo snapshot non ancora pubblicato.'; return; }
       const x = { uid, dati: filtra(r, scopes), salvato: new Date().toISOString(), bloccato: false }; await core().put([[K(uid), x]]);
       if (ep !== cliente.epoch || !mio()) return; // uscita, cambio account o revoca durante la lettura: salvato solo per il suo account, mai mostrato qui
       snap = x; msg = host.applica(x.dati) || 'Snapshot aggiornato.';
     } catch (e) {
-      if (e.status === 403) { if (prec) await core().put([[K(uid), { ...prec, bloccato: true }]]); if (cliente.uid === uid) cliente.chiudi(); return via('accesso revocato', 'Accesso revocato o non autorizzato: dati di questo account non più mostrati.'); }
+      if (e.status === 403) { const cur = (await core().get(K(uid))) ?? prec; if (cur) await core().put([[K(uid), { ...cur, bloccato: true }]]); if (cliente.uid === uid) cliente.chiudi(); return via('accesso revocato', 'Accesso revocato o non autorizzato: dati di questo account non più mostrati.'); }
       if (!cliente.autenticato) return via('sessione terminata', 'Sessione terminata: accedi di nuovo. I dati restano salvati per il loro account.');
       if (ep !== cliente.epoch) return;
-      msg = e.status === 0 ? 'Rete assente: resta l’ultimo snapshot valido.' : e.message;
+      msg = e.status === 0 ? 'Rete assente: resta l’ultimo snapshot valido per gli ambiti ancora permessi.' : e.message;
     }
   }
   /** Accesso confermato: passa all'archivio dell'account. Ripresa dopo ricarica (passa=false): solo se l'archivio attivo è già il suo (mai rimbalzi tra schede). */

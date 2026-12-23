@@ -1,7 +1,7 @@
 -- LTS Smart Planning V7.1 — Direct Sync: accesso autonomo, indipendente dal ruolo LTS Admin. NON APPLICARE senza approvazione separata.
 -- Richiede sp69 (20261223090000). Non modifica tabelle, funzioni, policy o dati del Registro Viaggi; non attiva job, Cron o D1.
 -- Accesso: account Supabase Auth dedicato + TOTP verificato + sessione aal2 viva + permesso Smart Planning attivo (sp71.accessi), per ambiti.
--- Client: un'unica API di sola lettura (public.sp71_snapshot) su proiezioni sp69; nessuna lettura diretta di tabelle sp69 o sorgenti.
+-- Client Direct Sync: un'unica API di sola lettura (public.sp71_snapshot) su proiezioni sp69; nessuna lettura delle sorgenti. Il lettore V6.9 resta invariato.
 -- Aggiornamento: manuale server-side (sp71.aggiorna, max 1 per slot di 15 minuti) e H24 (sp69.run via Cron), entrambi spenti.
 begin;
 
@@ -111,13 +111,7 @@ end;
 $$;
 grant execute on function sp69.memoria() to sp71_reader;
 
--- Niente accesso diretto del client alle tabelle sp69 né al vecchio lettore riservato all'amministratore.
-drop policy read_control on sp69.control;
-drop policy read_items on sp69.items;
-drop policy read_events on sp69.events;
-drop policy read_archives on sp69.archives;
-revoke select on sp69.control, sp69.items, sp69.events, sp69.archives from authenticated;
-revoke execute on function public.sp69_snapshot(bigint, text), sp69.can_read(), sp69.memoria() from authenticated;
+-- Installazione additiva: il lettore V6.9 (public.sp69_snapshot, policy read_* per sp69.can_read) resta invariato per i client esistenti.
 
 -- Aggiornamento manuale controllato (spento): stesso job sp69, stesse garanzie (snapshot REPEATABLE READ, slot di 15 minuti, generazione atomica).
 create function sp71.aggiorna() returns text language plpgsql security definer set search_path = pg_catalog as $$

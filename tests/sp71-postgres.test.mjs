@@ -45,9 +45,9 @@ const SCAFFOLD = `
   insert into lts_account_archives(user_id, revision, payload, last_request_id) values ('${DRV}', 1, '{"schemaVersion":1,"profile":{"firstName":"Mario","lastName":"Prova"},"customers":[],"trips":[
     {"id":"t1","date":"2026-01-02","client":"Cliente K1","city":"C1","container":"MSCU1234565","note":"NOTA-VIAGGIO","fareCents":3500,"services":[]}]}', 'REQ-PRIVATA');`;
 
-async function banco() {
+async function banco(conV71 = true) {
   const db = new PGlite(), sql = t => db.exec(t), one = async (t, p) => Object.values((await db.query(t, p)).rows[0] ?? {})[0];
-  await sql(SCAFFOLD); await sql(MIG69); await sql(MIG71);
+  await sql(SCAFFOLD); await sql(MIG69); if (conV71) await sql(MIG71);
   const sessione = (id, uid, o = {}) => db.query('insert into auth.sessions values ($1,$2,$3,$4,$5)', [id, uid, o.aal ?? 'aal2', o.at ?? new Date().toISOString(), o.fino ?? null]);
   const tx = async (ruolo, claims, q, p) => { await sql('begin'); try { await sql('set local role ' + ruolo); if (claims !== undefined) await db.query("select set_config('request.jwt.claims',$1,true)", [typeof claims === 'string' ? claims : JSON.stringify(claims)]); return (await db.query(q, p)).rows; } finally { await sql('rollback'); } };
   const cl = (sub, session_id, o = {}) => ({ role: 'authenticated', sub, session_id, aal: 'aal2', ...o });
@@ -76,10 +76,11 @@ test('sp71: accesso indipendente dal ruolo LTS Admin — MFA, sessione aal2, per
     const y = await b.snap(b.cl(PIAZ, S(5))); assert.deepEqual([[...new Set(y.rows.map(r => r.kind))], y.memory], [['site'], null], 'piazzale: niente autisti, tariffe, storico');
     assert.doesNotMatch(JSON.stringify([p, y]), /MSCU|NOTA-|\+39|IDK-|SITE-KEY|REQ-PRIVATA|updated_by|created_by/, 'minimizzazione');
 
-    // LTS Admin con TOTP e sessione aal2 ma senza permesso Smart Planning: negato. Nessun lettore admin residuo né tabelle dirette.
+    // LTS Admin con TOTP e sessione aal2 ma senza permesso Smart Planning: negato su sp71. Il pianificatore non ha il lettore V6.9 né le sorgenti.
     await assert.rejects(() => b.snap(b.cl(ADMIN, S(3))), NEGATO);
-    for (const q of ['select public.sp69_snapshot()', 'select * from sp69.items', 'select * from sp69.events', 'select * from sp69.archives', 'select * from sp69.control', 'select payload from public.lts_account_archives', 'select * from public.lts_company_tariffs'])
+    for (const q of ['select public.sp69_snapshot()', 'select payload from public.lts_account_archives', 'select * from public.lts_company_tariffs'])
       await assert.rejects(() => b.tx('authenticated', b.cl(PIAN, S(1)), q), NEGATO, q);
+    for (const t of ['items', 'events', 'archives', 'control']) assert.equal((await b.tx('authenticated', b.cl(PIAN, S(1)), 'select count(*)::int n from sp69.' + t))[0].n, 0, 'RLS V6.9: nessuna riga sp69 senza ruolo LTS');
     await assert.rejects(() => b.tx('anon', {}, 'select public.sp71_snapshot()'), NEGATO);
 
     // Attestazioni non valide o sessione non conforme.
@@ -130,5 +131,33 @@ test('sp71: paginazione per ambito, generazione coerente, arresto e rollback all
     await b.sessione(S(3), ADMIN);
     const a = await b.tx('authenticated', b.cl(ADMIN, S(3)), 'select public.sp69_snapshot() d'); assert.equal(a[0].d.enabled, true, 'lettore V6.9 ripristinato');
     await b.sql('begin isolation level repeatable read'); await b.sql('set local role sp69_runner'); assert.notEqual(await b.one('select sp69.run()'), 'h24_spento'); await b.sql('rollback');
+  } finally { await b.db.close(); }
+});
+
+test('sp71: continuità V6.9 — installazione additiva, lettore sp69_snapshot identico prima, durante e dopo il rollback', opz, async () => {
+  const b = await banco(false); try {
+    await b.sql("update sp69.control set enabled = true"); await b.sessione(S(3), ADMIN);
+    const run = async () => { await b.sql('begin isolation level repeatable read'); try { await b.sql('set local role sp69_runner'); return await b.one('select sp69.run()'); } finally { await b.sql('commit'); } };
+    const v69 = async () => { const c = b.cl(ADMIN, S(3)), p = (await b.tx('authenticated', c, 'select public.sp69_snapshot() d'))[0].d, rows = [...p.rows]; let q = p;
+      while (q.next) { q = (await b.tx('authenticated', c, 'select public.sp69_snapshot($1,$2) d', [p.version, q.next]))[0].d; rows.push(...q.rows); }
+      const n = t => b.tx('authenticated', c, 'select count(*)::int n from sp69.' + t).then(r => r[0].n);
+      return JSON.stringify({ version: p.version, enabled: p.enabled, rows, memory: p.memory, tabelle: [await n('items'), await n('events'), await n('archives'), await n('control')] }); };
+    assert.equal(await run(), 'ok'); const prima = await v69(); assert.match(prima, /Cliente K1/);
+    const grant = "select md5(string_agg(grantee || privilege_type || table_name, ',' order by grantee, table_name, privilege_type)) from information_schema.role_table_grants where table_schema = 'sp69'";
+    const pol = "select md5(string_agg(policyname || tablename || array_to_string(roles, '+') || coalesce(qual, ''), ',' order by tablename, policyname)) from pg_policies where schemaname = 'sp69' and policyname like 'read_%'";
+    const fn = "select md5(string_agg(p.proname || coalesce(array_to_string(p.proacl, '+'), ''), ',' order by p.proname)) from pg_proc p where p.proname in ('sp69_snapshot', 'can_read', 'memoria')";
+    const acl = async () => [await b.one(grant.replace("table_schema = 'sp69'", "table_schema = 'sp69' and grantee in ('authenticated','anon')")), await b.one(pol), await b.one(fn)];
+    const acl0 = await acl();
+    await b.sql(MIG71);
+    assert.equal(await v69(), prima, 'V6.9 identico con sp71 installato (Direct Sync OFF)'); assert.deepEqual((await acl()).slice(0, 2), acl0.slice(0, 2), 'policy e grant V6.9 invariati');
+    assert.equal(await run(), 'h24_spento', 'H24 subordinato a sp71.controllo (spento)');
+    await assert.rejects(() => b.snap(b.cl(ADMIN, S(3))), NEGATO, 'sp71 senza permesso: negato');
+    await b.sql(`select sp71.concedi('${ADMIN}','pianificatore',array['clienti'])`); const d = await b.snap(b.cl(ADMIN, S(3)));
+    assert.deepEqual([d.version, [...new Set(d.rows.map(x => x.kind))]], [JSON.parse(prima).version, ['site']], 'Direct Sync attivo: stessa generazione, solo ambiti concessi');
+    assert.equal(await v69(), prima, 'V6.9 identico anche con Direct Sync attivo');
+    await b.sql(file('supabase/operations/sp71-stop.sql')); await b.sql(file('supabase/operations/sp71-uninstall.sql'));
+    assert.equal(await v69(), prima, 'V6.9 identico dopo il rollback'); assert.deepEqual(await acl(), acl0, 'ACL V6.9 identiche dopo il rollback');
+    assert.equal(await b.one("select count(*)::int from pg_policies where schemaname = 'sp69' and policyname = 'sp71_reader'"), 0);
+    assert.equal(await run(), 'gia_eseguito', 'job V6.9 di nuovo indipendente da sp71 (slot già eseguito)');
   } finally { await b.db.close(); }
 });
