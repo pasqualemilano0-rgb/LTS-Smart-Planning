@@ -31,6 +31,7 @@ function voce(e, fonte, origine, adesso) {
   const at = d * G + h, c = contesto(e.tipo, e, at); if (!c) no('contesto incompleto'); if (at + min > adesso + 5) no('esito futuro');
   return { k: fonte + '|' + e.id, rev: e.rev, tipo: e.tipo, at, t: at + min, min, c, ...(testo(e.rif) ? { rif: e.rif } : {}) };
 }
+const gela = o => { for (const v of Object.values(o)) if (v && typeof v === 'object') gela(v); return Object.freeze(o); };
 const uguali = (a, b) => JSON.stringify({ ...a, rev: 0 }) === JSON.stringify({ ...b, rev: 0 });
 const valore = v => (v.tipo === 'percorrenza' ? v.min / v.c.previsti : v.min), scala = (tipo, c) => (tipo === 'percorrenza' ? c.previsti : 1);
 
@@ -108,7 +109,7 @@ export function creaIntelligenza({ laboratorio = false, adesso, param = {} } = {
       const M = new Map(), visti = new Set(), ora = adesso();
       for (const e of eventi) {
         if (!testo(e?.id, 200) || !intero(e.rev)) { scarta('identità non valida'); continue; } const k = fonte + '|' + e.id, cur = M.has(k) ? M.get(k).v ?? { rev: M.get(k).rev, via: true } : s.reg.get(k), lap = s.lapidi.get(k); visti.add(k);
-        if (lap != null && e.rev <= lap || cur && e.rev < cur.rev) { r.superati++; continue; }
+        if (lap != null && e.rev <= lap || e.rev < s.assenti.get(k) || cur && (cur.via ? e.rev <= cur.rev : e.rev < cur.rev)) { r.superati++; continue; }
         if (e.eliminato === true) { M.set(k, { v: null, rev: e.rev }); continue; }
         let v; try { v = voce(e, fonte, origine, ora); } catch (x) { if (!x.scarto) throw x; scarta(x.message); if (cur && !cur.via && e.rev > cur.rev) M.set(k, { v: null, rev: e.rev - 1 }); continue; } // revisione più recente non valida: il vecchio valore non è più attendibile
         if (cur && !cur.via && e.rev === cur.rev) { uguali(v, cur) ? r.invariati++ : scarta('revisione incoerente'); continue; } M.set(k, { v, rev: e.rev });
@@ -119,8 +120,8 @@ export function creaIntelligenza({ laboratorio = false, adesso, param = {} } = {
     },
     /** Revoca dell'autorizzazione: via tutti i contributi, le previsioni collegate e ogni lotto futuro della fonte. */
     revoca(fonte) { let n = 0; for (const [k, v] of [...s.reg]) if (k.startsWith(fonte + '|')) { if (v.rif) s.prev.delete(v.rif); cambia(k, null); n++; } for (const M of [s.lapidi, s.assenti]) for (const k of [...M.keys()]) if (k.startsWith(fonte + '|')) M.delete(k); s.fonti.set(fonte, { gen: Infinity, imp: null, pend: null, revocata: true }); s.seq++; cache.clear(); return n; },
-    /** Previsione registrata prima dell'esito: immutabile. */
-    registra(id, tipo, x, at, opt) { if (!testo(id, 200)) throw new Error('Identificativo della previsione mancante.'); if (s.prev.has(id)) return s.prev.get(id); if (at < adesso()) throw new Error('Previsione successiva all’inizio: non registrabile.'); const p = Object.freeze({ id, fatta: adesso(), ...prevedi(tipo, x, at, opt) }); s.prev.set(id, p); return p; },
+    /** Previsione registrata prima dell'esito: immutabile a ogni livello, anche dopo l'importazione di una copia. */
+    registra(id, tipo, x, at, opt) { if (!testo(id, 200)) throw new Error('Identificativo della previsione mancante.'); if (s.prev.has(id)) return s.prev.get(id); if (at < adesso()) throw new Error('Previsione successiva all’inizio: non registrabile.'); const p = gela({ id, fatta: adesso(), ...prevedi(tipo, x, at, opt) }); s.prev.set(id, p); return p; },
     /** Scelta del programmatore: motivo codificato, mai una misura di tempo né un esito dell'alternativa scartata. */
     feedback({ id, rev = 0, eliminato = false, previsione = null, proposta = null, scelta = null, motivo, esito = null }) { if (!testo(id, 200) || !intero(rev)) throw new Error('Feedback non valido.'); const o = s.fb.get(id); if (o && rev <= o.rev) return false; if (!eliminato && (!MOTIVI.includes(motivo) || !['accettata', 'modificata', 'rifiutata'].includes(esito))) throw new Error('Feedback: motivo ed esito codificati obbligatori.'); s.fb.set(id, eliminato ? { rev, eliminato } : { rev, previsione: testo(previsione), proposta: testo(proposta), scelta: testo(scelta), motivo, esito }); return true; },
     riepilogoFeedback() { const V = [...s.fb.values()].filter(f => !f.eliminato), conta = k => V.reduce((m, f) => (m[f[k]] = (m[f[k]] ?? 0) + 1, m), {}); return { n: V.length, esiti: conta('esito'), motivi: conta('motivo') }; },
@@ -143,10 +144,11 @@ export function creaIntelligenza({ laboratorio = false, adesso, param = {} } = {
     importa(t, { conserva = true } = {}) {
       let d; try { const x = JSON.parse(t); if (hashInputs(x.dati) !== x.checksum) throw 0; d = JSON.parse(x.dati); } catch { throw new Error('Copia alterata o illeggibile.'); }
       if (d.schema !== SCHEMA70 || d.laboratorio !== laboratorio) throw new Error('Copia di un altro ambiente: importazione rifiutata.');
-      const n = { ...vuoto(), reg: new Map(d.reg.map(v => [v.k, v])), lapidi: new Map(d.lapidi), assenti: new Map(d.assenti), fonti: new Map(d.fonti.map(([k, f]) => [k, f.revocata ? { gen: Infinity, revocata: true } : f])), prev: new Map(d.prev.map(p => [p.id, Object.freeze(p)])), fb: new Map(d.fb), versioni: d.versioni, attiva: d.attiva, seq: d.seq, ultimoCiclo: d.ultimoCiclo };
+      const n = { ...vuoto(), reg: new Map(d.reg.map(v => [v.k, v])), lapidi: new Map(d.lapidi), assenti: new Map(d.assenti), fonti: new Map(d.fonti.map(([k, f]) => [k, f.revocata ? { gen: Infinity, revocata: true } : f])), prev: new Map(d.prev.map(p => [p.id, gela(p)])), fb: new Map(d.fb), versioni: d.versioni, attiva: d.attiva, seq: d.seq, ultimoCiclo: d.ultimoCiclo };
       if (conserva) {
         togli(n, vie()); for (const [k, v] of s.reg) if (n.reg.has(k) && n.reg.get(k).rev < v.rev) n.reg.set(k, v); for (const [k, f] of s.fb) if (!(n.fb.get(k)?.rev >= f.rev)) n.fb.set(k, f);
       }
+      for (const [k, p] of s.prev) n.prev.set(k, p);
       n.seq = Math.max(n.seq, s.seq) + 1; s = n; indicizza(); return s.reg.size;
     },
     /** Pubblicazione a generazioni: prima i dati, poi il puntatore. Un'interruzione lascia valida la generazione precedente. */
