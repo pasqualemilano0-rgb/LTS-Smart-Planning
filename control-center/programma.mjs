@@ -5,7 +5,7 @@ import { carica } from '../lavoro.js';
 import { firma } from '../assign53.mjs';
 import { inMagazzino, statoPronto, teste } from '../magazzino64.mjs';
 
-const PROFILO = uid => NS.meta + 'cc-profilo:' + uid, BOZZA = NS.meta + 'cc-bozza';
+const PROFILO = uid => NS.meta + 'cc-profilo:' + uid, BOZZA = NS.meta + 'cc-bozza', ARCHIVIO = NS.meta + 'cc-archivio';
 /** Rende attivo l'archivio dell'utente prima di aprire Planning; il profilo di memoria è quello usato l'ultima volta dallo stesso utente. */
 export async function apriAmbitoUtente(uid) {
   const reg = idbCore(), att = await reg.get(AMBITO), a = { account: uid, profilo: att?.account === uid ? att.profilo : (await reg.get(PROFILO(uid))) ?? '' };
@@ -24,7 +24,7 @@ export const scriviBozza = async (A, b) => { const { core } = await nucleo(A); a
 
 export const giornoDopo = (oggi, n = 1) => new Date(Date.parse(oggi + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 export async function leggiProgramma(A, oggi) {
-  const { a, core } = await nucleo(A), s = await carica(vista(core, NS.lavoro)), obs = (await core.get(NS.memoria + 'reale' + (a.profilo ? '-' + a.profilo : '') + ':obs')) ?? []; return riepiloga(s, obs, giornoDopo(oggi));
+  const { a, core } = await nucleo(A), s = await carica(vista(core, NS.lavoro)), obs = (await core.get(NS.memoria + 'reale' + (a.profilo ? '-' + a.profilo : '') + ':obs')) ?? []; let archivio = await core.get(ARCHIVIO); if (!archivio) { await core.tx([ARCHIVIO], c => (c[ARCHIVIO] ? null : [[ARCHIVIO, crypto.randomUUID()]])); archivio = await core.get(ARCHIVIO); } return { ...riepiloga(s, obs, giornoDopo(oggi)), archivio };
 }
 
 /** Passaggi al piazzale del giorno `domani`: solo dal piano approvato e solo per viaggi rimasti identici dopo la conferma. */
@@ -84,7 +84,7 @@ export function eccezioni(P, { torre = {}, anomalie = null, approvazioni = null,
     su(minuti >= 1020 ? 1 : 2, T.carica, 'Container da caricare per domani', 'A terra: prepararli entro le 18:00.', 'planning/torre.piazzale'); su(2, T.attendi, 'Container non ancora disponibili per domani', 'In scarico, non arrivati o senza numero.', 'planning/torre.piazzale');
   }
   for (const [m, t, d] of [['margini', 'Tempi e margini', 'Appuntamenti a rischio nel piano.'], ['booking', 'Booking e accettazioni', 'Pieni o finestre da verificare.'], ['eventi', 'Imprevisti aperti', 'Viaggi colpiti da un imprevisto.']]) if (/^(ko|wa)$/.test(torre[m]?.livello)) su(torre[m].livello === 'ko' ? 1 : 2, torre[m].testo, t, d, 'planning/torre.' + m);
-  su(1, P?.doppi?.length, 'Container assegnati due volte', 'In Planning e nei posizionamenti: liberane uno.', 'posizionamenti'); su(1, agganci, 'Agganci da verificare', 'Il numero comunicato non coincide con i dati registrati.', 'posizionamenti');
+  su(1, P?.doppi?.length, 'Container assegnati due volte', 'In due viaggi di Planning o dei posizionamenti: liberane uno.', 'posizionamenti'); su(1, agganci, 'Agganci e consegne da verificare', 'Fatto registrato, posizione del container non confermata.', 'posizionamenti');
   if (bozza) su(2, 1, 'Bozza da riprendere', 'Conservata alla chiusura della sessione, visibile solo a te.', bozza.id ? 'planning/viaggi' : 'planning/nuovo');
   su(3, anomalie, 'Anomalie viaggi registrati', 'Tariffe mancanti, duplicati, archivi non aggiornati.', 'correzione'); su(3, approvazioni, 'Clienti Google Maps da approvare', 'Proposte degli autisti con tariffa da confermare.', 'admin/approvals');
   return out.sort((a, b) => a.peso - b.peso);

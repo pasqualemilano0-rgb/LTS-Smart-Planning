@@ -4,7 +4,7 @@ import { creaAssistita, h, euro, dataIt } from './modifica-assistita.mjs';
 import { ambitoValido, apriAmbitoUtente, chiudiAmbitoUtente, eccezioni, leggiBozza, leggiFoglio, leggiProgramma, revisiona, scriviBozza, scriviFoglio } from './programma.mjs';
 import { pdfPiazzale } from './piazzale-pdf.mjs';
 import { unisci } from './posizionamenti.mjs';
-import { impegno, numeriIn } from './controllo-container.mjs';
+import { istantanea, numeriIn } from './controllo-container.mjs';
 import { creaPosizionamenti } from './posizionamenti-ui.mjs';
 
 const REG = '/LTS-Registro-Viaggi/', $ = id => document.getElementById(id), attesa = ms => new Promise(r => setTimeout(r, ms));
@@ -83,14 +83,14 @@ function daAssegnare(doc, e) {
   const b = e.target.closest?.(ASSEGNA); if (!b) return null; const id = b.dataset.id ?? b.closest('[data-id]')?.dataset.id;
   return { el: b, n: numeriIn(b.dataset.rc, b.closest('[data-mzc]')?.dataset.mzc, ...(/^add2?$/.test(b.id) ? valori(doc.querySelector('#tf')) : []), b.id === 'c2t' && doc.querySelector('[data-cs].on')?.dataset.cs, ...(b.id === 'csvgo' ? (doc.querySelector('#imp-t')?.value ?? '').split(/[;,\t\n"]/) : []), id && b.dataset.act ? doc.querySelector(`[data-agg-sel="${CSS.escape(id)}"]`)?.value : null) };
 }
-/** Prima di assegnare un container in Planning si rileggono i posizionamenti: se è impegnato, o se non si può verificare, il comando non parte. */
+/** Prima di assegnare un container Planning lo prenota sul server, che controlla e scrive in un passo solo: se è impegnato, o se non si può verificare, il comando non parte. */
 function controllaAssegnazione(P, doc, e) {
   if (!posiz || P !== planning) return; const x = daAssegnare(doc, e); if (!x?.n.length) return; if (P.passa === x.el) return void (P.passa = null);
   const chi = e.submitter; e.preventDefault(); e.stopImmediatePropagation(); if (P.controllo) return; P.controllo = true; const ferma = m => { avviso(m, true); $('lcc-avviso').scrollIntoView({ block: 'nearest' }); };
-  void posiz.leggi().then(S => {
-    if (P !== planning) return; for (const n of x.n) { const i = impegno(S, n), c = S.contenitori[n]; if (i || c?.fermo) return ferma(`${n} non assegnato: ${i ? i.testo : 'non disponibile, ' + c.fermo}.`); }
+  void programma().then(p => posiz.riserva(p, x.n)).then(() => {
+    if (P !== planning) return;
     if (!x.el.isConnected) return ferma('La pagina è cambiata durante il controllo: ripeti il comando.'); P.passa = x.el; try { if (e.type === 'submit') x.el.requestSubmit(chi ?? undefined); else x.el.click(); } finally { P.passa = null; }
-  }, er => { if (P === planning) ferma('Container non assegnato, controllo dei posizionamenti non riuscito: ' + er.message); }).finally(() => { P.controllo = false; });
+  }, er => { if (P === planning) ferma(er.status === 409 ? er.message : 'Container non assegnato, controllo dei posizionamenti non riuscito: ' + er.message); }).finally(() => { P.controllo = false; });
 }
 const apriTab = (doc, v) => { const b = doc.createElement('button'); b.dataset.nav = v; b.hidden = true; doc.querySelector('#view').append(b); b.click(); b.remove(); };
 async function planningVai(k) {
@@ -131,7 +131,12 @@ function chiudiPlanning() {
 /** Programma dell'archivio personale; Planning viene aperto prima, così le sue migrazioni e verifiche restano le uniche. */
 const programma = async () => { const P = planning; await montaPlanning(); const r = await leggiProgramma(P.ambito, oggi()); if (P !== planning) throw new Error('Sessione chiusa.'); return r; };
 /** Programma con i posizionamenti confermati e il confronto con l'ultimo foglio scaricato. Se una fonte manca non si stampa un foglio incompleto. */
-const foglio = async () => { const P = planning, [p, s] = await Promise.all([programma(), posiz ? posiz.leggi() : null]); if (P !== planning) throw new Error('Sessione chiusa.'); return revisiona(unisci(p, s, s && posiz.nome(s)), await leggiFoglio(P.ambito)); };
+const foglio = async () => {
+  const P = planning, vivo = () => { if (P !== planning) throw new Error('Sessione chiusa.'); }, chiave = p => JSON.stringify([p.revisione, istantanea(p).impegni]);
+  for (let i = 0; i < 3; i++) { // le due fonti devono risultare ferme nello stesso momento: Planning si rilegge dopo i posizionamenti
+    const p = await programma(), s = posiz ? await posiz.leggi(p) : null; vivo(); if (s && (!s.aggiornato || chiave(await programma()) !== chiave(p))) continue; vivo(); return revisiona(unisci(p, s, s && posiz.nome(s)), await leggiFoglio(P.ambito));
+  } throw new Error('Planning è cambiato durante la lettura: riprova.');
+};
 /** Indicatori letti dalla schermata reale di Planning; mai valori inventati. Non si tocca una bozza aperta. */
 async function indicatoriPlanning(vista) {
   const doc = await montaPlanning(); if (doc.body.dataset.tab === 'nuovo') return null; await planningVai(vista);
@@ -188,7 +193,7 @@ function panoramica() {
     const T = p.value?.totali, n = T ? T.carica + T.attendi + T.aggancia : 0, D = p.value?.trips.filter(x => x.data === p.value.domani) ?? [], occupati = new Set(D.map(x => p.value.assegnato[x.id]).filter(Boolean)).size;
     K.replaceChildren(...kpi([['Autisti attivi', val(d, x => x.kpi[1][1]), 'Account abilitati nel Registro'], ['Viaggi di domani', T ? T.domani : '—', T ? `${T.domani - T.senzaAutista} assegnati · ${occupati} autisti` : 'Smart Planning non letto'], ['Piazzale di domani', T ? `${T.aggancia}/${n}` : '—', 'Pronti su rimorchio · solo viaggi confermati'], ['Da verificare', val(a, x => x.totale), 'Anomalie amministrative']].filter((_, i) => attivo || i === 1 || i === 2)).children);
     const ok = (!attivo || [d, a, r, q].every(x => x.status === 'fulfilled')) && [t, p].every(x => x.status === 'fulfilled'); sinc.classList.toggle('ok', ok && attivo); sinc.replaceChildren(h('i', { 'aria-hidden': 'true' }, ok && attivo ? '✓' : '!'), h('div', {}, h('b', {}, ok ? (attivo ? 'Fonti lette correttamente' : 'Anteprima di ruolo: nessun dato amministrativo') : 'Una o più fonti non sono disponibili'), h('p', {}, `${attivo ? 'Registro Viaggi e Smart Planning' : 'Smart Planning'} · Ultima lettura ${ora()}`)), h('span', { class: 'lcc-chip' }, 'Sincronizzazione H24: non attiva'));
-    const [hh, mm] = ora().split(':'), E = eccezioni(p.value, { torre: t.value ?? {}, anomalie: a.value?.totale, approvazioni: r.value?.kpi[2][1], agganci: q.value?.viaggi.filter(v => v.aggancio?.stato === 'da_verificare').length, bozza: P0.bozza, minuti: +hh * 60 + +mm }).filter(x => consentita(ruolo, x.vai));
+    const [hh, mm] = ora().split(':'), E = eccezioni(p.value, { torre: t.value ?? {}, anomalie: a.value?.totale, approvazioni: r.value?.kpi[2][1], agganci: q.value?.viaggi.filter(v => v.aggancio?.stato === 'da_verificare' || v.sgancio?.daVerificare).length, bozza: P0.bozza, minuti: +hh * 60 + +mm }).filter(x => consentita(ruolo, x.vai));
     O.replaceChildren(...E.map(x => { const v = voce(x.titolo, x.dettaglio, link(x.vai, x.n + ' · Apri', 'lcc-chip')); v.dataset.peso = x.peso; v.prepend(h('span', { class: 'lcc-stato ' + ['', 'ko', 'att', 'gy'][x.peso] }, ['', 'Urgente', 'Oggi', 'Ufficio'][x.peso])); return v; }), ...(E.length ? [] : [h('p', { class: 'lcc-nota' }, ok ? 'Nessuna eccezione nelle fonti lette.' : 'Coda non verificabile: una o più fonti non sono disponibili.')]), ...(ok || !E.length ? [] : [h('p', { class: 'lcc-nota ko' }, 'Coda parziale: una o più fonti non sono disponibili.')]));
   })();
 }

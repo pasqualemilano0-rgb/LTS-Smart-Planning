@@ -3,6 +3,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { ADMIN, ADMIN2, AUTISTI, archivi, letture, maps, posizionamenti, richieste, tariffe } from './dati.mjs';
 import { esegui } from '../posizionamenti.mjs';
+import { daArchivi, pubblica, riserva } from '../controllo-container.mjs';
 
 const EXTRA = ['facchinaggioBilico', 'facchinaggioReefer', 'reefer', 'adr', 'pernotto', 'sabatoPorto', 'sabatoTrasferta', 'preOrario'];
 const b64 = v => Buffer.from(JSON.stringify(v)).toString('base64url');
@@ -188,8 +189,10 @@ export function creaBackend({ domain, applyAdminRecordEdit, validatePayrollPdf =
   const tariffaSede = s => db.tariffe.find(t => t.client === s.cliente && t.city === s.citta) ?? null, contesto = () => ({ ora: ora(), autisti: new Set(attivati().filter(d => d.status === 'active').map(d => d.id)), tariffa: tariffaSede });
   db.pos = posizionamenti(oggi, contesto());
   const posiziona = q => {
-    if (q.action === 'mutate') { const L = Array.isArray(q.planning) ? new Map(q.planning.slice(0, 20).map(p => [String(p.numero), { viaggi: (Array.isArray(p.viaggi) ? p.viaggi : []).slice(0, 5).map(i => String(i).slice(0, 40)), qui: p.qui === true, dal: Number(p.dal) || 0 }])) : null, r = esegui(db.pos, q, { ...contesto(), planning: L && (n => L.get(n) ?? null) }); db.pos = r.S; return r.esito; } if (q.action !== 'list') no(400, 'Richiesta non valida.');
-    const { ricevute, ...S } = db.pos; return { ...S, sedi: S.sedi.map(s => ({ ...s, tariffa: tariffaSede(s)?.cents ?? null })), autisti: attivati().map(d => ({ id: d.id, nome: nome(d), attivo: d.status === 'active' })), oggi, ora: iso() };
+    if (!['list', 'mutate', 'riserva'].includes(q.action)) no(400, 'Richiesta non valida.'); const x = contesto(), { S: S1, ok } = pubblica(db.pos, q.planning, x.ora); db.pos = S1; // da qui in poi nessuna attesa: verifica e scrittura sono un passo solo
+    if (q.action === 'riserva') { if (!ok) no(409, 'Planning non aggiornato: container non assegnato, riprova.'); db.pos = riserva(db.pos, q.planning.archivio, Array.isArray(q.numeri) ? q.numeri.slice(0, 500) : [], x.ora); return { ok: true }; }
+    if (q.action === 'mutate') { const r = esegui(db.pos, q, { ...x, planning: ok ? n => daArchivi(db.pos, n, x.ora) : null }); db.pos = r.S; return r.esito; }
+    const { ricevute, ...S } = db.pos; return { ...S, sedi: S.sedi.map(s => ({ ...s, tariffa: tariffaSede(s)?.cents ?? null })), autisti: attivati().map(d => ({ id: d.id, nome: nome(d), attivo: d.status === 'active' })), aggiornato: ok, oggi, ora: iso() };
   };
   const FUNZIONI = { 'lts-cc-posizionamenti': posiziona, 'lts-phone-auth': accesso, 'lts-driver-onboarding': autisti, 'lts-admin-records': archivio, 'lts-company-report': report, 'lts-company-tariffs': tariffa, 'lts-shared-maps': condivisi, 'lts-maps-reader': lettore, 'lts-payroll': documenti };
   return {
