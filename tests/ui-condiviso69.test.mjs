@@ -30,20 +30,44 @@ T('responsabile su PC crea la postazione; piazzale su smartphone senza account L
   const m = await t.nuovo(MOBILE()); await m.go('d1');
   await m.page.fill('#c69-seg', codice); await m.page.click('#c69-salva'); await m.page.waitForFunction(() => /abilitato/.test(document.querySelector('#c69-msg').textContent));
   const ev = async (tipo, container, conferma = false) => { await m.page.selectOption('#c69-ev select[name=tipo]', tipo); await m.page.fill('#c69-ev input[name=container]', container); if (conferma) await m.page.check('#c69-ev input[name=conferma]'); await m.page.click('#c69-ev button[type=submit]'); await m.page.waitForSelector('#c69:not([aria-busy])', { timeout: 20000 }); return msg(m.page); };
-  const n0 = m.rete.n; assert.match(await ev('aggancio', 'MSCU1234567'), /conferma fisica/); assert.match(await ev('arrivo', 'MSC12'), /non valido/); assert.equal(m.rete.n, n0, 'errori locali: nessuna richiesta');
-  assert.match(await ev('aggancio', 'mscu 1234567', true), /registrato/); assert.match(await m.page.textContent('#c69-lista'), /MSCU1234567/);
-  m.rete.offline = true; assert.match(await ev('arrivo', 'TGHU7654321'), /In coda.*Nessun evento perso/);
+  const n0 = m.rete.n; assert.match(await ev('aggancio', 'MSCU1234566'), /conferma fisica/); assert.match(await ev('arrivo', 'MSC12'), /non valido/); assert.match(await ev('arrivo', 'MSCU1234567'), /cifra di controllo/); assert.equal(m.rete.n, n0, 'errori locali: nessuna richiesta');
+  assert.match(await ev('aggancio', 'mscu 1234566', true), /^Evento registrato/); assert.match(await m.page.textContent('#c69-lista'), /MSCU1234566/);
+  m.rete.offline = true; assert.match(await ev('arrivo', 'TGHU7654320'), /in coda: rete assente.*Nessun evento perso/);
   for (let i = 0; i < 40; i++) { await m.avvia(); }
   await m.go('d1'); m.rete.offline = false; await m.page.evaluate(() => dispatchEvent(new Event('online')));
   const conta = c => t.db.prepare("SELECT COUNT(*) AS n FROM osservazioni WHERE json_extract(body, '$.container') = ?").bind(c).first().then(r => r.n);
-  await t.attendi(async () => (await conta('TGHU7654321')) === 1); await m.page.evaluate(() => dispatchEvent(new Event('online'))); await m.page.waitForTimeout(800);
-  assert.deepEqual([await conta('TGHU7654321'), await conta('MSCU1234567')], [1, 1], 'nessun doppione dopo 40 ricariche e ripresa');
+  await t.attendi(async () => (await conta('TGHU7654320')) === 1); await m.page.evaluate(() => dispatchEvent(new Event('online'))); await m.page.waitForTimeout(800);
+  assert.deepEqual([await conta('TGHU7654320'), await conta('MSCU1234566')], [1, 1], 'nessun doppione dopo 40 ricariche e ripresa');
   assert.ok(m.rete.richieste.every(r => r.p !== '/v1/auth/login'), 'mai login LTS sul piazzale');
-  const righe = await m.page.textContent('#c69-lista'); assert.doesNotMatch(righe, /€|compens|tariff|CLIENTE/i); assert.match(righe, /TGHU7654321/);
+  const righe = await m.page.textContent('#c69-lista'); assert.doesNotMatch(righe, /€|compens|tariff|CLIENTE/i); assert.match(righe, /TGHU7654320/);
   // Revoca dal responsabile: la postazione smette subito di scrivere (gli eventi restano in coda, nessuna perdita).
   await t.go('d1'); await t.page.click('#c69-gest'); await t.page.waitForSelector('#c69 [data-revoca]');
   await t.page.locator('#c69 tr', { hasText: 'Piazzale Nord' }).locator('[data-revoca]').click(); await t.page.waitForFunction(() => /revocato/.test(document.querySelector('#c69-msg').textContent));
-  assert.match(await ev('consegna', 'TGHU7654321'), /In coda.*(revocata|non abilitata)/); assert.equal(await conta('TGHU7654321'), 1);
+  assert.match(await ev('consegna', 'TGHU7654320'), /in coda: postazione revocata.*Nessun evento perso/); assert.equal(await conta('TGHU7654320'), 1);
+  assert.deepEqual([...t.errs, ...m.errs], []);
+});
+
+T('postazioni: coda isolata per codice (cambio codice e «Dimentica» non riattribuiscono eventi); rifiuto 400 mai «registrato», conservato e riproponibile (Pixel 7)', async () => {
+  const t = await rigD1(browser, aperti, { contesto: PC }); await t.db.prepare("INSERT INTO ruoli (spazio, utente_id, ruolo) VALUES ('lts', ?, 'admin')").bind(UID).run();
+  await t.login(); await t.go('d1'); await t.page.click('#c69-gest'); await t.page.waitForSelector('#c69-pnuova'); const codici = [];
+  for (const nome of ['Nord', 'Sud']) { await t.page.fill('#c69-pnome', nome); await t.page.click('#c69-pnuova'); await t.page.waitForFunction(n => document.querySelector('#c69-codice') && document.body.innerText.includes('«' + n + '»'), nome); codici.push((await t.page.textContent('#c69-codice')).trim()); }
+  const m = await t.nuovo(MOBILE()); await m.go('d1'); const conta = c => t.db.prepare("SELECT COUNT(*) AS n FROM osservazioni WHERE json_extract(body, '$.container') = ?").bind(c).first().then(r => r.n);
+  const usa = async cod => { await m.page.fill('#c69-seg', cod); await m.page.click('#c69-salva'); await m.page.waitForSelector('#c69:not([aria-busy])', { timeout: 20000 }); return msg(m.page); };
+  const ev = async (tipo, container) => { await m.page.selectOption('#c69-ev select[name=tipo]', tipo); await m.page.fill('#c69-ev input[name=container]', container); await m.page.click('#c69-ev button[type=submit]'); await m.page.waitForSelector('#c69:not([aria-busy])', { timeout: 20000 }); return msg(m.page); };
+  assert.match(await usa(codici[0]), /abilitato/); m.rete.offline = true; assert.match(await ev('arrivo', 'CSQU3054383'), /in coda: rete assente/);
+  await m.page.click('#c69-oblio'); await m.page.waitForSelector('#c69:not([aria-busy])'); assert.match(await msg(m.page), /1 eventi non inviati restano conservati per quella postazione/);
+  m.rete.offline = false; assert.match(await usa(codici[1]), /abilitato/); await m.page.evaluate(() => dispatchEvent(new Event('online'))); await m.page.waitForTimeout(800);
+  for (let i = 0; i < 5; i++) await m.avvia(); await m.go('d1'); await m.page.waitForTimeout(800);
+  assert.equal(await conta('CSQU3054383'), 0, 'evento di Nord mai inviato con il codice di Sud'); assert.equal(await m.page.locator('#c69-pend').count(), 0);
+  assert.match(await ev('sgancio', 'TGHU7654320'), /^Evento registrato/);
+  // Rifiuto del server (simulato su una sola richiesta): esito specifico, mai «registrato»; resta tra i rifiutati e si ripropone senza doppioni.
+  let blocca = true; await m.ctx.route('http://d1.local/v1/push', r => (blocca ? (blocca = false, r.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ errore: 'piazzale: valore non valido' }) })) : r.fallback()));
+  const x = await ev('consegna', 'MSCU2222220'); assert.match(x, /NON registrato, rifiutato: piazzale: valore non valido/); assert.doesNotMatch(x, /^Evento registrato/);
+  assert.match(await m.page.textContent('#c69-pend'), /MSCU2222220 — rifiutato: piazzale: valore non valido/); assert.equal(await conta('MSCU2222220'), 0);
+  await m.avvia(); await m.go('d1'); await m.page.waitForSelector('#c69 [data-ripr]'); await m.page.click('#c69 [data-ripr]'); await m.page.waitForSelector('#c69:not([aria-busy])');
+  assert.equal(await conta('MSCU2222220'), 1); assert.equal(await m.page.locator('#c69-pend').count(), 0); assert.equal(await conta('TGHU7654320'), 1);
+  // Ritorno a Nord: il suo evento parte con il suo codice, una volta sola.
+  assert.match(await usa(codici[0]), /abilitato/); await t.attendi(async () => (await conta('CSQU3054383')) === 1); await usa(codici[0]); assert.equal(await conta('CSQU3054383'), 1);
   assert.deepEqual([...t.errs, ...m.errs], []);
 });
 
@@ -53,10 +77,10 @@ T('PC e iPhone nello stesso spazio: ruolo dal server, viaggi condivisi, stesso c
   const i = await t.nuovo(IPHONE()); const attiva = async (d, ph) => { await d.login(ph); await d.go('d1'); await d.page.fill('#d1-spz', 'lts'); await d.page.dispatchEvent('#d1-spz', 'change'); await d.page.waitForFunction(() => /Spazio condiviso/.test(document.querySelector('#d1-msg').textContent)); await d.page.click('#d1-on'); await d.attendi(async () => /Attivo/.test(await d.page.textContent('#d1-msg'))); };
   await attiva(t, '1'); await attiva(i, '2');
   const crea = (d, n, container) => d.page.evaluate(async ({ n, container }) => { const { S } = window.__lts.t; S.trips.push({ id: 'V' + n, uid: '00000000-0000-4000-9000-' + String(n).padStart(12, '0'), uv: 2, cliente: 'CLIENTE ' + n, data: '2027-03-05', formato: '40', container }); await window.__lts.flush(); }, { n, container });
-  await crea(t, 1, 'MSCU3333333'); await t.attendi(async () => (await t.viaggi()).some(v => v.uid.startsWith('S:lts|')));
-  await i.page.click('#d1-sync'); await i.attendi(() => i.page.evaluate(() => window.__lts.t.S.trips.some(x => x.container === 'MSCU3333333')));
-  await Promise.all([crea(t, 7, 'MSCU5555555'), crea(i, 8, 'MSCU5555555')]); await t.page.waitForTimeout(3000); await Promise.all([t.page.click('#d1-sync'), i.page.click('#d1-sync')]); await t.page.waitForTimeout(2500);
-  const vivi = (await t.db.prepare("SELECT uid FROM viaggi WHERE eliminato = 0 AND json_extract(body, '$.container') = 'MSCU5555555'").all()).results; assert.equal(vivi.length, 1, 'un solo viaggio vivo per container');
+  await crea(t, 1, 'MSCU3333336'); await t.attendi(async () => (await t.viaggi()).some(v => v.uid.startsWith('S:lts|')));
+  await i.page.click('#d1-sync'); await i.attendi(() => i.page.evaluate(() => window.__lts.t.S.trips.some(x => x.container === 'MSCU3333336')));
+  await Promise.all([crea(t, 7, 'MSCU5555559'), crea(i, 8, 'MSCU5555559')]); await t.page.waitForTimeout(3000); await Promise.all([t.page.click('#d1-sync'), i.page.click('#d1-sync')]); await t.page.waitForTimeout(2500);
+  const vivi = (await t.db.prepare("SELECT uid FROM viaggi WHERE eliminato = 0 AND json_extract(body, '$.container') = 'MSCU5555559'").all()).results; assert.equal(vivi.length, 1, 'un solo viaggio vivo per container');
   for (const [d, n] of [[t, 7], [i, 8]]) assert.equal(await d.page.evaluate(n => window.__lts.t.S.trips.some(x => x.id === 'V' + n), n), true, 'nessuna perdita locale');
   assert.deepEqual([...t.errs, ...i.errs], []);
 });

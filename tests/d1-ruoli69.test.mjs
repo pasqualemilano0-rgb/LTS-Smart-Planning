@@ -14,9 +14,10 @@ async function rig(o) {
   const pull = (t, since = 0, canale = '') => api(t, 'GET', '/v1/pull?since=' + since + (canale ? '&canale=' + canale : ''));
   return { ...b, api, entra, tok, push, pull };
 }
-let nc = 0; const cont = () => 'MSCU' + String(1000000 + ++nc);
+import { iso6346Check } from '../containers.js';
+let nc = 0; const cont = () => { const x = 'MSCU' + String(100000 + ++nc); return x + iso6346Check(x); };
 const viaggio = (k, base, extra = {}) => ({ t: 'viaggi', k, op: 'put', base, body: { id: 'V' + k.slice(-5), cliente: 'ALFA', valore: 77, tariffaCents: 5000, container: cont(), nota: 'nota interna', ...extra } });
-const evento = (tipo, o = {}) => ({ t: 'osservazioni', k: 'ev-' + tipo + '-' + Math.random().toString(36).slice(2, 10), op: 'put', base: 0, body: { tipo, container: 'MSCU1234567', ts: '2027-01-05T08:00:00Z', origine: 'reale', ...o } });
+const evento = (tipo, o = {}) => ({ t: 'osservazioni', k: 'ev-' + tipo + '-' + Math.random().toString(36).slice(2, 10), op: 'put', base: 0, body: { tipo, container: 'MSCU1234566', ts: '2027-01-05T08:00:00Z', origine: 'reale', ...o } });
 const booking = (id, qta, rev = 1) => ({ t: 'osservazioni', k: 'bk-' + id + '-' + rev, op: 'put', base: 0, body: { tipo: 'booking', origine: 'reale', cid: 'MSC|T1|' + id, dati: { id, qta, rev, compagnia: 'MSC' }, ts: 1 } });
 
 T('spazio condiviso: PC e smartphone vedono la stessa generazione; revisioni, conflitto 409 senza perdita, idempotenza; profilo personale isolato', async () => {
@@ -64,12 +65,12 @@ T('allowlist per tabella e ruolo + validazione profonda: extra, note, token sint
 
 T('atomicità tra dispositivi: un container su un solo viaggio, booking entro la quantità, anche con invii concorrenti; liberazione su eliminazione', async () => {
   const b = await rig(); try {
-    const [pc, tel, tab] = [await b.tok('A'), await b.tok('B'), await b.tok('A')], c = 'MSCU7654321';
+    const [pc, tel, tab] = [await b.tok('A'), await b.tok('B'), await b.tok('A')], c = 'MSCU7654329';
     const corsa = await Promise.all([pc, tel, tab].map((t, i) => b.push(t, [viaggio('viaggio-0000010' + i, 0, { container: c })])));
     assert.deepEqual(corsa.map(r => r.stato).sort(), [200, 409, 409]); assert.ok(corsa.filter(r => r.stato === 409).every(r => r.json.conflitti[0].impegno === 'container'));
     assert.equal((await b.db.prepare("SELECT COUNT(*) AS n FROM viaggi WHERE eliminato = 0 AND json_extract(body, '$.container') = ?").bind(c).first()).n, 1);
-    assert.equal((await b.push(pc, [viaggio('viaggio-00000201', 0, { container: 'MSCU1111111' }), viaggio('viaggio-00000202', 0, { container: 'MSCU1111111' })])).stato, 409, 'doppione nella stessa operazione');
-    assert.equal((await b.db.prepare("SELECT COUNT(*) AS n FROM viaggi WHERE body LIKE '%MSCU1111111%'").first()).n, 0, 'operazione atomica: nulla scritto');
+    assert.equal((await b.push(pc, [viaggio('viaggio-00000201', 0, { container: 'MSCU1111113' }), viaggio('viaggio-00000202', 0, { container: 'MSCU1111113' })])).stato, 409, 'doppione nella stessa operazione');
+    assert.equal((await b.db.prepare("SELECT COUNT(*) AS n FROM viaggi WHERE body LIKE '%MSCU1111113%'").first()).n, 0, 'operazione atomica: nulla scritto');
     assert.equal((await b.push(pc, [booking('BK1', 2)])).stato, 200);
     const bk = await Promise.all([pc, tel, tab, pc].map((t, i) => b.push(t, [viaggio('viaggio-0000030' + i, 0, { bk68: 'BK1' })])));
     assert.deepEqual(bk.map(r => r.stato).sort(), [200, 200, 409, 409]); assert.equal(bk.find(r => r.stato === 409).json.conflitti[0].impegno, 'booking');
@@ -80,13 +81,44 @@ T('atomicità tra dispositivi: un container su un solo viaggio, booking entro la
     assert.equal((await b.push(tel, [viaggio('viaggio-00000400', 0, { container: c })])).stato, 200, 'container liberato dall’eliminazione');
     // Client reale: lo scarto è visibile e la stessa modifica non viene riproposta a ogni sincronizzazione.
     const P1 = b.dispositivo('P1', { spazio: 'lts' }), P2 = b.dispositivo('P2', { utente: 'B', spazio: 'lts' }); await P1.attiva(); await P2.attiva();
-    P1.crea({ container: 'MSCU2222222' }); P2.crea({ container: 'MSCU2222222', data: '2027-01-06' });
+    P1.crea({ container: 'MSCU2222220' }); P2.crea({ container: 'MSCU2222220', data: '2027-01-06' });
     await P1.salvaLocale(); await P2.salvaLocale(); await P1.sync(); const s2 = await P2.sync();
     const sc = [...P2.core.m].find(([k]) => k.endsWith(':d:scarti'))?.[1] ?? [];
     assert.ok(sc.some(x => x.motivo === 'container-gia-impegnato'), 'scarto visibile ' + JSON.stringify([s2, sc]));
     const ops = async () => (await b.db.prepare('SELECT COUNT(*) AS n FROM operazioni').first()).n, prima = await ops(); await P2.sync(); await P2.sync();
     assert.equal(await ops(), prima, 'nessun nuovo invio della modifica scartata');
-    assert.equal((await b.db.prepare("SELECT COUNT(*) AS n FROM viaggi WHERE eliminato = 0 AND json_extract(body, '$.container') = 'MSCU2222222'").first()).n, 1);
+    assert.equal((await b.db.prepare("SELECT COUNT(*) AS n FROM viaggi WHERE eliminato = 0 AND json_extract(body, '$.container') = 'MSCU2222220'").first()).n, 1);
+  } finally { await b.chiudi(); }
+});
+
+T('Final Safety Fix: ISO 6346, riuso dopo completamento con storico, booking ridotto nella stessa operazione, viaggio e assegnazione atomici senza riproposte orfane', async () => {
+  const b = await rig(); try {
+    const pc = await b.tok('A'), tel = await b.tok('B'), pz = await b.tok('C'), conta = async (sql, ...x) => (await b.db.prepare(sql).bind(...x).first()).n;
+    for (const c of ['MSCU1234567', 'MSCZ1234566', 'MSC1234566', 'mscu1234566']) assert.equal((await b.push(pc, [viaggio('viaggio-iso-' + c, 0, { container: c })])).stato, 400, c);
+    assert.match((await b.push(pz, [evento('arrivo', { container: 'MSCU1234567' })])).json.errore, /container/);
+    assert.equal((await b.push(pz, [evento('arrivo', { container: 'CSQU3054383' })])).stato, 200);
+    // Riuso: completato ⇒ container libero, storico intatto; riaprire il completato con il container già riusato ⇒ 409.
+    const c = cont(), A = 'viaggio-00000700'; assert.equal((await b.push(pc, [viaggio(A, 0, { container: c })])).stato, 200);
+    assert.equal((await b.push(tel, [viaggio('viaggio-00000701', 0, { container: c })])).stato, 409);
+    assert.equal((await b.push(pc, [viaggio(A, 1, { container: c, esec: 'completato' })])).stato, 200);
+    assert.equal((await b.push(tel, [viaggio('viaggio-00000701', 0, { container: c })])).stato, 200, 'riuso dopo completamento');
+    assert.equal(await conta("SELECT COUNT(*) AS n FROM viaggi WHERE eliminato = 0 AND json_extract(body, '$.container') = ?", c), 2, 'storico conservato');
+    const r = await b.push(pc, [viaggio(A, 2, { container: c, esec: '' })]); assert.equal(r.stato, 409); assert.deepEqual(r.json.conflitti.map(x => x.impegno), ['container']);
+    // Booking: quantità ridotta nella stessa operazione del nuovo viaggio ⇒ vale la nuova quantità; nulla scritto (né booking né viaggio).
+    assert.equal((await b.push(pc, [booking('BKR', 2), viaggio('viaggio-00000800', 0, { bk68: 'BKR' })])).stato, 200);
+    const rid = await b.push(tel, [viaggio('viaggio-00000801', 0, { bk68: 'BKR' }), booking('BKR', 1, 2)]); assert.equal(rid.stato, 409); assert.deepEqual(rid.json.conflitti.map(x => [x.k, x.impegno]), [['viaggio-00000801', 'booking']]);
+    assert.equal(await conta("SELECT COUNT(*) AS n FROM osservazioni WHERE json_extract(body, '$.dati.id') = 'BKR'"), 1, 'riduzione annullata con l’operazione'); assert.equal(await conta("SELECT COUNT(*) AS n FROM viaggi WHERE uid LIKE '%viaggio-00000801'"), 0);
+    assert.equal((await b.push(tel, [booking('BKR', 3, 3), viaggio('viaggio-00000801', 0, { bk68: 'BKR' }), viaggio('viaggio-00000802', 0, { bk68: 'BKR' })])).stato, 200, 'aumento nella stessa operazione');
+    assert.equal((await b.push(pc, [viaggio('viaggio-00000700', 3, { container: c, esec: 'completato', bk68: 'BKR' })])).stato, 409, 'i completati consumano il booking');
+    // Client reale: viaggio + assegnazione respinti insieme; nessuna assegnazione orfana, nessuna riproposta; correzione ⇒ entrambi accettati.
+    const P1 = b.dispositivo('P1', { spazio: 'lts' }), P2 = b.dispositivo('P2', { utente: 'B', spazio: 'lts' }); await P1.attiva(); await P2.attiva(); const X = cont();
+    const t1 = P1.crea({ container: X }); P1.S.assign[t1.id] = 'D1'; const t2 = P2.crea({ container: X, data: '2027-01-06' }); P2.S.assign[t2.id] = 'D2';
+    await P1.salvaLocale(); await P2.salvaLocale(); await P1.sync(); await P2.sync();
+    const ass = uid => conta("SELECT COUNT(*) AS n FROM assegnazioni WHERE viaggio_uid LIKE ?", '%' + uid), ops = () => conta('SELECT COUNT(*) AS n FROM operazioni');
+    assert.deepEqual([await ass(t1.uid), await ass(t2.uid)], [1, 0], 'nessuna assegnazione orfana');
+    const sc = [...P2.core.m].find(([k]) => k.endsWith(':d:scarti'))[1]; assert.deepEqual(sc.filter(x => x.k === t2.uid).map(x => x.t + ':' + x.motivo).sort(), ['assegnazioni:container-gia-impegnato', 'viaggi:container-gia-impegnato']);
+    const o0 = await ops(); await P2.sync(); await P2.sync(); assert.equal(await ops(), o0, 'nessuna riproposta');
+    P2.modifica(t2, { container: cont() }); await P2.salvaLocale(); await P2.sync(); assert.deepEqual([await ass(t2.uid), await conta("SELECT COUNT(*) AS n FROM viaggi WHERE uid LIKE ?", '%' + t2.uid)], [1, 1], 'correzione: viaggio e assegnazione insieme');
   } finally { await b.chiudi(); }
 });
 
@@ -115,7 +147,7 @@ T('migrazione D1 schema 3 → 4 additiva con dati preesistenti, poi rollback 4 �
   const b = await banco({ schema: SCHEMA3 }); try {
     const { db } = b, P = UTENTE.A + '|base|', impronta = async () => JSON.stringify(await Promise.all(['viaggi', 'assegnazioni', 'autisti', 'osservazioni', 'config', 'backup', 'utenti', 'operazioni'].map(async t => (await db.prepare(`SELECT * FROM ${t} ORDER BY 1`).all()).results)));
     await db.prepare("INSERT INTO autisti (id, rev, eliminato, body) VALUES (?, 3, 0, '{\"id\":\"D1\",\"nome\":\"Autista\"}')").bind(P + 'D1').run();
-    for (let i = 0; i < 50; i++) await db.prepare('INSERT INTO viaggi (uid, id, sospeso, rev, eliminato, body) VALUES (?, ?, 0, ?, 0, ?)').bind(P + 'u' + String(i).padStart(8, '0'), P + 'V' + i, 1 + (i % 4), JSON.stringify({ id: 'V' + i, container: 'MSCU0000001', cliente: 'C' })).run();
+    for (let i = 0; i < 50; i++) await db.prepare('INSERT INTO viaggi (uid, id, sospeso, rev, eliminato, body) VALUES (?, ?, 0, ?, 0, ?)').bind(P + 'u' + String(i).padStart(8, '0'), P + 'V' + i, 1 + (i % 4), JSON.stringify({ id: 'V' + i, container: 'MSCU0000007', cliente: 'C' })).run();
     await db.prepare("INSERT INTO assegnazioni (viaggio_uid, autista_id, rev, eliminato, body) VALUES (?, ?, 2, 0, '{\"autista\":\"D1\"}')").bind(P + 'u00000001', P + 'D1').run();
     await db.prepare("INSERT INTO sessioni (hash, utente_id, profilo, creata, scade, ultimo_uso, lts_verificato) VALUES (?, ?, 'base', 1, 9e15, 1, 1)").bind('a'.repeat(64), UTENTE.A).run();
     assert.equal((await db.prepare("SELECT v FROM meta WHERE k = 'schema'").first()).v, '3'); const prima = await impronta();

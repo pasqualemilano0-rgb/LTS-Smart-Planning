@@ -232,6 +232,37 @@ test('sp69 Safety Fix: autisti senza archivio inclusi; archivio incompleto = sna
   } finally { await b.db.close(); }
 });
 
+test('sp69 Final Safety Fix: snapshot iniziale generazione 0/OFF senza errore; roster completo con nomi; scomparsa autorevole dell’archivio e revoca; nessun grant esteso', opz, async () => {
+  const b = await banco(); try {
+    const { readCloud } = await import('../cloud51.mjs'), lettore = { cloudPage: (v, after) => b.snap(v ?? null, after ?? null) };
+    let s = await b.snap(); assert.deepEqual([s.version, s.enabled, s.rows, s.memory, s.lastOk], [0, false, [], null, null], 'OFF: generazione 0');
+    assert.deepEqual(await readCloud(lettore), { info: { enabled: false, lastOk: null, lastAttempt: null, anomaly: null } }, 'nessun errore con job spento');
+    await b.sql('update sp69.control set enabled = true'); assert.equal((await b.snap()).version, 0); assert.equal((await readCloud(lettore)).version, undefined, 'acceso ma mai eseguito: nessuno snapshot, nessun errore');
+    await b.autista(U(1)); await b.archivio(U(1), [trip('a', '2026-01-02'), trip('b', '2026-01-03')], 1);
+    await b.autista(U(2)); await b.archivio(U(2), [trip('c', '2026-01-02')], 1); await b.db.query(`update lts_account_archives set payload = jsonb_set(payload, '{profile}', '{"firstName":"Anna","lastName":"Rossi"}') where user_id = $1`, [U(2)]);
+    await b.autista(U(3)); await b.autista(U(4), false);
+    assert.equal(await b.run(0), 'ok'); const g1 = (await b.snap()).version; assert.ok(g1 > 0);
+    const roster = async () => (await readCloud(lettore)).buckets.driver.map(d => [d.id, d.name, d.status, d.archivio]).sort();
+    assert.deepEqual(await roster(), [[U(1), 'Sintetico', 'active', true], [U(2), 'Anna Rossi', 'active', true], [U(3), 'Autista senza nome', 'active', false], [U(4), 'Autista senza nome', 'disabled', false]]);
+    // Scomparsa autorevole dell'archivio di U2 (ancora autorizzato): storico derivato rimosso, roster invariato con archivio = false, nuova generazione.
+    await b.sql(`delete from lts_account_archives where user_id = '${U(2)}'`); assert.equal(await b.run(1), 'ok'); const g2 = (await b.snap()).version; assert.ok(g2 > g1);
+    assert.equal(await b.one(`select count(*)::int from sp69.events where driver_id = '${U(2)}'`), 0); assert.equal(await b.one(`select count(*)::int from sp69.archives where driver_id = '${U(2)}'`), 0);
+    assert.deepEqual((await roster()).find(r => r[0] === U(2)), [U(2), 'Anna Rossi', 'active', false]);
+    assert.deepEqual(await b.memoria(), riferimento(new Map([[U(1), { trips: [trip('a', '2026-01-02'), trip('b', '2026-01-03')], rev: 1 }]])));
+    // Ricomparsa: riletto normalmente.
+    await b.archivio(U(2), [trip('d', '2026-01-05')], 2, '2026-01-05T00:00:00Z'); assert.equal(await b.run(2), 'ok'); assert.equal((await b.memoria()).viaggi, 3);
+    // Revoca: autista rimosso esce da roster ed eventi nello stesso ciclo.
+    await b.sql(`update lts_account_access set removed_at = now() where user_id = '${U(1)}'`); assert.equal(await b.run(3), 'ok');
+    assert.equal((await roster()).some(r => r[0] === U(1)), false); assert.equal((await b.memoria()).viaggi, 1);
+    // Nessuna estensione dei permessi sulle tabelle sorgente: solo le colonne dichiarate, nessun privilegio di scrittura.
+    const priv = (await b.db.query(`select table_name || ':' || column_name || ':' || privilege_type p from information_schema.column_privileges where grantee in ('sp69_projection','sp69_guard','sp69_worker','sp69_runner','authenticated','anon') and table_schema = 'public' order by 1`)).rows.map(r => r.p);
+    assert.deepEqual([...new Set(priv)], ['lts_account_access:enabled:SELECT', 'lts_account_access:removed_at:SELECT', 'lts_account_access:role:SELECT', 'lts_account_access:user_id:SELECT', 'lts_account_archives:payload:SELECT', 'lts_account_archives:revision:SELECT', 'lts_account_archives:updated_at:SELECT', 'lts_account_archives:user_id:SELECT',
+      'lts_company_extra_rates:cents:SELECT', 'lts_company_extra_rates:revision:SELECT', 'lts_company_extra_rates:service_key:SELECT', 'lts_company_extra_rates:updated_at:SELECT', 'lts_company_tariffs:cents:SELECT', 'lts_company_tariffs:city:SELECT', 'lts_company_tariffs:client:SELECT', 'lts_company_tariffs:id:SELECT', 'lts_company_tariffs:revision:SELECT', 'lts_company_tariffs:updated_at:SELECT',
+      'lts_shared_customers_manual:address:SELECT', 'lts_shared_customers_manual:city:SELECT', 'lts_shared_customers_manual:id:SELECT', 'lts_shared_customers_manual:name:SELECT', 'lts_shared_maps_customers:address:SELECT', 'lts_shared_maps_customers:city:SELECT', 'lts_shared_maps_customers:id:SELECT', 'lts_shared_maps_customers:maps_url:SELECT', 'lts_shared_maps_customers:name:SELECT']);
+    assert.equal(await b.one(`select count(*)::int from information_schema.table_privileges where grantee like 'sp69%' and table_schema = 'public'`), 0, 'nessun privilegio di tabella intera');
+  } finally { await b.db.close(); }
+});
+
 test('sp69 volume H24: 30 autisti, 90 viaggi/giorno (32.850 di storico), 7 giorni a 15 minuti con correzioni, cancellazioni, interruzioni e revoche', opz, async () => {
   const b = await banco(), t0 = Date.now(); try {
     await b.sql('update sp69.control set enabled = true');

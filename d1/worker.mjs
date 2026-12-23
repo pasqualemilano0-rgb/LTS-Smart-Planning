@@ -21,7 +21,10 @@ function valida(c) {
   return null;
 }
 /** V6.9 spazio condiviso: permessi lato server per ruolo (la UI locale non è un controllo di sicurezza). Allowlist per tabella e ruolo in lettura; validazione profonda in scrittura. */
-const EVENTI = ['arrivo', 'sgancio', 'aggancio', 'disponibile', 'attesa', 'consegna', 'pronto_rimorchio'], CONTAINER = /^[A-Z]{4}\d{7}$/, ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?Z$/;
+const EVENTI = ['arrivo', 'sgancio', 'aggancio', 'disponibile', 'attesa', 'consegna', 'pronto_rimorchio'], ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?Z$/;
+/** ISO 6346: proprietario + categoria U/J/Z + 6 cifre + cifra di controllo (stessa regola di containers.js). */
+const VAL = c => { const n = c.charCodeAt(0); if (n < 65) return n - 48; const v = n - 55; return v + Math.floor((v - 1) / 10); };
+export const iso6346 = x => typeof x === 'string' && /^[A-Z]{3}[UJZ]\d{7}$/.test(x) && [...x.slice(0, 10)].reduce((t, c, i) => t + VAL(c) * 2 ** i, 0) % 11 % 10 === +x[10];
 const VIETATO = { programmatore: /^\/v1\/(ripristino\/|manutenzione|spazio)/, piazzale: /^\/v1\/(ripristino\/|manutenzione|backup|riepilogo|spazio)/ };
 const LEGGI = {
   piazzale: { viaggi: ['id', 'container', 'formato', 'tipo', 'data', 'ora', 'booking', 'compagnia', 'riconsegna', 'ritiro', 'esec'], osservazioni: ['tipo', 'container', 'ts', 'conferma', 'sede', 'origine'] },
@@ -51,29 +54,32 @@ function permesso(ses, c) {
   if (ses.ruolo !== 'admin' && !SCRIVE[ses.ruolo].includes(c.t)) return ses.ruolo + ': scrittura non consentita su ' + c.t;
   const e = profondo(c.body); if (e) return e;
   if (c.t === 'osservazioni' && !['reale', 'pubblica'].includes(c.body?.origine)) return 'osservazione simulata o senza origine reale: usare un laboratorio separato';
+  if (c.t === 'viaggi' && c.op !== 'del' && CONT(c.body) && !iso6346(CONT(c.body))) return 'container non valido (ISO 6346)';
   if (ses.ruolo !== 'piazzale') return null;
   const b = c.body, extra = Object.keys(b).filter(k => !LEGGI.piazzale.osservazioni.includes(k));
   if (extra.length) return 'piazzale: campi non ammessi (' + sano(extra.join(' ')) + ')';
-  if (!EVENTI.includes(b.tipo) || !CONTAINER.test(b.container ?? '') || b.origine !== 'reale' || !ISO.test(b.ts ?? '') || new Date(Date.parse(b.ts) || 0).toISOString().slice(0, 16) !== b.ts.slice(0, 16)) return 'piazzale: evento, container, origine o orario non valido';
+  if (!EVENTI.includes(b.tipo) || !iso6346(b.container) || b.origine !== 'reale' || !ISO.test(b.ts ?? '') || new Date(Date.parse(b.ts) || 0).toISOString().slice(0, 16) !== b.ts.slice(0, 16)) return 'piazzale: evento, container, origine o orario non valido';
   if (b.conferma !== undefined && b.conferma !== true || b.sede !== undefined && (typeof b.sede !== 'string' || b.sede.length > 80)) return 'piazzale: valore non valido';
   return ['aggancio', 'pronto_rimorchio'].includes(b.tipo) && b.conferma !== true ? 'piazzale: serve la conferma fisica' : null;
 }
-/** Atomicità tra dispositivi nello spazio condiviso: un container su un solo viaggio vivo; viaggi di un booking entro la quantità autorizzata (ultima revisione). Valutato nella stessa DB.batch, quindi serializzato. */
+/** Atomicità tra dispositivi nello spazio condiviso: un container su un solo viaggio vivo e non completato (dopo il completamento è riusabile, lo storico resta); viaggi di un booking entro la quantità autorizzata (ultima revisione, anche se ridotta nella stessa operazione). Valutato nella stessa DB.batch, quindi serializzato. */
+const FINITO = b => b?.esec === 'completato', VIVO = "eliminato = 0 AND COALESCE(json_extract(body, '$.esec'), '') <> 'completato'";
 const CONT = b => (typeof b?.container === 'string' && b.container ? b.container : null), BK = b => (typeof b?.bk68 === 'string' && b.bk68 && b.mag64?.tipo !== 'riutilizzo' ? b.bk68 : null);
 const QTA = "(SELECT json_extract(body, '$.dati.qta') FROM osservazioni WHERE substr(id, 1, ?) = ? AND json_extract(body, '$.tipo') = 'booking' AND json_extract(body, '$.dati.id') = ? AND COALESCE(json_extract(body, '$.annullata'), 0) = 0 ORDER BY json_extract(body, '$.dati.rev') DESC LIMIT 1)";
 const USATI = "(SELECT COUNT(*) FROM viaggi WHERE substr(uid, 1, ?) = ? AND uid <> ? AND eliminato = 0 AND json_extract(body, '$.bk68') = ? AND COALESCE(json_extract(body, '$.mag64.tipo'), '') <> 'riutilizzo')";
 function vincoli(DB, P, c) {
   const out = [], N = P.length; if (c.t !== 'viaggi' || c.op === 'del' || !P.startsWith('S:')) return out;
-  if (CONT(c.body)) out.push(DB.prepare("INSERT INTO vincoli (ok) SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM viaggi WHERE substr(uid, 1, ?) = ? AND uid <> ? AND eliminato = 0 AND json_extract(body, '$.container') = ?) THEN 1 END").bind(N, P, c.k, CONT(c.body)));
+  if (CONT(c.body) && !FINITO(c.body)) out.push(DB.prepare(`INSERT INTO vincoli (ok) SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM viaggi WHERE substr(uid, 1, ?) = ? AND uid <> ? AND ${VIVO} AND json_extract(body, '$.container') = ?) THEN 1 END`).bind(N, P, c.k, CONT(c.body)));
   if (BK(c.body)) out.push(DB.prepare(`INSERT INTO vincoli (ok) SELECT CASE WHEN q IS NULL OR ${USATI} < q THEN 1 END FROM (SELECT ${QTA} AS q)`).bind(N, P, c.k, BK(c.body), N, P, BK(c.body)));
   return out;
 }
 /** Quali cambiamenti violano un impegno (stato del server + cambiamenti precedenti della stessa operazione). */
 async function impegnati(DB, P, ext) {
   const N = P.length, vv = ext.filter(c => c.t === 'viaggi' && c.op !== 'del'), occ = new Map(), uso = new Map(), out = [];
-  const rr = await DB.batch(vv.flatMap(c => [DB.prepare("SELECT uid FROM viaggi WHERE substr(uid, 1, ?) = ? AND uid <> ? AND eliminato = 0 AND json_extract(body, '$.container') = ?").bind(N, P, c.k, CONT(c.body) ?? ''), DB.prepare(`SELECT ${USATI} AS n, ${QTA} AS q`).bind(N, P, c.k, BK(c.body) ?? '', N, P, BK(c.body) ?? '')]));
+  const qb = new Map(); for (const c of ext) if (c.t === 'osservazioni' && c.body?.tipo === 'booking' && typeof c.body.dati?.id === 'string' && !c.body.annullata && Number.isFinite(c.body.dati.qta) && (qb.get(c.body.dati.id)?.rev ?? -1) < (c.body.dati.rev ?? 0)) qb.set(c.body.dati.id, { rev: c.body.dati.rev ?? 0, q: c.body.dati.qta });
+  const rr = await DB.batch(vv.flatMap(c => [DB.prepare(`SELECT uid FROM viaggi WHERE substr(uid, 1, ?) = ? AND uid <> ? AND ${VIVO} AND json_extract(body, '$.container') = ?`).bind(N, P, c.k, CONT(c.body) ?? ''), DB.prepare(`SELECT ${USATI} AS n, ${QTA} AS q`).bind(N, P, c.k, BK(c.body) ?? '', N, P, BK(c.body) ?? '')]));
   vv.forEach((c, i) => {
-    const ct = CONT(c.body), bk = BK(c.body), altri = rr[2 * i].results.length, { n, q } = rr[2 * i + 1].results[0];
+    const ct = FINITO(c.body) ? null : CONT(c.body), bk = BK(c.body), altri = rr[2 * i].results.length, { n } = rr[2 * i + 1].results[0], q = qb.get(bk)?.q ?? rr[2 * i + 1].results[0].q;
     if (ct && (altri || occ.has(ct))) out.push({ t: 'viaggi', k: c.k.slice(N), impegno: 'container' }); else if (ct) occ.set(ct, c.k);
     if (bk && q != null) { const u = (uso.get(bk) ?? n) + 1; if (u > q) out.push({ t: 'viaggi', k: c.k.slice(N), impegno: 'booking' }); else uso.set(bk, u); }
   });
@@ -105,7 +111,7 @@ async function push(env, ses, corpo) {
   const opid = P + corpo.opid, gia = await DB.prepare('SELECT esito FROM operazioni WHERE opid = ?').bind(opid).first(); if (gia) return risp(200, { ...JSON.parse(gia.esito), replay: true });
   const q = await quotaOggi(DB), p = perc(q); if (p.righe_scritte >= SOGLIA_BLOCCO || p.richieste >= SOGLIA_BLOCCO) return risp(429, { errore: 'quota gratuita quasi esaurita: scritture sospese', quota: p }, { 'retry-after': '3600' });
   const revs = {}, st = [], orig = cambi, ext = cambi.map(c => ({ ...c, k: P + c.k, num: c.t === 'viaggi' ? P + c.body.id : undefined, aut: c.t === 'assegnazioni' ? P + c.body.autista : undefined }));
-  for (const c of ext) {
+  for (const c of [...ext].sort((a, b) => (b.t === 'osservazioni') - (a.t === 'osservazioni'))) {
     const T = c.t, K = TAB[T], id = T + '|' + c.k.slice(N);
     if (T === 'osservazioni') { st.push(DB.prepare('INSERT OR IGNORE INTO osservazioni (id, rev, eliminato, body) VALUES (?, 1, 0, ?)').bind(c.k, JSON.stringify(c.body))); revs[id] = 1; continue; }
     if (T === 'lapidi') { st.push(DB.prepare('INSERT INTO lapidi (id, rev, body) VALUES (?, 1, ?) ON CONFLICT(id) DO UPDATE SET body = excluded.body, rev = lapidi.rev + 1 WHERE excluded.body > lapidi.body').bind(c.k, JSON.stringify(c.body))); continue; }

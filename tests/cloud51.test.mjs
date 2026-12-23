@@ -66,5 +66,6 @@ test('cloud V6.9: generazione intera sp69, memoria permanente solo aggregata e v
   assert.equal(out.version, 7); assert.deepEqual([out.memoria.viaggi, out.memoria.importoRegistrato, out.memoria.al, out.memory], [6, 11000, '2026-01-04', []]);
   assert.equal(cloudImport(out).drivers?.length ?? cloudImport(out).driversNew?.length ?? 1, 1);
   for (const bad of [{ ...mem, viaggi: '6' }, { ...mem, importoRegistrato: 1.5 }, [mem], null]) assert.equal((await readCloud({ cloudPage: async () => ({ ...head, version: 8, memory: bad, rows: [site], next: null }) })).memoria, null);
-  await assert.rejects(() => readCloud({ cloudPage: async () => ({ ...head, version: 0, rows: [], next: null }) }), /non valida/);
+  const zero = await readCloud({ cloudPage: async () => ({ ...head, version: 0, rows: [], memory: null, next: null }) }); assert.deepEqual(Object.keys(zero), ['info'], 'generazione 0: nessuno snapshot, nessun errore');
+  for (const v of [-1, 1.5, '7']) await assert.rejects(() => readCloud({ cloudPage: async () => ({ ...head, version: v, rows: [], next: null }) }), /non valida/);
 });

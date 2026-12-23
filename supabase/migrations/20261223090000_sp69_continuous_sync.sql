@@ -257,6 +257,10 @@ begin
     delete from sp69.items i where i.driver_id is not null and not exists (select 1 from sp69_list l where l.driver_id = i.driver_id);
     revoked := revoked or found;
     delete from sp69.archives a where not exists (select 1 from sp69_list l where l.driver_id = a.driver_id);
+    -- Scomparsa autorevole dell'archivio (autista ancora autorizzato, archivio rimosso nel Registro): storico derivato rimosso, l'autista resta nel roster con archivio = false.
+    delete from sp69.events e using sp69_list l where l.driver_id = e.driver_id and not l.present;
+    revoked := revoked or found;
+    delete from sp69.archives a using sp69_list l where l.driver_id = a.driver_id and not l.present;
     -- Nuova generazione solo se TUTTI gli archivi da leggere sono coerenti: altrimenti nulla di parziale (sottotransazione annullata).
     begin
       for v in

@@ -2,8 +2,8 @@ import { collect } from './lts-import.mjs';
 
 const KINDS = ['driver', 'site', 'tariff', 'extra'];
 const MAX_BYTES = 256 * 1024;
-/** V6.9: generazione sp69 = intero; V5.1: "n:md5". */
-const validVersion = v => (typeof v === 'string' && /^\d+:[a-f0-9]{32}$/.test(v)) || (Number.isSafeInteger(v) && v > 0);
+/** V6.9: generazione sp69 = intero (0 = nessuno snapshot ancora pubblicato, job spento o mai eseguito); V5.1: "n:md5". */
+const validVersion = v => (typeof v === 'string' && /^\d+:[a-f0-9]{32}$/.test(v)) || (Number.isSafeInteger(v) && v >= 0);
 const NUM = ['viaggi', 'autisti', 'autistiInattivi', 'viaggiInattivi', 'giorniConDati', 'autistaGiorni', 'clienti', 'localita', 'importiMancanti', 'senzaImporto', 'giorniObiettivo', 'giornateIncomplete', 'mesiObiettivo', 'autistaMesi', 'mesiIncompleti'];
 /** Memoria sp69: solo aggregati numerici (stessi campi del riepilogo memoria67), nessun dato grezzo. */
 const memoria69 = m => (m && typeof m === 'object' && !Array.isArray(m) && NUM.every(k => Number.isSafeInteger(m[k]) && m[k] >= 0) && [m.importoRegistrato, m.mediaGiornoAutista].every(v => v === null || Number.isSafeInteger(v)) ? { ...Object.fromEntries(NUM.map(k => [k, m[k]])), importoRegistrato: m.importoRegistrato, mediaGiornoAutista: m.mediaGiornoAutista, dal: typeof m.dal === 'string' ? m.dal.slice(0, 10) : null, al: typeof m.al === 'string' ? m.al.slice(0, 10) : null } : null);
@@ -12,7 +12,7 @@ async function readPages(client, previous) {
   const page = await client.cloudPage(previous?.version ?? null);
   if (!validVersion(page.version) || typeof page.enabled !== 'boolean') throw new Error('Risposta cloud non valida.');
   const info = { enabled: page.enabled, lastOk: page.lastOk, lastAttempt: page.lastAttempt, anomaly: page.anomaly };
-  if (!page.enabled || !page.lastOk) return { info };
+  if (!page.enabled || !page.lastOk || page.version === 0) return { info };
   if (!Number.isFinite(Date.parse(page.lastOk))) throw new Error('Data cloud non valida.');
   if (page.unchanged === true && page.version === previous?.version) return { ...previous, info };
 

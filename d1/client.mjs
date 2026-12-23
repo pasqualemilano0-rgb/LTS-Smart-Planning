@@ -83,7 +83,7 @@ export function creaD1(core, { trasporto, client = uuid() } = {}) {
     const p = await pronto(); if (p) return { accodate: 0, ...p }; const des = entita(snap, []), dm = entita({}, obs); let n = 0;
     await core.tx([K('d', 'ack'), K('d', 'coda'), K('m', 'ack'), K('m', 'coda'), K('d', 'bloccati')], cur => {
       const ack = { ...(cur[K('d', 'ack')] ?? {}) }, coda = cur[K('d', 'coda')] ?? [], om = ombra(ack, coda), bl = cur[K('d', 'bloccati')] ?? {}, cambi = [], out = []; let toccato = false;
-      for (const [k, e] of Object.entries(des)) { const b = canon(e.body), a = ack[k]; if (a && !a.l) { ack[k] = { ...a, l: 1 }; toccato = true; } if (a?.e && e.t === 'viaggi') continue; if (sh(om[k]) !== sh(b) && bl[k] !== b) cambi.push({ t: e.t, k: e.k, op: 'put', body: e.body, ...(e.t === 'viaggi' ? { sosp: e.sosp } : {}) }); }
+      for (const [k, e] of Object.entries(des)) { const b = canon(e.body), a = ack[k]; if (a && !a.l) { ack[k] = { ...a, l: 1 }; toccato = true; } if (a?.e && e.t === 'viaggi') continue; if (sh(om[k]) !== sh(b) && !(bl[k] === b && (e.t !== 'assegnazioni' || (des[kk('viaggi', e.k)] && bl[kk('viaggi', e.k)] === canon(des[kk('viaggi', e.k)].body))))) cambi.push({ t: e.t, k: e.k, op: 'put', body: e.body, ...(e.t === 'viaggi' ? { sosp: e.sosp } : {}) }); }
       for (const [k, a] of Object.entries(ack)) { if (a.e || !a.l || des[k] || om[k] == null) continue; const [t, ...r] = k.split('|'); if (IMM.has(t)) continue; cambi.push({ t, k: r.join('|'), op: 'del', body: JSON.parse(a.b), ...(t === 'viaggi' ? { sosp: a.s ?? 0 } : {}) }); }
       cambi.sort((a, b) => ORDINE.indexOf(a.t) - ORDINE.indexOf(b.t) || (a.op === 'del') - (b.op === 'del'));
       if (cambi.length) { const nuove = []; for (let i = 0; i < cambi.length; i += MAX_CAMBI) nuove.push({ opid: uuid(), t: Date.now(), tentativi: 0, changes: cambi.slice(i, i + MAX_CAMBI) }); n += nuove.length; out.push([K('d', 'coda'), [...coda, ...nuove]]); }
@@ -113,7 +113,7 @@ export function creaD1(core, { trasporto, client = uuid() } = {}) {
     let rinumera = false; const kA = K('d', 'ack'), kQ = K('d', 'coda'), kS = K('d', 'scarti'), kB = K('d', 'bloccati');
     await core.tx([kA, kQ, kS, kB], cur => {
       /** V6.9 impegno (container o booking già preso da un altro dispositivo): nessuna sovrascrittura, scarto visibile; la stessa modifica non si ripropone finché non cambia. */
-      const bl = { ...(cur[kB] ?? {}) }, sx = [...(cur[kS] ?? [])], imp = new Map(conflitti.filter(x => x.impegno).map(x => [kk(x.t, x.k), x.impegno]));
+      const bl = { ...(cur[kB] ?? {}) }, sx = [...(cur[kS] ?? [])], imp = new Map(conflitti.filter(x => x.impegno).flatMap(x => [[kk(x.t, x.k), x.impegno], [kk('assegnazioni', x.k), x.impegno]])); // viaggio e assegnazione restano atomici: nessuna assegnazione orfana riproposta
       for (const c of op.changes) if (imp.has(kk(c.t, c.k))) { bl[kk(c.t, c.k)] = canon(c.body); sx.push({ opid: op.opid, motivo: imp.get(kk(c.t, c.k)) === 'booking' ? 'booking-esaurito' : 'container-gia-impegnato', t: c.t, k: c.k }); }
       op = { ...op, changes: op.changes.filter(c => !imp.has(kk(c.t, c.k))) };
       const a = { ...(cur[kA] ?? {}) }, coda = cur[kQ] ?? [], sc = sx, per = new Map(conflitti.filter(x => !x.numero && !x.impegno).map(x => [kk(x.t, x.k), x])), num = new Set(conflitti.filter(x => x.numero).map(x => x.per)), tieni = [];
