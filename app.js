@@ -24,7 +24,8 @@ import { suggerisci, economia, bloccaConfermati, firmeConfermate, scostamenti, c
 import { UUID, canApply, scrubForm, collect, plan as impPlan, apply as impApply, wipe as impWipe, idUsati, verifica } from './lts-import.mjs'; import { creaClienti, sedeAttiva } from './clienti65.mjs';
 import { isOpen, carrierProblems, parseIntervals, fmtIntervals, hhmm, pt, normLoc } from './terminals.js';
 import { seedCarriers, search, suggest, carrierMap, norm as nz, sigla } from './carriers.js';
-import { evaluate, compat } from './engine.js'; import { runStrategies, strategyList, replan } from './optimizer.js';
+import { evaluate, compat } from './engine.js'; import { runStrategies, strategyList } from './optimizer.js';
+import { creaTorre } from './torre68.mjs'; import { registro, trovaBk, pieno, perPiano, naviConRegistro, conAccettazione } from './booking68.mjs';
 import { candidates as vCandidates, departureRisk } from './vessels.js';
 import { pendingContainer, containerPhase, numberGate, associateContainer, tripStateP, withoutPendingGaps } from './pending.js';
 import { STATES, stateOf, tripState, nextExec, isDhTrip, shiftDate, weekRange, inRange, hints as tHints, filterTrips } from './trips.js';
@@ -111,9 +112,9 @@ async function openMem() {
   try { await navigator.storage?.persist?.(); } catch {}
 }
 const origin = () => 'reale';
-const env = () => makeEnv(S.locations, S.tt, { ...(S.learn ? { dwell: MEM.dwellHook(), adj: S.etaQ === 0 ? MEM.adjHook() : MEM.etaHook(S.etaQ ?? 0.8), term: MEM.termHook() } : {}), carr: carrierMap(CARR()) });
+const env = () => makeEnv(S.locations, S.tt, { ...(S.learn ? { dwell: MEM.dwellHook(), adj: S.etaQ === 0 ? MEM.adjHook() : MEM.etaCtx(S.etaQ ?? 0.8), term: MEM.termHook() } : {}), carr: carrierMap(CARR()) });
 const cfgEff = () => ({ ...S.cfg, portCongestion: S.learn ? { NA: S.cfg.portCongestion.NA || MEM.portCongestion('NA') || 0, SA: S.cfg.portCongestion.SA || MEM.portCongestion('SA') || 0 } : S.cfg.portCongestion });
-const inHash = () => hashInputs({ t: S.trips, d: S.drivers, c: S.cfg, l: S.locations, m: S.tt, k: S.locks, a: S.assign });
+const inHash = () => hashInputs({ t: perPiano(S.trips), d: S.drivers, c: S.cfg, l: S.locations, m: S.tt, k: S.locks, a: S.assign });
 const status = () => !S.plan ? 'nessuna' : S.approval && S.approval.hash === inHash() ? 'approvata' : S.approval ? 'da rivedere' : 'bozza';
 const generate = (locks = S.locks) => runGen(locks);
 
@@ -169,7 +170,7 @@ function tabs() {
   const go = e => { const b = e.target.closest('button[data-t]'); if (b) { tab = b.dataset.t; flash = ''; scrollTo(0, 0); render(); } };
   $('#tabs').onclick = go; $('#more').onclick = go; const st = $('#subtabs'); if (st) st.onclick = go;
 }
-const inHashSalvato = () => { const s = wkSnap(S); return hashInputs({ t: s.trips, d: s.drivers, c: s.cfg, l: s.locations, m: s.tt, k: s.locks, a: S.assign }); };
+const inHashSalvato = () => { const s = wkSnap(S); return hashInputs({ t: perPiano(s.trips), d: s.drivers, c: s.cfg, l: s.locations, m: s.tt, k: s.locks, a: S.assign }); };
 const approvaOra = () => { S.approval = { hash: inHash(), at: new Date().toISOString() }; S.conf53 = firmeConfermate(PT(), S.assign ?? {}); S.pianoApprovato = { hash: S.approval.hash, hs: inHashSalvato(), plan: structuredClone(S.plan), derived: structuredClone(S.derived ?? {}) }; save(); };
 const approva = () => { if (blockers(S).length) { flash = 'Conferma bloccata: ' + blockers(S)[0]; return render(); } if (confirm('Approvare la programmazione? Resta una proposta di lavoro: nessun dato viene inviato ad altri sistemi.')) { approvaOra(); render(); } };
 const flashMsg = () => (flash ? `<div class="flash" role="status">${ico('info', 16)}<span>${esc(flash)}</span></div>` : '');
@@ -1221,6 +1222,7 @@ function globalSearch(q, bid = 'sr') {
 // ---- V2.3–V2.4: container lifecycle, ottimizzatore, calendario, mappa ----
 const nowMin = () => Math.floor(Date.now() / 60000);
 const CONT = () => teste(MEM.obs);
+const REG = () => { const o = MEM.obs; return REG.o === o && REG.n === o.length ? REG.v : ((REG.o = o), (REG.n = o.length), (REG.v = registro(o))); };
 const byNum = () => Object.fromEntries(CONT().map(c => [c.numero, c]));
 const carrierAllows = n => { const c = CARR().find(x => nz(x.nome) === nz(n)); return c?.streetTurn !== 'non ammesso'; };
 const comboBad = t => { const s = MEM.comboStats(`${t.tipo}|${t.ritiro}>${t.destinazione}`); return s.n >= 3 && s.tasso < 0.5; };
@@ -1406,7 +1408,7 @@ const aggBlock = t => {
   ${t.agg53.nessunPronto ? `<p class="hint warn">Nessun semirimorchio pronto all'ultimo arrivo.</p>` : ''}${b.scoperti ? `<ul class="slist">${aggAlt(CONT(), S.trips, t.agg53.sito, Date.now(), { nomeSito: locName }).map(a => `<li>${esc(a.msg)}</li>`).join('')}</ul>` : ''}
   ${t.agg53.arrivato ? `<div class="row"><select data-agg-sel="${esc(t.id)}"><option value="">— semirimorchio presente —</option>${D.pronti.map(c => lab(c, true)).join('')}${D.stimati.concat(D.sconosciuti).map(c => lab(c, false)).join('')}</select><select data-agg-ric="${esc(t.id)}" aria-label="Riconsegna se mancante"><option value="">riconsegna: da container</option>${S.locations.filter(l => ['deposito', 'terminal', 'terminal_esterno', 'porto'].includes(l.tipo)).map(l => `<option value="${esc(l.id)}">${esc(l.nome)}</option>`).join('')}</select><button class="btn sm" data-act="agg-ok" data-id="${esc(t.id)}">Conferma aggancio</button><button class="btn alt sm" data-act="agg-no" data-id="${esc(t.id)}">Nessuno pronto</button></div>` : `<div class="row"><button class="btn sm" data-act="agg-arr" data-id="${esc(t.id)}">Arrivato dal cliente</button></div>`}</div>`;
 };
-const boundTrip = t => { const n = NAVI()[t.booking]; const ap = n?.apertura && !(t.mag64 && t.tipo === 'sgancio'); return n && (ap || n.cutoff) ? { ...t, accettazione: { ...(ap ? { apertura: n.apertura } : {}), ...(n.cutoff ? { cutoff: n.cutoff } : {}) } } : t; };
+const boundTrip = t => conAccettazione(t, trovaBk(REG(), t), NAVI()[t.booking]);
 // ---- V3.4: gestione viaggi ----
 let vw = { mode: 'giorno', date: today(), q: '', f: '', open: new Set(), sel: new Set(), panel: false, imp: false, edit: null };
 const wide = () => matchMedia('(min-width:900px)').matches;
@@ -1449,7 +1451,7 @@ function detail(t, c, H) {
   const opt = (nm, arr, v) => `<select name="${nm}">${arr.map(x => `<option${x === v ? ' selected' : ''}>${x}</option>`).join('')}</select>`;
   return `<div class="vdet"><div class="vgrid">${row('ID', esc(t.id))}${row('Booking', esc(t.booking || '—'))}${row('Sigillo', esc(t.sigillo || '—'))}${row('Nave', esc(n?.nave || '—'))}${row('Terminal', esc(n?.terminal || '—'))}${row('Accettazione', n ? dt(n.apertura) + ' → ' + dt(n.cutoff) : '—')}${row('Orario limite (cut-off)', n?.cutoff ? dt(n.cutoff) : 'non confermato')}${row('Compenso', t.valore == null ? '<span class="tag warn">tariffa mancante</span>' : esc(t.valore) + ' €')}${row('Percorrenze previste', a == null ? 'n.d.' : a + ' min' + (b != null ? ' + ' + b + ' min' : ''))}${row('Chilometri', km != null ? km + ' km (mediana reale)' : 'n.d. (nessuna percorrenza registrata)')}${row('Ritiro', esc(locName(t.ritiro)) + (KINDS[S.locations.find(l => l.id === t.ritiro)?.tipo] ? ' · ' + esc(KINDS[S.locations.find(l => l.id === t.ritiro).tipo]) : ''))}${row('Riconsegna', t.riconsegna ? esc(locName(t.riconsegna)) + (KINDS[S.locations.find(l => l.id === t.riconsegna)?.tipo] ? ' · ' + esc(KINDS[S.locations.find(l => l.id === t.riconsegna).tipo]) : '') : 'da definire')}${row('Container', t.container ? esc(t.container) : '—')}${row('Priorità', esc(t.priorita || 'normale'))}${row('Note', esc(t.note || '—'))}</div>
   ${c.issues.length ? `<p class="err">${c.issues.map(esc).join(' · ')}</p>` : ''}${H.map(h => `<p class="hint ${h.lv}">${ico('lightbulb', 14)} ${esc(h.txt)}</p>`).join('')}
-  ${aggBlock(t)}<div class="row">${nx ? `<button class="btn sm" data-act="next" data-id="${esc(t.id)}">→ ${esc(stateOf(nx).t)}</button>` : ''}${t.esec ? `<button class="btn alt sm" data-act="undo" data-id="${esc(t.id)}">Annulla stato</button>` : ''}<button class="btn alt sm" data-act="edit" data-id="${esc(t.id)}">${ico('pencil', 14)} ${ed ? 'Chiudi modifica' : 'Modifica'}</button><button class="btn alt sm" data-act="dup" data-id="${esc(t.id)}">${ico('copy', 14)} Duplica</button><button class="btn alt sm" data-act="shift" data-id="${esc(t.id)}">+1 giorno</button><button class="btn alt sm" data-act="del" data-id="${esc(t.id)}">Elimina</button></div>
+  ${aggBlock(t)}<div class="row">${nx ? `<button class="btn sm" data-act="next" data-id="${esc(t.id)}">→ ${esc(stateOf(nx).t)}</button>` : ''}${t.esec ? `<button class="btn alt sm" data-act="undo" data-id="${esc(t.id)}">Annulla stato</button>` : ''}<button class="btn alt sm" data-act="edit" data-id="${esc(t.id)}">${ico('pencil', 14)} ${ed ? 'Chiudi modifica' : 'Modifica'}</button><button class="btn alt sm" data-act="dup" data-id="${esc(t.id)}">${ico('copy', 14)} Duplica</button><button class="btn alt sm" data-act="shift" data-id="${esc(t.id)}">+1 giorno</button>${t.esec !== 'completato' && S.assign?.[t.id] ? `<button class="btn alt sm" data-act="imprevisto" data-id="${esc(t.id)}">Imprevisto</button>` : ''}${t.booking && dirOf(t) === 'export' ? `<button class="btn alt sm" data-act="bk68" data-id="${esc(t.id)}">Booking e accettazione</button>` : ''}<button class="btn alt sm" data-act="del" data-id="${esc(t.id)}">Elimina</button></div>
   ${pendingContainer(t) ? `<form class="row assoc" data-assoc="${esc(t.id)}"><label>Numero container reale<input name="num" autocomplete="off" autocapitalize="characters" placeholder="es. CSQU3054383"></label><button class="btn sm" type="submit">Associa numero</button><small class="err" data-aerr></small></form>` : ''}
   ${ed ? `<form class="grid qe" data-qe="${esc(t.id)}"><div><label>Cliente<input name="cliente" value="${esc(t.cliente)}"></label></div><div><label>Data (gg/mm/aaaa)<input name="dataIt" value="${esc(isoToIt(t.data))}" inputmode="numeric" placeholder="gg/mm/aaaa" autocomplete="off"></label></div><div><label>Ora (24 ore)<input name="ora" value="${esc(t.ora)}" inputmode="numeric" placeholder="HH:MM" autocomplete="off"></label></div><div><label>Formato${opt('formato', FORMATI, t.formato)}</label></div><div><label>Carico/scarico${opt('operazione', OPERAZIONI, t.operazione)}</label></div><div><label>Operazione<select name="tipo"><option value="diretto"${t.tipo === 'diretto' ? ' selected' : ''}>Diretta</option><option value="sgancio"${t.tipo === 'sgancio' ? ' selected' : ''}>Sgancio</option></select></label></div><div><label>Ritiro${sel('ritiro', t.ritiro)}</label></div><div><label>Destinazione${sel('destinazione', t.destinazione)}</label></div><div><label>Riconsegna${sel('riconsegna', t.riconsegna, 1)}</label></div><div><label>Compenso €<input type="number" step="0.01" name="valore" value="${esc(t.valore ?? '')}"></label></div><div><label>Sigillo<input name="sigillo" value="${esc(t.sigillo || '')}" autocomplete="off"></label></div><div><label>Note<input name="note" value="${esc(t.note || '')}"></label></div><div class="err" data-qerr></div><div><button class="btn sm" type="submit">Salva modifica</button></div></form>` : ''}</div>`;
 }
@@ -1505,10 +1507,11 @@ function bindViaggi34() {
   $('#vq').oninput = e => { vw.q = e.target.value; const pos = e.target.selectionStart; render(); const q = $('#vq'); q.focus(); q.setSelectionRange(pos, pos); };
   document.querySelectorAll('[data-sel]').forEach(b => b.onchange = () => { b.checked ? vw.sel.add(b.dataset.sel) : vw.sel.delete(b.dataset.sel); R(); });
     document.querySelectorAll('[data-tg]').forEach(b => b.onclick = () => { const id = b.dataset.tg, o = !vw.open.has(id); o ? vw.open.add(id) : vw.open.delete(id); b.closest('.vc').classList.toggle('open', o); b.setAttribute('aria-expanded', o); });
-  const dup = t => { const c = wkClona(t, 'V' + String(S.seq++).padStart(4, '0')); delete c.container; delete c.esec; if (c.mag64) c.ritiro = c.mag64.ritiroPrima ?? ''; for (const k of ['mag64', 'tsIn', 'tsFine', 'dur53', 'prv53', 'undone53']) delete c[k]; S.trips.push(c); return c; };
+  const dup = t => { const c = wkClona(t, 'V' + String(S.seq++).padStart(4, '0')); delete c.container; delete c.esec; if (c.mag64) c.ritiro = c.mag64.ritiroPrima ?? ''; if (c.deposito68) c.riconsegna = c.deposito68.porto; for (const k of ['mag64', 'tsIn', 'tsFine', 'dur53', 'prv53', 'undone53', 'bk68', 'acc68', 'deposito68', 'attesaExtra', 'ritardoFine']) delete c[k]; S.trips.push(c); return c; };
   document.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
     const t = S.trips.find(x => x.id === b.dataset.id); if (!t) return; const a = b.dataset.act;
-    if (a === 'dup' && t.mag64?.tipo === 'riconsegna') { flash = t.id + ' è la riconsegna di un container in magazzino: non si duplica.'; return R(); }
+    if (a === 'imprevisto') return T68.apri('eventi', { tipo: 'attesa_cliente', tripId: t.id }); if (a === 'bk68') { T68.cercaBooking(t.booking || ''); return T68.apri('booking'); }
+    if (a === 'dup' && ['riconsegna', 'porto'].includes(t.mag64?.tipo)) { flash = t.id + ' è nato da un container in magazzino: non si duplica.'; return R(); }
     if (a === 'edit') vw.edit = vw.edit === t.id ? null : t.id;
     else if (a === 'dup') { if (fermo({ ...t, esec: null })) flash = NON_ATTIVA; else { dup(t); invalidatePlan(); flash = 'Viaggio duplicato (senza container collegato).'; } }
     else if (a === 'shift') { t.data = shiftDate(t.data, 1); invalidatePlan(); }
@@ -1516,12 +1519,14 @@ function bindViaggi34() {
     else if (a === 'agg-arr') { segnaArrivo(t); flash = t.id + ': arrivo registrato, identifica il semirimorchio.'; }
     else if (a === 'agg-ok') { const n = document.querySelector(`[data-agg-sel="${t.id}"]`)?.value, r = n ? confermaAggancio(S.trips, t.id, n, { containers: CONT(), riconsegna: document.querySelector(`[data-agg-ric="${t.id}"]`)?.value || null }) : { error: 'Seleziona il semirimorchio presente.' }; if (r.error) flash = r.error; else { CI.applica(t); inCoda(async () => { const a2 = t.agg53, n2 = registraAgg(aggCat().find(e => e.k === chiaveAgg(t.cliente)), { cliente: t.cliente, id: oid(t), pronti: a2.pronti, totali: a2.totali, data: t.data, riconsegna: t.riconsegna, compagnia: t.compagnia, formato: t.formato }); if (n2) await saveAgg(n2); }); invalidatePlan(); flash = t.id + ': aggancio confermato (' + n + '); destinazione, compagnia, container e compenso aggiornati.'; } }
     else if (a === 'agg-no') { const r = nessunPronto(t, { containers: CONT(), trips: S.trips }); if (r.error) flash = r.error; else { r.invalida.forEach(n => { const c = byNum()[n]; if (c) saveCont({ ...c, prontoConfermato: false, verificaTs: Date.now() }); }); inCoda(async () => { const n2 = registraAgg(aggCat().find(e => e.k === chiaveAgg(t.cliente)), { cliente: t.cliente, id: oid(t), pronti: 0, totali: t.agg53.totali, data: t.data }); if (n2) await saveAgg(n2); }); flash = t.id + ': nessun semirimorchio pronto; vedi le alternative.'; } }
-    else if (a === 'next') { const nx = nextExec(t), gate = aggAttesa(t) && nx !== 'in_viaggio' ? 'Aggancio da confermare: identifica il semirimorchio all\'arrivo prima di proseguire.' : numberGate(t, nx); if (gate) { flash = gate; R(); return; } if (nx === 'completato') return completa(t); t.esec = nx; if (nx === 'in_viaggio') { t.tsIn = Date.now(); const pv = previstoMin(t); if (pv > 0) t.prv53 = Math.round(pv); } flash = t.id + ': ' + stateOf(t.esec).t + '.'; }
+    else if (a === 'next') { const nx = nextExec(t), gate = aggAttesa(t) && nx !== 'in_viaggio' ? 'Aggancio da confermare: identifica il semirimorchio all\'arrivo prima di proseguire.' : numberGate(t, nx) ?? (nx === 'completato' && t.bk68 && !t.deposito68 && t.acc68?.stato === 'non_accettato' ? 'Pieno non accettato: registra l’accettazione o deposita al piazzale (Torre → Booking).' : null); if (gate) { flash = gate; R(); return; } if (nx === 'completato') return completa(t); t.esec = nx; if (nx === 'in_viaggio') { t.tsIn = Date.now(); const pv = previstoMin(t); if (pv > 0) t.prv53 = Math.round(pv); } flash = t.id + ': ' + stateOf(t.esec).t + '.'; }
     else if (a === 'undo') { const era = t.esec === 'completato'; delete t.esec; delete t.tsFine; delete t.dur53; if (era) t.undone53 = Date.now(); if (era && t.mag64) { const c = byNum()[t.container], n = c && riapriConViaggio(c, t); if (n) saveCont(n); else flash = t.id + ': il container ha già proseguito (nuova permanenza o recupero) e non viene modificato.'; } else if (era && t.container && (t.recupero || t.agg53)) { const c = byNum()[t.container]; if (c?.stato === 'riconsegnato') saveCont({ ...c, stato: 'sganciato_cliente', posizione: t.ritiro }); } if (era) dimenticaViaggio([t.id]); invalidatePlan(); }
     R();
   });
   document.querySelectorAll('[data-assoc]').forEach(f => f.onsubmit = e => {
-    e.preventDefault(); const r = associateContainer(S.trips, f.dataset.assoc, new FormData(f).get('num'), { byNum: byNum() });
+    e.preventDefault(); const tb = S.trips.find(x => x.id === f.dataset.assoc), kb = tb && !tb.mag64 && dirOf(tb) === 'export' && trovaBk(REG(), tb);
+    if (kb) return void T68.bk('ritiro', kb.id, { uid: tb.uid, numero: new FormData(f).get('num') }).catch(x => { if (!x.mag) console.error(x); const q = document.querySelector(`[data-assoc="${CSS.escape(tb.id)}"] [data-aerr]`); if (q) q.textContent = x.message; });
+    const r = associateContainer(S.trips, f.dataset.assoc, new FormData(f).get('num'), { byNum: byNum() });
     if (r.error) { f.querySelector('[data-aerr]').textContent = r.error; return; }
     invalidatePlan(); flash = f.dataset.assoc + ': container ' + r.numero + ' associato.'; R();
   });
@@ -1536,7 +1541,7 @@ function bindViaggi34() {
   document.querySelectorAll('[data-b]').forEach(b => b.onclick = () => {
     const ids = [...vw.sel], T = S.trips.filter(t => ids.includes(t.id)), k = b.dataset.b;
     if (k === 'none') vw.sel.clear(); else if (k === 'del') { if (!confirm('Eliminare ' + T.length + ' viaggi?')) return; S.trips.filter(t => ids.includes(t.id)).forEach(t => wkTomba(S, 't', t.uid, t.id)); dimenticaViaggio(ids); S.trips = S.trips.filter(t => !ids.includes(t.id)); ids.forEach(i => delete S.locks[i]); vw.sel.clear(); invalidatePlan(); SES.flush().then(MZ.riconcilia); }
-    else if (k === 'dup') { const ric = T.filter(t => t.mag64?.tipo !== 'riconsegna'), si = ric.filter(t => !fermo({ ...t, esec: null })); si.forEach(dup); invalidatePlan(); vw.sel.clear(); flash = si.length + ' viaggi duplicati.' + (si.length < ric.length ? ' ' + NON_ATTIVA : ''); }
+    else if (k === 'dup') { const ric = T.filter(t => !['riconsegna', 'porto'].includes(t.mag64?.tipo)), si = ric.filter(t => !fermo({ ...t, esec: null })); si.forEach(dup); invalidatePlan(); vw.sel.clear(); flash = si.length + ' viaggi duplicati.' + (si.length < ric.length ? ' ' + NON_ATTIVA : ''); }
     else { const d = k === 'date' ? $('#bdate').value : null; if (k === 'date' && !d) return; T.forEach(t => { t.data = d || shiftDate(t.data, +k); }); invalidatePlan(); flash = T.length + ' viaggi spostati.'; }
     R();
   });
@@ -1586,7 +1591,7 @@ function bindRisorse() {
 /** Avvisi della torre di controllo: solo suggerimenti, nessuna modifica alle assegnazioni approvate. */
 function alerts() {
   const t = nowMin(), A = [], P = S.plan, cs = CONT(), navi = Object.values(NAVI());
-  const add = (lv, cat, msg, go) => A.push({ lv, cat, msg, go });
+  const add = (lv, cat, msg, go, m) => A.push({ lv, cat, msg, go, m }); for (const [lv, cat, msg, m] of T68.avvisi()) add(lv, cat, msg, 'torre', m);
   for (const c of cs) { const r = risk(c, t); if (r.level !== 'ok') add(r.level, 'Scadenze / penali', c.numero + ': ' + r.why.join('; '), 'recup'); if (presumed(c, t)) add('warn', 'Container non disponibili', c.numero + ': disponibilità presunta, ritiro non confermabile', 'inv'); if (c.stato === 'bloccato') add('bad', 'Container non disponibili', c.numero + ' bloccato', 'inv'); }
   for (const c of recoveries(cs, t, locName).filter(x => x.ready)) add('warn', 'Container pronti da recuperare', c.c.numero + ' presso ' + c.presso, 'recup');
   for (const n of navi) { const z = n.cutoff ? tsOf(n.cutoff.slice(0, 10), n.cutoff.slice(11, 16)) : null; if (z != null) { const h = (z - t) / 60; if (h < 0) add('bad', 'Accettazioni in scadenza', 'Cut-off scaduto: ' + n.nave + ' (booking ' + n.booking + ')', 'viaggi'); else if (h < 24) add('warn', 'Accettazioni in scadenza', 'Cut-off tra ' + Math.round(h) + ' h: ' + n.nave + ' (booking ' + n.booking + ')', 'viaggi'); } }
@@ -1595,7 +1600,7 @@ function alerts() {
   if (!P && S.trips.length) add('warn', 'Programmazione', 'Programmazione non ancora generata', 'genera');
   return A.sort((a, b) => ({ bad: 0, warn: 1, ok: 2 }[a.lv] - { bad: 0, warn: 1, ok: 2 }[b.lv]));
 }
-function bindTorre() { bindDash(); bindReplan(); }
+function bindTorre() { bindDash(); T68.lega(); }
 // ---- V3.1: Truck Intelligence, ETA, restrizioni, costi, ricalcolo ----
 const VEH = () => MEM.catalog('veicolo', 'cid').find(v => v.id === 'v1') || {};
 const RESTR = () => MEM.catalog('restrizione', 'cid').filter(r => r.tipo);
@@ -1640,23 +1645,6 @@ function bindTruck() {
   $('#rsv').onclick = async () => { const r = rd('#rf'); if (!r.ra || !r.rb || r.ra === r.rb) { flash = 'Indica la tratta.'; return render(); } await MEM.setCatalog('restrizione', 'cid', { id: 'R' + Date.now().toString(36), tratta: routeKey(r.ra, r.rb), tipo: r.tipo, valoreMax: r.valoreMax === '' ? null : +r.valoreMax, bloccante: !!r.bloccante, nota: r.nota, fonte: r.fonte, verificato: r.verificato || null }, 'reale'); invalidatePlan(); flash = 'Restrizione registrata.'; render(); };
   document.querySelectorAll('[data-rx]').forEach(b => b.onclick = async () => { await MEM.setCatalog('restrizione', 'cid', { id: b.dataset.rx, tipo: null }, 'reale'); render(); });
 }
-function replanPanel() {
-  const P = S.plan, f = form.rp || {}, r = S.replan;
-  if (!P) return '';
-  return `<section class="card"><h2>Ricalcolo dinamico</h2><p class="note">Le assegnazioni approvate/bloccate restano fisse: ciò che non è più valido viene mostrato e richiede la tua autorizzazione. Il risultato è una proposta, non viene applicato da solo.</p>
-  <form id="rpf" class="grid"><div><label>Evento<select name="tipo">${[['ritardo', 'Ritardo di un viaggio'], ['autista_indisponibile', 'Autista indisponibile / guasto'], ['container_non_disponibile', 'Container non disponibile'], ['cutoff', 'Cut-off modificato']].map(([k, t]) => `<option value="${k}"${f.tipo === k ? ' selected' : ''}>${t}</option>`).join('')}</select></label></div>
-  <div><label>Viaggio (ritardo)<select name="tripId">${S.trips.map(t => `<option>${esc(t.id)}</option>`).join('')}</select></label></div><div><label>Minuti<input type="number" name="minuti" value="30"></label></div>
-  <div><label>Autista<select name="driverId">${S.drivers.map(d => `<option value="${esc(d.id)}">${esc(d.nome)}</option>`).join('')}</select></label></div><div><label>Data (AAAA-MM-GG)<input name="data" type="date"></label></div>
-  <div><label>Container<select name="numero">${CONT().map(c => `<option>${esc(c.numero)}</option>`).join('')}</select></label></div><div><label>Disponibile da<input type="datetime-local" name="fino"></label></div>
-  <div><label>Booking<input name="booking"></label></div><div><label>Nuovo cut-off<input type="datetime-local" name="cutoff"></label></div></form><div class="row"><button class="btn" id="rpgo">Calcola alternative</button></div>
-  ${r ? `<p><b>${r.cambi.length}</b> assegnazioni approvate non più valide o spostate. Strategia proposta: ${esc(r.best.nome)} (non assegnati ${r.best.m.nonAssegnati}).</p>${tbl(['Viaggio', 'Prima', 'Proposta', 'Motivo'], r.cambi.map(c => `<tr><td>${esc(c.id)}</td><td>${esc(c.da)}</td><td>${esc(c.a || 'non assegnato')}</td><td style="white-space:normal">${esc(c.motivo)}</td>`), 'Nessun impatto sulle assegnazioni approvate.')}<div class="row"><button class="btn alt" id="rpap">Applica proposta (richiede la tua autorizzazione)</button></div>` : ''}</section>`;
-}
-function bindReplan() {
-  const go = $('#rpgo'); if (!go) return;
-  go.onclick = () => { const e = Object.fromEntries(new FormData($('#rpf'))); form.rp = e; const ev = { tipo: e.tipo, tripId: e.tripId, minuti: +e.minuti, driverId: e.driverId, data: e.data, numero: e.numero, fino: e.fino, booking: e.booking, cutoff: e.cutoff }; try { S.replan = replan(PA(), S.drivers, env(), cfgEff(), ctx24(), { approved: S.locks || {}, evento: ev }); S.replanEv = ev; } catch (x) { flash = x.message; } render(); };
-  const ap = $('#rpap'); if (ap) ap.onclick = () => { if (confirm('Applicare la proposta di ricalcolo? Le assegnazioni approvate coinvolte vengono modificate e la programmazione torna in bozza.')) { applyRes(S.replan.best); completaPiano(S.plan, { esclusi: esclusiFermi(), ristretti: new Set() }); S.opt = S.replan; S.replan = null; flash = 'Proposta applicata: la programmazione è in bozza e va riapprovata.'; render(); } };
-}
-
 function md53() {
   const P = S.mdProp, extras = S.live?.idx?.extras, pe = pernottoEuro(extras);
   const rows = (P ?? []).map((p, i) => { const s = p.scelta; return `<tr><td>${esc(p.a)} → ${esc(p.b)}</td><td>${esc(p.compagnia ?? '')}</td><td>${p.giorni}</td><td>${p.fattibile ? esc((s.schema === 'street-turn' ? 'Street Turn · ' : '') + s.opzione) : '—'}</td><td>${p.risparmio ?? '—'}</td><td>${s ? s.km : '—'}</td><td>${p.fattibile && s.opzione === 'pernotto' ? (s.compensoPernotto ?? 'n/d') : ''}</td><td>${esc((p.streetTurn?.ammesso ? 'Street Turn ammesso' : 'Street Turn no: ' + (p.streetTurn?.motivi ?? []).join('; ')) + (p.motivi?.length ? ' · ' + p.motivi.join('; ') : '') + (p.fattibile ? '' : ' · ' + p.opzioni?.flatMap(o => o.motivi ?? []).slice(0, 2).join('; ')))}</td><td>${p.fattibile ? `<button class="btn" data-md="${i}">Accetta</button>` : ''}</td></tr>`; }).join('');
@@ -1744,13 +1732,25 @@ window.__ltsGo = k => { tab = k; flash = ''; scrollTo(0, 0); render(); };
 // </debug>
 const jump6 = id => { const e = document.getElementById(id); if (!e) return; if (e.tagName === 'DETAILS') e.open = true; e.scrollIntoView({ block: 'start' }); e.querySelector('input:not([type=hidden]):not([readonly])')?.focus({ preventScroll: true }); };
 $('#view').addEventListener('click', e => { const b = e.target.closest('[data-nav],[data-jump]'); if (!b) return; const { nav, jump } = b.dataset; if (nav && (nav !== tab || !jump)) { tab = nav; flash = ''; scrollTo(0, 0); render(); } if (jump) jump6(jump); });
-const { head6, luogo, itin, statoB, dashDay, dashLab, home3, aut6, term6, torre, sett53, compensi53, bindCompensi } = creaViste({ get tab() { return tab; }, get ltsState() { return ltsState; }, get client() { return client; }, $, CONT, D1, NAVI, S, SES, alerts, blockers, cfgEff, doneTrips, dt, fdate, flashMsg, hd, nowMin, render, replanPanel, status, tbl, today, trCtx, tripOf, vw });
+const { head6, luogo, itin, statoB, dashDay, dashLab, home3, aut6, term6, torre, sett53, compensi53, bindCompensi } = creaViste({ get tab() { return tab; }, get ltsState() { return ltsState; }, get client() { return client; }, $, CONT, D1, NAVI, S, SES, alerts, blockers, cfgEff, doneTrips, dt, fdate, flashMsg, hd, nowMin, render, torre68: () => T68.vista(), status, tbl, today, trCtx, tripOf, vw });
 const magRif = () => MEM.catalog('config', 'cid').find(c => c.id === 'magazzino')?.struttura || '';
 const MZ = creaMagazzino({ S, ses: SES, mem: () => MEM, CONT, locName, companies, render, nowMin: () => nowMin() - new Date().getTimezoneOffset(), salvaRif: v => MEM.setCatalog('config', 'cid', { id: 'magazzino', struttura: v }, 'reale'),
-  ctx: () => ({ now: Date.now(), env: env(), cfg: cfgEff(), drivers: DR(), navi: NAVI(), carrierAllows, fermo, magazzino: magRif(), costi: COSTI(), km: (a, b) => kmBetween(MEM, a, b, 'vuoto').km }), dopo: (m, v) => { if (v) invalidatePlan(); flash = m; render(); }, apriViaggio: id => { vw.open.add(id); vw.mode = 'tutti'; vw.f = ''; vw.q = id; tab = 'viaggi'; render(); } });
+  ctx: () => ({ now: Date.now(), env: env(), cfg: cfgEff(), drivers: DR(), navi: naviConRegistro(NAVI(), REG()), carrierAllows, fermo, magazzino: magRif(), costi: COSTI(), km: (a, b) => kmBetween(MEM, a, b, 'vuoto').km }), dopo: (m, v) => { if (v) invalidatePlan(); flash = m; render(); }, apriViaggio: id => { vw.open.add(id); vw.mode = 'tutti'; vw.f = ''; vw.q = id; tab = 'viaggi'; render(); }, piazzale: () => tab === 'torre', apriScheda: n => { MZ.apri(n); tab = 'inv'; render(); document.querySelector(`[data-mzc="${CSS.escape(n)}"]`)?.scrollIntoView({ block: 'start' }); } });
+/** Ricompone il piano con le sole assegnazioni indicate: il resto conserva il motivo precedente, nulla si riassegna da solo. */
+function pianoDa(assign, un = []) {
+  const T = PA(), U = Object.fromEntries(un.map(u => [u.id, u])); applyRes({ trips: T, plan: planTrips(T.filter(t => assign[t.id]), DR(), env(), cfgEff(), { locks: assign, sequenza: true }) });
+  completaPiano(S.plan, { esclusi: [...esclusiFermi(), ...T.filter(t => !assign[t.id]).map(t => U[t.id] ?? { id: t.id, code: 'DA_ASSEGNARE', reason: 'da assegnare dopo il ricalcolo' })], ristretti: new Set() }); S.opt = null; extraBlock();
+}
+const T68 = creaTorre({ S, ses: SES, mem: () => MEM, MZ, locName, today, companies, render, impronta: () => inHash(), firmaPiano: () => JSON.stringify(perPiano(PT())),
+  ctxBk: () => ({ now: Date.now(), byNum: byNum(), navi: naviConRegistro(NAVI(), REG()), env: env(), magazzino: magRif() }),
+  dati: () => { const n = NAVI(), R = REG(), so = SOST(), pr = MEM.etaCtx(0.9, { prudente: true }), h = S.learn ? { dwell: MEM.dwellHook(), term: MEM.termHook() } : {}; return { trips: PA(), drivers: DR(), env: env(), envPrudente: makeEnv(S.locations, S.tt, { ...h, adj: pr, carr: carrierMap(CARR()) }), cfg: cfgEff(), byNum: byNum(), mem: MEM, magazzino: magRif(), confermati: { ...S.locks, ...(status() === 'approvata' ? S.assign : {}), ...bloccaConfermati(PT(), S.assign ?? {}, S.conf53 ?? {}) }, fermo, accettato: t => pieno(t, trovaBk(R, t), n[t.booking], Date.now()).stato === 'accettato', ammesso: (d, t) => !violazioni({ byDriver: [{ driver: d, trips: [t] }] }, so).length }; },
+  applicaPiano: (r, un) => pianoDa(r.assign, un), ricostruisci: a => pianoDa(a), dopo: (m, v) => { if (v) invalidatePlan(); flash = m; render(); }, vai: () => { tab = 'torre'; flash = ''; render(); }, apriViaggio: id => { vw.open.add(id); vw.mode = 'tutti'; vw.f = ''; vw.q = id; tab = 'viaggi'; render(); },
+  assegna: (id, d) => { const prima = { assign: { ...S.assign }, un: S.plan.unassigned.filter(u => u.id !== id), snap: AC.snapshot() }; pianoDa({ ...prima.assign, [id]: d }, prima.un); if (S.assign[id] !== d || Object.keys(prima.assign).some(k => k !== id && S.assign[k] !== prima.assign[k])) { AC.restore(prima.snap); flash = 'Assegnazione rifiutata: la sequenza non rispetta i vincoli.'; } else flash = id + ' assegnato: programmazione in bozza, da approvare.'; render(); } });
 const VIEWS = { menu: menu6, d1: () => D1.carta(), aut: () => aut6() + autisti() + sost53(), clitar: clienti, compensi: compensi53, appren: appren53, sett: sett53, arch, ind, nuovo, truck, viaggi: viaggi34, inv, risorse, torre, cont, recup, cal, mappa, opt, dash, comp, term, porti: () => term('pieni'), terminal: () => term('vuoti'), genera, abbin, turni: () => turni() + settm53() + `<details class="card" id="adv-tools"><summary><b>Strumenti avanzati</b> <small class="note">pernotto predittivo, multi-day, calendario, mappa, ottimizzatore</small></summary>${pd53()}${md53()}${avanzataProg()}</details>`, econ, norm, reg, clienti, intel, memv, appr, stat, imp: () => autisti() + config(), bk, lts };
 const BIND = { menu() {}, d1: () => D1.lega(), aut() { bindAutisti(); bindSost(); }, clitar: bindClienti, compensi: bindCompensi, appren() {}, sett() {}, arch: bindArch, ind: bindDash, nuovo() { bindViaggi(); bindViaggi30(); }, truck: bindTruck, inv() { bindDash(); MZ.lega(); }, viaggi: bindViaggi34, risorse: bindRisorse, torre: bindTorre, cont: bindCont, recup: bindRecup, cal: bindCal, mappa() {}, opt: bindOpt,  dash() { bindDash(); bindTorre(); }, comp: bindComp, term: bindTerm, porti: bindTerm, terminal: bindTerm, genera: bindGenera, abbin: bindAbbin, turni() { bindTurni(); bindMd53(); bindPd53(); bindSett53(); },  econ: bindEcon, norm: bindNorm, reg: bindReg, clienti: bindClienti, intel: bindIntel, memv() { $('#pf-go').onclick = async () => { const v = $('#pf').value.replace(/[^a-z0-9_-]/gi, '').slice(0, 40); const rp = await SES.impostaProfilo(v); if (rp?.ricarica) return location.reload(); PROFILE = SES.st.profilo; await openMem(); applyMem(); invalidatePlan(); flash = 'Profilo memoria: ' + (v || 'predefinito'); render(); }; const b = $('#leg-del'); if (b) b.onclick = async () => { if (confirm('Eliminare definitivamente la memoria dimostrativa simulata? La memoria reale non viene toccata.')) { await idbStore('lts-sp-memory-demo').del('obs'); legacy = 0; render(); } }; }, stat() {}, appr: bindAppr, imp: bindImp, bk: bindBk, lts: bindLts };
+let fermato = false;
 function render() {
+  if (fermato) return;
   if (SES.st.bloccato) return; queueMicrotask(per.wake);
   tabs(); document.body.dataset.tab = tab; document.body.classList.toggle('login', tab === 'lts' && !client?.authenticated);
   const v = $('#view'); v.onchange = null;
@@ -1764,8 +1764,8 @@ $('#genbtn').innerHTML = ico('zap', 16) + ' Genera programmazione'; $('#newbtn')
 const goNew = () => { tab = 'nuovo'; scrollTo(0, 0); render(); }; $('#newbtn').onclick = goNew; $('#fab').onclick = goNew;
 $('#morebtn').onclick = () => { const m = $('#more'); m.hidden = !m.hidden; menuAria(); if (!m.hidden) $('#more button')?.focus(); };
 const menuAria = () => $('#morebtn').setAttribute('aria-expanded', String(!$('#more').hidden));
-addEventListener('pointerdown', e => { const m = $('#more'); if (!m.hidden && !m.contains(e.target) && !e.target.closest('#morebtn')) { m.hidden = true; menuAria(); } });
-addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#more').hidden) { $('#more').hidden = true; menuAria(); $('#morebtn').focus(); } });
+addEventListener('pointerdown', e => { const m = $('#more'); if (m && !m.hidden && !m.contains(e.target) && !e.target.closest('#morebtn')) { m.hidden = true; menuAria(); } });
+addEventListener('keydown', e => { if (e.key === 'Escape' && $('#more')?.hidden === false) { $('#more').hidden = true; menuAria(); $('#morebtn').focus(); } });
 $('#genbtn').onclick = () => { if (!S.trips.length) { flash = 'Nessun viaggio: inseriscili a mano.'; tab = 'viaggi'; return render(); } generate(); flash = 'Programmazione generata.'; if (S.drivers.length) { try { runAssist(); flash = 'Programmazione generata e autisti suggeriti: bozza da approvare.'; try { S.pdProp = analizzaPiano({ plan: S.plan, drivers: DR(), env: env(), cfg: cfgEff(), extras: S.live?.idx?.extras, da: refDate(), fattore: fattoreUI() }); } catch { S.pdProp = null; } } catch {} } tab = 'turni'; render(); };
 const setTheme = t => { document.documentElement.dataset.theme = t; document.querySelector('meta[name=theme-color]').content = t === 'dark' ? '#0a1c2c' : '#0e2c46'; $('#theme').innerHTML = ico(t === 'dark' ? 'sun' : 'moon', 18); $('#theme').setAttribute('aria-pressed', String(t === 'dark')); };
 setTheme(matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
@@ -1786,7 +1786,7 @@ addEventListener('pageshow', per.wake);
 document.addEventListener('visibilitychange', per.wake);
 document.addEventListener('focusout', () => setTimeout(per.wake, 0));
 net();
-function fermoUI() { per.stop?.(); document.body.innerHTML = '<main class="card" role="alert" id="blocco"><h2>Archivio non disponibile</h2><p id="blocco-motivo"></p><p class="note">Per proteggere i dati, visualizzazione, salvataggio e sincronizzazione sono sospesi finché l\'archivio corretto non viene riaperto. Nessun altro archivio viene usato al suo posto.</p><button class="btn" id="blocco-r" type="button">Riprova</button></main>'; document.getElementById('blocco-motivo').textContent = SES.st.bloccato; document.getElementById('blocco-r').onclick = () => location.reload(); return new Promise(() => {}); } await SES.init(); if (SES.st.bloccato) await fermoUI();
+function fermoUI() { fermato = true; per.stop?.(); document.body.innerHTML = '<main class="card" role="alert" id="blocco"><h2>Archivio non disponibile</h2><p id="blocco-motivo"></p><p class="note">Per proteggere i dati, visualizzazione, salvataggio e sincronizzazione sono sospesi finché l\'archivio corretto non viene riaperto. Nessun altro archivio viene usato al suo posto.</p><button class="btn" id="blocco-r" type="button">Riprova</button></main>'; document.getElementById('blocco-motivo').textContent = SES.st.bloccato; document.getElementById('blocco-r').onclick = () => location.reload(); return new Promise(() => {}); } await SES.init(); if (SES.st.bloccato) await fermoUI();
 await openMem().catch(e => SES.blocca('Memoria logistica non leggibile: ' + (e?.message ?? e))); if (SES.st.bloccato) await fermoUI();
 await SES.apri(); if (SES.st.bloccato) await fermoUI();
 ultimoLts = await SES.meta.get('ultimoLts') ?? null;

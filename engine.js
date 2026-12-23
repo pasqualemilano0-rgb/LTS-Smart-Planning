@@ -35,11 +35,12 @@ export function makeEnv(locations, tt, hooks = {}) {
   const loc = {}; for (const l of locations) loc[l.id] = l;
   return { locations, loc, tt: tt || {}, dwell: hooks.dwell, adj: hooks.adj, term: hooks.term, carr: hooks.carr };
 }
-export function travel(env, a, b) {
+/** `when` (facoltativo) = {at: minuti assoluti di partenza, dir, pv}: usato solo dalle stime contestuali (`adj.ctx`). */
+export function travel(env, a, b, when) {
   if (a === b) return 0;
   const v = env.tt[a]?.[b] ?? env.tt[b]?.[a];
   if (!(typeof v === 'number' && v >= 0 && Number.isFinite(v))) return null;
-  return env.adj ? Math.max(0, Math.round(env.adj(a, b, v))) : v;
+  return env.adj ? Math.max(0, Math.round(env.adj(a, b, v, when))) : v;
 }
 
 export function normalizeTrip(t) {
@@ -70,9 +71,11 @@ export function legs(t, env, cfg) {
   const L = [];
   const a = travel(env, t.ritiro, t.destinazione);
   if (a == null) return { err: 'percorrenza non definita ' + t.ritiro + '→' + t.destinazione };
+  const imp = t.operazione !== 'carico', pv = t.via?.length || t.merged ? [] : t.recupero ? [imp ? 'vuoto' : 'pieno'] : imp ? ['pieno', 'vuoto'] : ['vuoto', 'pieno'];
   let svc = t.tipo === 'diretto' && !t.dh ? cfg.serviceDiretto : cfg.serviceSgancio, src = t.dh ? 'drop&hook' : 'predefinito';
   if (t.tipo === 'diretto' && !t.dh && env.dwell) { const d = env.dwell(t); if (d && Number.isFinite(d.min)) { svc = d.min; src = d.source; } }
-  L.push({ from: t.ritiro, to: t.destinazione, min: a, svc, src });
+  if (t.attesaExtra > 0) svc += t.attesaExtra;
+  L.push({ from: t.ritiro, to: t.destinazione, min: a, svc, src, pv: pv[0] });
   let prev = t.destinazione;
   for (const v of t.via || []) {
     const m = travel(env, prev, v.sito); if (m == null) return { err: 'percorrenza non definita ' + prev + '→' + v.sito };
@@ -81,14 +84,15 @@ export function legs(t, env, cfg) {
   if (t.tipo === 'diretto') {
     const b = travel(env, prev, t.riconsegna);
     if (b == null) return { err: 'percorrenza non definita ' + prev + '→' + t.riconsegna };
-    L.push({ from: prev, to: t.riconsegna, min: b, svc: 0 });
+    L.push({ from: prev, to: t.riconsegna, min: b, svc: 0, pv: pv[1] });
   }
+  if (t.ritardoFine > 0) L.at(-1).svc += t.ritardoFine;
   return { L };
 }
 export const compat = (d, t) => d.formati.includes(t.formato) && (!d.compagnie?.length || d.compagnie.includes(t.compagnia));
 
 const closedWhy = (env, cfg, id, time) => {
-  const l = env.loc[id]; if (l?.orari) { const r = isOpen(l, time); return r.ok ? null : l.nome + ': ' + r.why + ' (' + hm(time) + ')'; }
+  const l = env.loc[id], r = isOpen(l, time); if (!r.ok) return l.nome + ': ' + r.why + ' (' + hm(time) + ')'; if (l?.orari) return null;
   const p = l?.porto; if (!p) return null;
   const w = cfg.portHours[p]; if (!w) return null;
   const tod = ((time % 1440) + 1440) % 1440; return tod >= w[0] && tod <= w[1] ? null : 'fuori dall’apertura del porto (' + hm(time) + ')';
@@ -113,22 +117,24 @@ export function evaluate(driver, trips, env, cfg) {
       if (!compat(driver, t)) return stop(t, 'COMPAT', 'formato/compagnia non compatibili con il mezzo');
       if (driver.indisponibile?.includes(dayToDate(Math.floor(t.start / 1440)))) return stop(t, 'INDISPONIBILE', 'autista indisponibile nella data');
       const R = legs(t, env, cfg); if (R.err) return stop(t, 'PERCORRENZA', R.err);
-      const S = t.start, t0 = travel(env, loc, t.ritiro);
+      const S = t.start, ctx = env.adj?.ctx, W = (at, pv) => (ctx ? { at, dir: dirOf(t), pv } : undefined); let t0 = travel(env, loc, t.ritiro);
       if (t0 == null) return stop(t, 'PERCORRENZA', 'percorrenza non definita ' + loc + '→' + t.ritiro);
-      const depart = now === null ? S - t0 : Math.max(now, S - t0);
-      if (now !== null && now + t0 > S + cfg.tolerance) return stop(t, 'APPUNTAMENTO', 'appuntamento non raggiungibile (arrivo ' + hm(now + t0) + ' dopo ' + hm(S + cfg.tolerance) + ')');
+      let depart = now === null ? S - t0 : Math.max(now, S - t0);
+      if (ctx && t0 > 0) { const via = at => travel(env, loc, t.ritiro, W(at)); let m = via(S - t0), p = S - m; for (let i = 0; i < 4 && p + via(p) > S; i++) { m = Math.max(m, via(p)); p = S - m; } depart = now === null ? p : Math.max(now, p); t0 = via(depart); }
+      if (now !== null && depart + t0 > S + cfg.tolerance) return stop(t, 'APPUNTAMENTO', 'appuntamento non raggiungibile (arrivo ' + hm(depart + t0) + ' dopo ' + hm(S + cfg.tolerance) + ')');
       let fresh = now === null || depart - now >= cfg.dailyRest, redRest = false;
       if (!fresh && depart - now >= cfg.dailyRestReduced && countWk('red', wkOf(depart)) < cfg.reducedPerWeek) { fresh = true; redRest = true; }
       if (fresh) { if (duty) duties.push(duty); duty = { start: depart, end: depart, drive: 0, work: 0, n: 0, ext: false, red: redRest }; sinceBreak = 0; }
       else if (depart > now) { const brk = depart - now >= cfg.breakMin; seg.push({ k: brk ? 'pausa' : 'attesa', from: now, to: depart }); wait += depart - now; if (brk) sinceBreak = 0; }
       time = depart;
-      const drive = (min, k, from, to, nav) => {
+      const drive = (min, k, from, to, nav, pv) => {
+        if (ctx) min = travel(env, from, to, W(time, pv));
         if (min > cfg.breakAfter) throw stop(t, 'LIMITE_GUIDA', 'tratta di guida continua oltre ' + cfg.breakAfter + ' min');
-        if (sinceBreak + min > cfg.breakAfter) { seg.push({ k: 'pausa', from: time, to: time + cfg.breakMin }); time += cfg.breakMin; sinceBreak = 0; }
+        if (sinceBreak + min > cfg.breakAfter) { seg.push({ k: 'pausa', from: time, to: time + cfg.breakMin }); time += cfg.breakMin; sinceBreak = 0; if (ctx) min = travel(env, from, to, W(time, pv)); if (min > cfg.breakAfter) throw stop(t, 'LIMITE_GUIDA', 'tratta di guida continua oltre ' + cfg.breakAfter + ' min'); }
         const ban = banHit(cfg, time, time + min); if (ban) throw stop(t, 'DIVIETO_CIRCOLAZIONE', 'divieto di circolazione: ' + (ban.descrizione || ban.data));
-        seg.push({ k, from: time, to: time + min, a: from, b: to, trip: t.id, nav });
+        seg.push({ k, from: time, to: time + min, a: from, b: to, trip: t.id, nav, ...(ctx ? { pv } : {}) });
         const w = wkOf(time); wk[w] = (wk[w] || 0) + min; wkWork[w] = (wkWork[w] || 0) + min;
-        time += min; duty.drive += min; duty.work += min; sinceBreak += min; driveTot += min;
+        time += min; if (k === 'guida-vuoto') t0 = min; duty.drive += min; duty.work += min; sinceBreak += min; driveTot += min;
         if (duty.drive > cfg.maxDriveExt) throw stop(t, 'LIMITE_GUIDA', 'guida giornaliera oltre ' + cfg.maxDriveExt + ' min');
         if (duty.drive > cfg.maxDrive) { duty.ext = true; if (countWk('ext', wkOf(duty.start)) > cfg.extPerWeek) throw stop(t, 'LIMITE_GUIDA', 'guida giornaliera estesa oltre ' + cfg.extPerWeek + ' volte a settimana'); }
         if (wk[w] > cfg.weekDrive) throw stop(t, 'LIMITE_GUIDA', 'guida settimanale oltre ' + cfg.weekDrive + ' min');
@@ -148,9 +154,9 @@ export function evaluate(driver, trips, env, cfg) {
       { const cw = closedWhy(env, cfg, t.ritiro, time); if (cw) return stop(t, 'PORTO_CHIUSO', 'ritiro: ' + cw); }
       serve(portSvc(env, cfg, t.ritiro, time, dirOf(t)), t.ritiro);
       for (const l of R.L) {
-        if (l.min > 0) drive(l.min, 'guida-carico', l.from, l.to);
+        if (l.min > 0) drive(l.min, 'guida-carico', l.from, l.to, undefined, l.pv);
         if (l.at != null) { if (time > l.at + cfg.tolerance) return stop(t, 'APPUNTAMENTO', 'appuntamento intermedio non rispettato presso ' + l.to); if (time < l.at) { const brk = l.at - time >= cfg.breakMin; seg.push({ k: brk ? 'pausa' : 'attesa', from: time, to: l.at }); wait += l.at - time; if (brk) sinceBreak = 0; time = l.at; } }
-        if (env.loc[l.to]?.orari && !(t.tipo === 'diretto' && l === R.L[R.L.length - 1])) { const cw = closedWhy(env, cfg, l.to, time); if (cw) return stop(t, 'PORTO_CHIUSO', 'destinazione: ' + cw); }
+        if (!(t.tipo === 'diretto' && l === R.L[R.L.length - 1])) { const cw = isOpen(env.loc[l.to], time).ok ? null : closedWhy(env, cfg, l.to, time); if (cw) return stop(t, 'PORTO_CHIUSO', 'destinazione: ' + cw); }
         if (l.svc) serve(l.svc, l.to);
       }
       const last = R.L[R.L.length - 1].to;
@@ -209,11 +215,11 @@ export function planTrips(rawTrips, drivers, env, cfg, opts = {}) {
     const cand = drivers.filter(d => compat(d, t));
     if (!cand.length) { unassigned.push({ id: t.id, code: 'NESSUN_MEZZO_COMPATIBILE', reason: (drivers.every(d => !d.formati?.length) ? 'nessun autista con formati configurati; ' : '') + 'nessun autista/mezzo compatibile con formato ' + t.formato + ' e compagnia ' + t.compagnia }); continue; }
     const solo = cand.map(d => evaluate(d, [t], env, cfg));
-    if (!solo.some(r => r.ok)) { const c = {}; solo.forEach(r => c[r.reason] = (c[r.reason] || 0) + 1); unassigned.push({ id: t.id, code: 'IMPOSSIBILE_DA_SOLO', reason: 'non eseguibile da nessun autista nemmeno libero: ' + Object.entries(c).sort((a, b) => b[1] - a[1])[0][0] }); continue; }
+    if (!solo.some(r => r.ok) && !(opts.sequenza && locks[t.id])) { const c = {}; solo.forEach(r => c[r.reason] = (c[r.reason] || 0) + 1); unassigned.push({ id: t.id, code: 'IMPOSSIBILE_DA_SOLO', reason: 'non eseguibile da nessun autista nemmeno libero: ' + Object.entries(c).sort((a, b) => b[1] - a[1])[0][0] }); continue; }
     candCount[t.id] = solo.filter(r => r.ok).length;
     valid.push(t);
   }
-  const order = [...valid].sort((a, b) => (PR[a.priorita] ?? 1) - (PR[b.priorita] ?? 1) || byStart(a, b));
+  const order = [...valid].sort((a, b) => (opts.sequenza ? 0 : (PR[a.priorita] ?? 1) - (PR[b.priorita] ?? 1)) || byStart(a, b));
   const days = Math.max(1, new Set(valid.map(t => Math.floor(t.start / 1440))).size);
   const lists = Object.fromEntries(drivers.map(d => [d.id, []]));
   const evs = Object.fromEntries(drivers.map(d => [d.id, evaluate(d, [], env, cfg)]));
