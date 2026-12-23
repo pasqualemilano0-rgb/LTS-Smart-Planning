@@ -302,3 +302,48 @@ test('worker D1: nessuna via di scrittura verso Registro/Supabase (solo verifica
   assert.deepEqual([...src.matchAll(/\bfetch\((?!req, env0\))([^,]+),/g)].map(m => m[1]), ['env.LTS_AUTH_URL'], 'unica chiamata esterna: verifica sessione');
   assert.doesNotMatch(src, /lts_account|lts_company|lts_shared|\/rest\/v1|service_role|SUPABASE/i);
 });
+
+T('V6.9.1: capienza condivisa include il riuso confermato e i ritiri storici, senza doppio conteggio', async () => {
+  const b = await rig(); try {
+    const pc = await b.tok('A'), tel = await b.tok('B'), id = 'R1', u = 'viaggio-rias-01';
+    const rev = (n, riusi = {}, ritiri = []) => { const r = booking(id, 1, n); Object.assign(r.body.dati, { riusi, ritiri }); return r; };
+    assert.equal((await b.push(pc, [rev(1), viaggio(u, 0, { bk68: id, mag64: { tipo: 'riutilizzo' } })])).stato, 200);
+    const race = await Promise.all([b.push(pc, [rev(2, { [u]: true })]), b.push(tel, [viaggio('viaggio-rias-02', 0, { bk68: id })])]);
+    assert.deepEqual(race.map(r => r.stato).sort(), [200, 409]);
+    if (race[0].stato === 200) { assert.equal((await b.push(tel, [viaggio('viaggio-rias-03', 0, { bk68: id })])).stato, 409); }
+    else { assert.equal((await b.push(pc, [rev(3, { [u]: true })])).stato, 409); }
+    const hist = booking('HIST', 1); hist.body.dati.ritiri = [{ uid: 'storico-rimosso', numero: cont() }];
+    assert.equal((await b.push(pc, [hist])).stato, 200);
+    assert.equal((await b.push(tel, [viaggio('viaggio-stor-01', 0, { bk68: 'HIST' })])).stato, 409);
+    const x = viaggio('storico-rimosso', 0, { bk68: 'HIST' }); assert.equal((await b.push(pc, [x])).stato, 200, 'ritiro con viaggio omonimo conta una sola volta');
+  } finally { await b.chiudi(); }
+});
+
+T('V6.9.1: cambi ruolo e ritorno al ruolo originale non riattivano i token precedenti', async () => {
+  const b = await rig(); try {
+    const admin = await b.tok('A'), old = await b.tok('B');
+    const role = r => b.api(admin, 'POST', '/v1/spazio/ruolo', { utente: UTENTE.B, ruolo: r });
+    assert.equal((await b.pull(old)).stato, 200);
+    assert.equal((await role('piazzale')).stato, 200); assert.equal((await b.pull(old)).stato, 401);
+    const intermediate = await b.tok('B'); assert.equal((await b.pull(intermediate)).stato, 200);
+    assert.equal((await role('programmatore')).stato, 200);
+    assert.equal((await b.pull(old)).stato, 401); assert.equal((await b.pull(intermediate)).stato, 401);
+    const fresh = await b.tok('B'); assert.equal((await b.pull(fresh)).stato, 200);
+    assert.equal((await role('programmatore')).stato, 200); assert.equal((await b.pull(fresh)).stato, 200, 'nessun cambio effettivo');
+  } finally { await b.chiudi(); }
+});
+
+T('V6.9.1: vista piazzale ultimi 20 di 450 eventi, niente booking, cursore incrementale invariato e fallback', async () => {
+  const { creaCondiviso } = await import('../condiviso69.mjs'), { memCore } = await import('../core60.mjs');
+  const b = await rig(); try {
+    const admin = await b.tok('A'), pz = await b.tok('C');
+    const eventi = Array.from({ length: 450 }, (_, i) => ({ ...evento('arrivo', { sede: 'Evento ' + String(i + 1).padStart(3, '0') }), k: 'ev-test-' + String(i + 1).padStart(3, '0') }));
+    for (let i = 0; i < eventi.length; i += 100) assert.equal((await b.push(admin, eventi.slice(i, i + 100))).stato, 200);
+    assert.equal((await b.push(admin, [booking('RISERVATO', 1)])).stato, 200);
+    const r = await b.api(pz, 'GET', '/v1/pull?since=0&limit=20&canale=m&recenti=1');
+    assert.equal(r.stato, 200); assert.equal(r.json.recenti, true); assert.deepEqual(r.json.righe.map(x => x.body.sede), eventi.slice(-20).map(x => x.body.sede));
+    const first = await b.pull(pz, 0, 'm'); assert.equal(first.json.altri, true); assert.equal(first.json.righe[0].body.sede, 'Evento 001');
+    const seg = (await b.api(admin, 'POST', '/v1/spazio/postazione', { nome: 'Test' })).json.segreto, core = memCore(); await core.put([['x:postazione69', seg]]);
+    for (const old of [false, true]) { const app = creaCondiviso({ core: () => core, cliente: () => null, url: 'http://d1.local', f: (u, i) => b.f(old ? u.replace('&recenti=1', '') : u, i) }); assert.equal((await app.elenca()).stato, 200); const html = app.carta(); assert.match(html, /Evento 450/); assert.match(html, /Evento 431/); assert.doesNotMatch(html, /Evento 430|RISERVATO/); }
+  } finally { await b.chiudi(); }
+});

@@ -36,9 +36,13 @@ function conferma(t, f) {
 /** Export caricato: accettato e in finestra → porto o piazzale; altrimenti resta in attesa (al più al piazzale). */
 export const instrada = (t, b, nave, now) => { const p = pieno(t, b, nave, now); return { pieno: p, scelte: p.consegnabile ? ['porto', 'piazzale'] : ['attesa', 'piazzale'] }; };
 /** Completare un viaggio che consegna un pieno export al terminal: prima dell'apertura è impossibile; dopo il cut-off si registra solo una consegna già avvenuta in tempo. */
-export function consegnaAlPorto(t, b, nave, now) {
+export function consegnaAlPorto(t, b, nave, now, inventario = null) {
   if (dirOf(t) !== 'export' || t.tipo === 'sgancio' || t.deposito68 || !t.riconsegna) return {}; const p = pieno(t, b, nave, now);
-  if (p.stato === 'non_accettato') return { blocco: 'Pieno non accettato: registra l’accettazione o deposita al piazzale (Torre → Booking).' }; if (p.finestra.stato === 'non_aperta') return { blocco: `Consegna fuori finestra: ${p.finestra.testo}. Resta in attesa o al piazzale.` };
+  if (p.stato === 'non_accettato') return { blocco: 'Pieno non accettato: registra l’accettazione o deposita al piazzale (Torre → Booking).' };
+  if (p.finestra.stato === 'non_aperta') return { blocco: `Consegna fuori finestra: ${p.finestra.testo}. Resta in attesa o al piazzale.` };
+  // Il Lavorato Porto eredita l'accettazione FISICA corrente dal ciclo del piazzale, non da una conferma del viaggio precedente.
+  const portoMag = t.mag64?.tipo === 'porto', mag = inventario?.mag, acc = portoMag && inventario?.numero === t.container && mag?.ciclo === t.mag64.ciclo && (mag.booking ?? '') === (t.booking ?? '') && mag.acc?.stato === 'accettato' && !!mag.acc.fonte;
+  if (portoMag ? !acc : (t.booking || t.bk68 || b) && p.stato !== 'accettato') return { blocco: 'Accettazione del pieno da verificare: registra una conferma con fonte prima di completare la consegna al porto.' };
   return p.finestra.stato === 'chiusa' ? { chiedi: `${p.finestra.testo[0].toUpperCase() + p.finestra.testo.slice(1)}. Il terminal ha ricevuto il pieno entro il cut-off?` } : {};
 }
 
