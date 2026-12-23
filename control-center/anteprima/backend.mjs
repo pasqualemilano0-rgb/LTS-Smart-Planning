@@ -188,7 +188,7 @@ export function creaBackend({ domain, applyAdminRecordEdit, validatePayrollPdf =
   const tariffaSede = s => db.tariffe.find(t => t.client === s.cliente && t.city === s.citta) ?? null, contesto = () => ({ ora: ora(), autisti: new Set(attivati().filter(d => d.status === 'active').map(d => d.id)), tariffa: tariffaSede });
   db.pos = posizionamenti(oggi, contesto());
   const posiziona = q => {
-    if (q.action === 'mutate') { const r = esegui(db.pos, q, contesto()); db.pos = r.S; return r.esito; } if (q.action !== 'list') no(400, 'Richiesta non valida.');
+    if (q.action === 'mutate') { const L = Array.isArray(q.planning) ? new Map(q.planning.slice(0, 20).map(p => [String(p.numero), { viaggi: (Array.isArray(p.viaggi) ? p.viaggi : []).slice(0, 5).map(i => String(i).slice(0, 40)), qui: p.qui === true, dal: Number(p.dal) || 0 }])) : null, r = esegui(db.pos, q, { ...contesto(), planning: L && (n => L.get(n) ?? null) }); db.pos = r.S; return r.esito; } if (q.action !== 'list') no(400, 'Richiesta non valida.');
     const { ricevute, ...S } = db.pos; return { ...S, sedi: S.sedi.map(s => ({ ...s, tariffa: tariffaSede(s)?.cents ?? null })), autisti: attivati().map(d => ({ id: d.id, nome: nome(d), attivo: d.status === 'active' })), oggi, ora: iso() };
   };
   const FUNZIONI = { 'lts-cc-posizionamenti': posiziona, 'lts-phone-auth': accesso, 'lts-driver-onboarding': autisti, 'lts-admin-records': archivio, 'lts-company-report': report, 'lts-company-tariffs': tariffa, 'lts-shared-maps': condivisi, 'lts-maps-reader': lettore, 'lts-payroll': documenti };

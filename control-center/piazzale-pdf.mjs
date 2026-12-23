@@ -20,7 +20,7 @@ export function pdfPiazzale(P, { ora = '', giorno = P.domani } = {}) {
     const y0 = i ? 68 : 134; ['Seq.', 'Ora', 'Container', 'Tipo', 'Azione', 'Destinazione / nota', 'Fatto'].forEach((s, k) => t(COL[k], y0, s, 8, 1)); linea(y0 + 5);
     for (const v of voci) {
       if (v.autista) { o.push('0.9 0.95 0.96 rg'); box(M, v.y - 4, W - 2 * M, 18, 'f'); o.push('0 g'); t(M + 5, v.y + 9, taglia(v.autista, 11, 380), 11, 1); t(470, v.y + 9, v.n + (v.n === 1 ? ' passaggio' : ' passaggi'), 9); continue; }
-      const r = v.r, y = v.y + 12; t(COL[0] + 5, y, r.seq + 'ª'); t(COL[1], y, r.ora, 11, 1); t(COL[2], y, r.numero || 'DA COMUNICARE', 11, 1); t(COL[3], y, taglia(r.tipo, 9, 94), 9); t(COL[4], y, r.azione, 11, 1); t(COL[5], y - (r.verso ? 4 : 0), taglia(r.verso || (r.cambiato ? 'CAMBIATO · ' : '') + r.nota, 9, 128), 9); if (r.verso) t(COL[5], y + 6, taglia((r.cambiato ? 'CAMBIATO · ' : '') + r.nota, 7.5, 128), 7.5);
+      const r = v.r, y = v.y + 12; t(COL[0] + 5, y, r.seq + 'ª'); t(COL[1], y, r.ora, 11, 1); t(COL[2], y, r.numero || 'DA COMUNICARE', 11, 1); t(COL[3], y, taglia(r.tipo, 9, 94), 9); t(COL[4], y - (r.cambiato ? 4 : 0), r.azione, 11, 1); if (r.cambiato) t(COL[4], y + 6, 'CAMBIATO', 7.5, 1); t(COL[5], y - (r.verso ? 4 : 0), taglia(r.verso || r.nota, 9, 128), 9); if (r.verso) t(COL[5], y + 6, taglia(r.nota, 7.5, 128), 7.5);
       o.push('0 G 1 w'); if (r.azione !== 'ANNULLATO') box(COL[6] + 6, v.y - 1, 15, 15, 'S'); else o.push(`${COL[1]} ${(H - y + 3.5).toFixed(1)} m ${COL[4] - 8} ${(H - y + 3.5).toFixed(1)} l S`); o.push('0.6 w 0.75 G'); linea(v.y + RIGA - 5);
     }
     t(M, H - 28, `LTS · piazzale ${P.domani} · revisione ${P.revisione}`, 8); t(W - M - 70, H - 28, `Pagina ${i + 1} di ${pagine.length}`, 8); return o.join('\n');

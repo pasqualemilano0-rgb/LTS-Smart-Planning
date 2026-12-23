@@ -52,7 +52,7 @@ export function riepiloga(s, obs, domani) {
   }
   autisti.sort((x, y) => x.righe[0].ora.localeCompare(y.righe[0].ora) || x.nome.localeCompare(y.nome, 'it'));
   const passa = t => mag && [t.ritiro, t.destinazione, t.riconsegna].includes(mag), R = autisti.flatMap(a => a.righe), n = k => R.filter(r => r.azione === k).length;
-  return { domani, revisione: s?.rev ?? 0, confermato: piano ? prog.approval.at : null, piazzale: mag, autisti, trips, assegnato: prog.assign ?? {}, nomi: Object.fromEntries((s?.drivers ?? []).map(d => [d.id, d.nome])), contenitori, inMagazzino,
+  return { domani, revisione: s?.rev ?? 0, confermato: piano ? prog.approval.at : null, piazzale: mag, autisti, trips, sospesi: S.sospesi, assegnato: prog.assign ?? {}, nomi: Object.fromEntries((s?.drivers ?? []).map(d => [d.id, d.nome])), contenitori, inMagazzino,
     totali: { domani: diDomani.length, senzaAutista: diDomani.filter(t => !assegnatoA(prog.assign, piano, t.id)).length, daConfermare: diDomani.filter(t => !confermati.has(t.id)).length, esclusi: diDomani.filter(t => passa(t) && !confermati.has(t.id)).length, aggancia: n('AGGANCIA'), carica: n('CARICA'), attendi: n('ATTENDI'), rientri: n('RIENTRO') } };
 }
 /** Foglio sostitutivo: confronto con l'ultimo foglio scaricato per lo stesso giorno. Un passaggio sparito resta visibile come ANNULLATO, uno cambiato è segnato. */
@@ -61,7 +61,7 @@ export function revisiona(P, prec) {
   if (!prec || prec.giorno !== P.domani) return { ...P, eliminati: [] };
   const ora = new Set(P.autisti.flatMap(a => a.righe.map(passo))), prima = new Map(prec.righe.map(r => [passo(r), r])), T = new Map(P.trips.map(t => [t.id, t]));
   const perche = id => { const L = id.split('+').map(i => T.get(i)); return L.some(t => t?.esec === 'completato') ? 'Completato' : L.every(t => t?.data === P.domani) ? 'Cambiato: da riconfermare' : 'Annullato o spostato'; };
-  const eliminati = [...new Map([...prec.eliminati, ...prec.righe].filter(r => !ora.has(passo(r))).map(r => [passo(r), { ...r, nota: perche(r.id) }])).values()], cambiato = (r, nome) => { const v = prima.get(passo(r)); return v && (v.ora !== r.ora || v.numero !== r.numero || v.autista !== nome); };
+  const eliminati = [...new Map([...prec.eliminati, ...prec.righe].filter(r => !ora.has(passo(r))).map(r => [passo(r), { ...r, nota: perche(r.id) }])).values()], cambiato = (r, nome) => { const v = prima.get(passo(r)); return v && (v.ora !== r.ora || v.numero !== r.numero || v.autista !== nome || (r.azione === 'ATTENDI' && v.azione !== 'ATTENDI')); };
   return { ...P, precedente: prec.revisione, eliminati, autisti: P.autisti.map(a => ({ ...a, righe: a.righe.map(r => (cambiato(r, a.nome) ? { ...r, cambiato: true } : r)) })) };
 }
 const FOGLIO = NS.meta + 'cc-foglio';
@@ -84,7 +84,7 @@ export function eccezioni(P, { torre = {}, anomalie = null, approvazioni = null,
     su(minuti >= 1020 ? 1 : 2, T.carica, 'Container da caricare per domani', 'A terra: prepararli entro le 18:00.', 'planning/torre.piazzale'); su(2, T.attendi, 'Container non ancora disponibili per domani', 'In scarico, non arrivati o senza numero.', 'planning/torre.piazzale');
   }
   for (const [m, t, d] of [['margini', 'Tempi e margini', 'Appuntamenti a rischio nel piano.'], ['booking', 'Booking e accettazioni', 'Pieni o finestre da verificare.'], ['eventi', 'Imprevisti aperti', 'Viaggi colpiti da un imprevisto.']]) if (/^(ko|wa)$/.test(torre[m]?.livello)) su(torre[m].livello === 'ko' ? 1 : 2, torre[m].testo, t, d, 'planning/torre.' + m);
-  su(1, agganci, 'Agganci da verificare', 'Il numero comunicato non coincide con i dati registrati.', 'posizionamenti');
+  su(1, P?.doppi?.length, 'Container assegnati due volte', 'In Planning e nei posizionamenti: liberane uno.', 'posizionamenti'); su(1, agganci, 'Agganci da verificare', 'Il numero comunicato non coincide con i dati registrati.', 'posizionamenti');
   if (bozza) su(2, 1, 'Bozza da riprendere', 'Conservata alla chiusura della sessione, visibile solo a te.', bozza.id ? 'planning/viaggi' : 'planning/nuovo');
   su(3, anomalie, 'Anomalie viaggi registrati', 'Tariffe mancanti, duplicati, archivi non aggiornati.', 'correzione'); su(3, approvazioni, 'Clienti Google Maps da approvare', 'Proposte degli autisti con tariffa da confermare.', 'admin/approvals');
   return out.sort((a, b) => a.peso - b.peso);

@@ -4,6 +4,7 @@ import { creaAssistita, h, euro, dataIt } from './modifica-assistita.mjs';
 import { ambitoValido, apriAmbitoUtente, chiudiAmbitoUtente, eccezioni, leggiBozza, leggiFoglio, leggiProgramma, revisiona, scriviBozza, scriviFoglio } from './programma.mjs';
 import { pdfPiazzale } from './piazzale-pdf.mjs';
 import { unisci } from './posizionamenti.mjs';
+import { impegno, numeriIn } from './controllo-container.mjs';
 import { creaPosizionamenti } from './posizionamenti-ui.mjs';
 
 const REG = '/LTS-Registro-Viaggi/', $ = id => document.getElementById(id), attesa = ms => new Promise(r => setTimeout(r, ms));
@@ -24,7 +25,7 @@ async function montaAdmin() {
   const css = h('link', { rel: 'stylesheet', href: 'registro-layer.css' }), pronto = new Promise(ok => { css.onload = ok; css.onerror = ok; }); document.head.append(css); await pronto;
   $('lcc-admin').append(...[...doc.body.childNodes].map(n => document.importNode(n, true)));
   account = await import(MODULI.account); copia = await import(REG + 'account-access.mjs'); await Promise.all(MODULI.admin.map(m => import(REG + 'amministratore/' + m)));
-  assistita = await creaAssistita({ account, REG, vai, finche, avviso, adminVai, programma, apriPlanning }); posiz = creaPosizionamenti({ account, avviso });
+  assistita = await creaAssistita({ account, REG, vai, finche, avviso, adminVai, programma, apriPlanning }); posiz = creaPosizionamenti({ account, avviso, planning: programma });
   const vede = id => { const n = $(id); return n && !n.hidden; }; let scelto = false;
   const aggiorna = () => {
     const s = vede('dashboard') ? 'attivo' : vede('mfa-panel') ? 'mfa' : vede('admin-area-choice') ? 'scelta' : 'login';
@@ -68,10 +69,28 @@ async function aggancia(P) {
   doc.head.append(Object.assign(doc.createElement('link'), { rel: 'stylesheet', href: 'control-center/planning-portale.css' })); doc.body.dataset.ruolo = ruolo;
   // l'attività in Planning conta per il blocco dopo 15 minuti di inattività dell'amministratore
   for (const t of ['pointerdown', 'keydown', 'touchstart', 'wheel']) f.contentWindow.addEventListener(t, () => window.dispatchEvent(new Event(t)), { passive: true, capture: true });
+  for (const t of ['click', 'submit']) f.contentWindow.addEventListener(t, e => controllaAssegnazione(P, doc, e), true);
   for (const t of ['input', 'change', 'click', 'submit']) f.contentWindow.addEventListener(t, e => custodisci(P, doc, e), true);
   // navigazione interna di Planning: la rotta segue; le viste non previste per il ruolo tornano indietro
   new MutationObserver(() => { const k = doc.body.dataset.tab; if (P !== planning || P.muovo || k === P.vista?.split('.')[0]) return; if (k === 'lts' || !consentita(ruolo, 'planning/' + k)) { if (P.vista) void planningVai(P.vista); return; } P.vista = k; if (rotta().startsWith('planning/')) { history.replaceState(null, '', '#/planning/' + k); testata(); menu(); } }).observe(doc.body, { attributes: true, attributeFilter: ['data-tab'] });
   const alto = () => { f.style.height = Math.max(560, doc.querySelector('#view').scrollHeight + 60) + 'px'; }; new ResizeObserver(alto).observe(doc.querySelector('#view')); alto(); return doc;
+}
+/** Numeri che il comando sta per assegnare a un viaggio di Planning. Ingressi, uscite e altri fatti fisici non passano di qui. */
+const ASSEGNA = '#add,#add2,#csvgo,#c2t,[data-rc],[data-act="agg-ok"],[data-mzo="riserva"],[data-mzo="consegna"],[data-mzo="pronto"]', CON_NUMERO = '[data-assoc],[data-bkr],[data-mzr]';
+function daAssegnare(doc, e) {
+  const valori = f => ['container', 'cs', 'num', 'numero'].map(k => f?.elements[k]?.value);
+  if (e.type === 'submit') { const f = e.target; return !f.matches?.(CON_NUMERO) ? null : { el: f, n: numeriIn(f.dataset.mzr, ...valori(f)) }; }
+  const b = e.target.closest?.(ASSEGNA); if (!b) return null; const id = b.dataset.id ?? b.closest('[data-id]')?.dataset.id;
+  return { el: b, n: numeriIn(b.dataset.rc, b.closest('[data-mzc]')?.dataset.mzc, ...(/^add2?$/.test(b.id) ? valori(doc.querySelector('#tf')) : []), b.id === 'c2t' && doc.querySelector('[data-cs].on')?.dataset.cs, ...(b.id === 'csvgo' ? (doc.querySelector('#imp-t')?.value ?? '').split(/[;,\t\n"]/) : []), id && b.dataset.act ? doc.querySelector(`[data-agg-sel="${CSS.escape(id)}"]`)?.value : null) };
+}
+/** Prima di assegnare un container in Planning si rileggono i posizionamenti: se è impegnato, o se non si può verificare, il comando non parte. */
+function controllaAssegnazione(P, doc, e) {
+  if (!posiz || P !== planning) return; const x = daAssegnare(doc, e); if (!x?.n.length) return; if (P.passa === x.el) return void (P.passa = null);
+  const chi = e.submitter; e.preventDefault(); e.stopImmediatePropagation(); if (P.controllo) return; P.controllo = true; const ferma = m => { avviso(m, true); $('lcc-avviso').scrollIntoView({ block: 'nearest' }); };
+  void posiz.leggi().then(S => {
+    if (P !== planning) return; for (const n of x.n) { const i = impegno(S, n), c = S.contenitori[n]; if (i || c?.fermo) return ferma(`${n} non assegnato: ${i ? i.testo : 'non disponibile, ' + c.fermo}.`); }
+    if (!x.el.isConnected) return ferma('La pagina è cambiata durante il controllo: ripeti il comando.'); P.passa = x.el; try { if (e.type === 'submit') x.el.requestSubmit(chi ?? undefined); else x.el.click(); } finally { P.passa = null; }
+  }, er => { if (P === planning) ferma('Container non assegnato, controllo dei posizionamenti non riuscito: ' + er.message); }).finally(() => { P.controllo = false; });
 }
 const apriTab = (doc, v) => { const b = doc.createElement('button'); b.dataset.nav = v; b.hidden = true; doc.querySelector('#view').append(b); b.click(); b.remove(); };
 async function planningVai(k) {
@@ -112,7 +131,7 @@ function chiudiPlanning() {
 /** Programma dell'archivio personale; Planning viene aperto prima, così le sue migrazioni e verifiche restano le uniche. */
 const programma = async () => { const P = planning; await montaPlanning(); const r = await leggiProgramma(P.ambito, oggi()); if (P !== planning) throw new Error('Sessione chiusa.'); return r; };
 /** Programma con i posizionamenti confermati e il confronto con l'ultimo foglio scaricato. Se una fonte manca non si stampa un foglio incompleto. */
-const foglio = async () => { const P = planning, [p, s] = await Promise.all([programma(), posiz ? posiz.leggi() : null]); if (P !== planning) throw new Error('Sessione chiusa.'); return revisiona(s ? unisci(p, s, posiz.nome(s)) : p, await leggiFoglio(P.ambito)); };
+const foglio = async () => { const P = planning, [p, s] = await Promise.all([programma(), posiz ? posiz.leggi() : null]); if (P !== planning) throw new Error('Sessione chiusa.'); return revisiona(unisci(p, s, s && posiz.nome(s)), await leggiFoglio(P.ambito)); };
 /** Indicatori letti dalla schermata reale di Planning; mai valori inventati. Non si tocca una bozza aperta. */
 async function indicatoriPlanning(vista) {
   const doc = await montaPlanning(); if (doc.body.dataset.tab === 'nuovo') return null; await planningVai(vista);
