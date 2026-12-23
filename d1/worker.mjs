@@ -20,6 +20,17 @@ function valida(c) {
   if (c.t === 'assegnazioni' && typeof c.body?.autista !== 'string') return 'assegnazione senza autista';
   return null;
 }
+/** V6.9 spazio condiviso: permessi lato server per ruolo (la UI locale non è un controllo di sicurezza). */
+const EVENTI = ['arrivo', 'sgancio', 'aggancio', 'disponibile', 'attesa', 'consegna', 'pronto_rimorchio'], CONTAINER = /^[A-Z]{4}\d{7}$/, COMPENSI = /valore|tariff|compens|cent|importo|prezzo|euro/i;
+const VIETATO = { programmatore: /^\/v1\/(ripristino\/|manutenzione)/, piazzale: /^\/v1\/(ripristino\/|manutenzione|backup)/ };
+function permesso(ses, c) {
+  if (ses.ruolo !== 'piazzale') return null;
+  if (c.t !== 'osservazioni') return 'piazzale: solo eventi operativi';
+  const b = c.body; if (!b || !EVENTI.includes(b.tipo) || !CONTAINER.test(b.container ?? '')) return 'piazzale: evento o container non valido';
+  if (['aggancio', 'pronto_rimorchio'].includes(b.tipo) && b.conferma !== true) return 'piazzale: serve la conferma fisica';
+  return Object.keys(b).some(k => COMPENSI.test(k)) ? 'piazzale: compensi non ammessi' : null;
+}
+const oscura = b => Object.fromEntries(Object.entries(b ?? {}).filter(([k]) => !COMPENSI.test(k)));
 const SCRIVI = {
   viaggi: [c => `INSERT INTO viaggi (uid, id, sospeso, rev, eliminato, body) VALUES (?, ?, ?, 1, ?, ?)`, c => [c.k, c.num, c.sosp ?? 0, c.op === 'del' ? 1 : 0, JSON.stringify(c.body)], c => `UPDATE viaggi SET id = ?, sospeso = ?, eliminato = ?, body = ?, rev = rev + 1 WHERE uid = ?`, c => [c.num, c.sosp ?? 0, c.op === 'del' ? 1 : 0, JSON.stringify(c.body), c.k]],
   assegnazioni: [c => `INSERT INTO assegnazioni (viaggio_uid, autista_id, rev, eliminato, body) VALUES (?, ?, 1, ?, ?)`, c => [c.k, c.aut, c.op === 'del' ? 1 : 0, JSON.stringify(c.body)], c => `UPDATE assegnazioni SET autista_id = ?, eliminato = ?, body = ?, rev = rev + 1 WHERE viaggio_uid = ?`, c => [c.aut, c.op === 'del' ? 1 : 0, JSON.stringify(c.body), c.k]],
@@ -42,7 +53,7 @@ async function push(env, ses, corpo) {
   const { DB } = env, P = ses.scope + '|', N = P.length; if (typeof corpo?.client !== 'string' || corpo.client.length > 64 || !corpo.client) return risp(400, { errore: 'client non valido' });
   if (typeof corpo.opid !== 'string' || corpo.opid.length < 8 || corpo.opid.length > 100) return risp(400, { errore: 'opid non valido' });
   const cambi = corpo.changes; if (!Array.isArray(cambi) || !cambi.length || cambi.length > MAX_CAMBI) return risp(400, { errore: 'da 1 a ' + MAX_CAMBI + ' cambiamenti' });
-  const viste = new Set(); for (const c of cambi) { const e = valida(c); if (e) return risp(400, { errore: e }); const id = c.t + '|' + c.k; if (viste.has(id)) return risp(400, { errore: 'chiave ripetuta nella stessa operazione' }); viste.add(id); }
+  const viste = new Set(); for (const c of cambi) { const e = valida(c) ?? permesso(ses, c); if (e) return risp(400, { errore: e }); const id = c.t + '|' + c.k; if (viste.has(id)) return risp(400, { errore: 'chiave ripetuta nella stessa operazione' }); viste.add(id); }
   const opid = P + corpo.opid, gia = await DB.prepare('SELECT esito FROM operazioni WHERE opid = ?').bind(opid).first(); if (gia) return risp(200, { ...JSON.parse(gia.esito), replay: true });
   const q = await quotaOggi(DB), p = perc(q); if (p.righe_scritte >= SOGLIA_BLOCCO || p.richieste >= SOGLIA_BLOCCO) return risp(429, { errore: 'quota gratuita quasi esaurita: scritture sospese', quota: p }, { 'retry-after': '3600' });
   const revs = {}, st = [], orig = cambi, ext = cambi.map(c => ({ ...c, k: P + c.k, num: c.t === 'viaggi' ? P + c.body.id : undefined, aut: c.t === 'assegnazioni' ? P + c.body.autista : undefined }));
@@ -78,7 +89,8 @@ async function pull(env, ses, url) {
   if (pagina.length) { const rr = await DB.batch(pagina.map(x => DB.prepare(`SELECT * FROM ${x.tabella} WHERE ${TAB[x.tabella]} = ?`).bind(x.chiave))); pagina.forEach((x, i) => { const r = rr[i].results[0]; if (r) righe.push({ ...formato(x.tabella, r, N), seq: x.seq }); }); }
   const noti = new Set(righe.filter(r => r.t === 'viaggi').map(r => r.k)), manca = [...new Set(righe.filter(r => r.t === 'assegnazioni' && !noti.has(r.k)).map(r => r.k))];
   if (manca.length) { const rr = await DB.batch(manca.map(k => DB.prepare('SELECT * FROM viaggi WHERE uid = ?').bind(P + k))); rr.forEach(x => { if (x.results[0]) righe.push({ ...formato('viaggi', x.results[0], N), seq: 0, contesto: true }); }); }
-  return risp(200, { righe, seq: pagina.length ? pagina[pagina.length - 1].seq : da, altri });
+  const vis = ses.ruolo === 'piazzale' ? righe.filter(r => r.t !== 'config').map(r => ({ ...r, body: oscura(r.body) })) : righe;
+  return risp(200, { righe: vis, seq: pagina.length ? pagina[pagina.length - 1].seq : da, altri });
 }
 
 async function tutto(DB, P) { const r = await DB.batch(ORDINE.map(t => DB.prepare(`SELECT * FROM ${t} WHERE substr(${TAB[t]}, 1, ?) = ? ORDER BY ${TAB[t]}`).bind(P.length, P))); return Object.fromEntries(ORDINE.map((t, i) => [t, r[i].results])); }
@@ -215,22 +227,23 @@ async function verificaLts(env, lts) {
 }
 async function accedi(env, corpo) {
   const { DB } = env, v = await verificaLts(env, corpo?.lts_token); if (!v.ok) return risp(v.transitorio ? 503 : 401, { errore: v.motivo });
-  const prof = String(corpo.profilo || 'base').toLowerCase(), u = await DB.prepare('SELECT id, profili, attivo FROM utenti WHERE id = ?').bind(v.utente).first();
+  const spazio = typeof corpo?.spazio === 'string' ? corpo.spazio.toLowerCase() : null, prof = spazio ?? String(corpo.profilo || 'base').toLowerCase(), u = await DB.prepare('SELECT id, profili, attivo FROM utenti WHERE id = ?').bind(v.utente).first();
   if (!u || !u.attivo) { await audit(DB, v.utente, 'accesso-negato', 'utente non abilitato'); return risp(403, { errore: 'utente non abilitato a D1' }); }
   let profili; try { profili = JSON.parse(u.profili); } catch { profili = []; }
-  if (!PROFILO.test(prof) || !profili.includes(prof)) { await audit(DB, v.utente, 'accesso-negato', 'profilo non consentito'); return risp(403, { errore: 'profilo non consentito' }); }
+  const ruolo = spazio && PROFILO.test(spazio) ? (await DB.prepare('SELECT ruolo FROM ruoli WHERE spazio = ? AND utente_id = ? AND attivo = 1').bind(spazio, v.utente).first())?.ruolo ?? null : null;
+  if (spazio ? !ruolo : !PROFILO.test(prof) || !profili.includes(prof)) { await audit(DB, v.utente, 'accesso-negato', 'profilo non consentito'); return risp(403, { errore: 'profilo non consentito' }); }
   const t = token(), ts = Date.now();
-  await DB.batch([DB.prepare('INSERT INTO sessioni (hash, utente_id, profilo, creata, scade, ultimo_uso, lts_verificato, revocata) VALUES (?, ?, ?, ?, ?, ?, ?, 0)').bind(await hash(t), v.utente, prof, ts, ts + SESSIONE_MS, ts, ts), DB.prepare('DELETE FROM sessioni WHERE scade < ? OR revocata = 1 AND ultimo_uso < ?').bind(ts - 86400e3, ts - 86400e3)]);
-  await audit(DB, v.utente, 'accesso', prof); return risp(200, { ok: true, sessione: t, scade: ts + SESSIONE_MS, profilo: prof, scopo: (await sha('scope|' + v.utente + '|' + prof)).slice(0, 24) });
+  await DB.batch([DB.prepare('INSERT INTO sessioni (hash, utente_id, profilo, creata, scade, ultimo_uso, lts_verificato, revocata, ruolo) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)').bind(await hash(t), v.utente, prof, ts, ts + SESSIONE_MS, ts, ts, ruolo), DB.prepare('DELETE FROM sessioni WHERE scade < ? OR revocata = 1 AND ultimo_uso < ?').bind(ts - 86400e3, ts - 86400e3)]);
+  await audit(DB, v.utente, 'accesso', prof + (ruolo ? ':' + ruolo : '')); return risp(200, { ok: true, sessione: t, scade: ts + SESSIONE_MS, profilo: prof, ...(ruolo ? { ruolo } : {}), scopo: (await sha('scope|' + (ruolo ? 'S:' + prof : v.utente + '|' + prof))).slice(0, 24) });
 }
 /** Sessione individuale: hash del token (mai il token), scadenza, revoca, utente ancora abilitato; ogni RIVERIFICA_MS serve una nuova prova LTS (revoca LTS ⇒ sessione chiusa). */
 async function sessione(env, req) {
   const a = req.headers.get('authorization') ?? ''; if (!a.startsWith('Bearer ') || a.length < 40 || a.length > 200) return { err: risp(401, { errore: 'non autorizzato' }) };
-  const { DB } = env, h = await hash(a.slice(7)), s = await DB.prepare('SELECT s.*, u.attivo FROM sessioni s JOIN utenti u ON u.id = s.utente_id WHERE s.hash = ?').bind(h).first(), ts = Date.now();
-  if (!s || s.revocata || !s.attivo || s.scade < ts) return { err: risp(401, { errore: 'sessione non valida, scaduta o revocata' }) };
+  const { DB } = env, h = await hash(a.slice(7)), s = await DB.prepare('SELECT s.*, u.attivo, r.ruolo AS attuale FROM sessioni s JOIN utenti u ON u.id = s.utente_id LEFT JOIN ruoli r ON s.ruolo IS NOT NULL AND r.spazio = s.profilo AND r.utente_id = s.utente_id AND r.attivo = 1 WHERE s.hash = ?').bind(h).first(), ts = Date.now();
+  if (!s || s.revocata || !s.attivo || s.scade < ts || s.ruolo && s.attuale !== s.ruolo) return { err: risp(401, { errore: 'sessione non valida, scaduta o revocata' }) };
   if (ts - s.lts_verificato > RIVERIFICA_MS) return { err: risp(401, { errore: 'rinnovo-lts-richiesto' }) };
   if (ts - s.ultimo_uso > 300e3) await DB.prepare('UPDATE sessioni SET ultimo_uso = ? WHERE hash = ?').bind(ts, h).run();
-  return { s: { hash: h, utente: s.utente_id, profilo: s.profilo, scope: s.utente_id + '|' + s.profilo } };
+  return { s: { hash: h, utente: s.utente_id, profilo: s.profilo, ruolo: s.ruolo, scope: s.ruolo ? 'S:' + s.profilo : s.utente_id + '|' + s.profilo } };
 }
 async function rinnova(env, req, corpo) {
   const { DB } = env, a = req.headers.get('authorization') ?? '', h = a.startsWith('Bearer ') ? await hash(a.slice(7)) : '', s = await DB.prepare('SELECT s.*, u.attivo FROM sessioni s JOIN utenti u ON u.id = s.utente_id WHERE s.hash = ?').bind(h).first(), ts = Date.now();
@@ -259,6 +272,7 @@ async function instrada(req, env, url, p) {
   if (req.method === 'POST' && p === '/v1/auth/rinnova') return rinnova(env, req, corpo);
   const { s: ses, err } = await sessione(env, req); if (err) return err; const DB = env.DB;
   if (req.method === 'POST' && p === '/v1/auth/logout') { await DB.prepare('UPDATE sessioni SET revocata = 1 WHERE hash = ?').bind(ses.hash).run(); await audit(DB, ses.utente, 'uscita'); return risp(200, { ok: true }); }
+  if (VIETATO[ses.ruolo]?.test(p)) { await audit(DB, ses.utente, 'ruolo-negato', ses.ruolo + ' ' + p); return risp(403, { errore: 'operazione non consentita al ruolo ' + ses.ruolo }); }
   const q = perc(await quotaOggi(DB)), scrittura = req.method === 'POST' && !['/v1/ripristino/annulla', '/v1/manutenzione'].includes(p);
   if (scrittura && (q.righe_scritte >= SOGLIA_BLOCCO || q.richieste >= SOGLIA_BLOCCO)) return risp(429, { errore: 'quota gratuita quasi esaurita: scritture sospese', quota: q }, { 'retry-after': '3600' });
   if (scrittura) { const b = await archivioByte(DB); if (b != null && b >= limiteArchivio(env) * SOGLIA_BLOCCO) return risp(507, { errore: 'archivio D1 quasi pieno (limite 500 MB per database): scritture sospese', archivio_byte: b }); }

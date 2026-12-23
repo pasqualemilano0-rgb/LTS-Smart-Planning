@@ -44,7 +44,7 @@ export function createSync({ now = () => Date.now(), cfg = {} } = {}) {
         const tariffs = await client.tariffs(); live(); const drivers = await client.drivers(); live();
         const full = !!opt.full || !st.snap || (opt.auto ? st.lastFull === null || now() - st.lastFull >= C.fullAutoMs : st.n % C.fullEvery === 0), extraIssues = [], reads = { read: 0, reused: 0, failed: 0 }, arch = new Map(), states = []; let limited = false, hit429 = false, retryAfter = 0;
         // Archivi degli autisti non attivi: solo storico per la memoria logistica, mai importati in pianificazione.
-        const act = (drivers.drivers ?? []).filter(x => x.counts !== null && UUID.test(x.id || '')).sort((a, b) => (b.status === 'active') - (a.status === 'active'));
+        const act = (drivers.drivers ?? []).filter(x => x.counts !== null && x.status !== 'removed' && UUID.test(x.id || '')).sort((a, b) => (b.status === 'active') - (a.status === 'active'));
         for (const d of act) {
           const s = sig(d), prev = st.arch.get(d.id), on = d.status === 'active', keep = x => { arch.set(d.id, { ...x, on }); if (on) states.push(x.state); }, fail = () => { if (on) reads.failed++; else reads.storico = (reads.storico ?? 0) + 1; };
           if (prev && prev.sig === s && !full && !opt.rileggi?.has(d.id)) { keep(prev); reads.reused++; continue; }

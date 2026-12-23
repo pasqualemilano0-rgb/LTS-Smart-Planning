@@ -1,0 +1,170 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { createLogisticMemory } from '../memoria67.mjs';
+/** V6.9 Fase 1: migrazione sp69 su PostgreSQL 17 (PGlite) con dati SOLO sintetici. Nessuna rete, nessun Cron.
+ *  Uso: npm install --prefix DIR --no-save @electric-sql/pglite@0.3.14; NODE_PATH=DIR/node_modules node --test tests/sp69-postgres.test.mjs */
+let PGlite = null; try { ({ PGlite } = createRequire(import.meta.url)('@electric-sql/pglite')); } catch {}
+const opz = PGlite ? { timeout: 1800000 } : { skip: 'PGlite assente: non eseguito (vedi istruzioni nel file)' };
+const U = i => '00000000-0000-4000-8000-' + String(i).padStart(12, '0'), ADMIN = U(900), SESSION = U(901);
+const MIG = readFileSync(new URL('../supabase/migrations/20261223090000_sp69_continuous_sync.sql', import.meta.url), 'utf8');
+const SCAFFOLD = `
+  create role anon nologin; create role authenticated nologin; create role service_role nologin;
+  create table lts_account_access(user_id uuid primary key, role text, enabled bool, removed_at timestamptz, phone_e164 text);
+  create table lts_account_archives(user_id uuid primary key, revision bigint, updated_at timestamptz, payload jsonb);
+  create table lts_company_tariffs(id uuid primary key, client text, city text, cents int, revision bigint, updated_at timestamptz);
+  create table lts_company_extra_rates(service_key text primary key, cents int, revision bigint, updated_at timestamptz);
+  create table lts_shared_maps_customers(id uuid primary key, name text not null, city text, address text, maps_url text, notes text);
+  create table lts_shared_customers_manual(id uuid primary key, name text not null, city text not null, address text not null default '', notes text not null default '');
+  create table session_fixture(valid bool, factor bool); insert into session_fixture values(true,true);
+  create function public.lts_session_is_active(uuid,uuid) returns bool language sql stable security definer
+    set search_path = pg_catalog as $$ select valid and $2 = '${SESSION}' from public.session_fixture $$;
+  create function public.lts_admin_verified_totp_factor(uuid) returns uuid language sql stable security definer
+    set search_path = pg_catalog as $$ select case when factor then $1 end from public.session_fixture $$;
+  revoke execute on function public.lts_session_is_active(uuid,uuid), public.lts_admin_verified_totp_factor(uuid) from public;
+  do $$ declare t text; begin foreach t in array array['lts_account_access','lts_account_archives','lts_company_tariffs','lts_company_extra_rates','lts_shared_maps_customers','lts_shared_customers_manual'] loop
+    execute format('alter table public.%I enable row level security', t); execute format('revoke all on public.%I from anon, authenticated', t); end loop; end $$;
+  insert into lts_account_access values ('${ADMIN}','admin',true,null,'+390000000000');
+  insert into lts_company_tariffs values ('${U(800)}','ALFA','NOLA',5000,1,now());
+  insert into lts_company_extra_rates values ('adr',1000,1,now()),('chiaveIgnota',1,1,now());
+  insert into lts_shared_maps_customers values ('${U(801)}','Cliente K1','C1','Via Uno','https://maps.app.goo.gl/Fixture1','NOTA-PRIVATA-SEDE'),('${U(802)}','Cliente K2','C2','Via Due','javascript:alert(1)','');
+  insert into lts_shared_customers_manual values ('${U(803)}','cliente  k1','c1','Via Tre','');`;
+const trip = (id, date, o = {}) => ({ id, date, client: 'Cliente ' + (o.k ?? 'A'), city: o.city ?? 'Napoli', secondClient: o.sc ?? '', secondCity: o.scity ?? '', container: 'MSCU1234567', note: 'NOTA-PRIVATA', phone: '+39333',
+  services: o.s ?? [], fareCents: 'f' in o ? o.f : 3500, secondFareCents: o.f2 ?? null, sumPickupFares: o.sum ?? true, extraCents: o.x ?? {}, createdAt: o.ca ?? date + 'T08:00:00Z', updatedAt: date + 'T09:00:00Z' });
+const day = n => new Date(Date.UTC(2026, 0, 1) + n * 864e5).toISOString().slice(0, 10);
+const CAMPI = ['viaggi', 'autisti', 'autistiInattivi', 'viaggiInattivi', 'dal', 'al', 'giorniConDati', 'autistaGiorni', 'clienti', 'localita', 'importoRegistrato', 'importiMancanti', 'senzaImporto', 'mediaGiornoAutista', 'giorniObiettivo', 'giornateIncomplete', 'mesiObiettivo', 'autistaMesi', 'mesiIncompleti', 'perGiornoSettimana', 'minutiDedotti'];
+const pick = o => Object.fromEntries(CAMPI.map(k => [k, o[k]]));
+
+async function banco() {
+  const db = new PGlite(), sql = t => db.exec(t), one = async (t, p) => Object.values((await db.query(t, p)).rows[0] ?? {})[0];
+  await sql(SCAFFOLD); await sql(MIG);
+  const slot = n => new Date(Date.UTC(2026, 0, 1) + n * 900000).toISOString();
+  const run = async n => { await sql('begin isolation level repeatable read'); try { await sql('set local role sp69_worker'); const r = await one('select sp69.run_at($1)', [slot(n)]); await sql('commit'); return r; } catch (e) { await sql('rollback'); throw e; } };
+  const come = async (claims, q, p) => { await sql('begin'); try { await sql('set local role authenticated'); await db.query("select set_config('request.jwt.claims',$1,true)", [JSON.stringify(claims)]); return (await db.query(q, p)).rows; } finally { await sql('rollback'); } };
+  const snap = (v = null, after = null, c = { sub: ADMIN, aal: 'aal2', session_id: SESSION }) => come(c, 'select public.sp69_snapshot($1,$2) d', [v, after]).then(r => r[0].d);
+  const memoria = async () => pick((await snap()).memory);
+  const archivio = (id, trips, rev, upd = '2026-01-01T00:00:00Z') => db.query(`insert into lts_account_archives values ($1,$2,$3,$4) on conflict (user_id) do update set revision = excluded.revision, updated_at = excluded.updated_at, payload = excluded.payload`, [id, rev, upd, JSON.stringify({ schemaVersion: 1, profile: { firstName: 'Sintetico' }, customers: [], trips })]);
+  const autista = (id, enabled = true) => db.query(`insert into lts_account_access values ($1,'driver',$2,null,'+39333') on conflict (user_id) do update set enabled = excluded.enabled`, [id, enabled]);
+  return { db, sql, one, run, snap, memoria, archivio, autista, come };
+}
+/** Riferimento: memoria67 ricostruita da zero sugli stessi archivi (stessa semantica del client V6.7.1). */
+const riferimento = (archives, off = new Set()) => { const m = createLogisticMemory(); for (const [id, { trips, rev }] of archives) m.ingest(id, { revision: rev, state: { trips } }, !off.has(id)); return pick(m.summary()); };
+
+test('sp69: casi limite di parità con memoria67 (importi, sabato, seconda presa, null ≠ 0, validità, doppioni)', opz, async () => {
+  const b = await banco(); try {
+    await b.sql('update sp69.control set enabled = true');
+    const sab = { sabatoTrasferta: 1500 }, A = [
+      trip('a', '2026-03-07', { s: ['sabatoTrasferta'], x: sab, ca: '2026-03-07T07:00:00Z' }), trip('b', '2026-03-07', { s: ['sabatoTrasferta', 'adr', 'adr'], x: { ...sab, adr: 1000 }, ca: '2026-03-07T10:00:00Z' }),
+      trip('c', '2026-03-09', { sc: 'Cliente B', scity: 'Caserta', f2: 2000 }), trip('d', '2026-03-10', { sc: 'Cliente B', scity: 'Caserta', f2: 2000, sum: false }),
+      trip('e', '2026-03-11', { f: null }), trip('z', '2026-03-12', { f: 0 }), trip('z', '2026-03-13'), trip('', '2026-03-02'), trip('x', '2026-02-30'), trip('y', '2026-02-04', { f: -5 }),
+      trip('w', '2026-02-04', { s: ['sconosciuto'] }), { id: 'v' }, trip('q', '2026-03-14', { s: ['sabatoTrasferta'], x: {}, ca: '' }), trip('r', '2026-03-14', { s: ['sabatoTrasferta'], x: sab }),
+      trip('h', '2026-03-15', { f: 1.5 }), trip('i', '2026-03-16', { f: '100' }), trip(' j', '2026-03-17', { k: '  àlfa  srl ' })];
+    await b.autista(U(1)); await b.archivio(U(1), A, 3); await b.autista(U(2), false); await b.archivio(U(2), [trip('a', '2026-03-07', { s: ['sabatoTrasferta'], x: sab })], 1);
+    assert.equal(await b.run(0), 'ok');
+    assert.deepEqual(await b.memoria(), riferimento(new Map([[U(1), { trips: A, rev: 3 }], [U(2), { trips: [trip('a', '2026-03-07', { s: ['sabatoTrasferta'], x: sab })], rev: 1 }]]), new Set([U(2)])));
+    const tutto = JSON.stringify((await b.db.query("select (select json_agg(e) from sp69.events e) a, (select json_agg(i) from sp69.items i) b, (select json_agg(r) from sp69.archives r) c")).rows);
+    assert.doesNotMatch(tutto, /MSCU1234567|NOTA-PRIVATA|\+39|T08:00|T09:00|Sintetico|javascript:/, 'nessun dato privato o temporale nella memoria derivata');
+    const sedi = (await b.snap()).rows.filter(r => r.kind === 'site').map(r => r.data);
+    assert.deepEqual(sedi.map(s => [s.fonte, s.mapsUrl, s.omonimo]), [['manual', '', true], ['maps', 'https://maps.app.goo.gl/Fixture1', true], ['maps', '', false]]);
+  } finally { await b.db.close(); }
+});
+
+test('sp69: sicurezza — MFA/RLS/ruoli, ruolo tecnico senza scritture sulle sorgenti, job spento per default, stop e disinstallazione', opz, async () => {
+  const b = await banco(); try {
+    assert.equal(await b.run(0), 'disattivato');
+    for (const r of ['sp69_runner', 'sp69_worker']) {
+      await b.sql('set role ' + r);
+      await assert.rejects(() => b.one('select payload from public.lts_account_archives'), { code: '42501' });
+      await assert.rejects(() => b.sql('delete from public.lts_company_tariffs'), { code: '42501' });
+      await assert.rejects(() => b.sql("update public.lts_account_archives set revision = 9"), { code: '42501' });
+      await b.sql('reset role');
+    }
+    await b.sql('set role anon'); await assert.rejects(() => b.one('select public.sp69_snapshot()'), { code: '42501' }); await b.sql('reset role');
+    for (const c of [{ sub: ADMIN, aal: 'aal1', session_id: SESSION }, { sub: U(1), aal: 'aal2', session_id: SESSION }, {}]) await assert.rejects(() => b.snap(null, null, c), { code: '42501' });
+    await b.sql('update session_fixture set factor = false'); await assert.rejects(() => b.snap(), { code: '42501' });
+    await b.sql('update session_fixture set factor = true, valid = false'); await assert.rejects(() => b.snap(), { code: '42501' });
+    await b.sql('update session_fixture set valid = true');
+    assert.deepEqual(await b.come({ sub: U(1), aal: 'aal2', session_id: SESSION }, 'select count(*)::int n from sp69.events'), [{ n: 0 }], 'RLS: nessuna riga per non admin');
+    const s = await b.snap(); assert.deepEqual([s.enabled, s.rows, s.memory], [false, [], null]);
+    assert.equal(await b.one("select count(*)::int from pg_proc where proname = 'schedule'"), 0, 'nessun Cron installato');
+    await b.sql("insert into lts_account_access values ('"+U(1)+"','driver',true,null,null)"); await b.archivio(U(1), [trip('a', '2026-01-01')], 1);
+    await b.sql('update sp69.control set enabled = true'); assert.equal(await b.run(0), 'ok');
+    await b.sql(readFileSync(new URL('../supabase/operations/sp69-stop.sql', import.meta.url), 'utf8')); assert.equal(await b.run(1), 'disattivato');
+    await b.sql('set role sp69_runner'); await assert.rejects(() => b.one('select sp69.run()'), { code: '42501' }); await b.sql('reset role');
+    const prima = await b.one("select md5(string_agg(t::text, ',' order by t::text)) from (select * from lts_account_archives union all select user_id, null, null, to_jsonb(a) from lts_account_access a) t");
+    await b.sql(readFileSync(new URL('../supabase/operations/sp69-uninstall.sql', import.meta.url), 'utf8'));
+    assert.deepEqual([await b.one("select count(*)::int from pg_roles where rolname like 'sp69%'"), await b.one("select count(*)::int from pg_namespace where nspname = 'sp69'"), await b.one("select count(*)::int from pg_policies where policyname like 'sp69%'")], [0, 0, 0]);
+    assert.equal(await b.one("select md5(string_agg(t::text, ',' order by t::text)) from (select * from lts_account_archives union all select user_id, null, null, to_jsonb(a) from lts_account_access a) t"), prima, 'sorgenti intatte dopo stop e disinstallazione');
+  } finally { await b.db.close(); }
+});
+
+test('sp69: 25 autisti, 18.200 viaggi, 365 giorni a ciclo giornaliero — parità con memoria67, revoche, riduzioni, incoerenze, rollback', opz, async () => {
+  const b = await banco(), t0 = Date.now(); try {
+    await b.sql('update sp69.control set enabled = true');
+    let seed = 7; const rnd = n => (seed = (seed * 1103515245 + 12345) % 2147483648) % n;
+    const arch = new Map(), next = new Map(), off = new Set([U(24)]);
+    for (let d = 1; d <= 25; d++) {
+      const trips = []; for (let i = 0; i < 728; i++) trips.push(trip('T' + i, day(-730 + Math.floor(i * 730 / 728)), { k: 'K' + rnd(60), city: 'C' + rnd(25), s: rnd(5) ? [] : ['adr'], x: { adr: 1000 }, f: rnd(40) ? 3000 + rnd(20) * 100 : null }));
+      arch.set(U(d), { trips, rev: 1 }); next.set(U(d), 728); await b.autista(U(d), d !== 24); await b.archivio(U(d), trips, 1);
+    }
+    const ciclo = g => b.run(g * 96 + 4), scrivi = async (id, upd) => { const a = arch.get(id); await b.archivio(id, a.trips, a.rev, upd ?? day(Math.max(0, a.rev)) + 'T00:00:00Z'); };
+    assert.equal(await ciclo(0), 'ok'); const boot = Date.now() - t0;
+    assert.deepEqual(await b.memoria(), riferimento(arch, off)); assert.equal((await b.memoria()).viaggi, 18200);
+    const gen0 = (await b.snap()).version; assert.equal(await ciclo(0), 'gia_eseguito');
+    let cambi = 0, letture = 0;
+    for (let g = 1; g <= 365; g++) {
+      for (let d = 1; d <= 25; d++) {
+        if (rnd(3) || !arch.has(U(d)) || (g === 150 && d === 5) || (g === 180 && d === 6)) continue;
+        const id = U(d), a = arch.get(id), op = rnd(10);
+        if (op < 7) a.trips.push(trip('T' + next.set(id, next.get(id) + 1).get(id), day(g), { k: 'K' + rnd(60), city: 'C' + rnd(25) }));
+        else if (op < 9) { const i = rnd(a.trips.length); a.trips[i] = { ...a.trips[i], fareCents: 2500 + rnd(30) * 100 }; }
+        else a.trips.splice(rnd(a.trips.length), 1);
+        a.rev++; cambi++; await scrivi(id, day(g) + 'T00:0' + (a.rev % 10) + ':00Z');
+      }
+      if (g === 100) { // riduzione anomala: applicata solo dopo la nuova lettura del ciclo successivo
+        const a = arch.get(U(3)); a.trips = a.trips.slice(0, 50); a.rev++; await scrivi(U(3), day(g) + 'T01:00:00Z');
+        assert.equal(await ciclo(g), 'RIDUZIONE_ANOMALA'); const m = await b.memoria(); assert.notDeepEqual(m, riferimento(arch, off));
+        const s = await b.snap(); assert.equal(s.anomaly, 'RIDUZIONE_ANOMALA'); assert.notEqual(s.lastOk, s.lastAttempt, 'non marcato fresco');
+        assert.equal(await b.run(g * 96 + 5), 'ok'); assert.deepEqual(await b.memoria(), riferimento(arch, off)); continue;
+      }
+      if (g === 150) { // stessa revisione con contenuto diverso: incoerente alla rilettura giornaliera, ignorata
+        const a = arch.get(U(5)), prima = structuredClone(a.trips); a.trips[0] = { ...a.trips[0], fareCents: 99999 };
+        await b.db.query('update lts_account_archives set payload = $2 where user_id = $1', [U(5), JSON.stringify({ schemaVersion: 1, profile: {}, customers: [], trips: a.trips })]);
+        assert.equal(await ciclo(g), 'REVISIONE_INCOERENTE'); a.trips = prima; assert.deepEqual(await b.memoria(), riferimento(arch, off)); a.rev++; await scrivi(U(5)); continue;
+      }
+      if (g === 180) { // archivio fuori contratto: conservato, mai vuoto
+        await b.db.query("update lts_account_archives set payload = '{}'::jsonb, revision = revision + 1 where user_id = $1", [U(6)]);
+        assert.equal(await ciclo(g), 'INCOMPLETO'); assert.deepEqual(await b.memoria(), riferimento(arch, off)); arch.get(U(6)).rev += 2; await scrivi(U(6)); continue;
+      }
+      if (g === 200) { await b.db.query('update lts_account_access set removed_at = now() where user_id = $1', [U(25)]); arch.delete(U(25)); }
+      if (g === 250) { // errore grave: tutto annullato, generazione e memoria precedenti intatte
+        const gen = (await b.snap()).version, prima = await b.memoria();
+        await b.archivio(U(7), Array.from({ length: 25001 }, (_, i) => trip('X' + i, day(g))), 9999);
+        assert.equal(await ciclo(g), 'LIMITE_PILOTA'); assert.deepEqual([(await b.snap()).version, await b.memoria()], [gen, prima]);
+        arch.get(U(7)).rev = 10000; await scrivi(U(7)); continue;
+      }
+      if (g === 300) { await b.autista(U(23), false); off.add(U(23)); }
+      assert.equal(await ciclo(g), 'ok', 'giorno ' + g);
+      if (g % 73 === 0) assert.deepEqual(await b.memoria(), riferimento(arch, off), 'giorno ' + g);
+    }
+    letture = await b.one('select sum(archives_read)::int from sp69.runs');
+    const m = await b.memoria(); assert.deepEqual(m, riferimento(arch, off)); assert.deepEqual([m.autisti, m.autistiInattivi], [22, 2]);
+    assert.ok((await b.snap()).version > gen0);
+    const byte = await b.one("select sum(pg_total_relation_size(x))::bigint from unnest(array['sp69.events'::regclass,'sp69.items'::regclass,'sp69.archives'::regclass,'sp69.runs'::regclass,'sp69.control'::regclass]) x");
+    // Paginazione coerente: una nuova generazione invalida il cursore.
+    const p1 = await b.snap(); assert.ok(p1.rows.length === 8 && p1.next); await b.db.query("update lts_company_tariffs set cents = 5100, revision = 2"); assert.equal(await ciclo(366), 'ok');
+    await assert.rejects(() => b.snap(p1.version, p1.next), { code: 'PT409' });
+    console.log(`sp69: bootstrap 18.200 in ${boot} ms; ${cambi} revisioni in 365 cicli; ${letture} letture archivio negli ultimi 30 giorni conservati in runs; spazio sp69 ${(Number(byte) / 1048576).toFixed(1)} MiB; totale ${Date.now() - t0} ms`);
+    assert.ok(Number(byte) < 50e6);
+  } finally { await b.db.close(); }
+});
+
+test('sp69: ciclo ogni 15 minuti per 24 ore senza cambiamenti — una sola lettura archivio, generazione ferma, nessun HTTP', opz, async () => {
+  const b = await banco(); try {
+    await b.sql('update sp69.control set enabled = true'); await b.autista(U(1)); await b.archivio(U(1), [trip('a', '2026-01-01')], 1);
+    for (let n = 0; n < 96; n++) assert.equal(await b.run(n), 'ok');
+    assert.deepEqual([await b.one('select sum(archives_read)::int from sp69.runs'), await b.one('select count(*)::int from sp69.runs'), (await b.snap()).version], [1, 96, 1]);
+    assert.doesNotMatch(MIG, /net\.http|http_(get|post)|pg_net|service_role[^,;]*grant|cron\.schedule\s*\(/i);
+  } finally { await b.db.close(); }
+});
