@@ -35,11 +35,14 @@ function server() {
   return { S, f };
 }
 /** Scheda: sessionStorage propria; dispositivo: IndexedDB e archivio attivo condivisi. */
-const dispositivo = () => ({ m: new Map(), acc: null, admin: false });
+/** Dispositivo: IndexedDB, archivio attivo e canale tra schede condivisi; `muto` simula avvisi persi. */
+const dispositivo = () => { const D = { m: new Map(), acc: null, admin: false, muto: false, ascolti: new Set() };
+  D.canale = () => { let f = null; const io = m => f?.(m); D.ascolti.add(io); return { invia: m => { if (!D.muto) for (const g of D.ascolti) if (g !== io) setTimeout(() => g(m), 0); }, ascolta: h => { f = h; } }; }; return D; };
+const quiete = () => new Promise(r => setTimeout(r, 5));
 function scheda(D, srv, o = {}) {
   const ss = o.ss ?? new Map(), custodia = { leggi: () => (ss.has('k') ? JSON.parse(ss.get('k')) : null), salva: x => ss.set('k', JSON.stringify(x)), togli: () => ss.delete('k') };
   const h = { applicati: [], ritirati: [], account: () => D.acc, libero: () => !D.admin, entra: async uid => { if (D.rifiuta) return false; D.acc = uid; return true; }, applica: d => { h.applicati.push(d); return ''; }, ritira: m => h.ritirati.push(m) };
-  const c = creaClient71({ f: srv.f, custodia, now: o.now }), a = creaAccesso71({ attivo: true, cliente: c, core: () => memCore(D.m), host: h });
+  const c = creaClient71({ f: srv.f, custodia, now: o.now }), a = creaAccesso71({ attivo: true, cliente: c, core: () => memCore(D.m), host: h, canale: D.canale });
   const entra = async (email = 'a@x.it') => { await c.accedi(email, 'segreta'); await c.verifica('123456'); await a.entra(); };
   return { c, a, h, ss, entra, nomi: () => a.dati?.buckets?.site?.map(x => x.name) ?? null };
 }
@@ -170,4 +173,44 @@ test('V7.1 server senza sp71 (rollback a V6.9) o Direct Sync non installato: 404
   const srv = server(), D = dispositivo(); let g = () => null; const t = scheda(D, conGancio(srv, (n, b) => g(n, b))); await t.entra();
   const prima = JSON.stringify(D.m.get('snap:' + A)); g = () => null; const orig = srv.f; srv.f = async (u, o) => (/sp71/.test(u) ? { ok: false, status: 404, json: async () => ({}) } : orig(u, o));
   const t2 = scheda(D, { f: (u, o) => srv.f(u, o) }); await t2.entra(); assert.match(t2.a.carta(), /Servizio non disponibile \(404\)/); assert.equal(JSON.stringify(D.m.get('snap:' + A)), prima); assert.equal(t2.c.autenticato, true);
+});
+
+for (const muto of [false, true]) test(`V7.1 concorrenza (1): A riduce gli ambiti; B riceve i nuovi ambiti e perde la rete alla pagina successiva ⇒ B nasconde subito storico e tariffe${muto ? ' (avviso tra schede perso)' : ''}`, async () => {
+  const srv = server(), D = dispositivo(); let g = () => null; const a = scheda(D, srv); await a.entra(); const b = scheda(D, conGancio(srv, (n, x) => g(n, x))); await b.entra();
+  assert.deepEqual([b.a.dati.memoria.viaggi, b.a.dati.buckets.tariff.length], [3, 1]); D.muto = muto;
+  srv.S.ambiti.set(A, ['clienti']); await a.a.leggi(); await quiete(); const rev = D.m.get('snap:' + A).rev;
+  assert.deepEqual([a.a.dati.memoria, a.a.dati.buckets.tariff], [null, []]);
+  if (muto) assert.equal(b.a.dati.memoria.viaggi, 3, 'senza avviso B mostra ancora i vecchi ambiti finché non riceve una risposta');
+  srv.S.gen = 2; g = (n, x) => (x.p_after ? rete() : null); await b.a.leggi(); await quiete();
+  assert.deepEqual([b.a.dati.memoria, b.a.dati.buckets.tariff, b.a.dati.scopes, b.h.applicati.at(-1).memoria, b.h.applicati.at(-1).buckets.tariff], [null, [], ['clienti'], null, []]);
+  assert.match(b.a.carta(), /Rete assente/); assert.equal(D.m.get('snap:' + A).rev, rev, 'nessuna scrittura parziale di B');
+});
+
+for (const muto of [false, true]) test(`V7.1 concorrenza (2): A ha una risposta sospesa; B riceve 403; A riprende ⇒ cache bloccata e dati nascosti in entrambe${muto ? ' (avviso tra schede perso)' : ''}`, async () => {
+  // Risposta calcolata dal server PRIMA della revoca e consegnata DOPO (seconda pagina di A).
+  let trattieni = null; const tardi = { f: async (u, o) => { const res = await srv.f(u, o); if (trattieni && /sp71/.test(u) && JSON.parse(o.body).p_after) await trattieni(); return res; } };
+  const srv = server(), D = dispositivo(); const a = scheda(D, tardi); await a.entra(); const b = scheda(D, srv); await b.entra(); D.muto = muto;
+  srv.S.rows[A] = righe(14, 'Nuovo '); srv.S.gen = 2; let riprendi; const sospesa = new Promise(r => (riprendi = r)), arrivata = new Promise(r => (trattieni = () => (r(), sospesa)));
+  // La risposta della seconda pagina di A è calcolata prima della revoca e consegnata dopo.
+  const conGancioTardi = a.a.leggi(); await arrivata;
+  srv.S.ambiti.delete(A); await b.a.leggi(); await quiete();
+  assert.deepEqual([b.a.dati, b.c.autenticato, D.m.get('snap:' + A).bloccato], [null, false, true]);
+  if (!muto) assert.deepEqual([a.a.dati, a.c.autenticato], [null, false], 'avviso: A nascosta e sessione chiusa prima ancora della risposta');
+  riprendi(); await conGancioTardi; await quiete();
+  const s = D.m.get('snap:' + A); assert.deepEqual([s.bloccato, s.dati.version], [true, 1], 'la risposta tardiva non annulla il blocco né salva la generazione 2');
+  assert.deepEqual([a.a.dati, a.c.autenticato, b.a.dati], [null, false, null]); assert.ok(!a.h.applicati.some(d => d.version === 2), 'dati tardivi mai applicati');
+  assert.doesNotMatch(a.a.carta() + b.a.carta(), /a71-gen|Nuovo/);
+});
+
+test('V7.1 riabilitazione solo dopo nuova autorizzazione: offline e vecchie sessioni non sbloccano; nuovo accesso accettato dal server sì', async () => {
+  const srv = server(), D = dispositivo(), a = scheda(D, srv); await a.entra(); const b = scheda(D, srv); await b.entra();
+  srv.S.ambiti.delete(A); await b.a.leggi(); await quiete(); assert.equal(D.m.get('snap:' + A).bloccato, true);
+  // Rientro offline: dati bloccati non mostrati.
+  await a.c.accedi('a@x.it', 'segreta'); await a.c.verifica('123456'); srv.S.down = true; await a.a.entra(); srv.S.down = false; assert.deepEqual([a.a.dati, D.m.get('snap:' + A).bloccato], [null, true]);
+  // Nuovo accesso ma permesso ancora revocato: resta bloccato.
+  await a.a.leggi(); assert.deepEqual([a.a.dati, D.m.get('snap:' + A).bloccato, a.c.autenticato], [null, true, false]);
+  // Nuova autorizzazione e nuovo accesso: sbloccato, la scheda B resta senza sessione e senza dati finché non rientra.
+  srv.S.ambiti.set(A, ['clienti']); await a.entra(); await quiete();
+  assert.deepEqual([D.m.get('snap:' + A).bloccato, a.a.dati.scopes, a.a.dati.buckets.tariff, b.a.dati, b.c.autenticato], [false, ['clienti'], [], null, false]);
+  await b.entra(); assert.deepEqual(b.a.dati.scopes, ['clienti']);
 });

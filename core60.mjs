@@ -14,6 +14,8 @@ export function idbCore(nome = NOME_CORE) {
 }
 
 /** Equivalente in memoria (prove e riserva): stessa interfaccia, transazioni serializzate, valori copiati. */
+/** Avviso tra schede dello stesso dispositivo (stessa origine, nessuna rete). */
+export const canaleSchede = nome => { try { const c = new BroadcastChannel(nome); return { invia: m => c.postMessage(m), ascolta: f => { c.onmessage = e => f(e.data); } }; } catch { return { invia() {}, ascolta() {} }; } };
 export function memCore(m = new Map()) {
   let coda = Promise.resolve(); const cl = v => (v === undefined ? undefined : structuredClone(v)), serie = f => (coda = coda.then(f, f));
   return { m, apri: async () => {}, get: k => serie(() => cl(m.get(k))), put: voci => serie(() => { for (const [k, v] of voci) m.set(k, cl(v)); }), del: k => serie(() => { m.delete(k); }), chiavi: () => serie(() => [...m.keys()]),

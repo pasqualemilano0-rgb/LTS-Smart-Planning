@@ -103,3 +103,21 @@ const ric = [p2.waitForEvent('load'), a.p.waitForEvent('load')]; await b.entra('
   const idb = await a.p.evaluate(() => new Promise(res => { const r = indexedDB.open('lts-sp-direct71'); r.onsuccess = () => { const q = r.result.transaction('kv').objectStore('kv').getAll(); q.onsuccess = () => res(JSON.stringify(q.result)); }; }));
   assert.doesNotMatch(idb, /tok\d|segreta|"access|refresh/, 'nessuna credenziale in IndexedDB'); assert.deepEqual(t.errs, []);
 });
+
+T('PC, due schede dello stesso account: 403 nella seconda nasconde subito anche la prima (avviso tra schede), bozza intatta, riabilitazione solo con nuovo accesso autorizzato', async () => {
+  const t = await banco(DEV.PC()), a = t.a; await a.entra(); await t.nuovoViaggio(1);
+  const p2 = await t.ctx.newPage(); await p2.goto(t.origin + '/'); await t.pronta(p2); const b = t.scheda(p2); await b.entra();
+  const pieno = { live: true, sedi: ['Cliente Prova'], autisti: ['Autista Prova'] }, vuoto = { live: false, sedi: [], autisti: [] }, sel = x => ({ live: x.live, sedi: x.sedi, autisti: x.autisti });
+  assert.deepEqual([sel(await a.app()), sel(await b.app())], [pieno, pieno]);
+  // Bozza aperta nella prima scheda.
+  await a.go('nuovo'); await a.p.click('#tf .dir.ex'); await a.p.evaluate(() => { document.querySelector('#advf').open = true; }); await a.p.fill('#tf [name=booking]', 'BK72');
+  const n = t.sb.S.log.length; t.sb.S.ambiti[UID] = []; t.sb.S.gen = 2; await b.go('d1'); await b.leggi(/Accesso revocato/);
+  await a.p.waitForFunction(() => !window.__lts.t.S.live); assert.deepEqual(sel(await a.app()), vuoto, 'prima scheda: dati ritirati senza una propria richiesta');
+  assert.equal(t.sb.S.log.slice(n).filter(x => /sp71/.test(x)).length, 1, 'una sola richiesta: quella della seconda scheda');
+  assert.equal(await a.p.inputValue('#tf [name=booking]'), 'BK72', 'bozza intatta'); assert.deepEqual((await a.app()).viaggi, ['V1']);
+  await a.go('d1'); assert.equal(await a.p.locator('#a71-login').count(), 1, 'sessione della prima scheda chiusa'); assert.equal(await a.p.locator('#a71-vuoto').count(), 1);
+  await a.ricarica(); await a.go('d1'); assert.equal(await a.p.locator('#a71-vuoto').count(), 1, 'dopo la ricarica: ancora nascosti');
+  // Nuova autorizzazione: solo il nuovo accesso riabilita; la seconda scheda resta senza dati finché non rientra.
+  t.sb.S.ambiti[UID] = ['clienti']; await a.entra(); assert.deepEqual(sel(await a.app()), { ...pieno, autisti: [] }); await b.go('d1'); assert.equal(await p2.locator('#a71-vuoto').count(), 1);
+  assert.deepEqual(t.errs, []);
+});

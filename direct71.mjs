@@ -4,7 +4,7 @@
  *  Snapshot per account in IndexedDB del dispositivo, segregati: si vedono e si applicano solo per l'account della sessione della scheda, se coincide con l'archivio locale attivo. */
 import { LTS_ENDPOINTS, DATA_API_KEY, PINNED, sha256 } from './lts-client.mjs';
 import { readCloud } from './cloud51.mjs';
-import { idbCore } from './core60.mjs';
+import { idbCore, canaleSchede } from './core60.mjs';
 
 export const ATTIVO71 = false;
 const ORIGIN = new URL(LTS_ENDPOINTS.loginEndpoint).origin, UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i, TIMEOUT_MS = 20000;
@@ -80,39 +80,51 @@ export const filtra = (d, scopes) => ({ ...d, scopes, memoria: scopes.includes('
  *  entra(uid) passa all'archivio dell'account (true | false | 'ricarica'); applica(dati) importa nell'unica sorgente dell'app; ritira(motivo) toglie i dati importati. */
 let disp = null; const archivio = () => (disp ??= idbCore('lts-sp-direct71'));
 const HOST = { account: () => null, libero: () => true, entra: async () => true, applica: () => '', ritira: () => {} };
-export function creaAccesso71({ attivo = ATTIVO71, cliente = creaClient71(), core = archivio, dopo = () => {}, host = HOST } = {}) {
+export const canale71 = () => canaleSchede('lts-sp-direct71');
+/** Record per account, unica chiave `snap:<uid>` aggiornata solo in transazione: { uid, rev, bloccato, dati, salvato }.
+ *  `rev` è la revisione autorizzativa condivisa dalle schede: cresce a ogni riduzione, blocco (403) o snapshot salvato.
+ *  Barriera: uno snapshot si salva solo se `rev` è ancora quella letta all'inizio della lettura; riduzioni e blocchi si applicano sempre (mai annullati da risposte tardive).
+ *  Riabilitazione solo con una lettura iniziata dopo il blocco e accettata dal server (nuovo accesso: il blocco chiude le sessioni di tutte le schede dell'account). */
+export function creaAccesso71({ attivo = ATTIVO71, cliente = creaClient71(), core = archivio, dopo = () => {}, host = HOST, canale = canale71 } = {}) {
   let snap = null, msg = '', occupato = false;
-  const K = uid => 'snap:' + uid, mio = () => !!cliente.uid && cliente.uid === host.account();
-  const mostra = async uid => { const x = await core().get(K(uid)); snap = x && !x.bloccato ? x : null; if (snap) { const e = host.applica(snap.dati); if (e) msg = e; } };
+  const K = uid => 'snap:' + uid, mio = () => !!cliente.uid && cliente.uid === host.account(), bus = attivo ? canale() : { invia() {}, ascolta() {} };
+  const mostra = async uid => { const x = await core().get(K(uid)); snap = x && !x.bloccato && x.dati ? x : null; if (snap) { const e = host.applica(snap.dati); if (e) msg = e; } };
   const via = (motivo, m) => { snap = null; host.ritira(motivo); msg = m; };
-  /** Ambiti verificati su ogni pagina. Alla prima risposta i dati non più permessi sono tolti e salvati subito (qualunque generazione, anche se le pagine successive falliscono);
-   *  ambiti diversi dal salvato o cambiati durante la lettura ⇒ lettura parziale scartata e rilettura completa con i nuovi permessi. */
+  const scrivi = async (uid, f) => { let out = null; await core().tx([K(uid)], c => { out = f(c[K(uid)] ?? null); return out ? [[K(uid), out]] : null; }); if (out) bus.invia({ uid, rev: out.rev }); return out; };
+  /** Allinea questa scheda al record condiviso: blocco con revisione ≥ min ⇒ sessione chiusa e dati nascosti (un blocco già noto non chiude un nuovo accesso); altra revisione ⇒ dati ripresi dal dispositivo. */
+  async function allinea(uid, motivo, min) {
+    if (!uid || cliente.uid !== uid) return; const x = await core().get(K(uid));
+    if (x?.bloccato && x.rev >= min) { cliente.chiudi(); via('accesso revocato', 'Accesso revocato o non autorizzato: dati di questo account non più mostrati.'); return dopo(); }
+    if (!x?.dati || x.bloccato || !mio() || x.rev === snap?.rev) return; snap = x; host.ritira(motivo); host.applica(x.dati); dopo();
+  }
+  bus.ascolta(m => { allinea(m?.uid, 'ambiti cambiati', m?.rev).catch(() => {}); });
   async function leggi() {
     const uid = cliente.uid, ep = cliente.epoch; if (!uid) throw errore('Accedi prima.', 401);
-    const prec = (await core().get(K(uid))) ?? null, base = prec && !prec.bloccato ? prec.dati : null, cambiati = Object.assign(new Error('Ambiti cambiati durante la lettura: riprova.'), { ambiti: true });
-    const riduci = async sc => {
-      const cur = await core().get(K(uid)), ok = (cur?.dati?.scopes ?? []).filter(x => sc.includes(x)); if (!cur || cur.bloccato || ok.length === cur.dati.scopes.length) return;
-      const x = { ...cur, dati: filtra(cur.dati, ok) }; await core().put([[K(uid), x]]);
-      if (ep === cliente.epoch && mio()) { snap = x; host.ritira('ambiti cambiati'); host.applica(x.dati); }
-    };
-    let scopes = null, prev = base;
+    const cambiati = Object.assign(new Error('Ambiti cambiati durante la lettura: riprova.'), { ambiti: true }), superata = Object.assign(new Error('Autorizzazioni aggiornate in un’altra scheda: dati ripresi dal dispositivo.'), { superata: true });
+    const riduci = sc => scrivi(uid, c => { const ok = (c?.dati?.scopes ?? []).filter(x => sc.includes(x)); return !c?.dati || c.bloccato || ok.length === c.dati.scopes.length ? null : { ...c, rev: c.rev + 1, dati: filtra(c.dati, ok) }; }).then(() => allinea(uid, 'ambiti cambiati', r0 + 1));
+    let scopes = null, prev = null, r0 = 0;
     const lettore = { cloudPage: async (v, a) => {
       const p = await cliente.cloudPage(v, a), sc = ambitiDi(p);
-      if (!a) { scopes = sc; await riduci(sc); if (prev && sc.join() !== (prev.scopes ?? []).join()) { prev = null; throw cambiati; } }
+      if (!a) { scopes = sc; await riduci(sc); if (prev && sc.join() !== (prev.scopes ?? []).join()) throw cambiati; }
       else if (sc.join() !== scopes.join()) { await riduci(sc); throw cambiati; }
       return p;
     } };
     try {
       let r = null;
-      for (let n = 0; !r; n++) { try { r = await readCloud(lettore, prev); } catch (e) { if (!e.ambiti || n >= 2 || ep !== cliente.epoch) throw e; prev = null; } }
+      for (let n = 0; !r; n++) {
+        const c = await core().get(K(uid)); r0 = c?.rev ?? 0; prev = n === 0 && c && !c.bloccato ? c.dati : null;
+        try { r = await readCloud(lettore, prev); } catch (e) { if (!e.ambiti || n >= 2 || ep !== cliente.epoch) throw e; }
+      }
       if (!r.buckets) { msg = r.info?.enabled === false ? 'Aggiornamento server non attivo: resta l’ultimo snapshot valido.' : 'Primo snapshot non ancora pubblicato.'; return; }
-      const x = { uid, dati: filtra(r, scopes), salvato: new Date().toISOString(), bloccato: false }; await core().put([[K(uid), x]]);
+      const x = await scrivi(uid, c => ((c?.rev ?? 0) !== r0 ? null : { uid, rev: r0 + 1, bloccato: false, dati: filtra(r, scopes), salvato: new Date().toISOString() }));
+      if (!x) throw superata; // risposta tardiva: un'altra scheda ha ridotto, bloccato o aggiornato nel frattempo
       if (ep !== cliente.epoch || !mio()) return; // uscita, cambio account o revoca durante la lettura: salvato solo per il suo account, mai mostrato qui
       snap = x; msg = host.applica(x.dati) || 'Snapshot aggiornato.';
     } catch (e) {
-      if (e.status === 403) { const cur = (await core().get(K(uid))) ?? prec; if (cur) await core().put([[K(uid), { ...cur, bloccato: true }]]); if (cliente.uid === uid) cliente.chiudi(); return via('accesso revocato', 'Accesso revocato o non autorizzato: dati di questo account non più mostrati.'); }
+      if (e.status === 403) { await scrivi(uid, c => ({ uid, dati: null, salvato: null, ...c, rev: (c?.rev ?? 0) + 1, bloccato: true })); if (cliente.uid === uid) cliente.chiudi(); return via('accesso revocato', 'Accesso revocato o non autorizzato: dati di questo account non più mostrati.'); }
       if (!cliente.autenticato) return via('sessione terminata', 'Sessione terminata: accedi di nuovo. I dati restano salvati per il loro account.');
       if (ep !== cliente.epoch) return;
+      if (e.superata) { await allinea(uid, 'aggiornamento', r0 + 1); if (cliente.autenticato) msg = e.message; return; }
       msg = e.status === 0 ? 'Rete assente: resta l’ultimo snapshot valido per gli ambiti ancora permessi.' : e.message;
     }
   }
