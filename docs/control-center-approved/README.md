@@ -49,3 +49,9 @@ Riferimenti visivi con soli esempi sintetici. Logo originale, navy #0e2c46, petr
 ## 11 — Correzione rapida e sincronizzazione
 
 ![Correzione rapida e sincronizzazione](LTS_Control_Center_11_Correzione_Rapida.png)
+
+## 12 — Posizionamento: aggancio deciso dal cliente (prevalente)
+
+[Specifica operativa](../CONTROL-CENTER-POSIZIONAMENTI.md). Layout approvato con nomi, importi e identificativi sintetici per il repository pubblico. Il cliente comunica il numero; non preassegnare il container da agganciare.
+
+![Posizionamento aggancio comunicato dal cliente](LTS_Posizionamento_Aggancio_Cliente_Demo.png)
