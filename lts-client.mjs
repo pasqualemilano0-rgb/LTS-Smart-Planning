@@ -59,7 +59,8 @@ export function createClient(config = LTS_ENDPOINTS, fetchImpl = globalThis.fetc
   const host = new URL(ep.loginEndpoint).hostname;
   let pinned;
   const verify = () => (pinned ??= sha256(host).then(h => pins.includes(h)));
-  let token = null, user = null, refreshToken = null, renewAt = 0, refresh = null, retryAt = 0, failures = 0, ripresa = null, perRete = false, verificata = 0;
+  let token = null, user = null, refreshToken = null, renewAt = 0, refresh = null, retryAt = 0, failures = 0, ripresa = null, perRete = false, verificata = 0, controllo = null;
+  const VERIFICA_MS = 300000;
   let epoch = ++SEQ, revision = 0, ctl = new AbortController();
   const drop = (preserveRefresh = false, custodita = false) => {
     if (!preserveRefresh) refresh?.controller.abort();
@@ -269,12 +270,16 @@ export function createClient(config = LTS_ENDPOINTS, fetchImpl = globalThis.fetc
     /** Manutenzione della sola sessione: verifica la ripresa, rinnova vicino alla scadenza, ricontrolla dopo 5 minuti. Nessuna lettura di dati. */
     async mantieni() {
       if (this.inRipresa) return verifica();
-      if (!this.authenticated) return;
-      if (now() >= renewAt) await ensureSession();
-      else if (now() - verificata >= 300000) { await this.checkSession(); verificata = now(); }
+      if (!this.authenticated || retryAt > now()) return;
+      if (now() >= renewAt) return ensureSession();
+      if (now() - verificata < VERIFICA_MS) return;
+      if (controllo) return controllo;
+      const expected = epoch;
+      return (controllo = this.checkSession().then(() => { if (epoch === expected) { verificata = now(); failures = 0; } },
+        e => { if (epoch === expected && !DENIED.includes(e.status) && user && retryAt <= now()) rinvia(e); throw e; }).finally(() => { controllo = null; }));
     },
-    /** Millisecondi al prossimo rinnovo o tentativo; null se non c'è una sessione. */
-    get attesa() { return !refreshToken ? null : Math.max(0, retryAt - now(), user.mfa ? renewAt - now() : 0); },
+    /** Millisecondi alla prossima verifica: minimo fra rinnovo e controllo sessione, mai prima dell'attesa per 429/503/rete; null senza sessione. */
+    get attesa() { return !refreshToken ? null : Math.max(0, retryAt - now(), user.mfa ? Math.min(renewAt, verificata + VERIFICA_MS) - now() : 0); },
     /** Rete tornata: l'attesa dovuta alla sola rete non serve più (mai i limiti del server). */
     sveglia() { if (perRete) { perRete = false; retryAt = 0; } },
     async login(phone, password) {

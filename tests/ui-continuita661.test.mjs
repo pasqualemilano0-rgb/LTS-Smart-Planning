@@ -87,7 +87,7 @@ test('due schede: copia duplicata senza accesso, account diversi senza ricariche
 });
 test('modifica di un viaggio: solo i campi cambiati tornano dopo la ricarica; storage negato dichiarato', opz, async () => {
   const b = await banco(); try { const p = await b.apri(); await accedi(p); await p.evaluate(async () => { const { S } = window.__lts.t, c = S.locations.find(l => l.cliente === 'ALFA').id, o = S.locations.find(l => l.tipo === 'porto').id; S.trips.push({ id: 'V0001', cliente: 'ALFA', compagnia: 'MSC', formato: '40', data: '2037-01-12', ora: '09:00', operazione: 'carico', tipo: 'diretto', ritiro: o, destinazione: c, riconsegna: o, valore: 50, booking: 'B1' }); S.seq = 2; await window.__lts.flush(); const { vw } = window.__lts.t; vw.mode = 'tutti'; vw.open.add('V0001'); vw.edit = 'V0001'; window.__ltsGo('viaggi'); });
-    await p.waitForSelector('[data-qe]', { state: 'attached' }); const nome = await p.evaluate(() => { const i = document.querySelector('[data-qe]').elements.note; i.value = 'B2'; i.dispatchEvent(new Event('input', { bubbles: true })); return i.name; }); assert.doesNotMatch(await p.evaluate(() => sessionStorage.getItem('lts-sp-bozze-v1')), /ALFA|50/); await ricarica(p); await connesso(p); await p.waitForFunction(n => document.querySelector('[data-qe]')?.elements[n]?.value === 'B2', nome); assert.equal(await p.evaluate(() => window.__lts.t.S.trips[0].note), undefined, 'non salvata da sola'); await p.evaluate(() => document.querySelector('[data-qe]').requestSubmit()); assert.deepEqual(await p.evaluate(() => window.__lts.t.S.trips.map(t => [t.note, t.valore])), [['B2', 50]]);
+    await p.waitForSelector('[data-qe]', { state: 'attached' }); const nome = await p.evaluate(() => { const i = document.querySelector('[data-qe]').elements.note; i.value = 'B2'; i.dispatchEvent(new Event('input', { bubbles: true })); return i.name; }); assert.doesNotMatch(await p.evaluate(() => sessionStorage.getItem('lts-sp-bozze-v1')), /ALFA|"50"/); await ricarica(p); await connesso(p); await p.waitForFunction(n => document.querySelector('[data-qe]')?.elements[n]?.value === 'B2', nome); assert.equal(await p.evaluate(() => window.__lts.t.S.trips[0].note), undefined, 'non salvata da sola'); await p.evaluate(() => document.querySelector('[data-qe]').requestSubmit()); assert.deepEqual(await p.evaluate(() => window.__lts.t.S.trips.map(t => [t.note, t.valore])), [['B2', 50]]);
     const q = await b.ctx.newPage(); q.setDefaultTimeout(9000); q.on('pageerror', e => b.s.errs.push(e.message)); await q.addInitScript(() => Object.defineProperty(window, 'sessionStorage', { get() { throw new DOMException('negato', 'SecurityError'); } })); await q.goto(url); await pronta(q); await accedi(q); await go(q, 'lts'); assert.match(await q.innerText('#sync'), /non consente di mantenere la sessione/); await q.reload(); await pronta(q); await pill(q, /non connesso/); assert.deepEqual(b.s.errs, []);
   } finally { await b.chiudi(); }
 });
@@ -109,5 +109,33 @@ test('viaggio completato e salvato dopo la revoca: al nuovo accesso la bozza non
     await go(p, 'nuovo'); await p.fill('#tf [name=cliente]', 'MIO CLIENTE'); await p.press('#tf [name=cliente]', 'Tab');
     await p.evaluate(() => { const S = window.__lts.t.S, r = S.locations.find(l => l.tipo === 'porto').id; for (const a of S.locations) for (const z of S.locations) if (a !== z) (S.tt[a.id] ||= {})[z.id] = 30; for (const [n, x] of [['destinazione', 'MIA'], ['ritiro', r], ['riconsegna', r]]) { const e = document.querySelector(`#tf [name=${n}]`); if (![...e.options].some(o => o.value === x)) e.add(new Option(x, x)); e.value = x; } document.querySelector('#add').click(); });
     assert.deepEqual(await p.evaluate(() => [document.querySelector('#terr')?.textContent ?? '', window.__lts.t.S.trips.map(t => t.booking)]), ['', ['BK77']]); assert.equal(await p.evaluate(() => sessionStorage.getItem('lts-sp-bozze-v1')), null); await accedi(p); await p.waitForTimeout(200); assert.deepEqual(await p.evaluate(() => [window.__lts.t.S.trips.length, !!document.querySelector('#tf')]), [1, false]); assert.deepEqual(b.s.errs, []);
+  } finally { await b.chiudi(); }
+});
+test('timer V6.6.1 (clock virtuale, nessun evento artificiale): controllo a 300 s senza ridisegnare il modulo; revoca server rilevata da sola, bozza conservata; nessuna raffica', opz, async () => {
+  const b = await banco(); try {
+    const p = await b.apri(); await p.clock.install(); await ricarica(p); await accedi(p); const v = await compila(p);
+    await p.evaluate(() => { document.querySelector('#tf').__stesso = 1; }); b.s.log.length = 0;
+    await p.clock.runFor(299000); assert.deepEqual(b.s.log, [], 'nessuna richiesta prima di 300 s');
+    await p.clock.runFor(2000); await p.waitForFunction(() => true); await p.waitForTimeout(200); assert.deepEqual(b.s.log, ['session'], 'controllo a 300 s');
+    assert.deepEqual([await p.evaluate(() => document.querySelector('#tf')?.__stesso), await p.evaluate(() => document.activeElement?.name)], [1, 'note'], 'modulo non ridisegnato, fuoco conservato'); await uguale(p, v); await connesso(p);
+    for (const x of b.s.sess.values()) x.viva = false; b.s.log.length = 0;
+    await p.clock.runFor(301000); await pill(p, /sessione terminata/); assert.ok(b.s.log.includes('session'), b.s.log.join());
+    assert.equal(await cred(p), null); assert.ok(await p.evaluate(() => sessionStorage.getItem('lts-sp-bozze-v1')), 'bozza conservata'); assert.doesNotMatch(await p.content(), /ALFA|BETA/);
+    const n = b.s.log.length; await p.clock.runFor(3600000); await p.waitForTimeout(200); assert.equal(b.s.log.length, n, 'nessuna richiesta dopo la revoca');
+    await accedi(p); await uguale(p, v); assert.deepEqual(b.s.errs, []);
+  } finally { await b.chiudi(); }
+});
+/** Clock virtuale a passi di 5 s: le richieste avviate completano prima del loro timeout virtuale. */
+const scorri = async (p, ms) => { for (let t = 0; t < ms; t += 5000) { await p.clock.runFor(Math.min(5000, ms - t)); await p.waitForTimeout(30); } await p.waitForTimeout(150); };
+test('timer V6.6.1: 503 e 429 sul controllo periodico rispettano l’attesa; rete assente nessuna richiesta, ripresa al ritorno', opz, async () => {
+  const b = await banco(); try {
+    const p = await b.apri(); await p.clock.install(); await ricarica(p); await accedi(p); await compila(p);
+    for (const g of [503, 429]) {
+      b.s.guasto = a => a === 'session' ? g : null; b.s.log.length = 0; for (let t = 0; t < 301000 && !b.s.log.length; t += 5000) await scorri(p, 5000); await scorri(p, 1000); assert.deepEqual(b.s.log, ['session'], g + ': una richiesta entro 300 s');
+      await scorri(p, 55000); assert.deepEqual(b.s.log, ['session'], g + ': backoff rispettato'); await connesso(p);
+      b.s.guasto = null; await scorri(p, 10000); assert.ok(b.s.log.length >= 2 && b.s.log.length <= 3, g + ': ' + b.s.log.join()); await connesso(p);
+    }
+    await p.context().setOffline(true); b.s.log.length = 0; await p.clock.runFor(900000); await p.waitForTimeout(200); assert.deepEqual(b.s.log, [], 'offline: nessuna richiesta');
+    await p.context().setOffline(false); await p.clock.runFor(1000); await p.waitForTimeout(300); assert.ok(b.s.log.length <= 2, b.s.log.join()); await connesso(p); assert.deepEqual(b.s.errs, []);
   } finally { await b.chiudi(); }
 });

@@ -61,3 +61,18 @@ test('bozza: nomi importati ridotti a impronta, campi ignoti scartati, sedi scom
   assert.deepEqual(ricomponi(r, L), { f: { destinazione: 'K:1', ritiro: 'NA', container: 'X', valore: '12', prov: { cliente: 'confermato' }, cliente: 'ALFA SRL' }, persi: [] }); assert.deepEqual(ricomponi(r, [L[1]]).persi, ['cliente', 'stabilimento']); assert.equal(riduci({ cliente: 'Mio' }, L).cliente, 'Mio');
 });
 test('nessuna credenziale fuori dalla scheda', () => { const m = readFileSync(new URL('../continuita661.mjs', import.meta.url), 'utf8').replace(/\/\*\*[\s\S]*?\*\//g, ''); assert.doesNotMatch(m, /localStorage|indexedDB|BroadcastChannel|postMessage|console\.|fetch\(|password/i); assert.doesNotMatch(readFileSync(new URL('../lavoro.js', import.meta.url), 'utf8'), /continuita/); });
+test('V6.6.1 timer: prossima verifica al minimo fra rinnovo e controllo a 5 minuti (TTL 3600 → 300 s, non 3570 s)', async () => {
+  const s = server({ ttl: 3600 }), t = await entra(s); assert.equal(t.c.attesa, 300000);
+  s.ora += 299000; s.log.length = 0; await t.c.mantieni(); assert.deepEqual([s.log, t.c.attesa], [[], 1000]);
+  s.ora += 2000; assert.equal(t.c.attesa, 0); await t.c.mantieni(); assert.deepEqual([s.log, t.c.attesa], [['session'], 300000]);
+  const b = server({ ttl: 120 }), u = await entra(b); assert.ok(u.c.attesa > 0 && u.c.attesa < 120000, 'rinnovo prima del controllo'); b.ora += u.c.attesa; b.log.length = 0; await u.c.mantieni(); assert.deepEqual(b.log, ['refresh', 'session']);
+});
+test('V6.6.1 anti-raffica: 429, 503 e rete assente sul controllo rispettano l’attesa; richieste concorrenti unite', async () => {
+  for (const g of [429, 503, 'rete']) {
+    const s = server({ ttl: 3600 }), t = await entra(s); s.ora += 301000; s.guasto = g; s.log.length = 0;
+    const esiti = await Promise.allSettled(Array.from({ length: 5 }, () => t.c.mantieni())); assert.equal(s.log.length, 1, g + ': una sola richiesta'); assert.equal(esiti.filter(e => e.status === 'rejected').length, 5);
+    assert.ok(t.c.attesa >= 60000, g + ': attesa ' + t.c.attesa); for (let i = 0; i < 20; i++) await t.c.mantieni(); assert.equal(s.log.length, 1, g + ': nessuna raffica');
+    assert.deepEqual([t.c.authenticated, t.fine.length], [true, 0]); t.c.sveglia(); assert.equal(t.c.attesa === 0, g === 'rete', 'solo la rete si sveglia');
+    s.guasto = null; s.ora += t.c.attesa; await t.c.mantieni(); assert.deepEqual([s.log.length, t.c.attesa], [2, 300000]);
+  }
+});
