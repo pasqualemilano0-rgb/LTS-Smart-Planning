@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0e2c46">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; frame-src 'self' blob:; worker-src 'self'; form-action 'none'; base-uri 'none'">
+<title>LTS Control Center · Anteprima isolata</title>
+<link rel="icon" href="../icons/icon-pro.svg" type="image/svg+xml">
+<link rel="stylesheet" href="portale.css">
+<script src="rete-isolata.js"></script>
+</head>
+<body class="lcc" data-stato="avvio">
+<a class="lcc-salta" href="#lcc-main">Vai al contenuto</a>
+<header class="lcc-top">
+  <button id="lcc-menu" class="lcc-ic" type="button" aria-expanded="false" aria-controls="lcc-nav" aria-label="Menu">☰</button>
+  <a class="lcc-logo" href="#/" aria-label="LTS Control Center, panoramica"><img src="../icons/lts-logo.png" alt="LTS" width="1000" height="394"><b>CONTROL CENTER</b></a>
+  <form id="lcc-cerca" class="lcc-cerca" role="search"><input id="lcc-q" type="search" autocomplete="off" maxlength="100" placeholder="Cerca cliente, autista, viaggio, container…" aria-label="Ricerca universale"></form>
+  <span class="lcc-sp"></span>
+  <a id="lcc-nuovo" class="lcc-nuovo" href="#/planning/nuovo" aria-label="Nuovo viaggio">＋<span>&nbsp;Nuovo viaggio</span></a>
+  <span id="lcc-accesso" class="lcc-pill" role="status">Accesso richiesto</span>
+  <span class="lcc-utente"><i aria-hidden="true">A</i><span id="lcc-ruolo">Amministratore</span></span>
+  <button id="lcc-esci" class="lcc-btn alt" type="button">Esci</button>
+</header>
+<nav id="lcc-nav" class="lcc-nav" aria-label="Aree del Control Center"></nav>
+<main id="lcc-main" class="lcc-main" tabindex="-1">
+  <div class="lcc-testa"><div><h1 id="lcc-titolo">LTS Control Center</h1><p id="lcc-sotto">Accesso unico con verifica in due passaggi.</p></div><span class="lcc-demo">ANTEPRIMA · DATI DIMOSTRATIVI</span></div>
+  <p id="lcc-avviso" class="lcc-avviso" role="status" hidden></p>
+  <div id="lcc-pagina"></div>
+  <div id="lcc-ritorno" class="lcc-ritorno" hidden></div>
+  <div id="lcc-admin" hidden></div>
+  <div id="lcc-planning" hidden></div>
+  <section id="lcc-ruoli" class="lcc-card lcc-ruoli" aria-label="Anteprima ruoli proposti">
+    <h2>Ruoli proposti</h2><p>Programmatore e operatore piazzale non esistono ancora sul server: qui si vede solo la navigazione prevista, senza dati amministrativi.</p>
+    <p class="lcc-az"><a class="lcc-btn alt" href="?ruolo=programmatore">Programmatore</a><a class="lcc-btn alt" href="?ruolo=operatore">Operatore piazzale</a><a class="lcc-btn alt" href="?">Amministratore</a></p>
+  </section>
+</main>
+<script type="module" src="portale.mjs"></script>
+</body>
+</html>

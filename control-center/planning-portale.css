@@ -1,0 +1,8 @@
+/** Smart Planning dentro il portale: la navigazione è quella del Control Center. */
+.top,#tabs,#more,#fab,.skip,[data-nav="lts"]{display:none!important}
+:root{--hh:0px;--nw:0px}
+.banner,main,#subtabs{margin-left:0!important}
+body{padding-bottom:0!important}
+html,body,main,#view{min-height:0!important;height:auto!important}
+main{max-width:none!important;padding:4px 4px 24px!important}
+body[data-ruolo="operatore"] .t8-m [data-t8m]:not([data-t8m="piazzale"]){display:none}
