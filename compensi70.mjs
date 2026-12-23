@@ -1,7 +1,8 @@
 /** V7.0 — compensi ed equità: calcoli in centesimi. Maturato = solo importi registrati negli archivi LTS; programmato = stima dei viaggi futuri; residuo = obiettivo − (maturato + programmato). Un valore mancante non è mai zero. Nessuna rete, nessuna scrittura. */
-import { compat, dayIndex, dayToDate, evaluate, normalizeTrip } from './engine.js';
+import { dayIndex, dayToDate, normalizeTrip } from './engine.js';
 import { giornateDisponibili, targets } from './assign53.mjs';
 import { dayEarn } from './v40.js';
+import { viaggiUtili } from './potenza68.mjs';
 const SAT = 'sabatoTrasferta', PORTO = 'LAVORATO PORTO', CAT = { sabatoTrasferta: 'trasferte', pernotto: 'trasferte', sabatoPorto: 'porto', facchinaggioBilico: 'extra', facchinaggioReefer: 'extra', reefer: 'extra', adr: 'extra', preOrario: 'extra' };
 export const CATEGORIE = [['viaggi', 'Viaggi'], ['trasferte', 'Trasferte'], ['porto', 'Lavorato porto'], ['extra', 'Altri extra'], ['altro', 'Non classificabili']];
 const DAY = /^\d{4}-\d{2}-\d{2}$/, cent = v => (v == null ? null : Number.isSafeInteger(v) && v >= 0 ? v : NaN), nome = v => String(v ?? '').normalize('NFC').trim().replace(/\s+/gu, ' ').toLocaleUpperCase('it-IT'), somma = L => L.reduce((a, b) => a + b, 0), noto = t => t.extraCents?.[SAT] != null;
@@ -36,18 +37,13 @@ export function calcolaCompensi({ autisti, archivi, programmati = [], cfg = {}, 
   return { mese, oggi, corrente, obiettivo: ob, righe, totale: { maturato: tot, programmato: noti.length ? somma(noti.map(r => r.programmato ?? 0)) : null, giornate: gg, mediaGiorno: gg ? Math.round(tot / gg) : null, mediaMese: noti.length ? Math.round(somma(noti.map(r => r.previsto)) / noti.length) : null, sotto: noti.length ? noti.filter(r => r.residuo > 0).length : null, noti: noti.length, autisti: righe.length, mancanti: somma(righe.map(r => r.mancanti)), senzaTariffa: somma(righe.map(r => r.senzaTariffa)) },
     andamento: [...giorni].sort(([a], [b]) => (a < b ? -1 : 1)).slice(-7).map(([data, d]) => ({ data, media: Math.round(d.c / d.a.size), autisti: d.a.size, parziale: d.manca > 0 })), composizione };
 }
-/** Proposte per ridurre gli scostamenti: solo viaggi futuri del mese, non approvati, con sequenze di entrambi gli autisti convalidate da evaluate(). Chi cede non deve finire più indietro di chi riceve. Nessun effetto sul piano. */
+/** Proposte per ridurre gli scostamenti, dagli scambi già convalidati dal motore (viaggiUtili V6.8: vincoli di entrambi gli autisti, nessun aumento del vuoto negli spostamenti): solo viaggi futuri del mese non approvati, e chi cede non deve finire più indietro di chi riceve. Nessun effetto sul piano. */
 export function compensazioni(dati, { piano, viaggi, env, approvati = {}, adesso, rischio = null, massimo = 3, alternative = 3 }) {
   if (!piano || !dati.corrente) return [];
-  const { cfg } = piano, R = new Map(dati.righe.map(r => [r.id, r])), seq = new Map(piano.byDriver.map(b => [b.driver.id, { d: b.driver, L: b.trips, ev: b.ev }])), by = (a, b) => a.start - b.start || String(a.id).localeCompare(String(b.id)), usati = new Set(), out = [];
-  const apribile = t => !t.merged && !(t.id in approvati) && t.esec !== 'completato' && t.start > adesso && String(t.data).startsWith(dati.mese) && euroCent(t.valore) > 0, N = t => ({ ...normalizeTrip(t), data: t.data }), grezzi = new Map(viaggi.map(t => [t.id, t])), nel = new Set(piano.byDriver.flatMap(b => b.trips.flatMap(t => [t.id, ...(t.merged ?? [])]))), aperti = [...piano.byDriver.flatMap(b => b.trips.map(t => [t, b.driver.id])), ...viaggi.filter(t => !nel.has(t.id)).map(t => [N(t), null])].filter(([t]) => apribile({ ...grezzi.get(t.id), ...t }));
-  for (const lo of dati.righe.filter(r => r.residuo > 0 && !r.parziale && seq.has(r.id)).sort((a, b) => b.residuo - a.residuo)) {
-    if (out.length >= massimo) break; const A = seq.get(lo.id), C = [];
-    for (const [t, da] of aperti) {
-      if (da === lo.id || usati.has(t.id) || !compat(A.d, t)) continue; const e = evaluate(A.d, [...A.L, t].sort(by), env, cfg); if (!e.ok) continue; const piu = euroCent(e.earn - A.ev.earn); if (!(piu > 0)) continue; let cede = null, vuoto = e.empty - A.ev.empty;
-      if (da) { const H = seq.get(da), h = R.get(da), x = evaluate(H.d, H.L.filter(y => y.id !== t.id), env, cfg); if (!h || h.previsto == null || h.parziale || !x.ok) continue; const meno = euroCent(H.ev.earn - x.earn), dopo = h.previsto - meno; if (dopo <= lo.previsto) continue; cede = { id: da, nome: h.nome, meno, residuoPrima: h.residuo, residuoDopo: h.residuo + meno }; vuoto += x.empty - H.ev.empty; }
-      C.push({ viaggio: t.id, data: t.data, cliente: grezzi.get(t.id)?.cliente ?? '', incremento: piu, residuoPrima: lo.residuo, residuoDopo: lo.residuo - piu, cede, vuotoMinuti: Math.round(vuoto), peggiore: Math.max(lo.residuo - piu, cede?.residuoDopo ?? -Infinity), previsione: rischio?.(t) ?? null });
-    }
+  const R = new Map(dati.righe.map(r => [r.id, r])), usati = new Set(), out = [], nel = new Set(piano.byDriver.flatMap(b => b.trips.flatMap(t => [t.id, ...(t.merged ?? [])]))), T = new Map(viaggi.filter(t => !(t.id in approvati) && normalizeTrip(t).start > adesso && String(t.data).startsWith(dati.mese)).map(t => [t.id, t])), arg = { plan: { ...piano, unassigned: [...T.keys()].filter(id => !nel.has(id)).map(id => ({ id })) }, trips: [...T.values()], env, cfg: piano.cfg, eco: dati.righe.filter(r => r.previsto != null).map(r => ({ id: r.id, proiezione: r.previsto / 100 })) };
+  for (const lo of dati.righe.filter(r => r.residuo > 0 && !r.parziale).sort((a, b) => b.residuo - a.residuo)) {
+    if (out.length >= massimo) break;
+    const C = viaggiUtili(lo.id, arg).filter(x => !usati.has(x.id)).flatMap(x => { const t = T.get(x.id), piu = euroCent(x.valore), h = x.da && R.get(x.da); if (x.da && (h?.previsto == null || h.parziale || h.previsto - piu <= lo.previsto)) return []; const cede = h ? { id: h.id, nome: h.nome, meno: piu, residuoPrima: h.residuo, residuoDopo: h.residuo + piu } : null; return [{ viaggio: t.id, data: t.data, cliente: t.cliente ?? '', incremento: piu, residuoPrima: lo.residuo, residuoDopo: lo.residuo - piu, cede, vuotoMinuti: Math.round(x.vuoto), peggiore: Math.max(lo.residuo - piu, cede?.residuoDopo ?? -Infinity), previsione: rischio?.(t) ?? null }]; });
     C.sort((a, b) => !!a.cede - !!b.cede || a.peggiore - b.peggiore || a.vuotoMinuti - b.vuotoMinuti || String(a.viaggio).localeCompare(String(b.viaggio))); if (!C.length) continue;
     usati.add(C[0].viaggio); out.push({ autista: lo.id, nome: lo.nome, residuo: lo.residuo, proposta: C[0], alternative: C.slice(1, alternative), senzaEffetto: true });
   }

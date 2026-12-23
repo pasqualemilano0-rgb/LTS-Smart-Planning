@@ -1,4 +1,4 @@
-/** V7.0 — banco di pianificazione SINTETICO: stesse richieste e stessi autisti, piano con tempi attuali (Memory V6.7) e con tempi appresi, poi esecuzione con i tempi «veri». Uso: node tests/piani70.mjs da a (reti; 50 scenari ciascuna) */
+/** V7.0 — banco di pianificazione SINTETICO: stesse richieste e stessi autisti, piano con tempi attuali (Memory V6.8) e con tempi appresi, poi esecuzione con i tempi «veri». Uso: node tests/piani70.mjs da a (reti; 50 scenari ciascuna) */
 import { DEFAULTS, rng, makeEnv, planTrips, normalizeTrip, dayToDate } from '../engine.js';
 import { applyCalibration } from '../calibration.js';
 import { Memory, memStore, fascia } from '../memory.js';
@@ -30,7 +30,7 @@ export function esegui(plan, trips, sc, vero, seme) {
   O.riusciti = O.assegnati - O.inRitardo - O.chiusi; return O;
 }
 export async function banco(n, casi = 50) {
-  const R = await rete(n), cfg = applyCalibration({ ...DEFAULTS, navettaValue: IPOTESI.valoreNavetta }), err = [], righe = [], modi = { attuale: { dwell: R.mem.dwellHook(), adj: R.mem.etaHook(0.8), term: R.mem.termHook() }, B: agganci(R.IA, { quando: G0 * 1440, servizio: cfg.serviceDiretto }) };
+  const R = await rete(n), cfg = applyCalibration({ ...DEFAULTS, navettaValue: IPOTESI.valoreNavetta }), err = [], righe = [], modi = { attuale: { dwell: R.mem.dwellHook(), adj: R.mem.etaCtx(0.8), term: R.mem.termHook() }, B: agganci(R.IA, { quando: G0 * 1440, servizio: cfg.serviceDiretto }) };
   R.IA.addestra(); for (let j = 0; j < casi; j++) {
     const D = scenario52(n * 1000 + j), stress = j % 5 === 0, trips = stress ? D.trips : D.trips.filter(t => t.data <= '2027-01-12'), drivers = stress ? D.drivers : D.drivers.slice(0, 8 + j % 13), riga = { rete: n, j, stress, viaggi: trips.length, autisti: drivers.length, sganci: trips.filter(t => t.tipo === 'sgancio').length };
     for (const [m, h] of Object.entries(modi)) { const env = makeEnv(R.sc.env.locations, R.sc.env.tt, h), P = planTrips(trips, drivers, env, cfg); for (const e of verify(P, trips, env)) err.push(`rete ${n}/${j} ${m}: ${e}`); riga[m] = esegui(P, trips, R.sc, R.vero, n + '|' + j); } righe.push(riga);

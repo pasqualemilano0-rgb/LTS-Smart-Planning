@@ -2,7 +2,7 @@
  *  365 giorni: 0–244 stima, 245–304 scelta (B o C), 305–364 holdout mai usato per scegliere. Uso: node tests/laboratorio70.mjs seme [mondo] */
 import { rng, dayToDate } from '../engine.js';
 import { fascia, wstats } from '../memory.js';
-import { buildModel, wquantile } from '../eta.js';
+import { buildModel, wquantile, fasciaOf, dayType } from '../eta.js';
 import { creaIntelligenza, misure, appaiato, TIPI70 } from '../intelligenza70.mjs';
 
 export const D0 = 20454, GIORNI = 365, FASI = { scelta: 245, holdout: 305 }, MONDI = ['additivo', 'interazioni', 'cambiamenti', 'rumore'];
@@ -19,10 +19,10 @@ export function mondo(seme, tipo = MONDI[seme % 4], { viaggi = 18200, sedi = 40 
 }
 export const evento = (e, rev = 0, min = e.min) => ({ id: e.id, rev, tipo: e.tipo, origine: 'simulazione', verificato: true, data: dayToDate(Math.floor(e.at / 1440)), ora: hm(e.at % 1440), min, ...e.c, rif: e.id });
 
-/** A: regole attuali di memory.js (livelli con almeno 3 casi, peso 90 giorni) ed eta.js (rapporto per tratta, 45 giorni), valori predefiniti se mancano. Riscritte con indici per velocità; l'equivalenza con Memory è verificata nei test. */
+/** A: regole attuali di memory.js (livelli con almeno 3 casi, peso 90 giorni) ed eta.js (V6.8: tratta, fascia e giorno, 45 giorni), valori predefiniti se mancano. Riscritte con indici per velocità; l'equivalenza con Memory è verificata nei test. */
 export function attuale() {
-  const M = new Map(), put = (k, v) => (M.get(k) ?? M.set(k, []).get(k)).push(v), chi = e => { const m = e.at % 1440, f = fascia(m), g = (Math.floor(e.at / 1440) + 4) % 7, c = e.c; return e.tipo === 'permanenza' ? [[c.sede, c.op, g, f], [c.sede, c.op, f], [c.sede, c.op], [c.sede]].map((x, i) => 'd' + i + x.join('|')) : e.tipo === 'terminale' ? ['t' + c.sede + f + c.op, 'u' + c.sede + f] : ['p' + c.a + '>' + c.b]; };
-  return { aggiungi: e => chi(e).forEach(k => put(k, { min: e.tipo === 'percorrenza' ? e.min / e.c.previsti : e.min, ts: (e.at + e.min) * 6e4 })), stima(e, ora) { for (const k of chi(e)) { const L = M.get(k); if (!(L?.length >= 3)) continue; if (e.tipo === 'percorrenza') { const g = buildModel(L.map(x => ({ a: 'a', b: 'b', previsti: 1, effettivi: x.min, ts: x.ts })), { now: ora * 6e4 }).get('a>b'); return [0.5, 0.8, 0.9].map(q => wquantile(g.rs, g.ws, q) * e.c.previsti); } const s = wstats(L.slice(-400), ora * 6e4); return [s.mediana, s.p80, s.p90]; } const b = e.tipo === 'permanenza' ? 60 : e.tipo === 'terminale' ? 30 : e.c.previsti; return [b, b, b]; } };
+  const M = new Map(), cache = new Map(), put = (k, v) => (M.get(k) ?? M.set(k, []).get(k)).push(v), chi = e => { const m = e.at % 1440, f = fascia(m), g = (Math.floor(e.at / 1440) + 4) % 7, c = e.c; return e.tipo === 'permanenza' ? [[c.sede, c.op, g, f], [c.sede, c.op, f], [c.sede, c.op], [c.sede]].map((x, i) => 'd' + i + x.join('|')) : e.tipo === 'terminale' ? ['t' + c.sede + f + c.op, 'u' + c.sede + f] : ['p' + c.a + '>' + c.b]; };
+  return { aggiungi: e => chi(e).forEach(k => put(k, e.tipo === 'percorrenza' ? { a: 'a', b: 'b', previsti: e.c.previsti, effettivi: e.min, ora: hm(e.at % 1440), data: dayToDate(Math.floor(e.at / 1440)), ts: (e.at + e.min) * 6e4 } : { min: e.min, ts: (e.at + e.min) * 6e4 })), stima(e, ora) { for (const k of chi(e)) { const L = M.get(k); if (!(L?.length >= 3)) continue; if (e.tipo === 'percorrenza') { const d = Math.floor(e.at / 1440), m = e.at % 1440, k6 = k + ora, M = cache.get(k6) ?? cache.set(k6, buildModel(L, { now: ora * 6e4 })).get(k6), f = 'a>b|' + fasciaOf(m), g = [[f + '|' + dayType((d + 4) % 7), 6], [f, 6], ['a>b', 3]].map(([q, n]) => [M.get(q), n]).find(([g, n]) => g && g.rs.length >= n)?.[0]; if (!g) continue; const u = 1 + g.ws.reduce((x, y) => x + y * y, 0) / g.ws.reduce((x, y) => x + y, 0) ** 2; return [0.5, 0.8, 0.9].map(q => Math.round(e.c.previsti * wquantile(g.rs, g.ws, q === 0.5 ? q : Math.min(1, q * u)))); } const s = wstats(L.slice(-400), ora * 6e4); return [s.mediana, s.p80, s.p90]; } const b = e.tipo === 'permanenza' ? 60 : e.tipo === 'terminale' ? 30 : e.c.previsti; return [b, b, b]; } };
 }
 /** Un anno in ordine di tempo: ogni mattina previsioni, a sera esiti; con errori corretti, cancellazioni, duplicati, arrivi in ritardo e fuori ordine. */
 export function anno(W, { param, disturbi = true, finoA = GIORNI, registraDa = FASI.scelta } = {}) {
