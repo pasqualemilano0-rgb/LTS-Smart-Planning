@@ -52,7 +52,7 @@ test('cloud: il client invia solo bearer MFA al gateway previsto e chiude alla r
   await client.verifyTotp('123456');
   await assert.rejects(() => client.cloudPage(version(1)), {status:403});
   const [url,body,opts] = calls.at(-1);
-  assert.match(url,/\.supabase\.co\/rest\/v1\/rpc\/sp69_snapshot$/);
+  assert.match(url,/\.supabase\.co\/rest\/v1\/rpc\/sp71_snapshot$/);
   assert.deepEqual(body,{p_version:version(1),p_after:null});
   assert.equal(opts.headers.Authorization,'Bearer verified');
   assert.match(opts.headers.apikey,/^sb_publishable_/);

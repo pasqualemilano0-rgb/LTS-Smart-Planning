@@ -6,7 +6,7 @@ const HOST = /^[a-z0-9]{10,40}\.supabase\.co$/;
 const FN = { loginEndpoint: 'lts-phone-auth', reportEndpoint: 'lts-company-report', tariffsEndpoint: 'lts-company-tariffs', sharedMapsEndpoint: 'lts-shared-maps', adminRecordsEndpoint: 'lts-admin-records' };
 // Host pubblicato nel runtime-config.mjs di LTS Registro Viaggi.
 // Identificatore pubblico del gateway, già pubblicato da Registro Viaggi.
-const DATA_API_KEY = 'sb_publishable_9yp1GCs-X5lJ9EJth_oB1g_jzG7m5OJ';
+export const DATA_API_KEY = 'sb_publishable_9yp1GCs-X5lJ9EJth_oB1g_jzG7m5OJ';
 const ORIGIN = 'https://otrqynkscpbeyuvdlgpg.supabase.co';
 export const LTS_ENDPOINTS = Object.freeze(Object.fromEntries(
   Object.entries(FN).map(([key, name]) => [key, ORIGIN + '/functions/v1/' + name])
@@ -91,7 +91,7 @@ export function createClient(config = LTS_ENDPOINTS, fetchImpl = globalThis.fetc
     signal.addEventListener('abort', abort, { once: true });
     const timer = setTimeout(abort, TIMEOUT_MS);
     try {
-      const url = cloud ? new URL('/rest/v1/rpc/sp69_snapshot', ep.loginEndpoint).href : ep[which];
+      const url = cloud ? new URL('/rest/v1/rpc/sp71_snapshot', ep.loginEndpoint).href : ep[which];
       const r = await fetchImpl(url, {
         signal: req.signal, method: 'POST', credentials: 'omit', redirect: 'error', mode: 'cors', cache: 'no-store',
         headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...(cloud ? { apikey: DATA_API_KEY } : {}), ...(bearer ? { Authorization: 'Bearer ' + bearer } : {}) },
