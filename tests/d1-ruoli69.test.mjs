@@ -330,6 +330,10 @@ T('V6.9.1: cambi ruolo e ritorno al ruolo originale non riattivano i token prece
     assert.equal((await b.pull(old)).stato, 401); assert.equal((await b.pull(intermediate)).stato, 401);
     const fresh = await b.tok('B'); assert.equal((await b.pull(fresh)).stato, 200);
     assert.equal((await role('programmatore')).stato, 200); assert.equal((await b.pull(fresh)).stato, 200, 'nessun cambio effettivo');
+    for (const via of ['piazzale', null]) { // accesso che aveva già letto il ruolo: la sua sessione è scritta dopo il cambio
+      const tardi = await b.tok('B'); assert.equal((await role(via)).stato, 200); await b.db.prepare("UPDATE sessioni SET revocata = 0 WHERE utente_id = ? AND ruolo = 'programmatore'").bind(UTENTE.B).run();
+      assert.equal((await b.pull(tardi)).stato, 401); assert.equal((await role('programmatore')).stato, 200); assert.equal((await b.pull(tardi)).stato, 401, 'mai riattivata dopo ' + via);
+    }
   } finally { await b.chiudi(); }
 });
 
@@ -341,7 +345,7 @@ T('V6.9.1: vista piazzale ultimi 20 di 450 eventi, niente booking, cursore incre
     for (let i = 0; i < eventi.length; i += 100) assert.equal((await b.push(admin, eventi.slice(i, i + 100))).stato, 200);
     assert.equal((await b.push(admin, [booking('RISERVATO', 1)])).stato, 200);
     const r = await b.api(pz, 'GET', '/v1/pull?since=0&limit=20&canale=m&recenti=1');
-    assert.equal(r.stato, 200); assert.equal(r.json.recenti, true); assert.deepEqual(r.json.righe.map(x => x.body.sede), eventi.slice(-20).map(x => x.body.sede));
+    assert.equal(r.stato, 200); assert.equal(r.json.recenti, true); { const l0 = b.conta.l; await b.api(pz, 'GET', '/v1/pull?since=0&limit=20&canale=m&recenti=1'); assert.ok(b.conta.l - l0 < 100, 'righe lette indipendenti dalla cronologia: ' + (b.conta.l - l0)); } assert.deepEqual(r.json.righe.map(x => x.body.sede), eventi.slice(-20).map(x => x.body.sede));
     const first = await b.pull(pz, 0, 'm'); assert.equal(first.json.altri, true); assert.equal(first.json.righe[0].body.sede, 'Evento 001');
     const seg = (await b.api(admin, 'POST', '/v1/spazio/postazione', { nome: 'Test' })).json.segreto, core = memCore(); await core.put([['x:postazione69', seg]]);
     for (const old of [false, true]) { const app = creaCondiviso({ core: () => core, cliente: () => null, url: 'http://d1.local', f: (u, i) => b.f(old ? u.replace('&recenti=1', '') : u, i) }); assert.equal((await app.elenca()).stato, 200); const html = app.carta(); assert.match(html, /Evento 450/); assert.match(html, /Evento 431/); assert.doesNotMatch(html, /Evento 430|RISERVATO/); }

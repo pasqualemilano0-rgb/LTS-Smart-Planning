@@ -40,6 +40,11 @@ T('responsabile su PC crea la postazione; piazzale su smartphone senza account L
   assert.deepEqual([await conta('TGHU7654320'), await conta('MSCU1234566')], [1, 1], 'nessun doppione dopo 40 ricariche e ripresa');
   assert.ok(m.rete.richieste.every(r => r.p !== '/v1/auth/login'), 'mai login LTS sul piazzale');
   const righe = await m.page.textContent('#c69-lista'); assert.doesNotMatch(righe, /€|compens|tariff|CLIENTE/i); assert.match(righe, /TGHU7654320/);
+  // V6.9.1: il ritorno della rete non cancella il modulo in compilazione né ignora un evento inviato durante la ripresa.
+  await m.page.selectOption('#c69-ev select[name=tipo]', 'sgancio'); await m.page.fill('#c69-ev input[name=sede]', 'Nord'); await m.page.fill('#c69-ev input[name=container]', 'CSQU3054383');
+  await m.ctx.route('**/v1/pull**', async r => { await new Promise(x => setTimeout(x, 700)); await r.fallback(); }); const modulo = () => m.page.evaluate(() => [...['tipo', 'container', 'sede'].map(n => document.querySelector(`#c69-ev [name=${n}]`).value), document.activeElement.name]);
+  let letto = m.page.waitForResponse(/v1\/pull/); await m.page.evaluate(() => dispatchEvent(new Event('online'))); await letto; await m.page.waitForTimeout(200); assert.deepEqual(await modulo(), ['sgancio', 'CSQU3054383', 'Nord', 'container']);
+  letto = m.page.waitForRequest(/v1\/pull/); await m.page.evaluate(() => dispatchEvent(new Event('online'))); await letto; await m.page.click('#c69-ev button[type=submit]'); await t.attendi(async () => (await conta('CSQU3054383')) === 1); await m.page.waitForSelector('#c69:not([aria-busy])'); assert.match(await msg(m.page), /^Evento registrato/); await m.ctx.unroute('**/v1/pull**');
   // Revoca dal responsabile: la postazione smette subito di scrivere (gli eventi restano in coda, nessuna perdita).
   await t.go('d1'); await t.page.click('#c69-gest'); await t.page.waitForSelector('#c69 [data-revoca]');
   await t.page.locator('#c69 tr', { hasText: 'Piazzale Nord' }).locator('[data-revoca]').click(); await t.page.waitForFunction(() => /revocato/.test(document.querySelector('#c69-msg').textContent));

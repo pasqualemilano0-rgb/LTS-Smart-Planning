@@ -190,7 +190,7 @@ async function pull(env, ses, url) {
   const { DB } = env, P = ses.scope + '|', N = P.length, da = Math.max(0, parseInt(url.searchParams.get('since') ?? '0', 10) || 0), lim = Math.min(500, Math.max(1, parseInt(url.searchParams.get('limit') ?? '200', 10) || 200)), mem = url.searchParams.get('canale') === 'm';
   // Vista piazzale: ultimi eventi realmente visibili, senza rileggere tutta la cronologia.
   if (mem && ses.ruolo === 'piazzale' && url.searchParams.get('recenti') === '1') {
-    const { results } = await DB.prepare(`SELECT o.*, r.seq FROM registro r JOIN osservazioni o ON o.id = r.chiave
+    const { results } = await DB.prepare(`SELECT o.*, r.seq FROM registro r NOT INDEXED CROSS JOIN osservazioni o ON o.id = r.chiave
       WHERE r.tabella = 'osservazioni' AND substr(r.chiave, 1, ?) = ? AND o.eliminato = 0 AND json_extract(o.body, '$.tipo') IN (${EVENTI.map(() => '?').join(',')}) ORDER BY r.seq DESC LIMIT ?`).bind(N, P, ...EVENTI, lim).all();
     const righe = results.reverse().map(r => proietta(ses.ruolo, { ...formato('osservazioni', r, N), seq: r.seq }));
     return risp(200, { righe, seq: righe.at(-1)?.seq ?? da, altri: false, recenti: true });
@@ -373,7 +373,7 @@ async function spazio(env, ses, p, corpo) {
     const { utente, ruolo } = corpo ?? {}; if (typeof utente !== 'string' || utente === ses.utente || !(ruolo === null || ['admin', 'programmatore', 'piazzale'].includes(ruolo))) return risp(400, { errore: 'utente o ruolo non valido (non si modifica il proprio ruolo)' });
     const u = await DB.prepare('SELECT u.id, d.id AS disp FROM utenti u LEFT JOIN dispositivi d ON d.id = u.id WHERE u.id = ?').bind(utente).first(); if (!u) return risp(404, { errore: 'utente non abilitato a D1' });
     if (u.disp && ruolo && ruolo !== 'piazzale') return risp(400, { errore: 'una postazione può avere solo il ruolo piazzale' });
-    await DB.batch(ruolo ? [DB.prepare('UPDATE sessioni SET revocata = 1 WHERE utente_id = ? AND profilo = ? AND ruolo IS NOT NULL AND ruolo <> ?').bind(utente, ses.profilo, ruolo), DB.prepare('INSERT INTO ruoli (spazio, utente_id, ruolo, attivo) VALUES (?, ?, ?, 1) ON CONFLICT (spazio, utente_id) DO UPDATE SET ruolo = excluded.ruolo, attivo = 1').bind(ses.profilo, utente, ruolo)]
+    await DB.batch(ruolo ? [/* Cambio effettivo: chiuse TUTTE le sessioni di ruolo, anche quelle scritte da un accesso già in corso durante il cambio precedente. */ DB.prepare('UPDATE sessioni SET revocata = 1 WHERE utente_id = ?1 AND profilo = ?2 AND ruolo IS NOT NULL AND NOT EXISTS (SELECT 1 FROM ruoli WHERE spazio = ?2 AND utente_id = ?1 AND attivo = 1 AND ruolo = ?3)').bind(utente, ses.profilo, ruolo), DB.prepare('INSERT INTO ruoli (spazio, utente_id, ruolo, attivo) VALUES (?, ?, ?, 1) ON CONFLICT (spazio, utente_id) DO UPDATE SET ruolo = excluded.ruolo, attivo = 1').bind(ses.profilo, utente, ruolo)]
       : [DB.prepare('UPDATE ruoli SET attivo = 0 WHERE spazio = ? AND utente_id = ?').bind(ses.profilo, utente), DB.prepare('UPDATE sessioni SET revocata = 1 WHERE utente_id = ? AND profilo = ? AND ruolo IS NOT NULL').bind(utente, ses.profilo)]);
     await audit(DB, ses.utente, ruolo ? 'ruolo-assegnato' : 'ruolo-revocato', utente.slice(0, 40) + ' ' + (ruolo ?? '')); return risp(200, { ok: true });
   }

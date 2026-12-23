@@ -87,6 +87,6 @@ export function creaCondiviso({ core = archivioDispositivo, cliente, url = D1_UR
     if (!pronto) { pronto = true; identita().then(I => I && az(async () => { await invia(I); await elenca(I); })()).catch(() => {}); }
     q('#c69-ev').onsubmit = az(async () => { const d = Object.fromEntries(new FormData(q('#c69-ev'))); return registra({ ...d, conferma: d.conferma === 'on' }); });
   }
-  if (typeof addEventListener === 'function' && url) addEventListener('online', async () => { if (occupato) return; occupato = true; try { const I = await identita(); if (I) { await invia(I); await elenca(I); } } catch {} finally { occupato = false; const v = typeof document !== 'undefined' && document.querySelector('#c69'); if (v) { v.outerHTML = carta(); lega(); } } });
+  if (typeof addEventListener === 'function' && url) addEventListener('online', async () => { try { const I = await identita(); if (!I) return; await invia(I); await elenca(I); } catch {} /* Solo coda ed elenco: il modulo in compilazione e i comandi restano disponibili. */ const v = typeof document !== 'undefined' && document.querySelector('#c69'); if (!v || occupato) return; const n = document.createElement('div'); n.innerHTML = carta(); v.querySelector('#c69-pend')?.remove(); v.querySelector('#c69-lista').replaceWith(...n.querySelectorAll('#c69-pend, #c69-lista')); lega(); });
   return { carta, lega, registra, invia, elenca, identita, rifiuto, pendenti: async () => (await stato(), pendenti) };
 }
