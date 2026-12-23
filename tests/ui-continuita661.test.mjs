@@ -127,15 +127,20 @@ test('timer V6.6.1 (clock virtuale, nessun evento artificiale): controllo a 300 
 });
 /** Clock virtuale a passi di 5 s: le richieste avviate completano prima del loro timeout virtuale. */
 const scorri = async (p, ms) => { for (let t = 0; t < ms; t += 5000) { await p.clock.runFor(Math.min(5000, ms - t)); await p.waitForTimeout(30); } await p.waitForTimeout(150); };
-test('timer V6.6.1: 503 e 429 sul controllo periodico rispettano l’attesa; rete assente nessuna richiesta, ripresa al ritorno', opz, async () => {
+test('timer V6.6.1: 503 e 429 sul controllo periodico rispettano l’attesa anche con riconnessioni ripetute; rete assente nessuna richiesta, ripresa al ritorno', opz, async () => {
   const b = await banco(); try {
     const p = await b.apri(); await p.clock.install(); await ricarica(p); await accedi(p); await compila(p);
     for (const g of [503, 429]) {
       b.s.guasto = a => a === 'session' ? g : null; b.s.log.length = 0; for (let t = 0; t < 301000 && !b.s.log.length; t += 5000) await scorri(p, 5000); await scorri(p, 1000); assert.deepEqual(b.s.log, ['session'], g + ': una richiesta entro 300 s');
-      await scorri(p, 55000); assert.deepEqual(b.s.log, ['session'], g + ': backoff rispettato'); await connesso(p);
+      for (let i = 0; i < 5; i++) { await p.context().setOffline(true); await p.waitForTimeout(30); await p.context().setOffline(false); await p.waitForTimeout(30); }
+      await scorri(p, 50000); assert.deepEqual(b.s.log, ['session'], g + ': backoff rispettato anche con 5 riconnessioni reali'); await connesso(p);
       b.s.guasto = null; await scorri(p, 10000); assert.ok(b.s.log.length >= 2 && b.s.log.length <= 3, g + ': ' + b.s.log.join()); await connesso(p);
     }
     await p.context().setOffline(true); b.s.log.length = 0; await p.clock.runFor(900000); await p.waitForTimeout(200); assert.deepEqual(b.s.log, [], 'offline: nessuna richiesta');
-    await p.context().setOffline(false); await p.clock.runFor(1000); await p.waitForTimeout(300); assert.ok(b.s.log.length <= 2, b.s.log.join()); await connesso(p); assert.deepEqual(b.s.errs, []);
+    await p.context().setOffline(false); await p.clock.runFor(1000); await p.waitForTimeout(300); assert.ok(b.s.log.length <= 2, b.s.log.join()); await connesso(p);
+    const fino = async n => { for (let t = 0; t < 400000 && b.s.log.length < n; t += 5000) await scorri(p, 5000); await scorri(p, 1000); };
+    b.s.log.length = 0; b.s.guasto = a => a === 'session' ? 'rete' : null; await fino(1); b.s.guasto = null; await fino(2); assert.deepEqual(b.s.log, ['session', 'session'], 'errore di rete poi recupero');
+    b.s.guasto = a => a === 'session' ? 429 : null; await fino(3); for (let i = 0; i < 5; i++) { await p.context().setOffline(true); await p.waitForTimeout(30); await p.context().setOffline(false); await p.waitForTimeout(30); }
+    await scorri(p, 50000); assert.equal(b.s.log.length, 3, 'controprova: dopo rete e recupero il 429 resta in attesa nonostante le riconnessioni'); await connesso(p); assert.deepEqual(b.s.errs, []);
   } finally { await b.chiudi(); }
 });

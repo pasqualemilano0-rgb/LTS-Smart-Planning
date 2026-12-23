@@ -76,3 +76,19 @@ test('V6.6.1 anti-raffica: 429, 503 e rete assente sul controllo rispettano l’
     s.guasto = null; s.ora += t.c.attesa; await t.c.mantieni(); assert.deepEqual([s.log.length, t.c.attesa], [2, 300000]);
   }
 });
+test('V6.6.1 backoff: la riconnessione azzera solo l’attesa di rete, mai Retry-After o backoff 429/503; online ripetuti e concorrenza', async () => {
+  for (const g of [429, 503]) {
+    const s = server({ ttl: 3600 }), t = await entra(s); s.ora += 301000; s.guasto = 'rete';
+    await assert.rejects(t.c.mantieni()); assert.ok(t.c.attesa >= 60000);
+    s.guasto = null; s.ora += t.c.attesa; await t.c.mantieni(); assert.equal(t.c.attesa, 300000, 'recupero riuscito');
+    s.ora += 300000; s.guasto = g; s.log.length = 0; await Promise.allSettled([t.c.mantieni(), t.c.mantieni(), t.c.mantieni()]); assert.equal(s.log.length, 1, g + ': richieste concorrenti unite');
+    const w = t.c.attesa; assert.ok(w >= 60000, g + ': ' + w);
+    for (let i = 0; i < 10; i++) { t.c.sveglia(); assert.equal(t.c.attesa, w, g + ': sveglia() non azzera'); await t.c.mantieni(); }
+    assert.equal(s.log.length, 1, g + ': nessuna richiesta durante l’attesa'); assert.equal(t.c.authenticated, true);
+    s.guasto = null; s.ora += w; t.c.sveglia(); await t.c.mantieni(); assert.deepEqual([s.log.length, t.c.attesa], [2, 300000]);
+  }
+  const s = server({ ttl: 3600 }), t = await entra(s); s.ora += 301000; s.guasto = a => a === 'session' ? 429 : null;
+  await assert.rejects(t.c.mantieni()); const w = t.c.attesa; t.c.sveglia(); assert.equal(t.c.attesa, w, 'Retry-After conservato');
+  const r = server({ ttl: 3600 }), u = await entra(r); r.ora += 301000; r.guasto = 'rete'; await assert.rejects(u.c.mantieni()); r.ora += 100; for (let i = 0; i < 5; i++) u.c.sveglia(); assert.equal(u.c.attesa, 0, 'rete: online ripetuti riprovano subito');
+  r.guasto = null; r.log.length = 0; await Promise.all([u.c.mantieni(), u.c.mantieni()]); assert.deepEqual(r.log, ['session']);
+});

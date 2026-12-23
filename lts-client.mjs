@@ -59,8 +59,10 @@ export function createClient(config = LTS_ENDPOINTS, fetchImpl = globalThis.fetc
   const host = new URL(ep.loginEndpoint).hostname;
   let pinned;
   const verify = () => (pinned ??= sha256(host).then(h => pins.includes(h)));
-  let token = null, user = null, refreshToken = null, renewAt = 0, refresh = null, retryAt = 0, failures = 0, ripresa = null, perRete = false, verificata = 0, controllo = null;
+  let token = null, user = null, refreshToken = null, renewAt = 0, refresh = null, retryAt = 0, reteAt = 0, failures = 0, ripresa = null, verificata = 0, controllo = null;
   const VERIFICA_MS = 300000;
+  /** Attese separate: rete (azzerabile al ritorno della connessione) e server (429/503, Retry-After: mai azzerata). */
+  const fermo = () => Math.max(retryAt, reteAt);
   let epoch = ++SEQ, revision = 0, ctl = new AbortController();
   const drop = (preserveRefresh = false, custodita = false) => {
     if (!preserveRefresh) refresh?.controller.abort();
@@ -80,8 +82,8 @@ export function createClient(config = LTS_ENDPOINTS, fetchImpl = globalThis.fetc
     if (!(await verify())) throw new Error('Progetto LTS non verificato: endpoint rifiutato, nessuna richiesta inviata.');
     if (signal.aborted) throw ended();
     const logout = body.action === 'logout';
-    if (!logout && retryAt > now()) throw error('Attendi prima di riprovare il collegamento LTS.', {
-      status: 429, retryAfter: retryAt - now(),
+    if (!logout && fermo() > now()) throw error('Attendi prima di riprovare il collegamento LTS.', {
+      status: 429, retryAfter: fermo() - now(),
     });
 
     const req = new AbortController();
@@ -128,10 +130,9 @@ export function createClient(config = LTS_ENDPOINTS, fetchImpl = globalThis.fetc
   }
   const custodisci = next => cassa?.salva({ uid: user.id, access: next.access, refresh: next.refreshToken, exp: next.expiresAt });
   const rinvia = e => {
-    perRete = e instanceof TypeError || e.status === 504;
     // In ripresa un guasto di rete riprova presto; limiti e guasti del servizio seguono l'attesa normale.
-    const base = perRete && !user?.mfa ? 3000 : 60000;
-    retryAt = Math.max(retryAt, now() + Math.min(base * 2 ** failures++, 900000), now() + (e.retryAfter || 0));
+    const rete = e instanceof TypeError || e.status === 504, d = now() + Math.min((rete && !user?.mfa ? 3000 : 60000) * 2 ** failures++, 900000);
+    if (rete) reteAt = Math.max(reteAt, d); else retryAt = Math.max(retryAt, d, now() + (e.retryAfter || 0));
   };
 
   function requireActiveAdmin(status, id) {
@@ -162,8 +163,8 @@ export function createClient(config = LTS_ENDPOINTS, fetchImpl = globalThis.fetc
   }
 
   function inAttesa() {
-    if (retryAt > now()) throw error('Rinnovo LTS in attesa. Riprova tra poco.', {
-      status: 429, retryAfter: retryAt - now(),
+    if (fermo() > now()) throw error('Rinnovo LTS in attesa. Riprova tra poco.', {
+      status: 429, retryAfter: fermo() - now(),
     });
   }
   function rinnova() {
@@ -270,18 +271,18 @@ export function createClient(config = LTS_ENDPOINTS, fetchImpl = globalThis.fetc
     /** Manutenzione della sola sessione: verifica la ripresa, rinnova vicino alla scadenza, ricontrolla dopo 5 minuti. Nessuna lettura di dati. */
     async mantieni() {
       if (this.inRipresa) return verifica();
-      if (!this.authenticated || retryAt > now()) return;
+      if (!this.authenticated || fermo() > now()) return;
       if (now() >= renewAt) return ensureSession();
       if (now() - verificata < VERIFICA_MS) return;
       if (controllo) return controllo;
       const expected = epoch;
       return (controllo = this.checkSession().then(() => { if (epoch === expected) { verificata = now(); failures = 0; } },
-        e => { if (epoch === expected && !DENIED.includes(e.status) && user && retryAt <= now()) rinvia(e); throw e; }).finally(() => { controllo = null; }));
+        e => { if (epoch === expected && !DENIED.includes(e.status) && user && fermo() <= now()) rinvia(e); throw e; }).finally(() => { controllo = null; }));
     },
     /** Millisecondi alla prossima verifica: minimo fra rinnovo e controllo sessione, mai prima dell'attesa per 429/503/rete; null senza sessione. */
-    get attesa() { return !refreshToken ? null : Math.max(0, retryAt - now(), user.mfa ? Math.min(renewAt, verificata + VERIFICA_MS) - now() : 0); },
+    get attesa() { return !refreshToken ? null : Math.max(0, fermo() - now(), user.mfa ? Math.min(renewAt, verificata + VERIFICA_MS) - now() : 0); },
     /** Rete tornata: l'attesa dovuta alla sola rete non serve più (mai i limiti del server). */
-    sveglia() { if (perRete) { perRete = false; retryAt = 0; } },
+    sveglia() { reteAt = 0; },
     async login(phone, password) {
       drop();
       const expected = epoch, started = now();
@@ -320,7 +321,7 @@ export function createClient(config = LTS_ENDPOINTS, fetchImpl = globalThis.fetc
       // Il rinnovo eventualmente già partito può servire alla sola revoca remota.
       drop(true);
       if (!bearer) return { server: false };
-      retryAt = perRete ? 0 : retryAt;
+      reteAt = 0;
       const { signal } = new AbortController();
       const revoke = async access => {
         const d = await call('loginEndpoint', { action: 'logout' }, access, signal);
