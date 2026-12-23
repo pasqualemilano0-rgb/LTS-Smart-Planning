@@ -1,12 +1,12 @@
 /** V6.8 BOOKING — registro univoco compagnia + terminal + numero (+ validità). Un viaggio appartiene a UN solo booking: si cambia soltanto con `sposta`. I contatori si DERIVANO da viaggi e ritiri registrati (mai sommati a mano): nessun doppio conteggio, nessun negativo. Vuoto autorizzato ≠ pieno accettato. */
-import { attivi, nuovaObs, no } from './magazzino64.mjs';
+import { attivi, nuovaObs, no, FONTI_ACC } from './magazzino64.mjs';
 import { associateContainer } from './pending.js';
 import { dirOf } from './flow.js';
 import { tsOf } from './containers.js';
 
 const nz = s => String(s ?? '').trim().toUpperCase().replace(/\s+/g, ' '), minDi = v => (v ? tsOf(String(v).slice(0, 10), String(v).slice(11, 16)) : null), locale = now => Math.floor(now / 6e4) - new Date(now).getTimezoneOffset();
 export const chiaveBk = b => [nz(b.compagnia), b.terminal || '', nz(b.numero), b.validoFino || ''].join('|');
-export const FONTI = ['Conferma manuale', 'Porti LTS', 'Comunicazione della compagnia', 'Comunicazione del terminal'];
+export const FONTI = FONTI_ACC;
 /** Ultima revisione di ogni booking. */
 export function registro(obs) { const m = new Map(); for (const o of obs) if (o.tipo === 'booking' && !o.annullata && !((m.get(o.cid)?.rev ?? 0) > (o.dati?.rev ?? 0))) m.set(o.cid, o.dati); return [...m.values()]; }
 const porto = t => t.deposito68?.porto ?? t.riconsegna ?? '', vivi = S => [...S.trips, ...(S.sospesi ?? [])];
@@ -29,7 +29,7 @@ const fuori = f => f.stato === 'non_aperta' || f.stato === 'chiusa';
 export function pieno(t, b, nave, now) { const f = finestra({ apertura: b?.apertura || nave?.apertura, cutoff: b?.cutoff || nave?.cutoff }, now), c = conferma(t, f); return { ...c, finestra: f, consegnabile: c.stato === 'accettato' && !fuori(f) }; }
 function conferma(t, f) {
   const a = t.acc68, v = why => ({ stato: 'da_verificare', testo: 'Da verificare', why });
-  if (a && a.k !== impronta(t)) return v('booking, terminal o container cambiati dopo la conferma'); if (a?.stato === 'non_accettato') return { stato: 'non_accettato', testo: 'Non accettato', why: a.fonte, fonte: a.fonte, ts: a.ts };
+  if (a && a.k !== impronta(t)) return v('booking, terminal o container cambiati dopo la conferma'); if (a && !FONTI.includes(a.fonte)) return v('fonte della conferma assente o non valida'); if (a?.stato === 'non_accettato') return { stato: 'non_accettato', testo: 'Non accettato', why: a.fonte, fonte: a.fonte, ts: a.ts };
   if (a?.stato === 'accettato') return { stato: 'accettato', testo: 'Accettato', why: a.fonte, fonte: a.fonte, ts: a.ts };
   return v(f.stato === 'chiusa' ? 'cut-off superato' : f.stato === 'aperta' ? 'nave aperta: il singolo pieno va confermato' : 'accettazione non confermata');
 }
@@ -41,7 +41,7 @@ export function consegnaAlPorto(t, b, nave, now, inventario = null) {
   if (p.stato === 'non_accettato') return { blocco: 'Pieno non accettato: registra l’accettazione o deposita al piazzale (Torre → Booking).' };
   if (p.finestra.stato === 'non_aperta') return { blocco: `Consegna fuori finestra: ${p.finestra.testo}. Resta in attesa o al piazzale.` };
   // Il Lavorato Porto eredita l'accettazione FISICA corrente dal ciclo del piazzale, non da una conferma del viaggio precedente.
-  const portoMag = t.mag64?.tipo === 'porto', mag = inventario?.mag, acc = portoMag && inventario?.numero === t.container && mag?.ciclo === t.mag64.ciclo && (mag.booking ?? '') === (t.booking ?? '') && mag.acc?.stato === 'accettato' && !!mag.acc.fonte;
+  const portoMag = t.mag64?.tipo === 'porto', mag = inventario?.mag, acc = portoMag && inventario?.numero === t.container && mag?.ciclo === t.mag64.ciclo && (mag.booking ?? '') === (t.booking ?? '') && mag.acc?.stato === 'accettato' && FONTI.includes(mag.acc.fonte);
   if (portoMag ? !acc : (t.booking || t.bk68 || b) && p.stato !== 'accettato') return { blocco: 'Accettazione del pieno da verificare: registra una conferma con fonte prima di completare la consegna al porto.' };
   return p.finestra.stato === 'chiusa' ? { chiedi: `${p.finestra.testo[0].toUpperCase() + p.finestra.testo.slice(1)}. Il terminal ha ricevuto il pieno entro il cut-off?` } : {};
 }

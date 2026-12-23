@@ -74,6 +74,43 @@ const CONT = b => (typeof b?.container === 'string' && b.container ? b.container
 /** Booking nello spazio condiviso: revisioni immutabili (stessa chiave con contenuto diverso = conflitto, mai ignorata in silenzio); una revisione annullata (osservazione «correzione» con a.annullata) non conta, vale la precedente. */
 const ANNULLATA = "EXISTS (SELECT 1 FROM osservazioni x WHERE substr(x.id, 1, ?) = ? AND json_extract(x.body, '$.tipo') = 'correzione' AND json_extract(x.body, '$.rif') = substr(o.id, ? + 1) AND json_extract(x.body, '$.a.annullata'))";
 const BOOKING = `FROM osservazioni o WHERE substr(o.id, 1, ?) = ? AND json_extract(o.body, '$.tipo') = 'booking' AND json_extract(o.body, '$.dati.id') = ? AND COALESCE(json_extract(o.body, '$.annullata'), 0) = 0 AND NOT ${ANNULLATA}`;
+// Stesso elenco delle fonti ammesse in booking68/magazzino64; non basta una stringa non vuota.
+const FONTI_ACC = ['Conferma manuale', 'Porti LTS', 'Comunicazione della compagnia', 'Comunicazione del terminal'];
+const exportProtetto = t => t?.esec === 'completato' && t.operazione === 'carico' && t.tipo !== 'sgancio' && !t.deposito68 && !!t.riconsegna && !!(t.booking || t.bk68 || t.mag64?.tipo === 'porto');
+const improntaAcc = t => [t.booking, t.compagnia, t.riconsegna, t.container ?? ''].join('|');
+const firmaAcc = t => JSON.stringify([t.operazione, t.tipo, t.booking, t.bk68, t.compagnia, t.riconsegna, t.container, t.mag64?.tipo, t.mag64?.ciclo, t.acc68?.stato, t.acc68?.fonte, t.acc68?.k]);
+const accDiretta = t => !!t.container && t.acc68?.stato === 'accettato' && FONTI_ACC.includes(t.acc68.fonte) && t.acc68.k === improntaAcc(t);
+const accMag = (t, d) => !!t.container && !!t.mag64?.ciclo && d?.numero === t.container && d.mag?.ciclo === t.mag64.ciclo && (d.mag.booking ?? '') === (t.booking ?? '') && d.mag.acc?.stato === 'accettato' && FONTI_ACC.includes(d.mag.acc.fonte);
+/** Viaggi nuovi/completati ora o con gli elementi della conferma modificati. Le note dello storico già completato non richiedono una nuova accettazione. La guardia di revisione nella batch convalida la lettura. */
+async function exportDaVerificare(DB, ext) {
+  const candidati = ext.filter(c => c.t === 'viaggi' && c.op !== 'del' && exportProtetto(c.body));
+  if (!candidati.length) return [];
+  const esistenti = candidati.filter(c => c.base > 0), prima = esistenti.length ? (await DB.prepare('SELECT uid, rev, eliminato, body FROM viaggi WHERE uid IN (SELECT value FROM json_each(?))').bind(JSON.stringify(esistenti.map(c => c.k))).all()).results : [];
+  const noti = new Map(prima.map(r => [r.uid, r]));
+  return candidati.filter(c => { const r = noti.get(c.k); if (c.base === 0) return true; if (!r || r.rev !== c.base || r.eliminato) return false; const t = JSON.parse(r.body); return t.esec !== 'completato' || firmaAcc(t) !== firmaAcc(c.body); });
+}
+/** Ultima permanenza/revisione valida, come magazzino64.teste. Le correzioni annullano l'osservazione, non tutto il container. rowid risolve pari revisione nell'ordine d'inserimento. */
+const ULTIMA_MAG = `SELECT o.body FROM osservazioni o WHERE substr(o.id, 1, ?) = ? AND json_extract(o.body, '$.tipo') = 'container' AND json_extract(o.body, '$.cid') = ? AND COALESCE(json_extract(o.body, '$.annullata'), 0) = 0 AND NOT ${ANNULLATA} AND o.id NOT IN (SELECT value FROM json_each(?)) ORDER BY COALESCE(json_extract(o.body, '$.dati.mag.n'), 0) DESC, COALESCE(json_extract(o.body, '$.dati.mag.rev'), 0) DESC, o.rowid DESC LIMIT 1`;
+const argMag = (P, numero, ann = []) => [P.length, P, numero, P.length, P, P.length, JSON.stringify(ann)];
+const conflittoAcc = (P, c) => ({ t: 'viaggi', k: c.k.slice(P.length), impegno: 'accettazione' });
+/** Esito anticipato per un errore specifico e per diagnosticare un rollback di batch. Include osservazioni della stessa operazione. */
+async function erroriAcc(DB, P, candidati, ext) {
+  const errori = candidati.filter(c => c.body.mag64?.tipo !== 'porto' && !accDiretta(c.body)).map(c => conflittoAcc(P, c));
+  const porti = candidati.filter(c => c.body.mag64?.tipo === 'porto');
+  if (!porti.length) return errori;
+  const ann = new Set(ext.filter(c => c.t === 'osservazioni' && c.body?.tipo === 'correzione' && c.body.a?.annullata).map(c => P + c.body.rif));
+  const proposte = ext.filter(c => c.t === 'osservazioni' && c.body?.tipo === 'container' && !c.body.annullata && !ann.has(c.k));
+  // Una ripetizione idempotente non diventa l'ultima osservazione per il semplice fatto che è stata reinviata.
+  const presenti = proposte.length ? new Set((await DB.prepare('SELECT id FROM osservazioni WHERE id IN (SELECT value FROM json_each(?))').bind(JSON.stringify(proposte.map(c => c.k))).all()).results.map(r => r.id)) : new Set();
+  const nuove = proposte.filter(c => !presenti.has(c.k));
+  const righe = await DB.batch(porti.map(c => DB.prepare(ULTIMA_MAG).bind(...argMag(P, c.body.container ?? '', [...ann]))));
+  porti.forEach((c, i) => { let d = righe[i].results[0] ? JSON.parse(righe[i].results[0].body).dati : null;
+    for (const o of nuove.filter(x => x.body.cid === c.body.container)) { const a = d?.mag, b = o.body.dati?.mag; if (!d || (b?.n ?? 0) > (a?.n ?? 0) || ((b?.n ?? 0) === (a?.n ?? 0) && (b?.rev ?? 0) >= (a?.rev ?? 0))) d = o.body.dati; }
+    if (!accMag(c.body, d)) errori.push(conflittoAcc(P, c));
+  }); return errori;
+}
+/** Il controllo decisivo di Lavorato Porto gira DOPO tutte le scritture, nella stessa batch: una revoca o un nuovo ciclo concorrente non possono essere ignorati. */
+const vincoloAccMag = (DB, P, t) => DB.prepare(`WITH ultima AS (${ULTIMA_MAG}) INSERT INTO ${P.startsWith('S:') ? 'vincoli' : 'guardia'} (ok) SELECT CASE WHEN EXISTS (SELECT 1 FROM ultima WHERE json_extract(body, '$.dati.numero') = ? AND json_extract(body, '$.dati.mag.ciclo') = ? AND COALESCE(json_extract(body, '$.dati.mag.booking'), '') = ? AND json_extract(body, '$.dati.mag.acc.stato') = 'accettato' AND json_extract(body, '$.dati.mag.acc.fonte') IN (SELECT value FROM json_each(?))) THEN 1 END`).bind(...argMag(P, t.container ?? ''), t.container ?? '', t.mag64?.ciclo ?? '', t.booking ?? '', JSON.stringify(FONTI_ACC));
 /** Quantità vigente: ultima revisione valida (quantità assente = non specificata, senza limite); nessuna revisione valida (booking inesistente o tutte annullate) = 0. */
 const qp = (N, P, b) => [N, P, b, N, P, N];
 /** Parità con booking68.contatori: viaggio ordinario, ritiro storico non trasferito e riutilizzo esplicitamente consumato. */
@@ -187,6 +224,9 @@ async function push(env, ses, corpo) {
     const rr = ann.length ? await DB.batch(ann.map(c => DB.prepare('SELECT body FROM osservazioni WHERE id = ?').bind(P + c.body.rif))) : [];
     for (const [i, c] of ann.entries()) { const o = (rr[i].results[0] && JSON.parse(rr[i].results[0].body)) ?? nuove.get(P + c.body.rif); if (!o) return risp(400, { errore: 'annullamento di un’osservazione inesistente' }); if (o.tipo === 'booking') c.annBk = o.dati?.id; }
   }
+  const exportCandidati = await exportDaVerificare(DB, ext);
+  const accErr = await erroriAcc(DB, P, exportCandidati, ext);
+  if (accErr.length) return risp(409, { errore: 'accettazione del pieno da verificare: serve una fonte valida per il booking o ciclo corrente', conflitti: accErr });
   const uidsStorici = P.startsWith('S:') ? await liberaStorico(DB, P, ext) : [];
   for (const c of [...ext].sort((a, b) => (b.t === 'osservazioni') - (a.t === 'osservazioni'))) {
     const T = c.t, K = TAB[T], id = T + '|' + c.k.slice(N);
@@ -196,11 +236,23 @@ async function push(env, ses, corpo) {
     st.push(...vincoli(DB, P, c)); const [ins, bi, upd, bu] = SCRIVI[T]; st.push(c.base === 0 ? DB.prepare(ins(c)).bind(...bi(c)) : DB.prepare(upd(c)).bind(...bu(c))); revs[id] = c.base + 1;
   }
   if (P.startsWith('S:')) { for (const x of new Set(ext.map(TIENE).filter(Boolean))) st.push(unico(DB, P, x)); for (const b of new Set(ext.map(BKDI).filter(Boolean))) st.push(capienza(DB, P, b)); if (uidsStorici.length) st.push(capienzaStorici(DB, P, uidsStorici)); }
+  for (const c of exportCandidati.filter(c => c.body.mag64?.tipo === 'porto')) st.push(vincoloAccMag(DB, P, c.body));
   st.push(DB.prepare('INSERT INTO operazioni (opid, client, ts, esito) VALUES (?, ?, ?, ?)').bind(opid, corpo.client, ora(), JSON.stringify({ ok: true, revs })));
   let res; try { res = await DB.batch(st); } catch (e) {
     const m = String(e?.message ?? e);
     if (/operazioni|guardia|UNIQUE|PRIMARY KEY/.test(m)) { const g = await DB.prepare('SELECT esito FROM operazioni WHERE opid = ?').bind(opid).first(); if (g) return risp(200, { ...JSON.parse(g.esito), replay: true }); }
-    if (/vincoli|viaggi_container_s/.test(m)) return risp(409, { errore: 'container o booking già impegnato, quantità insufficiente o revisione del booking superata', conflitti: await impegnati(DB, P, ext, uidsStorici) });
+    if (/vincoli|viaggi_container_s/.test(m)) {
+      const acc = await erroriAcc(DB, P, exportCandidati, ext);
+      if (acc.length) return risp(409, { errore: 'accettazione del pieno non più valida', conflitti: acc });
+      const conflitti = await impegnati(DB, P, ext, uidsStorici);
+      // Se la permanenza è cambiata ancora tra rollback e diagnosi, non perdere la modifica: scarto esplicito, non retry cieco.
+      if (!conflitti.length) conflitti.push(...exportCandidati.filter(c => c.body.mag64?.tipo === 'porto').map(c => conflittoAcc(P, c)));
+      return risp(409, { errore: 'container o booking già impegnato, quantità insufficiente, revisione o accettazione superata', conflitti });
+    }
+    if (/guardia/.test(m) && !P.startsWith('S:') && exportCandidati.length) {
+      const acc = await erroriAcc(DB, P, exportCandidati, ext);
+      if (acc.length) return risp(409, { errore: 'accettazione del pieno non più valida', conflitti: acc });
+    }
     if (/guardia/.test(m) || /UNIQUE constraint failed: (viaggi\.id|autisti\.id|strutture\.id|config\.id|viaggi\.uid|assegnazioni\.viaggio_uid)/.test(m)) {
       /** V6.2.1: righe in conflitto lette in UNA `DB.batch()` (una sola query per il limite di 50 per invocazione, qualunque sia il numero di cambiamenti). */
       const conflitti = [], cc = ext.filter(c => TAB[c.t] && c.t !== 'osservazioni' && c.t !== 'lapidi'), cv = /viaggi\.id/.test(m) ? ext.filter(x => x.t === 'viaggi') : [];

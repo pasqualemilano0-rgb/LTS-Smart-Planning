@@ -397,3 +397,77 @@ T('V6.9.1: un ritiro presente solo in una revisione storica superata non blocca 
     assert.equal((await b.push(tel, [{ ...a, base: 1, body: { ...a.body, bk68: '' } }])).stato, 200);
   } finally { await b.chiudi(); }
 });
+
+T('V6.9.1: D1 blocca export con booking senza accettazione valida, atomico e senza modificare lo storico', async () => {
+  const b = await rig(); try {
+    const tok = await b.tok('B'), k = 'export-000001', t = viaggio(k, 0, { operazione: 'carico', tipo: 'diretto', booking: 'BX', bk68: 'BX', compagnia: 'MSC', riconsegna: 'NA', esec: 'in_viaggio' });
+    assert.equal((await b.push(tok, [booking('BX', 5), t])).stato, 200);
+    const done = { ...t, base: 1, body: { ...t.body, esec: 'completato' } }, fp = [t.body.booking, t.body.compagnia, t.body.riconsegna, t.body.container].join('|');
+    const good = { stato: 'accettato', fonte: 'Porti LTS', k: fp, ts: Date.now() };
+    const aside = viaggio('export-000002', 0);
+    for (const a of [undefined, { ...good, fonte: undefined }, { ...good, fonte: ' ' }, { ...good, fonte: 'altro' }, { ...good, k: 'stale' }, { ...good, stato: 'non_accettato' }]) {
+      const r = await b.push(tok, [{ ...done, body: { ...done.body, acc68: a } }, aside]);
+      assert.equal(r.stato, 409); assert.ok(r.json.conflitti.some(c => c.k === k && c.impegno === 'accettazione'));
+      const rows = (await b.pull(tok)).json.righe; assert.equal(rows.find(c => c.k === k).body.esec, 'in_viaggio'); assert.ok(!rows.some(c => c.k === aside.k));
+    }
+    const ok = { ...done, body: { ...done.body, acc68: good } };
+    assert.equal((await b.push(tok,[ok])).stato, 200);
+    assert.equal((await b.push(tok,[{ ...ok, base: 2, body: { ...ok.body, nota: 'nota storica' } }])).stato, 200);
+    assert.equal((await b.push(tok,[{ ...ok, base: 3, body: { ...ok.body, acc68: undefined } }])).stato, 409);
+    const ex = x => viaggio('legacy-' + x, 0, { operazione: 'carico', tipo: 'diretto', esec: 'completato', riconsegna: 'NA', ...(x === 'dep' ? { booking:'BX',bk68:'BX',deposito68:{porto:'NA'},riconsegna:'MAG' } : x==='sgancio' ? { booking:'BX',bk68:'BX',tipo:'sgancio' } : {}) });
+    assert.equal((await b.push(tok,[ex('none'),ex('dep'),ex('sgancio')])).stato, 200);
+    assert.equal((await b.push(tok,[viaggio('export-000003',0,{ ...done.body,id:'V00003',container:cont() })])).stato, 409,'anche inserimento già completato respinto');
+  } finally { await b.chiudi(); }
+});
+
+T('V6.9.1: D1 Lavorato Porto richiede ultima osservazione valida, ciclo corrente, fonte ammessa e stessa area', async () => {
+  const b = await rig(); try {
+    const tok = await b.tok('B'), k = 'porto-000001', numero = cont(), ciclo = 'ciclo-1', src = 'Comunicazione del terminal';
+    const t = viaggio(k, 0, { operazione:'carico',tipo:'diretto',booking:'BP',compagnia:'MSC',riconsegna:'NA',esec:'in_viaggio',container:numero,mag64:{tipo:'porto',ciclo} });
+    const m = (n, rev, acc, c = ciclo) => ({t:'osservazioni',k:'mag-'+n+'-'+rev,op:'put',base:0,body:{tipo:'container',origine:'reale',cid:numero,ts:n*1000+rev,dati:{numero,direzione:'export',mag:{n,rev,ciclo:c,booking:'BP',acc}}}});
+    const a = {stato:'accettato',fonte:src,ts:1234}, done={...t,base:1,body:{...t.body,esec:'completato'}};
+    assert.equal((await b.push(tok,[t])).stato,200);
+    assert.equal((await b.push(tok,[done])).stato,409);
+    assert.equal((await b.push(tok,[m(1,1,a),m(1,2,{...a,fonte:' '})])).stato,200);
+    assert.equal((await b.push(tok,[done])).stato,409);
+    assert.equal((await b.push(tok,[m(2,1,a,'ciclo-2')])).stato,200);
+    assert.equal((await b.push(tok,[m(1,3,a),done])).stato,409,'vecchia permanenza non può sostituire quella corrente');
+    const cor={t:'osservazioni',k:'ann-ciclo-2',op:'put',base:0,body:{tipo:'correzione',origine:'reale',rif:'mag-2-1',a:{annullata:true},ts:9999}};
+    // Rimuove la revisione più recente e registra conferma valida nella stessa batch.
+    assert.equal((await b.push(tok,[cor,m(1,3,a),done])).stato,200);
+    assert.equal((await b.pull(tok)).json.righe.filter(r=>r.k===k).at(-1).body.esec,'completato');
+  } finally { await b.chiudi(); }
+});
+
+T('V6.9.1: D1 anche profilo personale, completamento e conferma piazzale in attesa di sincronizzazione', async () => {
+  const b = await rig(); try {
+    const pers=(await b.entra('A',{profilo:'base'})).json.sessione;
+    const k='pers-000001', p=viaggio(k,0,{operazione:'carico',tipo:'diretto',booking:'BP',compagnia:'MSC',riconsegna:'NA',esec:'completato'});
+    assert.equal((await b.push(pers,[p])).stato,409);
+    p.body.acc68={stato:'accettato',fonte:'Conferma manuale',k:['BP','MSC','NA',p.body.container].join('|'),ts:123};
+    assert.equal((await b.push(pers,[p])).stato,200);
+    const d=b.dispositivo('export-sync',{utente:'B',spazio:'lts'}); await d.attiva();
+    const numero=cont(), ciclo='sync-ciclo', t=d.crea({operazione:'carico',tipo:'diretto',booking:'BP',compagnia:'MSC',riconsegna:'NA',container:numero,mag64:{tipo:'porto',ciclo},esec:'completato'});
+    await d.obs({id:'mag-sync-1',tipo:'container',origine:'reale',cid:numero,ts:123,dati:{numero,direzione:'export',mag:{n:1,rev:1,ciclo,booking:'BP',acc:{stato:'accettato',fonte:'Porti LTS',ts:123}}}});
+    await d.salvaLocale(); await d.sync();
+    const sh=await b.tok('A'), r=(await b.pull(sh)).json.righe.find(x=>x.k===t.uid);
+    assert.ok(r);assert.equal(r.body.esec,'completato','il viaggio attende la memoria, senza scarto permanente');
+    assert.ok(!(await b.pull(pers)).json.righe.some(x=>x.k===t.uid),'isolamento profilo personale');
+  } finally { await b.chiudi(); }
+});
+
+T('V6.9.1: D1 completamento Lavorato Porto e revoca concorrente serializzati, nessuna scrittura parziale', async () => {
+  const b = await rig(); try {
+    const [a,z] = [await b.tok('A'),await b.tok('B')], n=cont(), ciclo='race-ciclo', k='porto-race-01';
+    const trip=viaggio(k,0,{operazione:'carico',tipo:'diretto',booking:'BR',compagnia:'MSC',riconsegna:'NA',esec:'in_viaggio',container:n,mag64:{tipo:'porto',ciclo}});
+    const obs=(rev,stato)=>({t:'osservazioni',k:'mag-race-'+rev,op:'put',base:0,body:{tipo:'container',origine:'reale',cid:n,ts:rev,dati:{numero:n,direzione:'export',mag:{n:1,rev,ciclo,booking:'BR',acc:{stato,fonte:'Porti LTS',ts:rev}}}}});
+    const init=await b.push(a,[trip,obs(1,'accettato')]); assert.equal(init.stato,200);
+    const done={...trip,base:1,body:{...trip.body,esec:'completato'}}, other=viaggio('porto-race-02',0);
+    const [revoca,completa]=await Promise.all([b.push(z,[obs(2,'non_accettato')]),b.push(a,[done,other])]); assert.equal(revoca.stato,200);
+    assert.ok([200,409].includes(completa.stato));
+    const reg=(await b.db.prepare("SELECT seq, tabella, chiave FROM registro WHERE chiave LIKE ? OR chiave LIKE ? ORDER BY seq").bind('%mag-race-2','%'+k).all()).results;
+    const r=reg.find(x=>x.chiave.endsWith('mag-race-2')), completamento=reg.filter(x=>x.chiave.endsWith(k)).at(1);
+    if(completa.stato===200) assert.ok(completamento.seq<r.seq,'il completamento valido precede la revoca');
+    else { assert.equal(completamento,undefined); assert.ok(!(await b.pull(a)).json.righe.some(x=>x.k===other.k),'batch interamente respinta'); }
+  } finally { await b.chiudi(); }
+});

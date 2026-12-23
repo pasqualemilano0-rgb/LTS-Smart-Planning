@@ -102,3 +102,14 @@ test('V6.9.1: export booking non verificato o conferma obsoleta non può complet
   const porto = { ...s.t(1), acc68: undefined, mag64: { tipo: 'porto', ciclo: 'c1' } }, inv = { numero: porto.container, mag: { ciclo: 'c1', booking: porto.booking, acc: { stato: 'accettato', fonte: 'Comunicazione del terminal' } } };
   assert.match(cp(porto).blocco, /da verificare/); assert.match(cp(porto, { ...inv, mag: { ...inv.mag, ciclo: 'altro' } }).blocco, /da verificare/); assert.deepEqual(cp(porto, inv), {});
 });
+
+test('V6.9.1: fonte assente, vuota o non riconosciuta non costituisce accettazione del pieno', async () => {
+  const s = await conBooking(1); await s.bk('ritiro', ID, { uid: 'u1', numero: num(1) }); await s.bk('accetta', ID, { uid: 'u1', stato: 'accettato', fonte: 'Conferma manuale' });
+  for (const fonte of [undefined, '', '  ', 'Non riconosciuta']) {
+    const t = { ...s.t(1), acc68: { ...s.t(1).acc68, fonte } };
+    assert.match(consegnaAlPorto(t, s.B()[0], null, s.now).blocco, /da verificare/);
+    const p = { ...t, acc68: undefined, mag64: { tipo: 'porto', ciclo: 'c1' } }, inv = { numero: p.container, mag: { ciclo: 'c1', booking: p.booking, acc: { stato: 'accettato', fonte } } };
+    assert.match(consegnaAlPorto(p, s.B()[0], null, s.now, inv).blocco, /da verificare/);
+  }
+  await s.bk('deposito', ID, { uid: 'u1' }); assert.deepEqual(consegnaAlPorto(s.t(1), s.B()[0], null, s.now), {});
+});
