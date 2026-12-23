@@ -199,6 +199,34 @@ T('chiusura integrità 2: container sullo stato finale indipendente dall’ordin
   } finally { await b.chiudi(); }
 });
 
+T('regressione: annullamento dell’unica revisione con viaggi (anche solo completati) bloccato; inesistente/annullato ≠ quantità non specificata; collisione di chiave con un booking archiviato', async () => {
+  const b = await rig(); try {
+    const pc = await b.tok('A'), tel = await b.tok('B'), conta = async (sql, ...x) => (await b.db.prepare(sql).bind(...x).first()).n, ann = (rif, k = 'corr-' + Math.random().toString(36).slice(2)) => ({ t: 'osservazioni', k, op: 'put', base: 0, body: { tipo: 'correzione', origine: 'reale', ts: 5, rif, a: { annullata: true } } });
+    const correzioni = () => conta("SELECT COUNT(*) AS n FROM osservazioni WHERE json_extract(body, '$.tipo') = 'correzione'"), impronta = async () => JSON.stringify((await b.db.prepare('SELECT * FROM viaggi ORDER BY uid').all()).results) + JSON.stringify((await b.db.prepare('SELECT * FROM osservazioni ORDER BY id').all()).results);
+    // Client reale (spazio vuoto): booking nuovo (osservazione) + viaggio riservato nello stesso salvataggio ⇒ entrambi accettati, nessuno scarto (prima le osservazioni in attesa).
+    const P1 = b.dispositivo('P1', { spazio: 'lts' }); await P1.attiva(); await P1.obs({ id: 'bk-cli-1', tipo: 'booking', origine: 'reale', cid: 'MSC|T1|BCL', dati: { id: 'BCL', qta: 1, rev: 1, compagnia: 'MSC' }, ts: 1 });
+    const t = P1.crea({ bk68: 'BCL', container: cont() }); P1.S.assign[t.id] = 'D1'; await P1.salvaLocale(); await P1.sync();
+    assert.deepEqual([await conta('SELECT COUNT(*) AS n FROM viaggi WHERE uid LIKE ?', '%' + t.uid), await conta('SELECT COUNT(*) AS n FROM assegnazioni WHERE viaggio_uid LIKE ?', '%' + t.uid)], [1, 1]);
+    assert.deepEqual([...P1.core.m].filter(([k]) => /:(d|m):scarti$/.test(k)).flatMap(([, v]) => v).filter(x => x.k === t.uid || x.k === 'bk-cli-1'), []);
+    // 1. Unica revisione con un viaggio attivo e uno completato: annullamento rifiutato, nulla cambia (storico completato conservato).
+    assert.equal((await b.push(pc, [booking('BU', 2), viaggio('viaggio-00001200', 0, { bk68: 'BU' }), viaggio('viaggio-00001201', 0, { bk68: 'BU', esec: 'completato' })])).stato, 200);
+    let h = await impronta(), r = await b.push(tel, [ann('bk-BU-1')]); assert.equal(r.stato, 409); assert.deepEqual(r.json.conflitti.map(x => [x.t, x.impegno]), [['osservazioni', 'booking']]); assert.equal(await impronta(), h);
+    const v = (await b.pull(pc)).json.righe.find(x => x.k === 'viaggio-00001200'); r = await b.push(tel, [ann('bk-BU-1'), { t: 'viaggi', k: v.k, op: 'del', base: v.rev, body: v.body }]); assert.equal(r.stato, 409, 'resta il completato: lo storico consuma il booking'); assert.equal(await impronta(), h);
+    // Inesistente o annullato = 0; quantità non specificata = senza limite.
+    r = await b.push(pc, [viaggio('viaggio-00001202', 0, { bk68: 'BX-INESISTENTE' })]); assert.equal(r.stato, 409); assert.deepEqual(r.json.conflitti.map(x => x.impegno), ['booking']);
+    assert.equal((await b.push(pc, [booking('BN', null), ...[0, 1, 2].map(i => viaggio('viaggio-0000121' + i, 0, { bk68: 'BN' }))])).stato, 200, 'quantità non specificata');
+    assert.equal((await b.push(pc, [booking('BZ', 4)])).stato, 200); assert.equal((await b.push(tel, [ann('bk-BZ-1')])).stato, 200, 'annullamento senza viaggi');
+    r = await b.push(pc, [viaggio('viaggio-00001220', 0, { bk68: 'BZ' })]); assert.equal(r.stato, 409, 'booking annullato = 0'); assert.deepEqual(r.json.conflitti.map(x => x.impegno), ['booking']);
+    // 2. Collisione di chiave con il booking archiviato: il contenuto nuovo non sostituisce quello archiviato nei controlli né viene ignorato in silenzio.
+    assert.equal((await b.push(pc, [booking('BC', 1), viaggio('viaggio-00001300', 0, { bk68: 'BC' })])).stato, 200); h = await impronta();
+    const finto = { t: 'osservazioni', k: 'bk-BC-1', op: 'put', base: 0, body: { tipo: 'arrivo', origine: 'reale', container: 'CSQU3054383', ts: '2027-01-05T08:00:00Z' } };
+    for (const ops of [[ann('bk-BC-1'), finto], [finto, ann('bk-BC-1')], [ann('bk-BC-1'), { ...booking('BC', 99), k: 'bk-BC-1' }], [finto], [{ ...booking('BC', 99, 2), k: 'bk-BC-1' }]]) {
+      r = await b.push(tel, ops); assert.equal(r.stato, 409, JSON.stringify(ops.map(o => o.body.tipo))); assert.ok(r.json.conflitti.some(x => x.k === 'bk-BC-1'), JSON.stringify(r.json.conflitti)); assert.equal(await impronta(), h);
+    }
+    assert.equal(await correzioni(), 1, 'solo l’annullamento legittimo di BZ');
+  } finally { await b.chiudi(); }
+});
+
 T('postazione: 201 rifiuti conservati senza perdite anche dopo ricarica e uscita; esito per evento; riproposta esplicita senza doppioni; revoca = in coda', async () => {
   const { creaCondiviso } = await import('../condiviso69.mjs'), { memCore } = await import('../core60.mjs');
   const b = await rig(); try {

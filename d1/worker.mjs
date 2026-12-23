@@ -73,13 +73,15 @@ const CONT = b => (typeof b?.container === 'string' && b.container ? b.container
 /** Booking nello spazio condiviso: revisioni immutabili (stessa chiave con contenuto diverso = conflitto, mai ignorata in silenzio); una revisione annullata (osservazione «correzione» con a.annullata) non conta, vale la precedente. */
 const ANNULLATA = "EXISTS (SELECT 1 FROM osservazioni x WHERE substr(x.id, 1, ?) = ? AND json_extract(x.body, '$.tipo') = 'correzione' AND json_extract(x.body, '$.rif') = substr(o.id, ? + 1) AND json_extract(x.body, '$.a.annullata'))";
 const BOOKING = `FROM osservazioni o WHERE substr(o.id, 1, ?) = ? AND json_extract(o.body, '$.tipo') = 'booking' AND json_extract(o.body, '$.dati.id') = ? AND COALESCE(json_extract(o.body, '$.annullata'), 0) = 0 AND NOT ${ANNULLATA}`;
-const QTA = `(SELECT json_extract(o.body, '$.dati.qta') ${BOOKING} ORDER BY json_extract(o.body, '$.dati.rev') DESC LIMIT 1)`, qp = (N, P, b) => [N, P, b, N, P, N];
+/** Quantità vigente: ultima revisione valida (quantità assente = non specificata, senza limite); nessuna revisione valida (booking inesistente o tutte annullate) = 0. */
+const QTA = `(SELECT CASE WHEN EXISTS (SELECT 1 ${BOOKING}) THEN (SELECT json_extract(o.body, '$.dati.qta') ${BOOKING} ORDER BY json_extract(o.body, '$.dati.rev') DESC LIMIT 1) ELSE 0 END)`, qp = (N, P, b) => [N, P, b, N, P, N];
 const USATI = "(SELECT COUNT(*) FROM viaggi WHERE substr(uid, 1, ?) = ? AND eliminato = 0 AND json_extract(body, '$.bk68') = ? AND COALESCE(json_extract(body, '$.mag64.tipo'), '') <> 'riutilizzo')";
 /** Booking toccati da un cambiamento: viaggio che lo usa, nuova revisione, annullamento di una revisione (booking letto dalla revisione archiviata, `annBk`). */
 const BKDI = c => (c.t === 'viaggi' ? (c.op === 'del' ? null : BK(c.body)) : c.t !== 'osservazioni' ? null : c.body?.tipo === 'booking' ? c.body.dati?.id : c.annBk) || null;
 function vincoli(DB, P, c) {
   const out = [], N = P.length; if (!P.startsWith('S:')) return out;
-  if (c.t === 'osservazioni' && c.body?.tipo === 'booking') out.push(DB.prepare("INSERT INTO vincoli (ok) SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM osservazioni WHERE id = ? AND body <> ?) THEN 1 END").bind(c.k, JSON.stringify(c.body)));
+  /** Osservazioni immutabili: stessa chiave con contenuto diverso = conflitto (mai ignorata in silenzio, mai sostituita nei controlli). */
+  if (c.t === 'osservazioni') out.push(DB.prepare("INSERT INTO vincoli (ok) SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM osservazioni WHERE id = ? AND body <> ?) THEN 1 END").bind(c.k, JSON.stringify(c.body)));
   if (c.t === 'osservazioni' && c.body?.tipo === 'booking') out.push(DB.prepare(`INSERT INTO vincoli (ok) SELECT CASE WHEN NOT EXISTS (SELECT 1 ${BOOKING} AND (o.id <> ? OR o.body <> ?) AND json_extract(o.body, '$.dati.rev') >= ?) THEN 1 END`).bind(...qp(N, P, c.body.dati.id), c.k, JSON.stringify(c.body), c.body.dati.rev));
   return out;
 }
@@ -87,21 +89,23 @@ function vincoli(DB, P, c) {
 const unico = (DB, P, ct) => DB.prepare(`INSERT INTO vincoli (ok) SELECT CASE WHEN (SELECT COUNT(*) FROM viaggi WHERE substr(uid, 1, ?) = ? AND ${VIVO} AND json_extract(body, '$.container') = ?) <= 1 THEN 1 END`).bind(P.length, P, ct);
 const TIENE = c => (c.t === 'viaggi' && c.op !== 'del' && !FINITO(c.body) ? CONT(c.body) : null);
 /** Invariante sullo stato FINALE dell'operazione (dopo tutte le scritture): viaggi del booking (completati inclusi, riutilizzi esclusi) ≤ quantità vigente. */
-const capienza = (DB, P, b) => DB.prepare(`INSERT INTO vincoli (ok) SELECT CASE WHEN q IS NULL OR ${USATI} <= q THEN 1 END FROM (SELECT ${QTA} AS q)`).bind(P.length, P, b, ...qp(P.length, P, b));
+const capienza = (DB, P, b) => DB.prepare(`INSERT INTO vincoli (ok) SELECT CASE WHEN q IS NULL OR ${USATI} <= q THEN 1 END FROM (SELECT ${QTA} AS q)`).bind(P.length, P, b, ...qp(P.length, P, b), ...qp(P.length, P, b));
 /** Quali cambiamenti violano un impegno, ricostruendo lo stato finale dell'operazione (che è stata annullata per intero). */
 async function impegnati(DB, P, ext) {
-  const N = P.length, out = [], bk = [...new Set(ext.map(BKDI).filter(Boolean))], ob = ext.filter(c => c.t === 'osservazioni' && c.body?.tipo === 'booking');
+  const N = P.length, out = [], bk = [...new Set(ext.map(BKDI).filter(Boolean))], ob = ext.filter(c => c.t === 'osservazioni' && c.body?.tipo === 'booking'), oc = ext.filter(c => c.t === 'osservazioni' && c.body?.tipo !== 'booking');
   const ct = [...new Set(ext.map(TIENE).filter(Boolean))], tocca = new Set(ext.map(c => c.k));
   const rr = await DB.batch([...ct.map(x => DB.prepare(`SELECT uid FROM viaggi WHERE substr(uid, 1, ?) = ? AND ${VIVO} AND json_extract(body, '$.container') = ?`).bind(N, P, x)),
     ...ob.map(c => DB.prepare(`SELECT (SELECT COUNT(*) ${BOOKING} AND (o.id <> ? OR o.body <> ?) AND json_extract(o.body, '$.dati.rev') >= ?) + (SELECT COUNT(*) FROM osservazioni WHERE id = ? AND body <> ?) AS n`).bind(...qp(N, P, c.body.dati.id), c.k, JSON.stringify(c.body), c.body.dati.rev, c.k, JSON.stringify(c.body))),
     ...bk.map(b => DB.prepare(`SELECT uid FROM viaggi WHERE substr(uid, 1, ?) = ? AND eliminato = 0 AND json_extract(body, '$.bk68') = ? AND COALESCE(json_extract(body, '$.mag64.tipo'), '') <> 'riutilizzo'`).bind(N, P, b)),
-    ...bk.map(b => DB.prepare(`SELECT json_extract(o.body, '$.dati.rev') AS rev, json_extract(o.body, '$.dati.qta') AS q, substr(o.id, ? + 1) AS k ${BOOKING} ORDER BY rev DESC`).bind(N, ...qp(N, P, b)))]);
+    ...bk.map(b => DB.prepare(`SELECT json_extract(o.body, '$.dati.rev') AS rev, json_extract(o.body, '$.dati.qta') AS q, substr(o.id, ? + 1) AS k ${BOOKING} ORDER BY rev DESC`).bind(N, ...qp(N, P, b))),
+    ...oc.map(c => DB.prepare('SELECT COUNT(*) AS n FROM osservazioni WHERE id = ? AND body <> ?').bind(c.k, JSON.stringify(c.body)))]);
   /** Chi resta: chi lo aveva già (fuori dall'operazione, poi dentro); gli altri nuovi possessori sono in conflitto. */
   ct.forEach((x, i) => { const prima = rr[i].results.map(y => y.uid), altri = prima.filter(u => !tocca.has(u)).length, miei = ext.filter(c => TIENE(c) === x).sort((a, b) => prima.includes(b.k) - prima.includes(a.k)); if (altri + miei.length > 1) for (const c of miei.slice(altri ? 0 : 1)) out.push({ t: 'viaggi', k: c.k.slice(N), impegno: 'container' }); });
   ob.forEach((c, i) => { if (rr[ct.length + i].results[0].n) out.push({ t: 'osservazioni', k: c.k.slice(N), impegno: 'revisione-booking' }); });
+  oc.forEach((c, i) => { if (rr[ct.length + ob.length + 2 * bk.length + i].results[0].n) out.push({ t: 'osservazioni', k: c.k.slice(N), impegno: 'chiave-osservazione' }); });
   const off = ct.length + ob.length, annullate = new Set(ext.filter(c => c.t === 'osservazioni' && c.body?.tipo === 'correzione' && c.body.a?.annullata).map(c => c.body.rif));
   bk.forEach((b, j) => {
-    const nuovi = ob.filter(c => c.body.dati.id === b && !c.body.annullata).map(c => ({ rev: c.body.dati.rev, q: c.body.dati.qta ?? null, k: c.k.slice(N) })), revs = [...rr[off + bk.length + j].results, ...nuovi].filter(x => !annullate.has(x.k)).sort((x, y) => y.rev - x.rev), q = revs[0]?.q ?? null;
+    const nuovi = ob.filter(c => c.body.dati.id === b && !c.body.annullata).map(c => ({ rev: c.body.dati.rev, q: c.body.dati.qta ?? null, k: c.k.slice(N) })), revs = [...rr[off + bk.length + j].results, ...nuovi].filter(x => !annullate.has(x.k)).sort((x, y) => y.rev - x.rev), q = revs.length ? revs[0].q ?? null : 0;
     const vivi = new Set(rr[off + j].results.map(x => x.uid).filter(u => !tocca.has(u))); for (const c of ext) if (c.t === 'viaggi' && c.op !== 'del' && BK(c.body) === b) vivi.add(c.k);
     if (q == null || vivi.size <= q) return; const colpa = ext.filter(c => BKDI(c) === b && c.t === 'viaggi'); for (const c of colpa.length ? colpa : ext.filter(c => BKDI(c) === b)) out.push({ t: c.t, k: c.k.slice(N), impegno: 'booking' });
   });
@@ -138,7 +142,7 @@ async function push(env, ses, corpo) {
     const ann = ext.filter(c => c.t === 'osservazioni' && c.body?.tipo === 'correzione' && c.body.a?.annullata), nuove = new Map(ext.filter(c => c.t === 'osservazioni').map(c => [c.k, c.body]));
     if (ann.some(c => typeof c.body.rif !== 'string' || !c.body.rif || c.body.rif.length > 200)) return risp(400, { errore: 'annullamento senza riferimento valido' });
     const rr = ann.length ? await DB.batch(ann.map(c => DB.prepare('SELECT body FROM osservazioni WHERE id = ?').bind(P + c.body.rif))) : [];
-    for (const [i, c] of ann.entries()) { const o = nuove.get(P + c.body.rif) ?? (rr[i].results[0] && JSON.parse(rr[i].results[0].body)); if (!o) return risp(400, { errore: 'annullamento di un’osservazione inesistente' }); if (o.tipo === 'booking') c.annBk = o.dati?.id; }
+    for (const [i, c] of ann.entries()) { const o = (rr[i].results[0] && JSON.parse(rr[i].results[0].body)) ?? nuove.get(P + c.body.rif); if (!o) return risp(400, { errore: 'annullamento di un’osservazione inesistente' }); if (o.tipo === 'booking') c.annBk = o.dati?.id; }
   }
   for (const c of [...ext].sort((a, b) => (b.t === 'osservazioni') - (a.t === 'osservazioni'))) {
     const T = c.t, K = TAB[T], id = T + '|' + c.k.slice(N);

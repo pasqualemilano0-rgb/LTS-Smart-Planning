@@ -103,7 +103,7 @@ export function creaD1(core, { trasporto, client = uuid() } = {}) {
       const ack = (await core.get(kA)) ?? {}, cambi = op.changes.map(x => ({ ...x, base: x.t === 'osservazioni' || x.t === 'lapidi' ? 0 : baseDi(ack, x) })), r = await trasporto.push({ client, opid: op.opid, changes: cambi });
       if (r.stato === 200) { await core.tx([kA, kQ], cur => { const a = { ...(cur[kA] ?? {}) }, q = cur[kQ] ?? []; for (const x of op.changes) { const id = kk(x.t, x.k); if (c === 'm') a[id] = 1; else a[id] = { rev: r.json.revs?.[id] ?? (a[id]?.rev ?? 1) + 1, b: canon(x.body), e: x.op === 'del' ? 1 : 0, s: x.sosp ?? 0, l: 1 }; } return [[kA, a], [kQ, q.filter(y => y.opid !== op.opid)]]; }); inviate++; continue; }
       if (r.stato === 409 && c === 'm') { conflitti++; await rifiutaM(op, r.json.conflitti ?? []); continue; }
-      if (r.stato === 409) { conflitti++; if (await risolvi(op, r.json.conflitti ?? [])) rinumera = true; continue; }
+      if (r.stato === 409) { conflitti++; const x = await risolvi(op, r.json.conflitti ?? []); if (x === 'attesa') return { inviate, conflitti, rinumera, attesaM: true }; if (x) rinumera = true; continue; }
       /** Osservazioni: un'operazione rifiutata si divide in operazioni singole, così si blocca solo l'osservazione non valida. */
       if ((r.stato === 422 || r.stato === 400) && c === 'm') { if (op.changes.length > 1) await core.tx([kQ], cur => [[kQ, (cur[kQ] ?? []).flatMap(x => (x.opid === op.opid ? op.changes.map(ch => ({ ...op, opid: uuid(), changes: [ch] })) : [x]))]]); else await rifiutaM(op, [], r.json.dettaglio ?? r.json.errore ?? 'rifiutata'); continue; }
       /** Dati: rifiuto 400/422 ⇒ operazione divisa per viaggio (viaggio e assegnazione restano insieme); un gruppo rifiutato è conservato tra gli scarti e bloccato finché non cambia: nessun rinvio continuo, nessuna perdita, nessun limite. */
@@ -111,9 +111,12 @@ export function creaD1(core, { trasporto, client = uuid() } = {}) {
       return { inviate, conflitti, rinumera, fermo: fermoDi(r), ...(r.ritenta ? { ritenta: r.ritenta } : {}) };
     }
   }
-  async function drena() { const p = await pronto(); if (p) return { inviate: 0, ...p }; const d = await drenaCanale('d'), m = await drenaCanale('m'); return { inviate: d.inviate + m.inviate, conflitti: d.conflitti, rinumera: d.rinumera, d, m, ...(d.fermo ?? m.fermo ? { fermo: d.fermo ?? m.fermo } : {}) }; }
+  async function drena() { const p = await pronto(); if (p) return { inviate: 0, ...p }; const d1 = await drenaCanale('d'), m = await drenaCanale('m'), d2 = d1.attesaM && m.inviate ? await drenaCanale('d') : null, d = d2 ? { ...d2, inviate: d1.inviate + d2.inviate, conflitti: d1.conflitti + d2.conflitti, rinumera: d1.rinumera || d2.rinumera } : d1; return { inviate: d.inviate + m.inviate, conflitti: d.conflitti, rinumera: d.rinumera, d, m, ...(d.fermo ?? m.fermo ? { fermo: d.fermo ?? m.fermo } : {}) }; }
   /** Conflitto: la cancellazione prevale; vince la modifica più recente (`mod`); contenuto identico ⇒ si adotta la revisione senza scarti. Numero duplicato ⇒ la modifica NON si scarta: si ritira dalla coda (con le sue assegnazioni) e dopo la prossima ricezione, che rinumera in locale, viene riproposta con il nuovo numero. Ritorna true se serve rinumerare. */
   async function risolvi(op, conflitti) {
+    /** Booking non ancora sul server ma in attesa nella coda delle osservazioni (stesso salvataggio locale): nessuno scarto, il viaggio si ripropone dopo l'invio delle osservazioni. */
+    const bkm = new Set(((await core.get(K('m', 'coda'))) ?? []).flatMap(o => o.changes.filter(c => c.body?.tipo === 'booking').map(c => c.body.dati?.id))), per = new Map(op.changes.map(c => [kk(c.t, c.k), c]));
+    if (conflitti.some(x => x.impegno === 'booking' && x.t === 'viaggi' && bkm.has(per.get(kk(x.t, x.k))?.body?.bk68))) return 'attesa';
     let rinumera = false; const kA = K('d', 'ack'), kQ = K('d', 'coda'), kS = K('d', 'scarti'), kB = K('d', 'bloccati');
     await core.tx([kA, kQ, kS, kB], cur => {
       /** V6.9 impegno (container o booking già preso da un altro dispositivo): nessuna sovrascrittura, scarto visibile; la stessa modifica non si ripropone finché non cambia. */
@@ -161,6 +164,7 @@ export function creaD1(core, { trasporto, client = uuid() } = {}) {
       try { let t, d; for (let g = 0; g < 3; g++) { t = await tiraCanale(c, c === 'd' ? host.applicaDati : host.applicaMem); if (t.fermo) { await accoda(host.snapshot(), await host.obsLocali()); d = null; break; } await accoda(host.snapshot(), await host.obsLocali()); d = await drenaCanale(c); if (d.fermo || !(d.rinumera || d.conflitti)) break; } out[c] = { tira: t, drena: d }; if (t.fermo) out[c].fermo = t.fermo; else if (d?.fermo) out[c].fermo = d.fermo; const ra = t.ritenta ?? d?.ritenta; if (ra) out[c].ritenta = ra; }
       catch (e) { out[c] = { fermo: 'errore', errore: String(e?.message ?? e) }; }
     }
+    if (out.d.drena?.attesaM && out.m.drena?.inviate) try { out.d.drena = await drenaCanale('d'); } catch (e) { out.d = { ...out.d, fermo: 'errore', errore: String(e?.message ?? e) }; } // viaggi in attesa del loro booking, appena inviato
     return { ...out, fermo: out.d.fermo ?? out.m.fermo, drena: out.d.drena, tira: out.d.tira, ...(out.d.ritenta ?? out.m.ritenta ? { ritenta: out.d.ritenta ?? out.m.ritenta } : {}) };
   }
   /** Prima sincronizzazione (anche del secondo dispositivo): nessuna copia massiva presunta su server vuoto — ricezione, unione, invio delle sole novità, poi verifica contro il riepilogo del server. Marcatore solo a verifica riuscita. */
