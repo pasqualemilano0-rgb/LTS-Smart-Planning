@@ -8,9 +8,9 @@ import { Memory, idbStore, dwellMinutes, ORIGINI } from './memory.js';
 import { MemoriaAtomica } from './memoria53.mjs'; import { creaSessione } from './sessione60.mjs';
 import { diagnosi, registraAnomalie, leggiRegistro } from './health60.mjs'; import { elencaBackup, rollback } from './recovery60.mjs';
 import { dimenticaAtomico, potaOrfane, chiaviViaggio } from './appr53.mjs';
-import { createClient, LTS_ENDPOINTS, retryAfterMs } from './lts-client.mjs'; import { creaIntegrazioneD1 } from './d1/integrazione.mjs';
+import { createClient, LTS_ENDPOINTS, retryAfterMs } from './lts-client.mjs'; import { creaIntegrazioneD1 } from './d1/integrazione.mjs'; import { creaCassa, creaContinuita } from './continuita661.mjs';
 import { readCloud, cloudImport } from './cloud51.mjs'; import { cloudCoverage } from './memory-bridge.mjs';
-import { createSync, createPeriodic, stateSig, previewFresh, suspendReason } from './sync49.mjs';
+import { createSync, createPeriodic, stateSig, previewFresh, suspendReason } from './sync49.mjs'; import { createLogisticMemory, memoriaHtml } from './memoria67.mjs';
 import { tripValue, navettaCandidate, portsInfo } from './lts-adapter.mjs'; import { searchCustomers } from './customer-search.mjs';
 import { applyCalibration } from './calibration.js';
 import { buildDriver, parts, profilo, ripristina, vincoliSemirimorchio, completaPiano, violazioni, collegaStorico, haSemirimorchio } from './autisti.js';
@@ -38,7 +38,7 @@ import { registraEsito } from './learn48w.js';
 const LABEL48 = { riuso_autorizzato: 'Riutilizzo container', riuso_non_autorizzato: 'Riutilizzo non autorizzato', sgancio_aggancio: 'Sgancio + aggancio', concatenazione: 'Concatenazione' };
 import { recoveryRoles, siteMismatch, reconcile, verifiche, isoToIt, itToIso, parseHm, MODES, modeOf, stepsOf, isDirty, check as v47check, newSite, structNames } from './v47.js';
 import { dayEarn, planDays, editTrip, atomically, tryMove, shiftTime, snapMin, dayWindow, prefill, driversFree, archiveGroups } from './v40.js';
-import { esc, nico, k46, chip6, tb6, eur0, navBtn, navBox, secDi, passi6, menu6, creaViste } from './desk53.js';
+import { esc, nico, k46, chip6, tb6, eur0, navBtn, navBox, secDi, passi6, menu6, creaViste, recuperoLts } from './desk53.js';
 import { realState, applyMemory, blockers as blocchi, trattaOf, key as rkey, STRUCT } from './real.js';
 
 const $ = s => document.querySelector(s);
@@ -98,7 +98,7 @@ const cmpHint = (comp, ex) => {
 };
 function applyMem() { const before = structuredClone(S.locations); applyMemory(S, MEM); restoreHomonyms(S.locations, MEM.catalog('anagrafica', 'lid'), before); S.gone = purgeDeleted(S.locations); seedPorts(S.locations, S.gone); S.drivers = ripristina(S.drivers, autCat()); collegaStorico(S, today()); }
 let legacy = 0, client = null, MEM = null, ltsState = 'non connesso';
-const SES = creaSessione({ S, dopoCommit: () => D1.dopoCommit(), dopoUnione: () => pota(), suAggiornato: m => { if (m) flash = m; invalidatePlan(); ripristinaPiano(); render(); }, suAmbito: () => location.reload(), suBlocco: () => fermoUI() });
+const SES = creaSessione({ S, dopoCommit: () => D1.dopoCommit(), dopoUnione: () => pota(), suAggiornato: m => { if (m) flash = m; invalidatePlan(); ripristinaPiano(); if (!editing()) render(); }, suAmbito: () => { CN.salva(); location.reload(); }, suBlocco: () => fermoUI() });
 addEventListener('pagehide', () => { SES.flush(); }); const D1 = creaIntegrazioneD1({ S, ses: SES, mem: () => MEM, cliente: () => client, unisci: wkUnisci, dopo: () => { invalidatePlan(); ripristinaPiano(); if (!editing()) render(); } });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') SES.flush(); else { SES.aggiorna(); MEM?.sync?.().then(() => { pota(); if (tab === 'inv' && !editing()) render(); }).catch(() => {}); } });
 const live = () => true;
@@ -237,7 +237,7 @@ function viaggi() {
   <div id="terr" class="err" role="alert"></div>
   <div class="sbar"><button class="btn ok" id="add" type="button">${ico('check', 16)} Salva</button><button class="btn alt" id="add2" type="button">${ico('plus', 16)} Salva e aggiungi altro</button></div></section>${passi6(C, mode, 1)}<div id="bkc"${mode !== 'aggancio' ? '' : ' hidden'}>${viaggi30()}</div>`;
 }
-function nuovo() { return `${flashMsg()}${viaggi()}`; }
+function nuovo() { return `${flashMsg()}${CN.avviso()}${viaggi()}`; }
 const NEWKEEP = ['operazione', 'mode', 'tipo', 'cliente', 'destinazione', 'dataIt', 'ora', 'compagnia', 'formato', 'ritiro', 'riconsegna'];
 function bindViaggi() {
   const ad = $('#advf'); if (ad) ad.ontoggle = () => { advOpen = ad.open; };
@@ -284,7 +284,7 @@ function bindViaggi() {
   };
   const cfm = $('#vcfm'); $('#vcancel').onclick = () => { form = read(); if (isDirty(form)) { cfm.hidden = false; $('#vc-no').focus(); } else { form = {}; tab = 'viaggi'; render(); } };
   $('#vc-no').onclick = () => { cfm.hidden = true; };
-  $('#vc-yes').onclick = () => { form = {}; tab = 'viaggi'; flash = 'Bozza scartata.'; scrollTo(0, 0); render(); };
+  $('#vc-yes').onclick = () => { form = {}; CN.chiusa(); tab = 'viaggi'; flash = 'Bozza scartata.'; scrollTo(0, 0); render(); };
   const vb = $('#vback'); if (vb) vb.onclick = () => { form = read(); tab = 'viaggi'; render(); };
   const save = more => {
     form = read(); const C = chk(form), fail = m => { $('#terr').textContent = m; };
@@ -298,7 +298,7 @@ function bindViaggi() {
     else t = { id: 'V' + String(S.seq).padStart(4, '0'), cliente: form.cliente.trim(), compagnia: form.compagnia.trim(), formato: form.formato, data: C.iso, ora: C.hm, tipo: C.mode === 'sgancio' ? 'sgancio' : 'diretto', operazione: form.operazione, priorita: form.priorita || 'normale', ritiro: form.ritiro, destinazione: form.destinazione, ...opt({ riconsegna: C.mode === 'sgancio' ? '' : form.riconsegna, booking: form.operazione === 'carico' ? form.booking?.trim() : '', sigillo: form.sigillo?.trim(), note: form.note, container: form.container ? validateIso6346(form.container).numero : '' }), ...(C.mode === 'dh' ? { dh: true } : {}) };
     if (fin) t.finestra = fin; if (fermo(t) || S.locations.some(l => !sedeAttiva(l) && [t.ritiro, t.destinazione].includes(l.id))) return fail(NON_ATTIVA);
     const e = validateTrip(normalizeTrip({ ...(aggAttesa(t) ? vistaMotore(t, { containers: CONT(), trips: S.trips, env: env() }) : t), valore: form.valore }), env()); if (e.length) return fail(e.map(x => x[1]).join('; '));
-    const val = num(form.valore), au = val == null && !aggAttesa(t) ? autoValue(t) : null; S.seq++; S.trips.push({ ...t, valore: val ?? au }); if (val === null && au !== null) CI.applica(S.trips.at(-1)); invalidatePlan(); vw.date = t.data;
+    const val = num(form.valore), au = val == null && !aggAttesa(t) ? autoValue(t) : null; S.seq++; S.trips.push({ ...t, valore: val ?? au }); if (val === null && au !== null) CI.applica(S.trips.at(-1)); invalidatePlan(); CN.chiusa(); vw.date = t.data;
     if (more && C.mode !== 'aggancio') { const keep = Object.fromEntries(NEWKEEP.filter(k => form[k]).map(k => [k, form[k]])); form = { ...keep, step: 'container', prov: Object.fromEntries(Object.keys(keep).map(k => [k === 'dataIt' ? 'data' : k, 'suggerito'])) }; flash = 'Viaggio ' + t.id + ' salvato: inserisci il successivo.'; }
     else { form = {}; tab = 'viaggi'; scrollTo(0, 0); flash = 'Viaggio ' + t.id + ' salvato.'; }
     render();
@@ -603,17 +603,21 @@ const PORT_URLS = { conateco: 'conateco.json', sct: 'sct.json', tfg: 'tfg_schedu
 const PORTI_BASE = 'https://pasqualemilano0-rgb.github.io/LTS-Registro-Viaggi/porti/data/';
 let ltsMsg = '', ltsBusy = false, ltsPrev = null, ltsRes = null, loginRetryAt = 0;
 let cloudMode = false, cloudSnapshot = null, cloudApplied = false, cloudRetryAt = 0;
-const sync = createSync();
-const editing = () => !!($('#tf') || vw.edit || vw.panel || document.activeElement?.matches('input, textarea, select:not(#l-per)'));
+const sync = createSync(), MEM67 = createLogisticMemory();
+const editing = () => !!(($('#tf') && !CN.libero()) || vw.edit || vw.panel || document.activeElement?.matches('input, textarea, select:not(#l-per)'));
 const pause = (busy = ltsBusy) => suspendReason({ offline: navigator.onLine === false, hidden: document.hidden, editing: editing(), busy });
 const per = createPeriodic({ available: () => !pause(), wait: () => cloudMode ? Math.max(0, cloudRetryAt - Date.now()) : sync.info().wait });
-const activateLts = async () => { if (SES.st.bloccato) return; try { const r = await SES.passaAccount((await client.provaD1()).userId, () => confirm('Su questo dispositivo ci sono dati locali non assegnati a un account. Assegnarli a questo account? Annulla = l\'account userà un archivio separato; i dati locali restano conservati e assegnabili in seguito.')); if (r?.ricarica) return location.reload(); } catch {} ltsState = 'connesso'; per.start(() => doSync(true), true); };
+const activateLts = async () => { const c = client; if (SES.st.bloccato) return; const { userId } = await c.provaD1(), da = SES.st.account, r = await SES.passaAccount(userId, () => confirm('Su questo dispositivo ci sono dati locali non assegnati a un account. Assegnarli a questo account? Annulla = l\'account userà un archivio separato; i dati locali restano conservati e assegnabili in seguito.')); if (client !== c) return; if (r?.ricarica) { CN.trasferisci(da); return location.reload(); } if (SES.st.account !== userId) { c.logout(); ltsWipe('non connesso'); ltsMsg = 'Archivio dell’account non disponibile: accesso annullato.'; return render(); } CN.entra(c); ltsState = 'connesso'; per.start(() => doSync(true), true); if (!editing()) render(); };
+const nuovoClient = () => { const c = createClient(undefined, undefined, (_, uid) => { if (client !== c) return; CN.scaduta(uid); ltsWipe('sessione terminata'); ltsMsg = 'Sessione scaduta o revocata. Accedi di nuovo con password e Authenticator.'; render(); }, undefined, { cassa: CN.cassa }); return c; };
+const CN0 = creaCassa({ host: new URL(LTS_ENDPOINTS.loginEndpoint).hostname }); let avviando = CN0.presente; const CN = creaContinuita({ S, SES, get vw() { return vw; }, get client() { return client; }, set client(c) { client = c; }, get form() { return form; }, set form(f) { form = f; }, get tab() { return tab; }, set tab(t) { tab = t; }, get ltsState() { return ltsState; }, set ltsState(t) { ltsState = t; }, set flash(t) { flash = t; }, set messaggio(t) { ltsMsg = t; }, render: () => render(), modifica: () => editing(), nuovo: () => nuovoClient(), attiva: () => activateLts() }, CN0);
+/** Stato del recupero dati LTS mostrato in Home: '' quando i dati ci sono o l'app non è collegata. */
+const recupero = () => recuperoLts({ live: !!S.live, stato: ltsState, client, avviando, occupato: ltsBusy, tentato: cloudMode || sync.info().lastTry !== null, esito: ltsMsg, offline: navigator.onLine === false, modifica: editing() });
 let ultimoLts = null; const citazioni = () => [...MEM.obs, form], segnaCompleto = () => { ultimoLts = Date.now(); SES.meta.set('ultimoLts', ultimoLts).catch(() => {}); };
 const stamp = () => ({ sig: stateSig(S), t: Date.now(), n: sync.info().syncs });
 const ltsStamp = () => { const i = sync.info(); return i.lastOk ? new Date(i.lastOk).toLocaleTimeString('it-IT') : 'mai'; };
 const ltsWipe = (why) => {
   if ($('#tf')) form = { ...form, ...Object.fromEntries(new FormData($('#tf'))) };
-  per.stop(); sync.wipe(); ltsRes = null; cloudMode = cloudApplied = false; cloudSnapshot = null; cloudRetryAt = 0; ltsBusy = false; client?.abort(); client = null; ltsPrev = null; const info = impWipe(S); ltsState = why; invalidatePlan();
+  per.stop(); sync.wipe(); ltsRes = null; MEM67.wipe(); cloudMode = cloudApplied = false; cloudSnapshot = null; cloudRetryAt = 0; ltsBusy = false; client?.abort(); client = null; ltsPrev = null; const info = impWipe(S); ltsState = why; invalidatePlan();
   form = scrubForm(form, info); flash = ''; ltsMsg = ''; selTrip = null; vw.q = ''; vw.edit = null; vw.panel = false;
   vw.sel = new Set([...vw.sel].filter(id => S.trips.some(t => t.id === id))); vw.open = new Set([...vw.open].filter(id => S.trips.some(t => t.id === id)));
   info.drivers.forEach(d => dcOpen.delete(d)); SES.flush().then(() => SES.work && wkRipulisci(SES.work)).catch(() => {});
@@ -641,7 +645,7 @@ function lts() {
   ${c ? testa : '<header class="lg-hero"><span><img src="icons/lts-logo.png" alt="LTS" width="1000" height="394"></span><b>SMART PLANNING</b><h1>Bentornato</h1></header>'}
   ${c ? `<div class="row"><button class="btn alt" id="l-prev"${cloudMode ? ' hidden' : disabled}>Anteprima importazione</button>
     <button class="btn alt" id="l-out">Esci</button></div>`
-    : client ? `<form class="lts-access" id="l-mfa" autocomplete="off">
+    : client?.inRipresa ? `<p class="note" id="l-rip">Sessione da verificare con LTS: i dati aziendali tornano solo dopo la conferma.</p><div class="row"><button type="button" class="btn alt" id="l-out">Esci</button></div>` : client ? `<form class="lts-access" id="l-mfa" autocomplete="off">
     <label>Codice Authenticator<input id="otp" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label>
     <div class="row"><button class="btn" type="submit" id="l-otp"${disabled}>Verifica codice</button><button type="button" class="btn alt" id="l-out">Annulla accesso</button></div></form>`
     : `<form class="lts-access" id="l-signin" autocomplete="off">
@@ -654,7 +658,7 @@ function lts() {
     <ul>${Object.values(LTS_ENDPOINTS).map(url => `<li><code>${esc(new URL(url).pathname.split('/').pop())}</code></li>`).join('')}</ul>
   </details></section>
   ${cloudCard(c)}
-  ${cloudMode ? '' : syncCard(c)}
+  ${cloudMode ? '' : syncCard(c) + memoriaHtml(MEM67.summary(), esc, MEM?.obs?.filter(o => o.origine === 'reale').length ?? 0)}
   ${ltsPrev ? ltsPreview() : ''}
   ${L ? `<section class="card"><h2>Dati recuperati</h2><div class="tw"><table><thead><tr><th>Dato</th><th>Esito</th><th>Fonte</th></tr></thead><tbody>${rows}</tbody></table></div>
   <p class="note"><b>Non presenti in LTS</b> (da inserire a mano, mai stimati): percorrenze tra luoghi, formato container e compagnia per viaggio, orari dei viaggi, formati/compagnie dei mezzi, orari dei terminal, disponibilità autisti, tempi di attesa, navetta (valore candidato: SABATO TRASFERTA = ${navettaCandidate(L.idx) ?? 'n/d'} €, da confermare).</p>
@@ -732,7 +736,7 @@ function syncCard(c) {
   ${i.lastErr ? `<p class="err">${esc(i.lastErr)}</p>` : ''}
   <div class="row"><button class="btn ok" id="l-sync"${c && !ltsBusy && navigator.onLine !== false ? '' : ' disabled'}>Sincronizza ora</button>
   <label>Aggiornamento automatico <select id="l-per"${c ? '' : ' disabled'}><option value="0"${per.active ? '' : ' selected'}>Disattivato</option><option value="15"${per.active ? ' selected' : ''}>Ogni 15 minuti</option></select></label></div>
-  <p class="note">${per.active && pending ? `In attesa · ${esc(pending)}. ` : ''}La sincronizzazione riprende quando l’app e la rete sono disponibili. Riaprendo l’app, accedi di nuovo con Authenticator.</p>
+  <p class="note">${per.active && pending ? `In attesa · ${esc(pending)}. ` : ''}La sincronizzazione riprende quando l’app e la rete sono disponibili. ${esc(CN.nota())}</p>
   ${r ? `<div class="tw"><table><thead><tr><th>Elemento</th><th>Variazioni</th></tr></thead><tbody><tr><td>Tariffe</td><td>${esc(n('tariffs'))}</td></tr><tr><td>Extra</td><td>${esc(n('extras'))}</td></tr><tr><td>Autisti</td><td>${esc(n('drivers'))}</td></tr><tr><td>Clienti e indirizzi</td><td>${esc(n('sites'))}</td></tr><tr><td>Catalogo aziendale</td><td>${esc(n('catalogo'))}</td></tr><tr><td>Archivi autisti</td><td>${d.archivi.read} riletti · ${d.archivi.reused} invariati (riusati) · ${d.archivi.failed} non letti${d.completa ? ' · lettura completa' : ''}</td></tr></tbody></table></div>
   ${r.anomalies.length ? `<h3>Anomalie (${r.anomalies.length})</h3><ul>${r.anomalies.slice(0, 40).map(a => `<li>[${esc(a.sev)}] ${esc(a.code)} — ${esc(a.msg)}</li>`).join('')}${r.anomalies.length > 40 ? `<li>… altre ${r.anomalies.length - 40}</li>` : ''}</ul>` : '<p class="note">Nessuna anomalia.</p>'}` : ''}
   <p class="note">Gli endpoint LTS esistenti non offrono parametri incrementali (since/etag/cursore): l’aggiornamento differenziale è calcolato qui confrontando tariffe, extra, autisti, sedi e firma degli archivi con l’ultima sincronizzazione (solo in memoria). Dati manuali mai sovrascritti o rimossi. Compagnia, container, km e tempi di attesa non vengono mai dedotti.</p></section>`;
@@ -748,12 +752,12 @@ async function doSync(auto = false) {
   if (SES.st.bloccato || !c?.authenticated || ltsBusy || (auto && pause()) || navigator.onLine === false) return;
   if ($('#tf')) form = { ...form, ...Object.fromEntries(new FormData($('#tf'))) };
   ltsBusy = true; ltsMsg = '';
-  if (!auto || tab === 'lts') render();
+  if (!auto || tab === 'lts' || (tab === 'dash' && !S.live && !editing())) render();
   try {
-    const res = await sync.run(c, S, () => ltsExtra(c), { auto, usati: () => idUsati(S, MEM.obs) });
+    const res = await sync.run(c, S, () => ltsExtra(c), { auto, usati: () => idUsati(S, MEM.obs), rileggi: MEM67.rileggi() });
     if (client !== c || c.epoch !== res.epoch) return;
     if (auto && pause(false)) { ltsMsg = 'Sincronizzazione rinviata durante la modifica o la disconnessione.'; return false; }
-    ltsState = 'connesso';
+    ltsState = 'connesso'; MEM67.sync(res.snap.arch, { completa: !res.delta.archivi.failed && !res.delta.archivi.storico && !res.limited, elenco: res.elenco });
     ltsRes = { delta: res.delta, anomalies: res.anomalies };
     if (res.blocked) ltsMsg = 'Sincronizzazione bloccata da conflitti o riduzione anomala. I dati precedenti sono disponibili.';
     else if (res.partial && (S.live || sync.info().syncs || res.limited)) {
@@ -774,7 +778,7 @@ async function doSync(auto = false) {
     if (client === c) {
       ltsBusy = false;
       if ($('#tf')) form = { ...form, ...Object.fromEntries(new FormData($('#tf'))) };
-      if (!auto || !editing()) render();
+      if (CN.riprendi() || !auto || !editing()) render();
     }
   }
 }
@@ -795,24 +799,18 @@ function bindLts() {
     const phone = $('#ph').value.trim(), password = $('#pw').value;
     $('#pw').value = '';
     if (Date.now() < loginRetryAt) return msg('Limite richieste API (429). Attendi prima di riprovare.');
-    const c = createClient(undefined, undefined, () => {
-      if (client !== c) return;
-      ltsWipe('sessione terminata');
-      ltsMsg = 'Accedi di nuovo con password e Authenticator.';
-      render();
-    });
-    client = c;
+    const c = client = nuovoClient();
     return busy(c, async () => {
       try {
         const { mfa } = await c.login(phone, password);
         if (client !== c) return;
-        if (mfa) activateLts();
+        if (mfa) await activateLts();
         else ltsState = 'attesa Authenticator';
         msg(mfa ? 'Connessione verificata. Sincronizzazione attiva.' : 'Inserisci il codice Authenticator.');
       } catch (e) {
         if (client !== c) return;
         if (e.status === 429) loginRetryAt = Date.now() + Math.max(60000, e.retryAfter || 0);
-        client = null; ltsBusy = false; msg(ltsErr(e)); render();
+        client = null; c.abort(); ltsBusy = false; msg(ltsErr(e)); render();
       }
     });
   };
@@ -824,14 +822,13 @@ function bindLts() {
     return busy(c, async () => {
       await c.verifyTotp(code);
       if (client !== c) return;
-      activateLts();
+      CN.programma(); await activateLts(); if (client !== c) return;
       msg('Connessione verificata. Sincronizzazione automatica ogni 15 minuti.');
     });
   };
   const out = $('#l-out');
   if (out) out.onclick = async () => {
-    const logout = client?.logout();
-    ltsWipe('non connesso');
+    CN.scarta(); const logout = client?.logout(); ltsWipe('non connesso');
     msg('Sessione locale chiusa. Verifica della disconnessione su LTS…');
     render();
     const r = await logout;
@@ -887,7 +884,7 @@ function bindLts() {
       if (pending.cloudVersion) cloudApplied = true;
       if (pending.sync) sync.commit(pending.sync, c);
       if (!pending.data.partial && !pending.cloudVersion) segnaCompleto();
-      ltsPrev = null; applyMem(); invalidatePlan(); ltsState = 'connesso';
+      ltsPrev = null; applyMem(); invalidatePlan(); ltsState = 'connesso'; CN.riprendi();
       flash = 'Dati LTS importati in sola lettura (' + r.drv.add.length + ' autisti nuovi, ' + r.loc.add.length + ' sedi nuove)' + (r.partial ? ' — importazione parziale' : '') + '.';
     });
   };
@@ -1482,7 +1479,7 @@ function viaggi34() {
   const sn = vw.sel.size, others = all.length - base.length;
   const nq = k => base.filter(t => dirOf(t) === k).length;
   return `${flashMsg()}<div class="pl6 fseg" role="group" aria-label="Tipo di viaggio">${chip('', 'Tutti', base.length)}${chip('q:import', 'IMPORT', nq('import'))}${chip('q:export', 'EXPORT', nq('export'))}${chip('q:senza_autista', 'Da assegnare', base.filter(t => !C.get(t.id).driver).length)}<button id="vflt" type="button" aria-expanded="${!!vw.ctl}" aria-controls="vctl">${ico('search', 14)}<span>Filtri</span></button></div>
-  <input type="search" id="vq" class="q6${vw.ctl || vw.q ? ' on' : ''}" placeholder="Cerca cliente, booking, container…" value="${esc(vw.q)}" aria-label="Ricerca istantanea">${isDirty(form) ? `<section class="card draft" role="status"><b>Bozza di viaggio in corso</b><span class="note">${esc(form.cliente || 'cliente non indicato')}</span><span class="row"><button class="btn sm" id="dr-go">Riprendi</button><button class="btn alt sm" id="dr-del">Scarta</button></span></section>` : ''}<section class="card vh${vw.ctl || sn || vw.f.startsWith('s:') ? ' on' : ''}" id="vctl"><div class="fchips" aria-label="Filtri rapidi">${STATES.filter(s => cnt[s.k] || vw.f === 's:' + s.k).map(s => chip('s:' + s.k, esc(s.t), cnt[s.k])).join('')}<span class="sepv"></span>${chip('q:combinazioni', 'Combinazioni')}${chip('q:urgenti', 'Urgenti / a rischio')}${chip('q:dh', 'Sgancio + aggancio')}</div></section>
+  <input type="search" id="vq" class="q6${vw.ctl || vw.q ? ' on' : ''}" placeholder="Cerca cliente, booking, container…" value="${esc(vw.q)}" aria-label="Ricerca istantanea">${CN.avviso()}${isDirty(form) ? `<section class="card draft" role="status"><b>Bozza di viaggio in corso</b><span class="note">${esc(form.cliente || 'cliente non indicato')}</span><span class="row"><button class="btn sm" id="dr-go">Riprendi</button><button class="btn alt sm" id="dr-del">Scarta</button></span></section>` : ''}<section class="card vh${vw.ctl || sn || vw.f.startsWith('s:') ? ' on' : ''}" id="vctl"><div class="fchips" aria-label="Filtri rapidi">${STATES.filter(s => cnt[s.k] || vw.f === 's:' + s.k).map(s => chip('s:' + s.k, esc(s.t), cnt[s.k])).join('')}<span class="sepv"></span>${chip('q:combinazioni', 'Combinazioni')}${chip('q:urgenti', 'Urgenti / a rischio')}${chip('q:dh', 'Sgancio + aggancio')}</div></section>
   ${vw.imp ? importPanel() : ''}
   ${sn ? `<section class="card bulk" role="region" aria-label="Selezione multipla"><b>${sn} selezionati</b><button class="btn alt sm" data-b="-1">−1 giorno</button><button class="btn alt sm" data-b="1">+1 giorno</button><input type="date" id="bdate" aria-label="Nuova data"><button class="btn sm" data-b="date">Sposta alla data</button><button class="btn alt sm" data-b="dup">Duplica</button><button class="btn alt sm" data-b="del">Elimina</button><button class="btn alt sm" data-b="none">Deseleziona</button></section>` : ''}
   <section class="card dtb vl6"><div class="vh-top"><h2>Elenco viaggi</h2><div class="dsel"><button data-vd="-1" aria-label="Precedente">‹</button><input type="date" id="vdate" value="${esc(vw.date)}" aria-label="Data"><button data-vd="1" aria-label="Successivo">›</button><button data-vd="0">Oggi</button></div><div class="seg" role="group" aria-label="Vista">${['giorno', 'settimana', 'tutti'].map(m => `<button data-vm="${m}" aria-pressed="${vw.mode === m}">${m[0].toUpperCase() + m.slice(1)}</button>`).join('')}</div></div>
@@ -1493,7 +1490,7 @@ function viaggi34() {
   <details class="adv"><summary>Altre azioni</summary><div class="row"><button class="btn alt" id="vclr">Svuota elenco viaggi</button></div></details><p class="note">Stati: ${STATES.map(s => s.t).join(' · ')}. Disponibilità prevista e confermata sono sempre distinte; la prevista non conferma mai un ritiro. Una sola trasferta per sgancio e aggancio combinato; la navetta non è cumulabile.</p>`;
 }
 function bindViaggi34() {
-  const dg = $('#dr-go'); if (dg) dg.onclick = () => { tab = 'nuovo'; render(); }; const dd = $('#dr-del'); if (dd) dd.onclick = () => { form = {}; flash = 'Bozza scartata.'; render(); };
+  const dg = $('#dr-go'); if (dg) dg.onclick = () => { tab = 'nuovo'; render(); }; const dd = $('#dr-del'); if (dd) dd.onclick = () => { form = {}; CN.chiusa(); flash = 'Bozza scartata.'; render(); };
   const R = () => { vw.sel = new Set([...vw.sel].filter(id => S.trips.some(t => t.id === id))); render(); };
   $('#vflt').onclick = () => { vw.ctl = !vw.ctl; for (const k of ['#vctl', '#vq']) $(k).classList.toggle('on', vw.ctl); $('#vflt').setAttribute('aria-expanded', String(vw.ctl)); if (vw.ctl) $('#vq').focus(); };
   document.querySelectorAll('[data-qa]').forEach(b => b.onclick = () => { const id = [...vw.sel, ...[...vw.open].reverse()].find(x => S.trips.some(t => t.id === x)), a = id && document.querySelector(`[data-act="${b.dataset.qa}"][data-id="${id}"]`); if (a) { vw.open.add(id); return a.click(); } flash = 'Apri o seleziona prima un viaggio dall’elenco.'; render(); });
@@ -1732,7 +1729,7 @@ window.__ltsGo = k => { tab = k; flash = ''; scrollTo(0, 0); render(); };
 // </debug>
 const jump6 = id => { const e = document.getElementById(id); if (!e) return; if (e.tagName === 'DETAILS') e.open = true; e.scrollIntoView({ block: 'start' }); e.querySelector('input:not([type=hidden]):not([readonly])')?.focus({ preventScroll: true }); };
 $('#view').addEventListener('click', e => { const b = e.target.closest('[data-nav],[data-jump]'); if (!b) return; const { nav, jump } = b.dataset; if (nav && (nav !== tab || !jump)) { tab = nav; flash = ''; scrollTo(0, 0); render(); } if (jump) jump6(jump); });
-const { head6, luogo, itin, statoB, dashDay, dashLab, home3, aut6, term6, torre, sett53, compensi53, bindCompensi } = creaViste({ get tab() { return tab; }, get ltsState() { return ltsState; }, get client() { return client; }, $, CONT, D1, NAVI, S, SES, alerts, blockers, cfgEff, doneTrips, dt, fdate, flashMsg, hd, nowMin, render, torre68: () => T68.vista(), status, tbl, today, trCtx, tripOf, vw });
+const { head6, luogo, itin, statoB, dashDay, dashLab, home3, aut6, term6, torre, sett53, compensi53, bindCompensi } = creaViste({ get tab() { return tab; }, get ltsState() { return ltsState; }, get client() { return client; }, $, CONT, D1, NAVI, S, SES, recupero, alerts, blockers, cfgEff, doneTrips, dt, fdate, flashMsg, hd, nowMin, render, torre68: () => T68.vista(), status, tbl, today, trCtx, tripOf, vw });
 const magRif = () => MEM.catalog('config', 'cid').find(c => c.id === 'magazzino')?.struttura || '';
 const MZ = creaMagazzino({ S, ses: SES, mem: () => MEM, CONT, locName, companies, render, nowMin: () => nowMin() - new Date().getTimezoneOffset(), salvaRif: v => MEM.setCatalog('config', 'cid', { id: 'magazzino', struttura: v }, 'reale'),
   ctx: () => ({ now: Date.now(), env: env(), cfg: cfgEff(), drivers: DR(), navi: naviConRegistro(NAVI(), REG()), finestra: t => boundTrip(t).accettazione, carrierAllows, fermo, magazzino: magRif(), costi: COSTI(), km: (a, b) => kmBetween(MEM, a, b, 'vuoto').km }), dopo: (m, v) => { if (v) invalidatePlan(); flash = m; render(); }, apriViaggio: id => { vw.open.add(id); vw.mode = 'tutti'; vw.f = ''; vw.q = id; tab = 'viaggi'; render(); }, piazzale: () => tab === 'torre', apriScheda: n => { MZ.apri(n); tab = 'inv'; render(); document.querySelector(`[data-mzc="${CSS.escape(n)}"]`)?.scrollIntoView({ block: 'start' }); } });
@@ -1755,10 +1752,10 @@ function render() {
   tabs(); document.body.dataset.tab = tab; document.body.classList.toggle('login', tab === 'lts' && !client?.authenticated);
   const v = $('#view'); v.onchange = null;
   v.innerHTML = head6() + VIEWS[tab]();
-  BIND[tab]();
+  BIND[tab](); CN.salva();
   const m = $('#mode'); if (m) { m.textContent = 'LTS ' + ltsState + (sync.info().lastOk ? ' · agg. ' + ltsStamp() : '') + (memSalvata ? ' · memoria salvata' : ' · memoria solo sessione'); m.title = 'Sincronizzazione LTS e salvataggio della memoria logistica su questo dispositivo'; m.className = 'pill ' + (ltsState === 'connesso' ? '' : 'liv'); }
   SES.queue();
-  const b = $('#banner'); if (b) { b.className = 'banner' + (SES.st.err ? ' on ko' : ltsState === 'connesso' ? '' : ' on'); $('#foot').textContent = 'LTS ' + ltsState; b.innerHTML = SES.st.err ? esc(SES.st.err) : ltsState === 'connesso' ? '' : 'LTS ' + esc(ltsState) + ' · dati reali da inserire a mano o importare (Impostazioni → Collegamento LTS).'; }
+  const b = $('#banner'); if (b) { b.className = 'banner' + (SES.st.err ? ' on ko' : ltsState === 'connesso' ? '' : ' on'); $('#foot').textContent = 'LTS ' + ltsState; b.innerHTML = SES.st.err ? esc(SES.st.err) : ltsState === 'connesso' ? '' : S.live ? 'LTS ' + esc(ltsState) + ' · dati dell’ultimo aggiornamento (' + esc(ltsStamp()) + ').' : recupero()?.k === 'corso' ? 'Sincronizzazione LTS in corso…' : 'LTS ' + esc(ltsState) + ' · dati reali da inserire a mano o importare (Impostazioni → Collegamento LTS).'; }
 }
 $('#genbtn').innerHTML = ico('zap', 16) + ' Genera programmazione'; $('#newbtn').innerHTML = ico('plus', 16) + ' Nuovo viaggio'; $('#newbtn').setAttribute('aria-label', 'Nuovo viaggio'); $('#fab').innerHTML = ico('plus', 24); $('#morebtn').innerHTML = ico('ellipsis', 20);
 const goNew = () => { tab = 'nuovo'; scrollTo(0, 0); render(); }; $('#newbtn').onclick = goNew; $('#fab').onclick = goNew;
@@ -1777,7 +1774,7 @@ const netChange = () => {
   net();
   if (client?.authenticated && navigator.onLine === false) ltsState = 'rete assente';
   if (client?.authenticated && navigator.onLine && ltsState === 'rete assente') ltsState = 'in attesa di sincronizzazione';
-  if (tab === 'lts' && client?.authenticated && !ltsBusy && !editing()) render();
+  if ((tab === 'lts' || tab === 'dash') && client?.authenticated && !ltsBusy && !editing()) render();
   per.wake();
 };
 addEventListener('online', netChange);
@@ -1790,8 +1787,7 @@ function fermoUI() { fermato = true; per.stop?.(); document.body.innerHTML = '<m
 await openMem().catch(e => SES.blocca('Memoria logistica non leggibile: ' + (e?.message ?? e))); if (SES.st.bloccato) await fermoUI();
 await SES.apri(); if (SES.st.bloccato) await fermoUI();
 ultimoLts = await SES.meta.get('ultimoLts') ?? null;
-applyMem(); ripristinaPiano();
-render();
+applyMem(); ripristinaPiano(); render(); CN.avvio().finally(() => { if (avviando) { avviando = false; if (!client && !editing()) render(); } });
 // <debug>
 window.__lts = { t: { saveCont, CONT, get S() { return S; }, get vw() { return vw; }, R: () => render(), impara, riapprendi, dimenticaViaggio, invalidatePlan, prd: prdCat, cmp: cmpCat, cmb: cmbCat, attendi: () => coda, sync: () => MEM.sync() }, flush: SES.flush, aggiorna: SES.aggiorna, mem: () => MEM, gen: () => { generate(); }, appr: approvaOra, hash: () => inHash(), ses: () => ({ rev: SES.archivio?.cache.rev, ...SES.st }), ids: () => S.trips.map(t => [t.id, t.uid]), st: () => ({ trips: S.trips.length, drivers: S.drivers.length, ready: SES.st.ready, err: SES.st.err }) };
 // </debug>

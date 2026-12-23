@@ -24,7 +24,7 @@ async function rig(dev = {}) {
     if (b.action === 'login') return send({ ...ADM, access_token: 'fixture-aal1', mfa_verified: false }); if (b.action === 'mfa-verify') return send({ ...ADM, access_token: 'fixture-aal2', refresh_token: 'fixture-refresh', expires_in: 3600 });
     if (b.action === 'session') return send({ ...ADM, active: true }); if (b.action === 'logout') return send({ revoked: true }); if (d.sessione !== 200) return send({}, d.sessione);
     if (ep === 'lts-shared-maps') return send({ customers: d.clienti }, d.stato); if (ep === 'lts-company-tariffs') return send({ tariffs: d.tariffe, extraRates: [] });
-    if (ep === 'lts-admin-records') return b.action === 'list' ? send({ drivers: [{ id: U(11), name: 'Autista Uno', status: 'active', counts: {} }] }) : send({ archive: { state: { customers: [...d.archivio, { name: 'Alfa s.r.l.', city: 'Nola', address: 'Via Uno, 1' }, { name: 'Alfa srl', city: 'Nola', address: 'Via Due 2' }] } } }); return send({});
+    if (ep === 'lts-admin-records') return b.action === 'list' ? send({ drivers: [{ id: U(11), name: 'Autista Uno', status: 'active', counts: {}, revision: d.rev ?? 1 }] }) : send({ archive: { state: { customers: [...d.archivio, { name: 'Alfa s.r.l.', city: 'Nola', address: 'Via Uno, 1' }, { name: 'Alfa srl', city: 'Nola', address: 'Via Due 2' }], ...(d.viaggi ? { trips: d.viaggi } : {}) }, revision: d.rev ?? 1 } }); return send({});
   });
   await ctx.route('https://pasqualemilano0-rgb.github.io/**', r => r.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: '{}' })); await ctx.route('https://maps.app.goo.gl/**', r => r.fulfill({ status: 200, body: 'mappa' }));
   await page.goto('http://localhost:' + srv.address().port + '/'); await page.waitForFunction(() => window.__lts?.st().ready);
@@ -89,7 +89,7 @@ test('Clienti: ogni 15 minuti inserimenti, modifiche e rimozioni; incompleta non
     await t.scheda('VIA UNO 1'); assert.equal(await t.page.locator('#ci-card a').getAttribute('href'), M + 'b'); assert.match(await t.scheda('BETA'), /Rimossa dal catalogo aziendale/); await t.go('nuovo'); assert.ok(!(await t.page.locator('#tf option').allTextContents()).some(x => /BETA/.test(x)), 'sede rimossa non proposta');
     assert.ok(t.log.every(x => /:(login|mfa-verify|session|refresh|list|read|overview)$/.test(x)), t.log.join()); assert.deepEqual(t.errs.filter(e => !/503/.test(e)), []);
     await t.page.evaluate(() => { const { S, vw } = window.__lts.t, d = S.locations.find(l => l.cliente === 'NUOVO').id; Object.assign(S.trips[0], { cliente: 'NUOVO', destinazione: d, valore: null, tfirma: 'x', compagnia: 'MSC' }); S.live.idx.fares.set('NUOVO|NOLA', 9900); vw.edit = 'T1'; vw.date = '2037-01-05'; }); await t.go('viaggi'); await t.page.waitForSelector('[data-qe]', { state: 'attached' }); await t.page.evaluate(() => document.querySelector('[data-qe]').requestSubmit()); assert.equal(await t.page.evaluate(() => document.querySelector('[data-qerr]')?.textContent || ''), ''); assert.equal(await t.page.evaluate(() => window.__lts.t.S.trips[0].valore), null, 'la modifica non applica una tariffa più recente');
-    await t.page.waitForTimeout(300); await t.page.reload(); await t.page.waitForFunction(() => window.__lts?.st().ready); await t.go('clitar'); assert.match(await t.page.locator('#ci-stato').innerText(), /Ultimo aggiornamento completo: \d.*dati da verificare/, 'dopo il riavvio, senza accesso');
+    await t.page.waitForTimeout(300); await t.page.evaluate(() => sessionStorage.clear()); await t.page.reload(); await t.page.waitForFunction(() => window.__lts?.st().ready); await t.go('clitar'); assert.match(await t.page.locator('#ci-stato').innerText(), /Ultimo aggiornamento completo: \d.*dati da verificare/, 'dopo il riavvio, senza accesso');
   } finally { await t.close(); }
 });
 test('Clienti: rimosso dal catalogo ma presente negli archivi — escluso da ricerca, nuovo viaggio, duplicazione e assegnazione; riavvio e riattivazione', skip, async () => {
@@ -103,7 +103,7 @@ test('Clienti: rimosso dal catalogo ma presente negli archivi — escluso da ric
     const viaggi = [['T1', id, 5], ['T2', (await stato()).n[1][1], 5]], fuori = { nuovo: false, cerca: false, piano: ['T1'], n: viaggi }, dentro = { nuovo: true, cerca: true, piano: [], n: viaggi };
     assert.deepEqual(await stato(), dentro); t.d.clienti = [B, C]; await giro(); assert.deepEqual(await stato(), fuori); await t.go('genera'); assert.match(await t.testo(), /SEDE_RIMOSSA/);
     await t.page.evaluate(() => { window.__lts.t.vw.date = '2037-01-05'; }); await t.go('viaggi'); await t.page.evaluate(() => document.querySelector('[data-act="dup"][data-id="T1"]').click()); assert.equal(await t.page.evaluate(() => window.__lts.t.S.trips.length), 2, 'duplicazione rifiutata'); assert.match(await t.testo(), /Sede rimossa dal catalogo/);
-    await t.page.evaluate(() => window.__lts.flush()); await t.page.reload(); await t.page.waitForFunction(() => window.__lts?.st().ready); await t.accedi(); assert.deepEqual(await stato(), fuori, 'dopo il riavvio');
+    await t.page.evaluate(() => window.__lts.flush()); await t.page.evaluate(() => sessionStorage.clear()); await t.page.reload(); await t.page.waitForFunction(() => window.__lts?.st().ready); await t.accedi(); assert.deepEqual(await stato(), fuori, 'dopo il riavvio');
     t.d.clienti = [A, B, C]; await giro(); assert.deepEqual(await stato(), dentro, 'riattivazione'); assert.deepEqual(t.errs, []);
   } finally { await t.close(); }
 });
@@ -122,7 +122,29 @@ test('Integrazione V6.6: riserva dal magazzino durante la sincronizzazione clien
     t.d.clienti = ['ALFA', 'MAGA'].map(X); await giro(); await t.go('inv'); assert.equal(await card.locator('[data-mzo=riserva]').count(), 1, 'sede rimossa: ordine non proposto'); await card.locator('[data-mzo=riserva]').click(); await mag('pren'); await giro();
     const st = () => p.evaluate(() => { const { S, CONT } = window.__lts.t, v = S.trips.find(t => t.id === 'V0001') ?? S.sospesi.find(t => t.id === 'V0001'); return [S.trips.length + S.sospesi.length, v.container, v.destinazione, v.valore, !!v.tfirma, CONT()[0].mag.pren?.id, v.mag64?.ciclo === CONT()[0].mag.ciclo]; }), atteso = [2, N, n, 50, true, 'V0001', true]; assert.deepEqual(await st(), atteso);
     await p.evaluate(() => window.__lts.flush()); assert.doesNotMatch(await t.salvato(), /ALFA|MAGA|9900/); const q = await t.ctx.newPage(); q.on('pageerror', e => t.errs.push(e.message)); await q.goto(p.url()); await q.waitForFunction(() => window.__lts?.st().ready); assert.deepEqual(await q.evaluate(() => [window.__lts.t.CONT()[0].mag.pren?.id, window.__lts.t.S.sospesi.length + window.__lts.t.S.trips.length]), ['V0001', 2], 'seconda scheda'); await q.evaluate(() => window.__lts.flush()); await q.close();
-    await p.reload(); await p.waitForFunction(() => window.__lts?.st().ready); assert.deepEqual(await st(), [2, N, n, null, true, 'V0001', true], 'senza accesso: importo non conservato'); await t.accedi(); assert.deepEqual(await st(), atteso, 'dopo il nuovo accesso');
+    await p.evaluate(() => sessionStorage.clear()); await p.reload(); await p.waitForFunction(() => window.__lts?.st().ready); assert.deepEqual(await st(), [2, N, n, null, true, 'V0001', true], 'senza accesso: importo non conservato'); await t.accedi(); assert.deepEqual(await st(), atteso, 'dopo il nuovo accesso');
     assert.deepEqual(t.fuori, [], 'nessuna chiamata a D1 o ad altri servizi'); assert.ok(t.log.every(x => /:(login|mfa-verify|session|refresh|list|read|overview)$/.test(x)), t.log.join()); assert.deepEqual(t.errs, []);
+  } finally { await t.close(); }
+});
+
+test('Memoria logistica V6.7: storico Registro in sessione, aggiornamento senza doppioni, nulla salvato, azzerata all’uscita', skip, async () => {
+  const t = await rig(); try {
+    t.d.tariffe = [t.d.tariffe[0]]; await t.page.clock.install(); await t.page.reload(); await t.page.waitForFunction(() => window.__lts?.st().ready);
+    const v = (id, f = 3500) => ({ id, date: '2026-03-0' + id.slice(1), client: 'ALFA SRL', city: 'NOLA', services: [], fareCents: f, extraCents: {}, container: 'MEMO1234567', note: 'NOTAPRIVATA' });
+    t.d.viaggi = [v('v1'), v('v2', null), { id: '', date: 'x' }];
+    await t.accedi(); await t.go('lts');
+    const riga = k => t.page.evaluate(k => [...document.querySelectorAll('#mem67 tr')].find(r => r.cells[0].textContent === k)?.cells[1].textContent, k);
+    assert.equal(await riga('Viaggi unici validi / scartati'), '2 / 1'); assert.match(await riga('Importo registrato (snapshot)'), /35,00\s€ · 1 viaggi con importo mancante/);
+    assert.match(await riga('Tempi e percorsi'), /non dedotti dal Registro/);
+    t.d.viaggi = [v('v1', 4000), v('v3')]; t.d.rev = 2; await t.page.evaluate(() => { document.querySelector('#lmsg').textContent = ''; }); await t.page.clock.fastForward(15 * 60000 + 1000); await t.messaggio(/Sincronizzazione|Nessuna variazione/);
+    assert.equal(await riga('Viaggi unici validi / scartati'), '2 / 0'); assert.equal(await riga('Nuovi · aggiornati · revocati'), '3 · 1 · 1');
+    assert.match(await riga('Media per giornata autista (obiettivo 35 €)'), /^37,50\s€ su 2 giornate · 2 a obiettivo$/);
+    t.d.viaggi = [v('v1', 4000)]; t.d.rev = 3; await t.page.evaluate(() => { document.querySelector('#lmsg').textContent = ''; }); await t.page.clock.fastForward(15 * 60000 + 1000); await t.messaggio(/Sincronizzazione|Nessuna variazione/);
+    assert.equal(await riga('Viaggi unici validi / scartati'), '1 / 0'); assert.doesNotMatch(await t.page.locator('#mem67').innerText(), /Riduzioni sospette/);
+    assert.doesNotMatch(JSON.stringify(await t.salvato()), /MEMO1234567|NOTAPRIVATA|v3/);
+    assert.doesNotMatch(await t.page.content(), /MEMO1234567|NOTAPRIVATA/);
+    await t.page.click('#l-out'); await t.page.waitForTimeout(400);
+    assert.match(await t.page.locator('#mem67').innerText(), /In attesa della prima lettura completa/);
+    assert.deepEqual(t.errs, []);
   } finally { await t.close(); }
 });
