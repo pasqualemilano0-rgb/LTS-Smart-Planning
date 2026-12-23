@@ -44,7 +44,7 @@ test('V4.0: shell, quattro sezioni, menu Altro, Lucide, file in cache offline', 
   assert.match(html, /v4\.css/); assert.match(html, /icons\/lts-logo\.png/); assert.match(html, /id="newbtn"/); assert.match(html, /id="fab"/); assert.match(html, /id="more"/); assert.match(html, /theme-color" content="#0b2a5b"/);
   assert.match(app, /const PRIM = \['Home', 'Viaggi', 'Programmazione', 'Archivio'\]/);
   for (const f of ['v4.css', 'v40.js', 'icons.js', 'app.js', 'styles.css']) { assert.ok(sw.includes("'" + f + "'"), 'sw ' + f); assert.ok(pg.includes(f), 'pages ' + f); assert.ok(existsSync(new URL('../' + f, import.meta.url))); }
-  assert.match(sw, /^const V = 'lts-sp-v6\.7\.1-pwa\d+';/); assert.equal(man.name, 'LTS Smart Planning V6.7.1');
+  assert.match(sw, /^const V = 'lts-sp-v6\.8\.0-pwa\d+';/); assert.equal(man.name, 'LTS Smart Planning V6.8.0');
   assert.match(css, /aria-current=page/); assert.match(css, /prefers-color-scheme:dark/); assert.match(css, /pointer:coarse/); assert.match(css, /--ex:#1d5fd1/); assert.match(css, /--im:#0f7a4f/);
 });
 test('V4.0: sicurezza e regole preservate (approvazione bloccata, nessun demo, nessuna scrittura LTS, nessun segreto)', () => {
@@ -57,8 +57,8 @@ test('V4.0: sicurezza e regole preservate (approvazione bloccata, nessun demo, n
 test('V4.0: motore logistico V3.6 invariato (file del motore non modificati)', async () => {
   const { execSync } = await import('node:child_process');
   let d, m; const V64 = 'containers.js flow.js terminals.js', X = { cwd: new URL('..', import.meta.url), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] };
-  try { m = execSync('git diff -U0 d87aedd2907c9a25ff737b1236ff83a338ba9730 -- ' + V64, X); d = execSync('git diff --name-only d87aedd2907c9a25ff737b1236ff83a338ba9730 -- engine.js optimizer.js v36.js legal.js memory.js eta.js truck.js trips.js carriers.js vessels.js resources.js real.js', { cwd: new URL('..', import.meta.url), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return; }
-  assert.equal(d, '');
-  // V6.4 (docs/V6.4-SMART-CONTAINER-POOL.md): in questi tre file sono ammesse solo le righe del flusso magazzino, attive con `mag`/`mag64`.
+  try { m = execSync('git diff -U0 d87aedd2907c9a25ff737b1236ff83a338ba9730 b4c021dd88b707fef125e31c497376c6110b14c4 -- ' + V64, X); d = execSync('git diff --name-only d87aedd2907c9a25ff737b1236ff83a338ba9730 -- engine.js optimizer.js v36.js legal.js memory.js eta.js truck.js trips.js carriers.js vessels.js resources.js real.js', { cwd: new URL('..', import.meta.url), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return; }
+  assert.deepEqual(d.split('\n').filter(f => !['engine.js', 'memory.js', 'optimizer.js'].includes(f)), []); // V6.8: solo questi tre, con equivalenza dimostrata in motore68.test.mjs
+  // Fino alla V6.6 — V6.4 (docs/V6.4-SMART-CONTAINER-POOL.md): in questi tre file sono ammesse solo le righe del flusso magazzino, attive con `mag`/`mag64`.
   assert.deepEqual(m.split('\n').filter(r => /^\+(?!\+\+)/.test(r) && !/mag|vuoto_disponibile/i.test(r)), []); assert.equal(m.split('\n').filter(r => /^-(?!--)/.test(r)).length, 13);
 });

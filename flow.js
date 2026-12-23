@@ -7,9 +7,9 @@ const MAGK = ['cliente', 'deposito', 'terminal_esterno'], PORTK = ['porto', 'ter
 /** Ruoli delle strutture lungo il percorso: ritiro → stabilimento cliente → riconsegna. */
 export function roles(t) {
   const d = dirOf(t), f = faseOf(t), cl = { k: ['cliente'], lab: 'stabilimento cliente' };
-  const ret = d === 'import' ? { k: EMPTYK, op: 'riconsegna_vuoto', lab: 'riconsegna container vuoto' } : { k: PORTK, op: 'consegna_pieno', lab: 'consegna container pieno al terminal portuale' };
-  if (f === 'recupero') return { ritiro: t.mag64 ? { k: MAGK, lab: 'ritiro vuoto in magazzino' } : { ...cl, lab: 'ritiro presso lo stabilimento (container sganciato)' }, destinazione: ret, riconsegna: ret };
-  const pick = d === 'import' ? { k: PORTK, op: 'ritiro_pieno', lab: 'ritiro container pieno al terminal portuale' } : t.mag64 ? { k: MAGK, lab: 'ritiro vuoto in magazzino' } : { k: EMPTYK, op: 'ritiro_vuoto', lab: 'ritiro container vuoto' };
+  const ret = t.deposito68 ? { k: MAGK, lab: 'deposito del pieno al piazzale' } : d === 'import' ? { k: EMPTYK, op: 'riconsegna_vuoto', lab: 'riconsegna container vuoto' } : { k: PORTK, op: 'consegna_pieno', lab: 'consegna container pieno al terminal portuale' };
+  if (f === 'recupero') return { ritiro: t.mag64 ? { k: MAGK, lab: 'ritiro in magazzino' } : { ...cl, lab: 'ritiro presso lo stabilimento (container sganciato)' }, destinazione: ret, riconsegna: ret };
+  const pick = t.mag64?.tipo === 'consegna' ? { k: MAGK, lab: 'ritiro pieno al piazzale' } : d === 'import' ? { k: PORTK, op: 'ritiro_pieno', lab: 'ritiro container pieno al terminal portuale' } : t.mag64 ? { k: MAGK, lab: 'ritiro vuoto in magazzino' } : { k: EMPTYK, op: 'ritiro_vuoto', lab: 'ritiro container vuoto' };
   return { ritiro: pick, destinazione: cl, riconsegna: f === 'sgancio' ? null : ret };
 }
 /** Fasi del percorso con stato del container (pieno/vuoto). */
