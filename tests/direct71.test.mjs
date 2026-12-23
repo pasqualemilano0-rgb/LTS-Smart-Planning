@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { creaClient71, creaAccesso71, ATTIVO71, filtra } from '../direct71.mjs';
+import { creaClient71, creaAccesso71, ATTIVO71, filtra, custodiaScheda } from '../direct71.mjs';
 import { LTS_ENDPOINTS } from '../lts-client.mjs';
 import { memCore } from '../core60.mjs';
 /** V7.1: client di accesso diretto contro Supabase Auth e RPC sp71 simulati (dati sintetici). Nessuna rete reale. */
@@ -40,7 +40,7 @@ const dispositivo = () => { const D = { m: new Map(), acc: null, admin: false, m
   D.canale = () => { let f = null; const io = m => f?.(m); D.ascolti.add(io); return { invia: m => { if (!D.muto) for (const g of D.ascolti) if (g !== io) setTimeout(() => g(m), 0); }, ascolta: h => { f = h; } }; }; return D; };
 const quiete = () => new Promise(r => setTimeout(r, 5));
 function scheda(D, srv, o = {}) {
-  const ss = o.ss ?? new Map(), custodia = { leggi: () => (ss.has('k') ? JSON.parse(ss.get('k')) : null), salva: x => ss.set('k', JSON.stringify(x)), togli: () => ss.delete('k') };
+  const ss = o.ss ?? new Map(), custodia = custodiaScheda(() => ({ getItem: () => ss.get('k') ?? null, setItem: (k, v) => ss.set('k', v), removeItem: () => ss.delete('k') }));
   const h = { applicati: [], ritirati: [], account: () => D.acc, libero: () => !D.admin, entra: async uid => { if (D.rifiuta) return false; D.acc = uid; return true; }, applica: d => { h.applicati.push(d); return ''; }, ritira: m => h.ritirati.push(m) };
   const c = creaClient71({ f: srv.f, custodia, now: o.now }), a = creaAccesso71({ attivo: true, cliente: c, core: () => memCore(D.m), host: h, canale: D.canale });
   const entra = async (email = 'a@x.it') => { await c.accedi(email, 'segreta'); await c.verifica('123456'); await a.entra(); };
@@ -213,4 +213,67 @@ test('V7.1 riabilitazione solo dopo nuova autorizzazione: offline e vecchie sess
   srv.S.ambiti.set(A, ['clienti']); await a.entra(); await quiete();
   assert.deepEqual([D.m.get('snap:' + A).bloccato, a.a.dati.scopes, a.a.dati.buckets.tariff, b.a.dati, b.c.autenticato], [false, ['clienti'], [], null, false]);
   await b.entra(); assert.deepEqual(b.a.dati.scopes, ['clienti']);
+});
+
+/** Risposta del server calcolata subito e consegnata solo al rilascio (per la prima richiesta che corrisponde). */
+function trattieni(srv, re) {
+  let rilascia, arrivata; const fermo = new Promise(r => (rilascia = r)), giunta = new Promise(r => (arrivata = r)); let usato = false;
+  return { giunta, rilascia, f: async (u, o) => { const res = await srv.f(u, o); if (!usato && re.test(u)) { usato = true; arrivata(); await fermo; } return res; } };
+}
+
+test('V7.1 sola password: nessuna credenziale conservata; ricarica offline senza sessione né snapshot precedente', async () => {
+  const srv = server(), D = dispositivo(), t = scheda(D, srv); await t.entra(); await t.c.esci();
+  assert.ok(D.m.get('snap:' + A).dati, 'snapshot precedente presente sul dispositivo');
+  await t.c.accedi('a@x.it', 'segreta'); assert.deepEqual([t.c.inAttesa, t.c.autenticato, t.ss.has('k')], [true, false, false], 'dopo la password: niente nella scheda');
+  srv.S.down = true; const n = srv.S.log.length, r = scheda(D, srv, { ss: t.ss }); await r.a.avvio();
+  assert.deepEqual([r.c.autenticato, r.c.uid, r.a.dati, srv.S.log.length], [false, null, null, n]); assert.doesNotMatch(r.a.carta(), /a71-gen|Cliente/); assert.match(r.a.carta(), /a71-login/);
+  // Anche con una sessione AAL2 precedente nella stessa scheda: il nuovo accesso con sola password la toglie.
+  srv.S.down = false; await t.entra(); assert.equal(t.ss.has('k'), true); await t.c.accedi('a@x.it', 'segreta'); assert.equal(t.ss.has('k'), false);
+  srv.S.down = true; const r2 = scheda(D, srv, { ss: t.ss }); await r2.a.avvio(); assert.deepEqual([r2.c.autenticato, r2.a.dati], [false, null]);
+});
+
+test('V7.1 MFA fallita o non AAL2: nulla conservato, nessuno snapshot dopo la ricarica; MFA completata: ripresa anche offline', async () => {
+  const srv = server(), D = dispositivo(), t = scheda(D, srv); await t.entra(); await t.c.esci();
+  await t.c.accedi('a@x.it', 'segreta'); await assert.rejects(() => t.c.verifica('000000'), { status: 422 }); assert.deepEqual([t.c.autenticato, t.ss.has('k')], [false, false]);
+  srv.S.down = true; let r = scheda(D, srv, { ss: t.ss }); await r.a.avvio(); assert.deepEqual([r.c.autenticato, r.a.dati], [false, null]); srv.S.down = false;
+  // Verifica che restituisce un token dichiarato aal1: rifiutato, nulla conservato.
+  const jwt = 'x.' + Buffer.from(JSON.stringify({ aal: 'aal1' })).toString('base64url') + '.y';
+  const finto = { f: async (u, o) => { const res = await srv.f(u, o); if (!/\/verify$/.test(u)) return res; const d = await res.json(); return { ok: true, status: 200, json: async () => ({ ...d, access_token: jwt }) }; } };
+  const v = scheda(D, finto); await v.c.accedi('a@x.it', 'segreta'); await assert.rejects(() => v.c.verifica('123456'), /Sessione non valida/); assert.deepEqual([v.c.autenticato, v.ss.has('k')], [false, false]);
+  // MFA completata: credenziale AAL2 nella scheda; ricarica offline ⇒ dati dell'account da riconfermare.
+  await t.c.verifica('123456').catch(() => {}); await t.entra(); assert.equal(JSON.parse(t.ss.get('k')).aal, 'aal2');
+  srv.S.down = true; r = scheda(D, srv, { ss: t.ss }); await r.a.avvio(); assert.deepEqual([r.c.confermato, r.a.dati?.buckets.site.length], [false, 11]); assert.match(r.a.carta(), /da riconfermare/);
+  // Credenziale senza marcatura AAL2 (formato precedente): ignorata.
+  t.ss.set('k', JSON.stringify({ uid: A, refresh: 'ref-x' })); r = scheda(D, srv, { ss: t.ss }); await r.a.avvio(); assert.deepEqual([r.c.autenticato, r.a.dati], [false, null]);
+});
+
+test('V7.1 rinnovo tardivo dopo l’uscita: non adottato né conservato, sessione nuova chiusa sul server, nessun dato', async () => {
+  const srv = server(), D = dispositivo(); let ora = 0; const h = trattieni(srv, /grant_type=refresh_token/), t = scheda(D, h, { now: () => ora }); await t.entra();
+  ora = 3600 * 1000; const p = t.a.leggi(); await h.giunta; await t.c.esci(); h.rilascia(); await p;
+  const nuovo = 'tok-' + srv.S.n; assert.deepEqual([t.c.autenticato, t.ss.has('k'), t.a.dati, srv.S.tok.has(nuovo)], [false, false, null, false]);
+  assert.equal(srv.S.log.at(-1), '/auth/v1/logout?scope=local'); const r = scheda(D, srv, { ss: t.ss }); await r.a.avvio(); assert.deepEqual([r.c.autenticato, r.a.dati], [false, null]);
+});
+
+test('V7.1 rinnovo tardivo dopo la revoca (403 in un’altra scheda): non riapre la sessione né sblocca la cache', async () => {
+  const srv = server(), D = dispositivo(); let ora = 0; const h = trattieni(srv, /grant_type=refresh_token/), a = scheda(D, h, { now: () => ora }); await a.entra(); const b = scheda(D, srv); await b.entra();
+  ora = 3600 * 1000; const p = a.a.leggi(); await h.giunta; srv.S.ambiti.delete(A); await b.a.leggi(); await quiete();
+  assert.deepEqual([a.c.autenticato, D.m.get('snap:' + A).bloccato], [false, true]); h.rilascia(); await p; await quiete();
+  assert.deepEqual([a.c.autenticato, a.ss.has('k'), a.a.dati, b.a.dati, D.m.get('snap:' + A).bloccato, srv.S.tok.has('tok-' + srv.S.n)], [false, false, null, null, true, false]);
+});
+
+test('V7.1 verifica MFA tardiva dopo l’uscita e password tardiva dopo un nuovo accesso: mai adottate', async () => {
+  const srv = server(), D = dispositivo(), h = trattieni(srv, /\/verify$/), t = scheda(D, h); await t.c.accedi('a@x.it', 'segreta');
+  const p = t.c.verifica('123456'); await h.giunta; await t.c.esci(); h.rilascia(); await assert.rejects(p, { status: 401 });
+  assert.deepEqual([t.c.autenticato, t.c.inAttesa, t.ss.has('k'), srv.S.tok.has('tok-' + srv.S.n)], [false, false, false, false]);
+  const h2 = trattieni(srv, /grant_type=password/), u = scheda(D, h2), q = u.c.accedi('a@x.it', 'segreta'); await h2.giunta; await u.c.esci(); h2.rilascia(); await assert.rejects(q, { status: 401 });
+  assert.deepEqual([u.c.inAttesa, u.ss.has('k')], [false, false]);
+});
+
+test('V7.1 sessioni concorrenti: rinnovo unico per scheda; schede con credenziali separate (sola password ≠ AAL2)', async () => {
+  const srv = server(), D = dispositivo(); let ora = 0; const t = scheda(D, srv, { now: () => ora }); await t.entra();
+  ora = 3600 * 1000; const n = srv.S.log.filter(x => /refresh_token/.test(x)).length;
+  await Promise.all([t.c.cloudPage(), t.c.cloudPage(), t.c.cloudPage()]); assert.equal(srv.S.log.filter(x => /refresh_token/.test(x)).length, n + 1, 'un solo rinnovo (rotazione del refresh token)'); assert.equal(t.c.autenticato, true);
+  const u = scheda(D, srv); await u.c.accedi('a@x.it', 'segreta'); assert.deepEqual([t.ss.has('k'), u.ss.has('k')], [true, false]);
+  srv.S.down = true; const ru = scheda(D, srv, { ss: u.ss }), rt = scheda(D, srv, { ss: t.ss }); await ru.a.avvio(); await rt.a.avvio();
+  assert.deepEqual([ru.a.dati, rt.a.dati?.buckets.site.length], [null, 11], 'solo la scheda con sessione AAL2 riprende');
 });

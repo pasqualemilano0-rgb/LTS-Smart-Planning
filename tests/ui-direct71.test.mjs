@@ -121,3 +121,14 @@ T('PC, due schede dello stesso account: 403 nella seconda nasconde subito anche 
   t.sb.S.ambiti[UID] = ['clienti']; await a.entra(); assert.deepEqual(sel(await a.app()), { ...pieno, autisti: [] }); await b.go('d1'); assert.equal(await p2.locator('#a71-vuoto').count(), 1);
   assert.deepEqual(t.errs, []);
 });
+
+T('PC: dopo la sola password nessuna credenziale nella scheda; ricarica con Supabase irraggiungibile senza snapshot precedente; MFA completata la ripristina', async () => {
+  const t = await banco(DEV.PC()), a = t.a; await a.entra(); await a.go('d1'); await a.p.click('#a71-esci'); await a.attendi(/Uscito/);
+  const chiave = () => a.p.evaluate(() => sessionStorage.getItem('lts-sp-direct71-v1')), sel = x => ({ live: x.live, sedi: x.sedi });
+  await a.p.fill('#a71-email', 'pianifica@prova.test'); await a.p.fill('#a71-pw', 'segreta'); await a.p.click('#a71-login button'); await a.attendi(/codice Authenticator/);
+  assert.equal(await chiave(), null, 'nessuna credenziale prima dell’Authenticator');
+  t.sb.S.giu = true; const n = t.sb.S.log.length; await a.ricarica(); await a.go('d1');
+  assert.deepEqual([await a.p.locator('#a71-login').count(), await a.p.locator('#a71-vuoto').count(), sel(await a.app()), t.sb.S.log.length], [1, 1, { live: false, sedi: [] }, n]);
+  t.sb.S.giu = false; await a.entra(); assert.match(await chiave(), /"aal":"aal2"/); t.sb.S.giu = true; await a.ricarica(); await a.go('d1');
+  assert.match(await a.text(), /da riconfermare/); assert.deepEqual(sel(await a.app()), { live: true, sedi: ['Cliente Prova'] }); assert.deepEqual(t.errs, []);
+});

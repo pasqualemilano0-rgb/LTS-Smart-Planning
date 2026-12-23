@@ -14,12 +14,15 @@ const AMBITI = { clienti: 'Clienti e sedi', autisti: 'Autisti', tariffe: 'Tariff
 
 /** Client: Supabase Auth (GoTrue) + RPC sp71_snapshot. Interfaccia `cloudPage` compatibile con readCloud (cloud51.mjs). */
 const K_TAB = 'lts-sp-direct71-v1';
+/** Credenziale di rinnovo della scheda: solo di una sessione confermata con Authenticator (AAL2); mai dopo la sola password. */
 export const custodiaScheda = (ss = () => globalThis.sessionStorage) => ({
-  leggi() { try { const x = JSON.parse(ss().getItem(K_TAB)); return UUID.test(x?.uid ?? '') && typeof x.refresh === 'string' ? x : null; } catch { return null; } },
-  salva(x) { try { ss().setItem(K_TAB, JSON.stringify(x)); } catch {} }, togli() { try { ss().removeItem(K_TAB); } catch {} },
+  leggi() { try { const x = JSON.parse(ss().getItem(K_TAB)); return x?.aal === 'aal2' && UUID.test(x.uid ?? '') && typeof x.refresh === 'string' ? x : null; } catch { return null; } },
+  salva(x) { try { ss().setItem(K_TAB, JSON.stringify({ ...x, aal: 'aal2' })); } catch {} }, togli() { try { ss().removeItem(K_TAB); } catch {} },
 });
+/** Livello dichiarato dal token se è un JWT (claim `aal`); null se non leggibile. Il server resta l'unico controllo. */
+const aalDi = t => { try { return JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).aal ?? null; } catch { return null; } };
 export function creaClient71({ f = (...a) => fetch(...a), origin = ORIGIN, apikey = DATA_API_KEY, pins = PINNED, now = () => Date.now(), custodia = custodiaScheda() } = {}) {
-  let s = null, attesa = null, epoch = 0, verificato = null;
+  let s = null, attesa = null, epoch = 0, verificato = null, rinnovo = null;
   const host = new URL(origin).hostname;
   async function call(path, body, bearer = null) {
     if (!(await (verificato ??= sha256(host).then(h => pins.includes(h))))) throw errore('Progetto non verificato: nessuna richiesta inviata.', 0);
@@ -33,38 +36,49 @@ export function creaClient71({ f = (...a) => fetch(...a), origin = ORIGIN, apike
       return d;
     } catch (e) { throw e.status !== undefined ? e : errore('Rete non disponibile.', 0); } finally { clearTimeout(t); }
   }
-  const sessione = (d, uid) => {
+  const sessione = (d, uid, aal2 = false) => {
     const ttl = d?.expires_in * 1000;
-    if (typeof d?.access_token !== 'string' || typeof d.refresh_token !== 'string' || !Number.isSafeInteger(ttl) || ttl <= 0 || !UUID.test(d.user?.id ?? '') || (uid && d.user.id !== uid)) throw errore('Sessione non valida.', 502);
-    custodia.salva({ uid: d.user.id, refresh: d.refresh_token });
+    if (typeof d?.access_token !== 'string' || typeof d.refresh_token !== 'string' || !Number.isSafeInteger(ttl) || ttl <= 0 || !UUID.test(d.user?.id ?? '') || (uid && d.user.id !== uid) || (aal2 && (aalDi(d.access_token) ?? 'aal2') !== 'aal2')) throw errore('Sessione non valida.', 502);
     return { access: d.access_token, refresh: d.refresh_token, scade: now() + ttl, uid: d.user.id };
   };
-  const fine = () => { s = attesa = null; epoch++; custodia.togli(); };
-  async function token() {
-    if (!s) throw errore('Accedi prima.', 401);
-    if (now() < s.scade - 30000) return s.access;
-    const e = epoch; try { const n = sessione(await call('/auth/v1/token?grant_type=refresh_token', { refresh_token: s.refresh }), s.uid); if (e === epoch) s = n; return n.access; }
-    catch (x) { if (x.status === 400 || x.status === 401 || x.status === 403) fine(); throw x; }
+  const fine = () => { s = attesa = rinnovo = null; epoch++; custodia.togli(); };
+  /** Risposta arrivata dopo uscita, revoca o nuovo accesso: mai adottata né conservata; la sessione creata nel frattempo è chiusa sul server. */
+  const tardiva = async n => { await call('/auth/v1/logout?scope=local', {}, n.access).catch(() => {}); throw errore('Sessione terminata.', 401); };
+  /** Conferma AAL2: unico punto che rende attiva una sessione e ne conserva il rinnovo nella scheda. */
+  const conferma = n => { s = n; custodia.salva({ uid: n.uid, refresh: n.refresh }); };
+  function token() {
+    if (!s) return Promise.reject(errore('Accedi prima.', 401));
+    if (now() < s.scade - 30000) return Promise.resolve(s.access);
+    const e = epoch, uid = s.uid;
+    return (rinnovo ??= (async () => {
+      try { const n = sessione(await call('/auth/v1/token?grant_type=refresh_token', { refresh_token: s.refresh }), uid, true); if (e !== epoch) return tardiva(n); conferma(n); return n.access; }
+      catch (x) { if ((x.status === 400 || x.status === 401 || x.status === 403 || x.status === 502) && e === epoch) fine(); throw x; }
+      finally { if (e === epoch) rinnovo = null; }
+    })());
   }
   return {
     get autenticato() { return !!s; }, get confermato() { return !!s?.access; }, get uid() { return s?.uid ?? null; },
-    /** Dopo una ricarica: sessione della scheda da riconfermare col server al primo uso (rinnovo). */
-    riprendi() { const c = custodia.leggi(); if (c && !s) { s = { access: null, refresh: c.refresh, scade: 0, uid: c.uid }; epoch++; } return s?.uid ?? null; },
+    /** Dopo una ricarica: solo una sessione già confermata con Authenticator, da riconfermare col server al primo uso (rinnovo). */
+    riprendi() { const c = custodia.leggi(); if (c && !s && !attesa) { s = { access: null, refresh: c.refresh, scade: 0, uid: c.uid }; epoch++; } return s?.uid ?? null; },
     chiudi() { fine(); }, get epoch() { return epoch; }, get inAttesa() { return !!attesa; },
     async accedi(email, password) {
-      fine(); if (typeof email !== 'string' || !/^[^\s@]{1,64}@[^\s@]{1,190}$/.test(email) || typeof password !== 'string' || !password) throw errore('Email e password richieste.', 400);
+      fine(); const e = epoch; if (typeof email !== 'string' || !/^[^\s@]{1,64}@[^\s@]{1,190}$/.test(email) || typeof password !== 'string' || !password) throw errore('Email e password richieste.', 400);
       const d = await call('/auth/v1/token?grant_type=password', { email, password }), b = sessione(d), fat = (d.user.factors ?? []).find(x => x?.factor_type === 'totp' && x.status === 'verified');
+      if (e !== epoch) return tardiva(b);
       if (!fat) { await call('/auth/v1/logout?scope=local', {}, b.access).catch(() => {}); throw errore('Authenticator non configurato per questo account.', 403); }
-      attesa = { ...b, fid: fat.id };
+      attesa = { ...b, fid: fat.id }; // solo in memoria: nessuna credenziale conservata prima dell'Authenticator
     },
     async verifica(code) {
       if (!attesa) throw errore('Accedi prima.', 401); if (!/^\d{6}$/.test(code ?? '')) throw errore('Codice a sei cifre richiesto.', 400);
-      const a = attesa, ch = await call('/auth/v1/factors/' + encodeURIComponent(a.fid) + '/challenge', {}, a.access);
-      s = sessione(await call('/auth/v1/factors/' + encodeURIComponent(a.fid) + '/verify', { challenge_id: ch.id, code }, a.access), a.uid); attesa = null; epoch++;
+      const a = attesa, e = epoch, ch = await call('/auth/v1/factors/' + encodeURIComponent(a.fid) + '/challenge', {}, a.access);
+      if (e !== epoch) throw errore('Sessione terminata.', 401);
+      const n = sessione(await call('/auth/v1/factors/' + encodeURIComponent(a.fid) + '/verify', { challenge_id: ch.id, code }, a.access), a.uid, true);
+      if (e !== epoch || attesa !== a) return tardiva(n);
+      attesa = null; epoch++; conferma(n);
     },
     async esci() { const b = s?.access ?? attesa?.access; fine(); if (b) await call('/auth/v1/logout?scope=local', {}, b).catch(() => {}); },
     async cloudPage(version = null, after = null) {
-      const e = epoch, t = await token();
+      const e = epoch, t = await token(); if (e !== epoch) throw errore('Sessione terminata.', 401);
       try { return await call('/rest/v1/rpc/sp71_snapshot', { p_version: version, p_after: after }, t); }
       catch (x) { if ((x.status === 401 || x.status === 403) && e === epoch) fine(); throw x; }
     },
