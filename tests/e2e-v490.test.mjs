@@ -91,7 +91,7 @@ test('E2E: periodico sospeso durante modifica manuale, poi applicato', { skip },
   w.drivers.push({ id: U(13), name: 'Neri Gino', status: 'active', counts: { trips: 2 } }); w.arch[U(13)] = [];
   await p.focus('#q'); w.log.length = 0;
   await p.clock.fastForward(15 * 60000 + 1000); await settle(p);
-  assert.equal(w.log.length, 0, 'nessuna richiesta mentre un campo è in modifica'); assert.equal(await cell(p, 'Autisti attivi'), '2');
+  assert.deepEqual(w.log, ['refresh', 'session'], 'V6.6.1: in modifica solo il rinnovo della sessione, nessuna lettura di dati'); assert.equal(await p.evaluate(() => document.activeElement.id), 'q'); assert.equal(await cell(p, 'Autisti attivi'), '2');
   await p.evaluate(() => document.activeElement.blur()); await until(p, /Sincronizzazione completata/);
   assert.equal(await cell(p, 'Autisti attivi'), '3'); await T.close();
 });
@@ -125,11 +125,14 @@ test('E2E: cambio rete, archivio in memoria e ripresa dopo una scadenza', { skip
     assert.deepEqual(w.log.slice(0, 5), ['refresh', 'session', 'list', 'list', 'overview']);
     assert.equal(w.log.filter(a => a === 'refresh').length, 1);
     const persisted = await p.evaluate(async () => ({
-      local: Object.values(localStorage), session: Object.values(sessionStorage),
+      local: Object.values(localStorage), session: Object.entries(sessionStorage).filter(([k]) => k !== 'lts-sp-continuita-v1'), chiave: Object.keys(JSON.parse(sessionStorage.getItem('lts-sp-continuita-v1'))).sort().join(),
       keys: (await indexedDB.databases()).map(x => x.name),
     }));
     assert.doesNotMatch(JSON.stringify(persisted), /fixture-refresh|123456|access_token/);
-    await p.reload(); await p.waitForSelector('#view h1'); await T.go('lts');
+    assert.equal(persisted.chiave, 'access,app,exp,host,refresh,salvata,sid,uid,v', 'V6.6.1: solo la credenziale di scheda, nella chiave dedicata');
+    await p.reload(); await p.waitForSelector('#view h1'); await p.waitForFunction(() => /LTS connesso/.test(document.querySelector('#mode').textContent)); await T.go('lts');
+    assert.equal(await p.locator('#l-sync').isDisabled(), false); assert.equal(await p.locator('#ph').count(), 0, 'nessun nuovo accesso'); assert.deepEqual(w.log.filter(a => /login|mfa/.test(a)), []);
+    await T.click('#l-out'); await p.waitForFunction(() => !sessionStorage.length); await p.reload(); await p.waitForSelector('#view h1'); await T.go('lts');
     assert.equal(await p.locator('#l-per').inputValue(), '0'); assert.equal(await p.locator('#l-sync').isDisabled(), true);
   } finally { await T.close(); }
 });

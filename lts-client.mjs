@@ -1,4 +1,4 @@
-/** Client LTS in sola lettura. Token solo in memoria; nessuna scrittura su storage; endpoint e azioni in allowlist. */
+/** Client LTS in sola lettura. Nessuna scrittura diretta su storage: la continuità della scheda passa dalla cassaforte ricevuta (continuita661.mjs); endpoint e azioni in allowlist. */
 const ALLOWED = { reportEndpoint: ['overview', 'insights'], tariffsEndpoint: ['list'], sharedMapsEndpoint: ['list'], adminRecordsEndpoint: ['list', 'read'], loginEndpoint: ['login', 'mfa-verify', 'session', 'refresh', 'logout'] };
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i, MONTH = /^20\d{2}-(0[1-9]|1[0-2])$/;
 let SEQ = 0;
@@ -53,23 +53,27 @@ export function retryAfterMs(value, now = Date.now()) {
 }
 
 export function createClient(config = LTS_ENDPOINTS, fetchImpl = globalThis.fetch, onExpire = () => {}, pins = PINNED, {
-  now = () => Date.now(), locks = globalThis.navigator?.locks,
+  now = () => Date.now(), locks = globalThis.navigator?.locks, cassa = null,
 } = {}) {
   const ep = checkConfig(config);
   const host = new URL(ep.loginEndpoint).hostname;
   let pinned;
   const verify = () => (pinned ??= sha256(host).then(h => pins.includes(h)));
-  let token = null, user = null, refreshToken = null, renewAt = 0, refresh = null, retryAt = 0, failures = 0;
+  let token = null, user = null, refreshToken = null, renewAt = 0, refresh = null, retryAt = 0, reteAt = 0, failures = 0, ripresa = null, verificata = 0, controllo = null;
+  const VERIFICA_MS = 300000;
+  /** Attese separate: rete (azzerabile al ritorno della connessione) e server (429/503, Retry-After: mai azzerata). */
+  const fermo = () => Math.max(retryAt, reteAt);
   let epoch = ++SEQ, revision = 0, ctl = new AbortController();
-  const drop = (preserveRefresh = false) => {
+  const drop = (preserveRefresh = false, custodita = false) => {
     if (!preserveRefresh) refresh?.controller.abort();
-    token = user = refreshToken = refresh = null;
-    renewAt = failures = 0;
+    if (!custodita) cassa?.togli();
+    token = user = refreshToken = refresh = ripresa = null;
+    renewAt = failures = verificata = 0;
     epoch = ++SEQ;
     ctl.abort();
     ctl = new AbortController();
   };
-  const expire = status => { drop(); onExpire(status); };
+  const expire = status => { const id = user?.id; drop(); onExpire(status, id); };
   const assertEpoch = expected => { if (expected !== epoch) throw ended(); };
 
   const call = async (which, body, bearer = null, signal = ctl.signal) => {
@@ -78,8 +82,8 @@ export function createClient(config = LTS_ENDPOINTS, fetchImpl = globalThis.fetc
     if (!(await verify())) throw new Error('Progetto LTS non verificato: endpoint rifiutato, nessuna richiesta inviata.');
     if (signal.aborted) throw ended();
     const logout = body.action === 'logout';
-    if (!logout && retryAt > now()) throw error('Attendi prima di riprovare il collegamento LTS.', {
-      status: 429, retryAfter: retryAt - now(),
+    if (!logout && fermo() > now()) throw error('Attendi prima di riprovare il collegamento LTS.', {
+      status: 429, retryAfter: fermo() - now(),
     });
 
     const req = new AbortController();
@@ -121,7 +125,15 @@ export function createClient(config = LTS_ENDPOINTS, fetchImpl = globalThis.fetc
     renewAt = next.renewAt;
     revision++;
     user.mfa = true;
+    verificata = now();
+    custodisci(next);
   }
+  const custodisci = next => cassa?.salva({ uid: user.id, access: next.access, refresh: next.refreshToken, exp: next.expiresAt });
+  const rinvia = e => {
+    // In ripresa un guasto di rete riprova presto; limiti e guasti del servizio seguono l'attesa normale.
+    const rete = e instanceof TypeError || e.status === 504, d = now() + Math.min((rete && !user?.mfa ? 3000 : 60000) * 2 ** failures++, 900000);
+    if (rete) reteAt = Math.max(reteAt, d); else retryAt = Math.max(retryAt, d, now() + (e.retryAfter || 0));
+  };
 
   function requireActiveAdmin(status, id) {
     if (status.active !== true || !sameAdmin(status, id)) {
@@ -147,10 +159,16 @@ export function createClient(config = LTS_ENDPOINTS, fetchImpl = globalThis.fetc
     const rejectedCurrent = rejectedRevision === revision;
     if (!rejectedCurrent && now() < renewAt) return;
     if (rejectedCurrent) renewAt = 0;
-    if (retryAt > now()) throw error('Rinnovo LTS in attesa. Riprova tra poco.', {
-      status: 429, retryAfter: retryAt - now(),
-    });
+    return rinnova();
+  }
 
+  function inAttesa() {
+    if (fermo() > now()) throw error('Rinnovo LTS in attesa. Riprova tra poco.', {
+      status: 429, retryAfter: fermo() - now(),
+    });
+  }
+  function rinnova() {
+    inAttesa();
     const expected = epoch, id = user.id, signal = ctl.signal, controller = new AbortController();
     const result = renew(refreshToken, id, controller.signal);
     const ready = result.then(async next => {
@@ -158,6 +176,7 @@ export function createClient(config = LTS_ENDPOINTS, fetchImpl = globalThis.fetc
       // Conserva l'ultima rotazione anche se la verifica successiva perde la rete.
       refreshToken = next.refreshToken;
       renewAt = 0;
+      custodisci(next);
       const status = await call('loginEndpoint', { action: 'session' }, next.access, signal);
       assertEpoch(expected);
       requireActiveAdmin(status, id);
@@ -168,11 +187,39 @@ export function createClient(config = LTS_ENDPOINTS, fetchImpl = globalThis.fetc
     }).catch(e => {
       if (epoch !== expected) throw ended();
       if (DENIED.includes(e.status)) expire(e.status);
-      else retryAt = Math.max(retryAt, now() + Math.min(60000 * 2 ** failures++, 900000), now() + (e.retryAfter || 0));
+      else rinvia(e);
       throw e;
     }).finally(() => { if (epoch === expected) refresh = null; });
     refresh = { controller, result, ready };
     return ready;
+  }
+
+  /** Sessione ritrovata nella scheda: nessun accesso finché il server non conferma sessione, ruolo, Authenticator e identità. */
+  function verifica() {
+    if (ripresa) return ripresa;
+    const expected = epoch, id = user.id;
+    const p = (async () => {
+      inAttesa();
+      if (now() < renewAt) {
+        const prova = { access: token, refreshToken, expiresAt: user.exp, renewAt };
+        try {
+          const status = await call('loginEndpoint', { action: 'session' }, token);
+          assertEpoch(expected);
+          requireActiveAdmin(status, id);
+          install(prova);
+          failures = 0;
+          return;
+        } catch (e) {
+          assertEpoch(expected);
+          if (e.status !== 401) {
+            if (DENIED.includes(e.status)) expire(e.status); else rinvia(e);
+            throw e;
+          }
+        }
+      }
+      await (refresh?.ready ?? rinnova());
+    })().finally(() => { if (ripresa === p) ripresa = null; });
+    return (ripresa = p);
   }
 
   async function authorized(which, body) {
@@ -213,6 +260,29 @@ export function createClient(config = LTS_ENDPOINTS, fetchImpl = globalThis.fetc
     abort() { drop(); },
     get signal() { return ctl.signal; },
     get authenticated() { return user?.mfa === true; },
+    get inRipresa() { return !!user && !user.mfa && !!refreshToken; },
+    get userId() { return user?.id ?? null; },
+    riprendi(rec) {
+      drop(false, true);
+      user = { id: rec.uid, mfa: false, exp: rec.exp };
+      token = rec.access; refreshToken = rec.refresh;
+      renewAt = rec.exp - Math.min(30000, Math.floor((rec.exp - rec.salvata) / 10));
+    },
+    /** Manutenzione della sola sessione: verifica la ripresa, rinnova vicino alla scadenza, ricontrolla dopo 5 minuti. Nessuna lettura di dati. */
+    async mantieni() {
+      if (this.inRipresa) return verifica();
+      if (!this.authenticated || fermo() > now()) return;
+      if (now() >= renewAt) return ensureSession();
+      if (now() - verificata < VERIFICA_MS) return;
+      if (controllo) return controllo;
+      const expected = epoch;
+      return (controllo = this.checkSession().then(() => { if (epoch === expected) { verificata = now(); failures = 0; } },
+        e => { if (epoch === expected && !DENIED.includes(e.status) && user && fermo() <= now()) rinvia(e); throw e; }).finally(() => { controllo = null; }));
+    },
+    /** Millisecondi alla prossima verifica: minimo fra rinnovo e controllo sessione, mai prima dell'attesa per 429/503/rete; null senza sessione. */
+    get attesa() { return !refreshToken ? null : Math.max(0, fermo() - now(), user.mfa ? Math.min(renewAt, verificata + VERIFICA_MS) - now() : 0); },
+    /** Rete tornata: l'attesa dovuta alla sola rete non serve più (mai i limiti del server). */
+    sveglia() { reteAt = 0; },
     async login(phone, password) {
       drop();
       const expected = epoch, started = now();
@@ -251,6 +321,7 @@ export function createClient(config = LTS_ENDPOINTS, fetchImpl = globalThis.fetc
       // Il rinnovo eventualmente già partito può servire alla sola revoca remota.
       drop(true);
       if (!bearer) return { server: false };
+      reteAt = 0;
       const { signal } = new AbortController();
       const revoke = async access => {
         const d = await call('loginEndpoint', { action: 'logout' }, access, signal);
