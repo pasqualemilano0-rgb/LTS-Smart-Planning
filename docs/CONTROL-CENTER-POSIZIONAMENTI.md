@@ -21,6 +21,15 @@ Specifica funzionale additiva alla PR #28. Prevale sulle rappresentazioni preced
 - Aggiunta confinata all'anteprima isolata #28 e alle fixture; per #26 e #27 definire solo contratti compatibili, non dichiarare sincronizzazione reale. Verificare regressione delle funzioni amministrative, editor fedele, clienti/Maps, tariffe, paghe e sessioni, sicurezza e PDF; build di produzione invariata. Nessun merge, pubblicazione, D1/Cron/GPS, nuova concessione di permessi, modifica al Registro o costo.  
 - Esempi esclusivamente sintetici: non pubblicare anagrafiche, clienti, tariffe aziendali, identificativi reali né screenshot della produzione.
 
+## Stato nell'anteprima
+
+- **Regole:** `control-center/posizionamenti.mjs`; pagina `posizionamenti-ui.mjs`; archivio in memoria nel backend simulato (`lts-cc-posizionamenti`), azzerato a ogni avvio. Nessuna funzione equivalente sul server reale.
+- **Aggancio:** diventa effettivo solo se il numero coincide con un container presente in quella sede e disponibile. Negli altri casi il fatto resta «Da verificare» e nessun container cambia posizione finché il responsabile non corregge o conferma con un motivo.
+- **Trasferta:** una per consegna, fissata alla registrazione dello sgancio; correzioni, ripetizioni e nuovo listino non la cambiano. Extra e Lavorato Porto restano nell'editor del Registro.
+- **Permanenza:** 4 / 5 / 6 h iniziali per sede; valori osservati solo da 3 prontezze comunicate, simulazioni escluse.
+- **Foglio piazzale:** comprende i posizionamenti confermati con origine piazzale. Un viaggio combinato è stampato solo se entrambi i viaggi sono invariati dalla conferma; anche una modifica alle sole note del secondo richiede una nuova conferma, perché Planning non ne conserva la firma. «VERIFICA» = già su rimorchio per un altro viaggio. I passaggi tolti restano come ANNULLATO.
+- **Limiti:** il confronto usa l'ultimo foglio scaricato dallo stesso utente su quel dispositivo; il rientro al piazzale di un container non ancora comunicato non compare nel foglio; i posizionamenti non entrano nel motore di Planning né nella ricerca universale.
+
 ## Riferimenti operativi pubblici
 
 - [Maersk: intermodale, drop & swap e live load](https://www.maersk.com/transportation-services/inland-services/intermodal-carrier-haulage)

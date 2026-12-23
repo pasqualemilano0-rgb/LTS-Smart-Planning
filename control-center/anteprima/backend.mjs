@@ -1,7 +1,8 @@
 /** Backend SIMULATO in memoria per l'anteprima locale: stessi contratti delle Edge Functions del Registro (vedi inventario.json), dati sintetici, nessuna rete.
  * Le correzioni usano le funzioni reali `applyAdminRecordEdit` e `domain.mjs` del commit fissato. */
 import { randomBytes, randomUUID } from 'node:crypto';
-import { ADMIN, ADMIN2, AUTISTI, archivi, letture, maps, richieste, tariffe } from './dati.mjs';
+import { ADMIN, ADMIN2, AUTISTI, archivi, letture, maps, posizionamenti, richieste, tariffe } from './dati.mjs';
+import { esegui } from '../posizionamenti.mjs';
 
 const EXTRA = ['facchinaggioBilico', 'facchinaggioReefer', 'reefer', 'adr', 'pernotto', 'sabatoPorto', 'sabatoTrasferta', 'preOrario'];
 const b64 = v => Buffer.from(JSON.stringify(v)).toString('base64url');
@@ -183,7 +184,14 @@ export function creaBackend({ domain, applyAdminRecordEdit, validatePayrollPdf =
     if (q.action === 'download') { if (d.state === 'archived') no(403, 'Documento non disponibile.'); return d.dati; }
     no(q.action === 'acknowledge' ? 403 : 400, 'Operazione non consentita.');
   };
-  const FUNZIONI = { 'lts-phone-auth': accesso, 'lts-driver-onboarding': autisti, 'lts-admin-records': archivio, 'lts-company-report': report, 'lts-company-tariffs': tariffa, 'lts-shared-maps': condivisi, 'lts-maps-reader': lettore, 'lts-payroll': documenti };
+  // ——— Posizionamenti: solo anteprima, nessuna funzione equivalente sul server reale; il Registro non viene toccato ———
+  const tariffaSede = s => db.tariffe.find(t => t.client === s.cliente && t.city === s.citta) ?? null, contesto = () => ({ ora: ora(), autisti: new Set(attivati().filter(d => d.status === 'active').map(d => d.id)), tariffa: tariffaSede });
+  db.pos = posizionamenti(oggi, contesto());
+  const posiziona = q => {
+    if (q.action === 'mutate') { const r = esegui(db.pos, q, contesto()); db.pos = r.S; return r.esito; } if (q.action !== 'list') no(400, 'Richiesta non valida.');
+    const { ricevute, ...S } = db.pos; return { ...S, sedi: S.sedi.map(s => ({ ...s, tariffa: tariffaSede(s)?.cents ?? null })), autisti: attivati().map(d => ({ id: d.id, nome: nome(d), attivo: d.status === 'active' })), oggi, ora: iso() };
+  };
+  const FUNZIONI = { 'lts-cc-posizionamenti': posiziona, 'lts-phone-auth': accesso, 'lts-driver-onboarding': autisti, 'lts-admin-records': archivio, 'lts-company-report': report, 'lts-company-tariffs': tariffa, 'lts-shared-maps': condivisi, 'lts-maps-reader': lettore, 'lts-payroll': documenti };
   return {
     db, guasti, registro, MAI, oggi,
     revocaSessioni() { for (const s of db.sessioni.values()) s.attiva = false; },

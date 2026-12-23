@@ -11,17 +11,17 @@ export function impagina(autisti, alto = 150) {
   return pagine;
 }
 export function pdfPiazzale(P, { ora = '', giorno = P.domani } = {}) {
-  if (!P.confermato || !P.autisti.length) throw new Error('Nessun passaggio confermato al piazzale per domani.');
-  const T = P.totali, pagine = impagina(P.autisti), conf = new Date(P.confermato).toLocaleString('it-IT', { timeZone: 'Europe/Rome', dateStyle: 'short', timeStyle: 'short' });
+  const via = P.eliminati ?? []; if (!P.confermato || !(P.autisti.length || via.length)) throw new Error('Nessun passaggio confermato al piazzale per domani.');
+  const T = P.totali, pagine = impagina([...(via.length ? [{ nome: `NON PREPARARE · tolti dal foglio rev. ${P.precedente}`, righe: via.map(r => ({ ...r, azione: 'ANNULLATO', verso: r.autista })) }] : []), ...P.autisti]), conf = new Date(P.confermato).toLocaleString('it-IT', { timeZone: 'Europe/Rome', dateStyle: 'short', timeStyle: 'short' });
   const flussi = pagine.map((voci, i) => {
     const o = [], t = (x, y, s, k = 10, b = 0) => o.push(`BT /F${b + 1} ${k} Tf ${x.toFixed(1)} ${(H - y).toFixed(1)} Td (${oct(s)}) Tj ET`), linea = y => o.push(`${M} ${(H - y).toFixed(1)} m ${(W - M).toFixed(1)} ${(H - y).toFixed(1)} l S`), box = (x, y, w, h, f) => o.push(`${x} ${(H - y - h).toFixed(1)} ${w} ${h} re ${f}`);
     o.push('0.6 w 0.75 G'); t(M, 46, 'LTS · Preparazione piazzale', i ? 11 : 17, 1); t(i ? 300 : M, i ? 46 : 68, 'Programma di ' + giorno, i ? 11 : 13, 1);
-    if (!i) { t(M, 86, `Revisione ${P.revisione} · piano confermato il ${conf} · foglio generato il ${ora}`, 9); t(M, 101, `AGGANCIA ${T.aggancia} · CARICA ${T.carica} · ATTENDI ${T.attendi} · RIENTRI ${T.rientri}` + (T.esclusi ? ` · ${T.esclusi} passaggi NON confermati esclusi` : ''), 9, 1); t(M, 115, 'AGGANCIA = già pronto su rimorchio · CARICA = a terra, da preparare · ATTENDI = container non ancora disponibile', 8); }
+    if (!i) { t(M, 86, `Revisione ${P.revisione}${P.precedente !== undefined ? ` · SOSTITUISCE la ${P.precedente}` : ''} · piano confermato il ${conf} · foglio generato il ${ora}`, 9); t(M, 101, `AGGANCIA ${T.aggancia} · CARICA ${T.carica} · ATTENDI ${T.attendi} · RIENTRI ${T.rientri}` + (T.esclusi ? ` · ${T.esclusi} passaggi NON confermati esclusi` : '') + (via.length ? ` · ${via.length} ANNULLATI` : ''), 9, 1); t(M, 115, 'AGGANCIA = già pronto su rimorchio · CARICA = a terra, da preparare · ATTENDI = non disponibile o da VERIFICARE', 8); }
     const y0 = i ? 68 : 134; ['Seq.', 'Ora', 'Container', 'Tipo', 'Azione', 'Destinazione / nota', 'Fatto'].forEach((s, k) => t(COL[k], y0, s, 8, 1)); linea(y0 + 5);
     for (const v of voci) {
       if (v.autista) { o.push('0.9 0.95 0.96 rg'); box(M, v.y - 4, W - 2 * M, 18, 'f'); o.push('0 g'); t(M + 5, v.y + 9, taglia(v.autista, 11, 380), 11, 1); t(470, v.y + 9, v.n + (v.n === 1 ? ' passaggio' : ' passaggi'), 9); continue; }
-      const r = v.r, y = v.y + 12; t(COL[0] + 5, y, r.seq + 'ª'); t(COL[1], y, r.ora, 11, 1); t(COL[2], y, r.numero || 'DA COMUNICARE', 11, 1); t(COL[3], y, taglia(r.tipo, 9, 94), 9); t(COL[4], y, r.azione, 11, 1); t(COL[5], y - (r.verso ? 4 : 0), taglia(r.verso || r.nota, 9, 128), 9); if (r.verso) t(COL[5], y + 6, taglia(r.nota, 7.5, 128), 7.5);
-      o.push('0 G 1 w'); box(COL[6] + 6, v.y - 1, 15, 15, 'S'); o.push('0.6 w 0.75 G'); linea(v.y + RIGA - 5);
+      const r = v.r, y = v.y + 12; t(COL[0] + 5, y, r.seq + 'ª'); t(COL[1], y, r.ora, 11, 1); t(COL[2], y, r.numero || 'DA COMUNICARE', 11, 1); t(COL[3], y, taglia(r.tipo, 9, 94), 9); t(COL[4], y, r.azione, 11, 1); t(COL[5], y - (r.verso ? 4 : 0), taglia(r.verso || (r.cambiato ? 'CAMBIATO · ' : '') + r.nota, 9, 128), 9); if (r.verso) t(COL[5], y + 6, taglia((r.cambiato ? 'CAMBIATO · ' : '') + r.nota, 7.5, 128), 7.5);
+      o.push('0 G 1 w'); if (r.azione !== 'ANNULLATO') box(COL[6] + 6, v.y - 1, 15, 15, 'S'); else o.push(`${COL[1]} ${(H - y + 3.5).toFixed(1)} m ${COL[4] - 8} ${(H - y + 3.5).toFixed(1)} l S`); o.push('0.6 w 0.75 G'); linea(v.y + RIGA - 5);
     }
     t(M, H - 28, `LTS · piazzale ${P.domani} · revisione ${P.revisione}`, 8); t(W - M - 70, H - 28, `Pagina ${i + 1} di ${pagine.length}`, 8); return o.join('\n');
   });

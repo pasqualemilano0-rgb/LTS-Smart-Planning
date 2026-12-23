@@ -1,4 +1,6 @@
 /** Dati SINTETICI dell'anteprima isolata: nessun nome, numero o importo reale. */
+import { iso6346Check } from '../../containers.js';
+import { PERMANENZA_LUNGA, esegui, vuoto } from '../posizionamenti.mjs';
 export const ADMIN = { id: 'a0000000-0000-4000-8000-000000000001', phone: '3000000000', password: 'anteprima-locale-28', codice: '246810', fattore: 'f0000000-0000-4000-8000-000000000001' };
 /** Secondo amministratore sintetico: serve a provare che dati e bozze non passano da un utente all'altro. */
 export const ADMIN2 = { ...ADMIN, id: 'a0000000-0000-4000-8000-000000000002', phone: '3000000009' };
@@ -50,3 +52,13 @@ export const richieste = () => [
 ];
 /** Letture Google Maps simulate: il servizio reale non è contattato. */
 export const letture = { 'https://maps.app.goo.gl/demoNuovo0007': { name: 'CLIENTE ETA', city: 'POZZUOLI', address: 'VIA DEMO 7' } };
+/** Container sintetici con cifra di controllo valida (proprietario di prova TSTU). */
+export const numeroDemo = i => { const b = 'TSTU' + (700000 + i); return b + iso6346Check(b); };
+export const sedi = () => [['S-ALFA', 'CLIENTE ALFA', 'NAPOLI', 'aggancio', PERMANENZA_LUNGA], ['S-GAMMA', 'CLIENTE GAMMA', 'SALERNO', 'aggancio', PERMANENZA_LUNGA], ['S-BETA', 'CLIENTE BETA', 'CASERTA', 'diretta', null], ['S-DELTA', 'CLIENTE DELTA', 'AVELLINO', 'aggancio', null]].map(([id, cliente, citta, modalita, permanenza]) => ({ id, rev: 1, cliente, citta, modalita, permanenza: permanenza && { ...permanenza } }));
+/** Ieri: X e W consegnati da due autisti. Oggi: Y alle 08:00 e Z alle 10:00; il cliente dirà quale container è pronto. */
+export function posizionamenti(oggi, x) {
+  let S = { ...vuoto(), sedi: sedi() }, k = 0; const ieri = giorno(oggi, -1), T = 'TERMINAL DEMO SA', fai = (op, id, args, ora = x.ora) => { const o = S.viaggi.find(v => v.id === id) ?? S.contenitori[id], r = esegui(S, { op, id, args, expectedRevision: o?.rev ?? null, requestId: 'fixture-' + String(++k).padStart(4, '0') }, { ...x, ora }); S = r.S; return r.esito.id; };
+  const nuovo = (i, autista, sede, data, ora, origine, extra = {}) => fai('programma', null, { autista: uid(autista), sede, data, ora, origine, direzione: 'export', formato: '40', booking: 'BK-DEMO-0' + i, destinazione: T, portare: numeroDemo(i), ...extra }), alle = (d, h) => Date.parse(`${d}T${h}:00Z`);
+  for (const [i, a, h] of [[1, 1, '08:00'], [7, 2, '09:00']]) { const id = nuovo(i, a, 'S-ALFA', ieri, h, 'terminal'); fai('sgancio', id, {}, alle(ieri, h)); fai('nessunPronto', id, {}, alle(ieri, h)); fai('chiudi', id, {}, alle(ieri, '12:00')); fai('verifica', numeroDemo(i), { booking: 'BK-DEMO-0' + i, destinazione: T, riferimento: 'ACC-DEMO-0' + i }); }
+  nuovo(2, 1, 'S-ALFA', oggi, '08:00', 'piazzale'); nuovo(3, 2, 'S-ALFA', oggi, '10:00', 'terminal'); nuovo(4, 1, 'S-GAMMA', oggi, '15:00', 'terminal', { portare: null }); nuovo(5, 2, 'S-BETA', oggi, '16:00', 'piazzale', { direzione: 'import', booking: '', destinazione: '' }); return S;
+}
