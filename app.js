@@ -99,7 +99,7 @@ const cmpHint = (comp, ex) => {
 function applyMem() { const before = structuredClone(S.locations); applyMemory(S, MEM); restoreHomonyms(S.locations, MEM.catalog('anagrafica', 'lid'), before); S.gone = purgeDeleted(S.locations); seedPorts(S.locations, S.gone); S.drivers = ripristina(S.drivers, autCat()); collegaStorico(S, today()); }
 let legacy = 0, client = null, MEM = null, ltsState = 'non connesso';
 const SES = creaSessione({ S, dopoCommit: () => D1.dopoCommit(), dopoUnione: () => pota(), suAggiornato: m => { if (m) flash = m; invalidatePlan(); ripristinaPiano(); if (!editing()) render(); }, suAmbito: () => { CN.salva(); location.reload(); }, suBlocco: () => fermoUI() });
-addEventListener('pagehide', () => { SES.flush(); }); const D1 = creaIntegrazioneD1({ S, ses: SES, mem: () => MEM, cliente: () => client, unisci: wkUnisci, dopo: () => { invalidatePlan(); ripristinaPiano(); if (!editing()) render(); } }), C69 = creaCondiviso({ cliente: () => client }), A71 = creaAccesso71({ dopo: () => { if (!editing()) render(); } });
+addEventListener('pagehide', () => { SES.flush(); }); const D1 = creaIntegrazioneD1({ S, ses: SES, mem: () => MEM, cliente: () => client, unisci: wkUnisci, dopo: () => { invalidatePlan(); ripristinaPiano(); if (!editing()) render(); } }), C69 = creaCondiviso({ cliente: () => client }), A71 = creaAccesso71({ dopo: () => { if (!editing()) render(); }, host: { account: () => SES.st.account, libero: () => !client, applica: d => diretto(d), ritira: m => diretto(null, m), entra: async uid => { const r = await SES.passaAccount(uid, () => confirm('Su questo dispositivo ci sono dati locali non assegnati a un account. Assegnarli a questo account Smart Planning? Annulla = archivio separato; i dati locali restano conservati.')); if (r?.ricarica) { location.reload(); return 'ricarica'; } return SES.st.account === uid; } } });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') SES.flush(); else { SES.aggiorna(); MEM?.sync?.().then(() => { pota(); if (tab === 'inv' && !editing()) render(); }).catch(() => {}); } });
 const live = () => true;
 const save = () => {};
@@ -728,6 +728,8 @@ async function refreshCloud(auto = false) {
     if (client === c) { ltsBusy = false; if (!auto || !editing()) render(); }
   }
 }
+/** V7.1 Direct Sync: stessa importazione del lettore cloud nell'unica sorgente dell'app (Home, clienti, autisti, tariffe, memoria). Mai con un accesso LTS Admin attivo (lettore V6.9 intatto). */
+function diretto(d, m = '') { if (client) return ''; if (!d) { cloudApplied = true; clearCloudImport(); cloudSnapshot = null; if (m && m !== 'ambiti cambiati') ltsState = m === 'sessione terminata' ? m : 'non connesso'; return ''; } const data = cloudImport(d, { ports: S.live?.ports ?? null }); if (data.blocked || data.partial) return 'Snapshot incompleto o in conflitto: non applicato.'; if (!d.scopes?.includes('autisti')) data.driversComplete = false; if (cloudApplied && S.locations.some(l => l.fonte === 'lts' && !data.locationsNew.some(x => x.id === l.id))) clearCloudImport(); impApply(S, data, citazioni()); cloudApplied = true; cloudSnapshot = d; ltsState = 'connesso'; applyMem(); invalidatePlan(); return ''; }
 function syncCard(c) {
   const i = sync.info(), r = ltsRes, d = r?.delta, n = k => d ? d[k].added.length + ' nuove · ' + d[k].changed.length + ' variate · ' + d[k].removed.length + ' rimosse in LTS' : '';
   const pending = pause();
@@ -1787,7 +1789,7 @@ function fermoUI() { fermato = true; per.stop?.(); document.body.innerHTML = '<m
 await openMem().catch(e => SES.blocca('Memoria logistica non leggibile: ' + (e?.message ?? e))); if (SES.st.bloccato) await fermoUI();
 await SES.apri(); if (SES.st.bloccato) await fermoUI();
 ultimoLts = await SES.meta.get('ultimoLts') ?? null;
-applyMem(); ripristinaPiano(); render(); CN.avvio().finally(() => { if (avviando) { avviando = false; if (!client && !editing()) render(); } });
+applyMem(); ripristinaPiano(); render(); CN.avvio().finally(() => { if (avviando) { avviando = false; if (!client && !editing()) render(); } A71.avvio(); });
 // <debug>
 window.__lts = { t: { saveCont, CONT, get S() { return S; }, get vw() { return vw; }, R: () => render(), impara, riapprendi, dimenticaViaggio, invalidatePlan, prd: prdCat, cmp: cmpCat, cmb: cmbCat, attendi: () => coda, sync: () => MEM.sync() }, flush: SES.flush, aggiorna: SES.aggiorna, mem: () => MEM, gen: () => { generate(); }, appr: approvaOra, hash: () => inHash(), ses: () => ({ rev: SES.archivio?.cache.rev, ...SES.st }), ids: () => S.trips.map(t => [t.id, t.uid]), st: () => ({ trips: S.trips.length, drivers: S.drivers.length, ready: SES.st.ready, err: SES.st.err }) };
 // </debug>
