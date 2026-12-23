@@ -55,6 +55,11 @@ function permesso(ses, c) {
   const e = profondo(c.body); if (e) return e;
   if (c.t === 'osservazioni' && !['reale', 'pubblica'].includes(c.body?.origine)) return 'osservazione simulata o senza origine reale: usare un laboratorio separato';
   if (c.t === 'viaggi' && c.op !== 'del' && CONT(c.body) && !iso6346(CONT(c.body))) return 'container non valido (ISO 6346)';
+  if (c.t === 'osservazioni' && c.body?.tipo === 'booking') { const d = c.body.dati, rit = d?.ritiri ?? [];
+    if (typeof d?.id !== 'string' || !d.id || d.id.length > 200 || !Number.isSafeInteger(d.rev) || d.rev < 1) return 'booking: identificativo o revisione (intero ≥ 1) non validi';
+    if (d.qta != null && !(Number.isSafeInteger(d.qta) && d.qta >= 0 && d.qta <= 9999)) return 'booking: quantità non valida (intero da 0 a 9999)';
+    if (!Array.isArray(rit)) return 'booking: ritiri non validi';
+    if (d.qta != null && new Set(rit.map(x => x?.uid ?? x?.numero)).size > d.qta) return 'booking: quantità inferiore ai container già ritirati'; }
   if (ses.ruolo !== 'piazzale') return null;
   const b = c.body, extra = Object.keys(b).filter(k => !LEGGI.piazzale.osservazioni.includes(k));
   if (extra.length) return 'piazzale: campi non ammessi (' + sano(extra.join(' ')) + ')';
@@ -65,23 +70,36 @@ function permesso(ses, c) {
 /** Atomicità tra dispositivi nello spazio condiviso: un container su un solo viaggio vivo e non completato (dopo il completamento è riusabile, lo storico resta); viaggi di un booking entro la quantità autorizzata (ultima revisione, anche se ridotta nella stessa operazione). Valutato nella stessa DB.batch, quindi serializzato. */
 const FINITO = b => b?.esec === 'completato', VIVO = "eliminato = 0 AND COALESCE(json_extract(body, '$.esec'), '') <> 'completato'";
 const CONT = b => (typeof b?.container === 'string' && b.container ? b.container : null), BK = b => (typeof b?.bk68 === 'string' && b.bk68 && b.mag64?.tipo !== 'riutilizzo' ? b.bk68 : null);
-const QTA = "(SELECT json_extract(body, '$.dati.qta') FROM osservazioni WHERE substr(id, 1, ?) = ? AND json_extract(body, '$.tipo') = 'booking' AND json_extract(body, '$.dati.id') = ? AND COALESCE(json_extract(body, '$.annullata'), 0) = 0 ORDER BY json_extract(body, '$.dati.rev') DESC LIMIT 1)";
-const USATI = "(SELECT COUNT(*) FROM viaggi WHERE substr(uid, 1, ?) = ? AND uid <> ? AND eliminato = 0 AND json_extract(body, '$.bk68') = ? AND COALESCE(json_extract(body, '$.mag64.tipo'), '') <> 'riutilizzo')";
+/** Booking nello spazio condiviso: revisioni immutabili (stessa chiave con contenuto diverso = conflitto, mai ignorata in silenzio); una revisione annullata (osservazione «correzione» con a.annullata) non conta, vale la precedente. */
+const ANNULLATA = "EXISTS (SELECT 1 FROM osservazioni x WHERE substr(x.id, 1, ?) = ? AND json_extract(x.body, '$.tipo') = 'correzione' AND json_extract(x.body, '$.rif') = substr(o.id, ? + 1) AND json_extract(x.body, '$.a.annullata'))";
+const BOOKING = `FROM osservazioni o WHERE substr(o.id, 1, ?) = ? AND json_extract(o.body, '$.tipo') = 'booking' AND json_extract(o.body, '$.dati.id') = ? AND COALESCE(json_extract(o.body, '$.annullata'), 0) = 0 AND NOT ${ANNULLATA}`;
+const QTA = `(SELECT json_extract(o.body, '$.dati.qta') ${BOOKING} ORDER BY json_extract(o.body, '$.dati.rev') DESC LIMIT 1)`, qp = (N, P, b) => [N, P, b, N, P, N];
+const USATI = "(SELECT COUNT(*) FROM viaggi WHERE substr(uid, 1, ?) = ? AND eliminato = 0 AND json_extract(body, '$.bk68') = ? AND COALESCE(json_extract(body, '$.mag64.tipo'), '') <> 'riutilizzo')";
+/** Booking toccati da un cambiamento: viaggio che lo usa, nuova revisione, annullamento di una revisione. */
+const BKDI = c => (c.t === 'viaggi' ? (c.op === 'del' ? null : BK(c.body)) : c.t !== 'osservazioni' ? null : c.body?.tipo === 'booking' ? c.body.dati?.id : c.body?.tipo === 'correzione' && c.body.da?.tipo === 'booking' ? c.body.da.dati?.id : null) || null;
 function vincoli(DB, P, c) {
-  const out = [], N = P.length; if (c.t !== 'viaggi' || c.op === 'del' || !P.startsWith('S:')) return out;
-  if (CONT(c.body) && !FINITO(c.body)) out.push(DB.prepare(`INSERT INTO vincoli (ok) SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM viaggi WHERE substr(uid, 1, ?) = ? AND uid <> ? AND ${VIVO} AND json_extract(body, '$.container') = ?) THEN 1 END`).bind(N, P, c.k, CONT(c.body)));
-  if (BK(c.body)) out.push(DB.prepare(`INSERT INTO vincoli (ok) SELECT CASE WHEN q IS NULL OR ${USATI} < q THEN 1 END FROM (SELECT ${QTA} AS q)`).bind(N, P, c.k, BK(c.body), N, P, BK(c.body)));
+  const out = [], N = P.length; if (!P.startsWith('S:')) return out;
+  if (c.t === 'viaggi' && c.op !== 'del' && CONT(c.body) && !FINITO(c.body)) out.push(DB.prepare(`INSERT INTO vincoli (ok) SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM viaggi WHERE substr(uid, 1, ?) = ? AND uid <> ? AND ${VIVO} AND json_extract(body, '$.container') = ?) THEN 1 END`).bind(N, P, c.k, CONT(c.body)));
+  if (c.t === 'osservazioni' && c.body?.tipo === 'booking') out.push(DB.prepare("INSERT INTO vincoli (ok) SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM osservazioni WHERE id = ? AND body <> ?) THEN 1 END").bind(c.k, JSON.stringify(c.body)));
+  if (c.t === 'osservazioni' && c.body?.tipo === 'booking') out.push(DB.prepare(`INSERT INTO vincoli (ok) SELECT CASE WHEN NOT EXISTS (SELECT 1 ${BOOKING} AND (o.id <> ? OR o.body <> ?) AND json_extract(o.body, '$.dati.rev') >= ?) THEN 1 END`).bind(...qp(N, P, c.body.dati.id), c.k, JSON.stringify(c.body), c.body.dati.rev));
   return out;
 }
-/** Quali cambiamenti violano un impegno (stato del server + cambiamenti precedenti della stessa operazione). */
+/** Invariante sullo stato FINALE dell'operazione (dopo tutte le scritture): viaggi del booking (completati inclusi, riutilizzi esclusi) ≤ quantità vigente. */
+const capienza = (DB, P, b) => DB.prepare(`INSERT INTO vincoli (ok) SELECT CASE WHEN q IS NULL OR ${USATI} <= q THEN 1 END FROM (SELECT ${QTA} AS q)`).bind(P.length, P, b, ...qp(P.length, P, b));
+/** Quali cambiamenti violano un impegno, ricostruendo lo stato finale dell'operazione (che è stata annullata per intero). */
 async function impegnati(DB, P, ext) {
-  const N = P.length, vv = ext.filter(c => c.t === 'viaggi' && c.op !== 'del'), occ = new Map(), uso = new Map(), out = [];
-  const qb = new Map(); for (const c of ext) if (c.t === 'osservazioni' && c.body?.tipo === 'booking' && typeof c.body.dati?.id === 'string' && !c.body.annullata && Number.isFinite(c.body.dati.qta) && (qb.get(c.body.dati.id)?.rev ?? -1) < (c.body.dati.rev ?? 0)) qb.set(c.body.dati.id, { rev: c.body.dati.rev ?? 0, q: c.body.dati.qta });
-  const rr = await DB.batch(vv.flatMap(c => [DB.prepare(`SELECT uid FROM viaggi WHERE substr(uid, 1, ?) = ? AND uid <> ? AND ${VIVO} AND json_extract(body, '$.container') = ?`).bind(N, P, c.k, CONT(c.body) ?? ''), DB.prepare(`SELECT ${USATI} AS n, ${QTA} AS q`).bind(N, P, c.k, BK(c.body) ?? '', N, P, BK(c.body) ?? '')]));
-  vv.forEach((c, i) => {
-    const ct = FINITO(c.body) ? null : CONT(c.body), bk = BK(c.body), altri = rr[2 * i].results.length, { n } = rr[2 * i + 1].results[0], q = qb.get(bk)?.q ?? rr[2 * i + 1].results[0].q;
-    if (ct && (altri || occ.has(ct))) out.push({ t: 'viaggi', k: c.k.slice(N), impegno: 'container' }); else if (ct) occ.set(ct, c.k);
-    if (bk && q != null) { const u = (uso.get(bk) ?? n) + 1; if (u > q) out.push({ t: 'viaggi', k: c.k.slice(N), impegno: 'booking' }); else uso.set(bk, u); }
+  const N = P.length, vv = ext.filter(c => c.t === 'viaggi' && c.op !== 'del'), occ = new Map(), out = [], bk = [...new Set(ext.map(BKDI).filter(Boolean))], ob = ext.filter(c => c.t === 'osservazioni' && c.body?.tipo === 'booking');
+  const rr = await DB.batch([...vv.map(c => DB.prepare(`SELECT uid FROM viaggi WHERE substr(uid, 1, ?) = ? AND uid <> ? AND ${VIVO} AND json_extract(body, '$.container') = ?`).bind(N, P, c.k, CONT(c.body) ?? '')),
+    ...ob.map(c => DB.prepare(`SELECT (SELECT COUNT(*) ${BOOKING} AND (o.id <> ? OR o.body <> ?) AND json_extract(o.body, '$.dati.rev') >= ?) + (SELECT COUNT(*) FROM osservazioni WHERE id = ? AND body <> ?) AS n`).bind(...qp(N, P, c.body.dati.id), c.k, JSON.stringify(c.body), c.body.dati.rev, c.k, JSON.stringify(c.body))),
+    ...bk.map(b => DB.prepare(`SELECT uid FROM viaggi WHERE substr(uid, 1, ?) = ? AND eliminato = 0 AND json_extract(body, '$.bk68') = ? AND COALESCE(json_extract(body, '$.mag64.tipo'), '') <> 'riutilizzo'`).bind(N, P, b)),
+    ...bk.map(b => DB.prepare(`SELECT json_extract(o.body, '$.dati.rev') AS rev, json_extract(o.body, '$.dati.qta') AS q, substr(o.id, ? + 1) AS k ${BOOKING} ORDER BY rev DESC`).bind(N, ...qp(N, P, b)))]);
+  vv.forEach((c, i) => { const ct = FINITO(c.body) ? null : CONT(c.body); if (ct && (rr[i].results.length || occ.has(ct))) out.push({ t: 'viaggi', k: c.k.slice(N), impegno: 'container' }); else if (ct) occ.set(ct, c.k); });
+  ob.forEach((c, i) => { if (rr[vv.length + i].results[0].n) out.push({ t: 'osservazioni', k: c.k.slice(N), impegno: 'revisione-booking' }); });
+  const off = vv.length + ob.length, tocca = new Set(ext.map(c => c.k)), annullate = new Set(ext.filter(c => c.t === 'osservazioni' && c.body?.tipo === 'correzione' && c.body.a?.annullata).map(c => c.body.rif));
+  bk.forEach((b, j) => {
+    const nuovi = ob.filter(c => c.body.dati.id === b && !c.body.annullata).map(c => ({ rev: c.body.dati.rev, q: c.body.dati.qta ?? null, k: c.k.slice(N) })), revs = [...rr[off + bk.length + j].results, ...nuovi].filter(x => !annullate.has(x.k)).sort((x, y) => y.rev - x.rev), q = revs[0]?.q ?? null;
+    const vivi = new Set(rr[off + j].results.map(x => x.uid).filter(u => !tocca.has(u))); for (const c of ext) if (c.t === 'viaggi' && c.op !== 'del' && BK(c.body) === b) vivi.add(c.k);
+    if (q == null || vivi.size <= q) return; const colpa = ext.filter(c => BKDI(c) === b && c.t === 'viaggi'); for (const c of colpa.length ? colpa : ext.filter(c => BKDI(c) === b)) out.push({ t: c.t, k: c.k.slice(N), impegno: 'booking' });
   });
   return out;
 }
@@ -107,22 +125,23 @@ async function push(env, ses, corpo) {
   const { DB } = env, P = ses.scope + '|', N = P.length; if (typeof corpo?.client !== 'string' || corpo.client.length > 64 || !corpo.client) return risp(400, { errore: 'client non valido' });
   if (typeof corpo.opid !== 'string' || corpo.opid.length < 8 || corpo.opid.length > 100) return risp(400, { errore: 'opid non valido' });
   const cambi = corpo.changes; if (!Array.isArray(cambi) || !cambi.length || cambi.length > MAX_CAMBI) return risp(400, { errore: 'da 1 a ' + MAX_CAMBI + ' cambiamenti' });
-  const viste = new Set(); for (const c of cambi) { const e = valida(c) ?? permesso(ses, c); if (e) return risp(400, { errore: e }); const id = c.t + '|' + c.k; if (viste.has(id)) return risp(400, { errore: 'chiave ripetuta nella stessa operazione' }); viste.add(id); }
+  const viste = new Set(); for (const c of cambi) { const e = valida(c) ?? permesso(ses, c); if (e) return risp(400, { errore: e }); const id = c.t + '|' + c.k, rb = ses.ruolo && c.t === 'osservazioni' && c.body?.tipo === 'booking' ? 'bk|' + c.body.dati.id + '|' + c.body.dati.rev : null; if (viste.has(id) || (rb && viste.has(rb))) return risp(400, { errore: rb && viste.has(rb) ? 'revisione del booking ripetuta nella stessa operazione' : 'chiave ripetuta nella stessa operazione' }); viste.add(id); if (rb) viste.add(rb); }
   const opid = P + corpo.opid, gia = await DB.prepare('SELECT esito FROM operazioni WHERE opid = ?').bind(opid).first(); if (gia) return risp(200, { ...JSON.parse(gia.esito), replay: true });
   const q = await quotaOggi(DB), p = perc(q); if (p.righe_scritte >= SOGLIA_BLOCCO || p.richieste >= SOGLIA_BLOCCO) return risp(429, { errore: 'quota gratuita quasi esaurita: scritture sospese', quota: p }, { 'retry-after': '3600' });
   const revs = {}, st = [], orig = cambi, ext = cambi.map(c => ({ ...c, k: P + c.k, num: c.t === 'viaggi' ? P + c.body.id : undefined, aut: c.t === 'assegnazioni' ? P + c.body.autista : undefined }));
   for (const c of [...ext].sort((a, b) => (b.t === 'osservazioni') - (a.t === 'osservazioni'))) {
     const T = c.t, K = TAB[T], id = T + '|' + c.k.slice(N);
-    if (T === 'osservazioni') { st.push(DB.prepare('INSERT OR IGNORE INTO osservazioni (id, rev, eliminato, body) VALUES (?, 1, 0, ?)').bind(c.k, JSON.stringify(c.body))); revs[id] = 1; continue; }
+    if (T === 'osservazioni') { st.push(...vincoli(DB, P, c)); st.push(DB.prepare('INSERT OR IGNORE INTO osservazioni (id, rev, eliminato, body) VALUES (?, 1, 0, ?)').bind(c.k, JSON.stringify(c.body))); revs[id] = 1; continue; }
     if (T === 'lapidi') { st.push(DB.prepare('INSERT INTO lapidi (id, rev, body) VALUES (?, 1, ?) ON CONFLICT(id) DO UPDATE SET body = excluded.body, rev = lapidi.rev + 1 WHERE excluded.body > lapidi.body').bind(c.k, JSON.stringify(c.body))); continue; }
     st.push(DB.prepare(c.base === 0 ? `INSERT INTO guardia (ok) SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM ${T} WHERE ${K} = ?) THEN 1 END` : `INSERT INTO guardia (ok) SELECT CASE WHEN EXISTS (SELECT 1 FROM ${T} WHERE ${K} = ? AND rev = ?) THEN 1 END`).bind(...(c.base === 0 ? [c.k] : [c.k, c.base])));
     st.push(...vincoli(DB, P, c)); const [ins, bi, upd, bu] = SCRIVI[T]; st.push(c.base === 0 ? DB.prepare(ins(c)).bind(...bi(c)) : DB.prepare(upd(c)).bind(...bu(c))); revs[id] = c.base + 1;
   }
+  if (P.startsWith('S:')) for (const b of new Set(ext.map(BKDI).filter(Boolean))) st.push(capienza(DB, P, b));
   st.push(DB.prepare('INSERT INTO operazioni (opid, client, ts, esito) VALUES (?, ?, ?, ?)').bind(opid, corpo.client, ora(), JSON.stringify({ ok: true, revs })));
   let res; try { res = await DB.batch(st); } catch (e) {
     const m = String(e?.message ?? e);
     if (/operazioni|guardia|UNIQUE|PRIMARY KEY/.test(m)) { const g = await DB.prepare('SELECT esito FROM operazioni WHERE opid = ?').bind(opid).first(); if (g) return risp(200, { ...JSON.parse(g.esito), replay: true }); }
-    if (/vincoli|viaggi_container_s/.test(m)) return risp(409, { errore: 'container o booking già impegnato da un altro dispositivo', conflitti: await impegnati(DB, P, ext) });
+    if (/vincoli|viaggi_container_s/.test(m)) return risp(409, { errore: 'container o booking già impegnato, quantità insufficiente o revisione del booking superata', conflitti: await impegnati(DB, P, ext) });
     if (/guardia/.test(m) || /UNIQUE constraint failed: (viaggi\.id|autisti\.id|strutture\.id|config\.id|viaggi\.uid|assegnazioni\.viaggio_uid)/.test(m)) {
       /** V6.2.1: righe in conflitto lette in UNA `DB.batch()` (una sola query per il limite di 50 per invocazione, qualunque sia il numero di cambiamenti). */
       const conflitti = [], cc = ext.filter(c => TAB[c.t] && c.t !== 'osservazioni' && c.t !== 'lapidi'), cv = /viaggi\.id/.test(m) ? ext.filter(x => x.t === 'viaggi') : [];

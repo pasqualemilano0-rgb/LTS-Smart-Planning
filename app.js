@@ -99,7 +99,7 @@ const cmpHint = (comp, ex) => {
 function applyMem() { const before = structuredClone(S.locations); applyMemory(S, MEM); restoreHomonyms(S.locations, MEM.catalog('anagrafica', 'lid'), before); S.gone = purgeDeleted(S.locations); seedPorts(S.locations, S.gone); S.drivers = ripristina(S.drivers, autCat()); collegaStorico(S, today()); }
 let legacy = 0, client = null, MEM = null, ltsState = 'non connesso';
 const SES = creaSessione({ S, dopoCommit: () => D1.dopoCommit(), dopoUnione: () => pota(), suAggiornato: m => { if (m) flash = m; invalidatePlan(); ripristinaPiano(); if (!editing()) render(); }, suAmbito: () => { CN.salva(); location.reload(); }, suBlocco: () => fermoUI() });
-addEventListener('pagehide', () => { SES.flush(); }); const D1 = creaIntegrazioneD1({ S, ses: SES, mem: () => MEM, cliente: () => client, unisci: wkUnisci, dopo: () => { invalidatePlan(); ripristinaPiano(); if (!editing()) render(); } }), C69 = creaCondiviso({ core: () => SES.core, cliente: () => client });
+addEventListener('pagehide', () => { SES.flush(); }); const D1 = creaIntegrazioneD1({ S, ses: SES, mem: () => MEM, cliente: () => client, unisci: wkUnisci, dopo: () => { invalidatePlan(); ripristinaPiano(); if (!editing()) render(); } }), C69 = creaCondiviso({ cliente: () => client });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') SES.flush(); else { SES.aggiorna(); MEM?.sync?.().then(() => { pota(); if (tab === 'inv' && !editing()) render(); }).catch(() => {}); } });
 const live = () => true;
 const save = () => {};

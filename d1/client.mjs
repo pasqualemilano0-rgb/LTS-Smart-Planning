@@ -81,14 +81,14 @@ export function creaD1(core, { trasporto, client = uuid() } = {}) {
   /** Accoda solo le differenze fra stato locale e ultima versione nota del server (più le operazioni già in coda). Nessuna eliminazione per righe mai viste localmente. */
   async function accoda(snap, obs = []) {
     const p = await pronto(); if (p) return { accodate: 0, ...p }; const des = entita(snap, []), dm = entita({}, obs); let n = 0;
-    await core.tx([K('d', 'ack'), K('d', 'coda'), K('m', 'ack'), K('m', 'coda'), K('d', 'bloccati')], cur => {
+    await core.tx([K('d', 'ack'), K('d', 'coda'), K('m', 'ack'), K('m', 'coda'), K('d', 'bloccati'), K('m', 'bloccati')], cur => {
       const ack = { ...(cur[K('d', 'ack')] ?? {}) }, coda = cur[K('d', 'coda')] ?? [], om = ombra(ack, coda), bl = cur[K('d', 'bloccati')] ?? {}, cambi = [], out = []; let toccato = false;
       for (const [k, e] of Object.entries(des)) { const b = canon(e.body), a = ack[k]; if (a && !a.l) { ack[k] = { ...a, l: 1 }; toccato = true; } if (a?.e && e.t === 'viaggi') continue; if (sh(om[k]) !== sh(b) && !(bl[k] === b && (e.t !== 'assegnazioni' || (des[kk('viaggi', e.k)] && bl[kk('viaggi', e.k)] === canon(des[kk('viaggi', e.k)].body))))) cambi.push({ t: e.t, k: e.k, op: 'put', body: e.body, ...(e.t === 'viaggi' ? { sosp: e.sosp } : {}) }); }
       for (const [k, a] of Object.entries(ack)) { if (a.e || !a.l || des[k] || om[k] == null) continue; const [t, ...r] = k.split('|'); if (IMM.has(t)) continue; cambi.push({ t, k: r.join('|'), op: 'del', body: JSON.parse(a.b), ...(t === 'viaggi' ? { sosp: a.s ?? 0 } : {}) }); }
       cambi.sort((a, b) => ORDINE.indexOf(a.t) - ORDINE.indexOf(b.t) || (a.op === 'del') - (b.op === 'del'));
       if (cambi.length) { const nuove = []; for (let i = 0; i < cambi.length; i += MAX_CAMBI) nuove.push({ opid: uuid(), t: Date.now(), tentativi: 0, changes: cambi.slice(i, i + MAX_CAMBI) }); n += nuove.length; out.push([K('d', 'coda'), [...coda, ...nuove]]); }
       if (toccato) out.push([K('d', 'ack'), ack]);
-      const ackM = cur[K('m', 'ack')] ?? {}, codaM = cur[K('m', 'coda')] ?? [], inCoda = new Set(codaM.flatMap(op => op.changes.map(c => kk(c.t, c.k)))), nm = Object.keys(dm).filter(k => dm[k].t === 'osservazioni' && !ackM[k] && !inCoda.has(k)).map(k => ({ t: 'osservazioni', k: dm[k].k, op: 'put', body: dm[k].body }));
+      const ackM = cur[K('m', 'ack')] ?? {}, codaM = cur[K('m', 'coda')] ?? [], inCoda = new Set(codaM.flatMap(op => op.changes.map(c => kk(c.t, c.k)))), blM = cur[K('m', 'bloccati')] ?? {}, nm = Object.keys(dm).filter(k => dm[k].t === 'osservazioni' && !ackM[k] && !blM[k] && !inCoda.has(k)).map(k => ({ t: 'osservazioni', k: dm[k].k, op: 'put', body: dm[k].body }));
       if (nm.length) { const nuove = []; for (let i = 0; i < nm.length; i += MAX_CAMBI) nuove.push({ opid: uuid(), t: Date.now(), tentativi: 0, changes: nm.slice(i, i + MAX_CAMBI) }); n += nuove.length; out.push([K('m', 'coda'), [...codaM, ...nuove]]); }
       return out.length ? out : null;
     });
@@ -102,7 +102,10 @@ export function creaD1(core, { trasporto, client = uuid() } = {}) {
       const op = ((await core.get(kQ)) ?? [])[0]; if (!op) return { inviate, conflitti, rinumera };
       const ack = (await core.get(kA)) ?? {}, cambi = op.changes.map(x => ({ ...x, base: x.t === 'osservazioni' || x.t === 'lapidi' ? 0 : baseDi(ack, x) })), r = await trasporto.push({ client, opid: op.opid, changes: cambi });
       if (r.stato === 200) { await core.tx([kA, kQ], cur => { const a = { ...(cur[kA] ?? {}) }, q = cur[kQ] ?? []; for (const x of op.changes) { const id = kk(x.t, x.k); if (c === 'm') a[id] = 1; else a[id] = { rev: r.json.revs?.[id] ?? (a[id]?.rev ?? 1) + 1, b: canon(x.body), e: x.op === 'del' ? 1 : 0, s: x.sosp ?? 0, l: 1 }; } return [[kA, a], [kQ, q.filter(y => y.opid !== op.opid)]]; }); inviate++; continue; }
+      if (r.stato === 409 && c === 'm') { conflitti++; await rifiutaM(op, r.json.conflitti ?? []); continue; }
       if (r.stato === 409) { conflitti++; if (await risolvi(op, r.json.conflitti ?? [])) rinumera = true; continue; }
+      /** Osservazioni: un'operazione rifiutata si divide in operazioni singole, così si blocca solo l'osservazione non valida. */
+      if ((r.stato === 422 || r.stato === 400) && c === 'm') { if (op.changes.length > 1) await core.tx([kQ], cur => [[kQ, (cur[kQ] ?? []).flatMap(x => (x.opid === op.opid ? op.changes.map(ch => ({ ...op, opid: uuid(), changes: [ch] })) : [x]))]]); else await rifiutaM(op, [], r.json.dettaglio ?? r.json.errore ?? 'rifiutata'); continue; }
       if (r.stato === 422 || r.stato === 400) { await scarta(c, op, r.json.dettaglio ?? r.json.errore ?? 'rifiutata'); continue; }
       return { inviate, conflitti, rinumera, fermo: fermoDi(r), ...(r.ritenta ? { ritenta: r.ritenta } : {}) };
     }
@@ -131,6 +134,11 @@ export function creaD1(core, { trasporto, client = uuid() } = {}) {
     });
     return rinumera;
   }
+  /** V6.9 osservazioni rifiutate per impegno (revisione del booking superata, quantità insufficiente): scarto visibile e mai riproposto; le altre osservazioni dell'operazione ripartono. */
+  const rifiutaM = (op, conflitti, motivo = 'conflitto') => { const kQ = K('m', 'coda'), kS = K('m', 'scarti'), kB = K('m', 'bloccati'), no = new Map(conflitti.map(x => [kk(x.t, x.k), x.impegno])), tutte = !op.changes.some(c => no.has(kk(c.t, c.k)));
+    return core.tx([kQ, kS, kB], cur => { const bl = { ...(cur[kB] ?? {}) }, sx = [...(cur[kS] ?? [])], resto = [];
+      for (const c of op.changes) if (tutte || no.has(kk(c.t, c.k))) { bl[kk(c.t, c.k)] = 1; sx.push({ opid: op.opid, motivo: 'osservazione-rifiutata-' + String(no.get(kk(c.t, c.k)) ?? motivo).slice(0, 100), t: c.t, k: c.k }); } else resto.push(c);
+      return [[kQ, (cur[kQ] ?? []).flatMap(x => (x.opid === op.opid ? (resto.length ? [{ ...op, opid: uuid(), changes: resto }] : []) : [x]))], [kS, sx.slice(-200)], [kB, bl]]; }); };
   const scarta = (c, op, motivo) => core.tx([K(c, 'coda'), K(c, 'scarti')], cur => [[K(c, 'coda'), (cur[K(c, 'coda')] ?? []).filter(x => x.opid !== op.opid)], [K(c, 'scarti'), [...(cur[K(c, 'scarti')] ?? []), { opid: op.opid, motivo: String(motivo).slice(0, 120), n: op.changes.length }].slice(-200)]]);
   /** Aggiornamento del cursore e dei riconoscimenti, da eseguire NELLA STESSA transazione che salva i dati ricevuti (`{chiavi, fn}`). */
   const aggiornamento = (c, righe, nuovo) => { const kA = K(c, 'ack'), kS = K(c, 'seq'); return { chiavi: [kA, kS], fn: cur => { const a = { ...(cur[kA] ?? {}) }; for (const x of righe) { const id = kk(x.t, x.k); a[id] = c === 'm' ? 1 : { rev: x.rev, b: canon(x.body), e: x.eliminato ? 1 : 0, s: x.sosp ?? 0, l: a[id]?.l ?? 0 }; } return [[kA, a], [kS, Math.max(cur[kS] ?? 0, nuovo)]]; } }; };

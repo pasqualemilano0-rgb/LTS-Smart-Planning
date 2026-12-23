@@ -122,6 +122,65 @@ T('Final Safety Fix: ISO 6346, riuso dopo completamento con storico, booking rid
   } finally { await b.chiudi(); }
 });
 
+T('chiusura integrità booking: invariante sullo stato finale (anche solo quantità), quantità e revisioni non valide, duplicate o superate, annullamenti, concorrenza; client senza riproposte', async () => {
+  const b = await rig(); try {
+    const pc = await b.tok('A'), tel = await b.tok('B'), conta = async (sql, ...x) => (await b.db.prepare(sql).bind(...x).first()).n, bkRev = id => conta("SELECT COUNT(*) AS n FROM osservazioni WHERE json_extract(body, '$.tipo') = 'booking' AND json_extract(body, '$.dati.id') = ?", id);
+    assert.equal((await b.push(pc, [booking('BF', 3), viaggio('viaggio-00000900', 0, { bk68: 'BF' }), viaggio('viaggio-00000901', 0, { bk68: 'BF' }), viaggio('viaggio-00000902', 0, { bk68: 'BF', esec: 'completato' })])).stato, 200);
+    // Solo quantità: sotto i 3 viaggi impegnati (completato incluso) ⇒ 409, nulla scritto; uguale ⇒ 200.
+    let r = await b.push(tel, [booking('BF', 2, 2)]); assert.equal(r.stato, 409); assert.deepEqual(r.json.conflitti.map(x => [x.t, x.impegno]), [['osservazioni', 'booking']]); assert.equal(await bkRev('BF'), 1);
+    assert.equal((await b.push(tel, [booking('BF', 3, 2)])).stato, 200);
+    // Valori non validi ⇒ 400.
+    const bk = (dati, rev = 9) => ({ t: 'osservazioni', k: 'bk-x-' + Math.random().toString(36).slice(2), op: 'put', base: 0, body: { tipo: 'booking', origine: 'reale', cid: 'MSC|T1|BF', dati: { id: 'BF', rev, compagnia: 'MSC', ...dati }, ts: 1 } });
+    for (const [d, rev, m] of [[{ qta: -1 }, 9, /quantità/], [{ qta: 1.5 }, 9, /quantità/], [{ qta: '3' }, 9, /quantità/], [{ qta: 1e6 }, 9, /quantità/], [{ qta: 3 }, 0, /revisione/], [{ qta: 3 }, 2.5, /revisione/], [{ qta: 3 }, '9', /revisione/], [{ qta: 1, ritiri: [{ uid: 'a', numero: 'X' }, { uid: 'b', numero: 'Y' }] }, 9, /già ritirati/], [{ qta: 3, ritiri: 'x' }, 9, /ritiri/]])
+      assert.match((await b.push(pc, [bk(d, rev)])).json.errore ?? '', m, JSON.stringify(d) + rev);
+    assert.match((await b.push(pc, [bk({ qta: 4 }, 5), bk({ qta: 5 }, 5)])).json.errore, /ripetuta/);
+    // Revisione duplicata o superata ⇒ 409; concorrenza sulla stessa revisione ⇒ una sola vince.
+    r = await b.push(pc, [booking('BF', 4, 2)]); assert.equal(r.stato, 409); assert.deepEqual(r.json.conflitti.map(x => x.impegno), ['revisione-booking']);
+    assert.equal((await b.push(pc, [booking('BF', 4, 1)])).stato, 409, 'revisione obsoleta');
+    assert.equal((await b.push(pc, [{ ...booking('BF', 3, 1), body: { ...booking('BF', 3, 1).body, ts: 99 } }])).stato, 409, 'stessa chiave, contenuto diverso: mai ignorata in silenzio');
+    const cc = await Promise.all([b.push(pc, [{ ...booking('BF', 5, 3), k: 'bk-pc-3' }]), b.push(tel, [{ ...booking('BF', 6, 3), k: 'bk-tel-3' }])]); assert.deepEqual(cc.map(x => x.stato).sort(), [200, 409]); assert.equal(await bkRev('BF'), 3);
+    // Annullamento della revisione 3 (4 o 5 posti) ⇒ torna la revisione 2 (3 posti): consentito con 3 viaggi, ma non con 4; nella stessa operazione dell'eliminazione sì.
+    const rev3 = (await b.db.prepare("SELECT substr(id, instr(id, '|') + 1) AS k, body FROM osservazioni WHERE json_extract(body, '$.dati.rev') = 3 AND json_extract(body, '$.dati.id') = 'BF'").first()), ann = k => ({ t: 'osservazioni', k: 'corr-' + k + '-' + Math.random().toString(36).slice(2), op: 'put', base: 0, body: { tipo: 'correzione', origine: 'reale', ts: 2, rif: rev3.k, da: JSON.parse(rev3.body), a: { annullata: true } } });
+    assert.equal((await b.push(pc, [viaggio('viaggio-00000903', 0, { bk68: 'BF' })])).stato, 200, '4 su 4 o 5');
+    r = await b.push(tel, [ann(1)]); assert.equal(r.stato, 409, 'annullamento che renderebbe il booking insufficiente'); assert.deepEqual(r.json.conflitti.map(x => x.impegno), ['booking']);
+    const v3 = (await b.pull(tel)).json.righe.find(x => x.k === 'viaggio-00000903');
+    assert.equal((await b.push(tel, [ann(2), { t: 'viaggi', k: v3.k, op: 'del', base: v3.rev, body: v3.body }])).stato, 200, 'annullamento + liberazione nella stessa operazione');
+    assert.equal((await b.push(pc, [viaggio('viaggio-00000904', 0, { bk68: 'BF' })])).stato, 409, 'dopo l’annullamento vale la quantità 3');
+    assert.equal((await b.push(pc, [{ ...booking('BF', 4, 3), k: 'bk-BF-3-nuova' }])).stato, 200, 'la revisione annullata non blocca la nuova revisione 3');
+    assert.equal((await b.push(pc, [viaggio('viaggio-00000904', 0, { bk68: 'BF' })])).stato, 200);
+    // Correzione di un viaggio che resta sul booking pieno: consentita (lo stato finale non cambia).
+    const v0 = (await b.pull(pc)).json.righe.find(x => x.k === 'viaggio-00000900'); assert.equal((await b.push(pc, [{ ...viaggio('viaggio-00000900', v0.rev, { bk68: 'BF' }), body: { ...v0.body, ora: '07:00' } }])).stato, 200);
+    // Client reale: la riduzione rifiutata è visibile, mai riproposta; le altre osservazioni della stessa operazione arrivano.
+    const P2 = b.dispositivo('P2', { utente: 'B', spazio: 'lts' }); await P2.attiva(); await P2.sync();
+    await P2.obs({ id: 'oss-rid-1', tipo: 'booking', origine: 'reale', cid: 'MSC|T1|BF', dati: { id: 'BF', qta: 1, rev: 5, compagnia: 'MSC' }, ts: 3 }); await P2.obs({ id: 'oss-arr-1', tipo: 'arrivo', origine: 'reale', container: 'CSQU3054383', ts: '2027-01-05T08:00:00Z' });
+    await P2.sync(); assert.equal(await conta("SELECT COUNT(*) AS n FROM osservazioni WHERE id LIKE '%oss-arr-1'"), 1); assert.equal(await conta("SELECT COUNT(*) AS n FROM osservazioni WHERE id LIKE '%oss-rid-1'"), 0);
+    const sm = [...P2.core.m].find(([k]) => k.endsWith(':m:scarti'))?.[1] ?? []; assert.deepEqual(sm.filter(x => /^oss-/.test(x.k)).map(x => [x.k, x.motivo]), [['oss-rid-1', 'osservazione-rifiutata-booking']]);
+    const o0 = await conta('SELECT COUNT(*) AS n FROM operazioni'); await P2.sync(); await P2.sync(); assert.equal(await conta('SELECT COUNT(*) AS n FROM operazioni'), o0, 'nessuna riproposta');
+  } finally { await b.chiudi(); }
+});
+
+T('postazione: 201 rifiuti conservati senza perdite anche dopo ricarica e uscita; esito per evento; riproposta esplicita senza doppioni; revoca = in coda', async () => {
+  const { creaCondiviso } = await import('../condiviso69.mjs'), { memCore } = await import('../core60.mjs');
+  const b = await rig(); try {
+    const adm = await b.tok('A'), seg = (await b.api(adm, 'POST', '/v1/spazio/postazione', { nome: 'Nord' })).json.segreto, core = memCore(); await core.put([['x:postazione69', seg]]);
+    let rifiuta = true; const f = (u, i) => (rifiuta && u.endsWith('/v1/push') ? Promise.resolve(new Response(JSON.stringify({ errore: 'piazzale: valore non valido' }), { status: 400, headers: { 'content-type': 'application/json' } })) : b.f(u, i));
+    const app = () => creaCondiviso({ core: () => core, cliente: () => null, url: 'http://d1.local', f }); let C = app();
+    const cont = i => { const x = 'CSQU' + String(100000 + i); return x + iso6346Check(x); };
+    for (let i = 0; i < 201; i++) assert.match(await C.registra({ tipo: 'arrivo', container: cont(i) }), /^Evento NON registrato, rifiutato: piazzale: valore non valido/);
+    assert.equal((await C.pendenti()).filter(p => p.rifiutato).length, 201, 'nessun rifiuto perso oltre 200');
+    C = app(); assert.equal((await C.pendenti()).length, 201, 'dopo ricarica'); const I = await C.identita();
+    await core.del('x:postazione69'); C = app(); assert.equal((await C.pendenti()).length, 0); assert.equal(((await core.get(I.kS)) ?? []).length, 201, 'dopo uscita: conservati per la stessa postazione');
+    await core.put([['x:postazione69', seg]]); C = app(); rifiuta = false; const R = (await C.pendenti()).map(p => p.opid);
+    await C.rifiuto(R[0], false); assert.equal((await C.pendenti()).length, 200, 'eliminazione solo esplicita');
+    for (const o of R.slice(1)) await C.rifiuto(o, true); assert.equal((await C.pendenti()).length, 0);
+    assert.equal((await b.db.prepare("SELECT COUNT(*) AS n FROM osservazioni WHERE json_extract(body, '$.container') LIKE 'CSQU1%'").first()).n, 200);
+    for (const o of R.slice(1, 4)) await C.rifiuto(o, true); assert.equal((await b.db.prepare("SELECT COUNT(*) AS n FROM osservazioni WHERE json_extract(body, '$.container') LIKE 'CSQU1%'").first()).n, 200, 'nessun doppione');
+    // Revoca: 401/403 ⇒ resta in coda (mai «registrato», mai tra i rifiutati).
+    const id = (await b.api(adm, 'GET', '/v1/spazio')).json.membri.find(m => m.postazione).id; assert.equal((await b.api(adm, 'POST', '/v1/spazio/ruolo', { utente: id, ruolo: null })).stato, 200);
+    assert.match(await C.registra({ tipo: 'arrivo', container: cont(999) }), /in coda: postazione revocata/); assert.deepEqual((await C.pendenti()).map(p => p.esito), ['in coda: postazione revocata o non abilitata']);
+  } finally { await b.chiudi(); }
+});
+
 T('responsabile: gestisce membri e postazioni; piazzale senza account LTS; revoca immediata; nessun accesso di gestione agli altri ruoli', async () => {
   const b = await rig(); try {
     const adm = await b.tok('A'), prg = await b.tok('B');

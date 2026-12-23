@@ -3,6 +3,7 @@
 import { httpTrasporto } from './d1/client.mjs';
 import { D1_URL } from './d1/integrazione.mjs';
 import { validateIso6346 } from './containers.js';
+import { idbCore } from './core60.mjs';
 
 export const EVENTI69 = [['arrivo', 'Arrivo'], ['sgancio', 'Sgancio'], ['aggancio', 'Aggancio (conferma fisica)'], ['disponibile', 'Disponibile'], ['attesa', 'In attesa'], ['consegna', 'Consegna'], ['pronto_rimorchio', 'Pronto su rimorchio (conferma fisica)']];
 const FISICA = new Set(['aggancio', 'pronto_rimorchio']), K_SEG = 'x:postazione69', SPAZIO = 'lts';
@@ -20,7 +21,9 @@ export function evento69({ tipo, container, sede = '', conferma = false }, ts = 
   return { body: { tipo, container: c, ts, origine: 'reale', ...(conferma ? { conferma: true } : {}), ...(s ? { sede: s } : {}) } };
 }
 
-export function creaCondiviso({ core, cliente, url = D1_URL, f = (...a) => fetch(...a), uuid = () => crypto.randomUUID() }) {
+/** Archivio del DISPOSITIVO (non dell'account): coda e rifiuti della postazione sopravvivono a ricarica, uscita e cambio account LTS e restano fino a risoluzione esplicita. */
+let dispositivo = null; const archivioDispositivo = () => (dispositivo ??= idbCore('lts-sp-postazione69'));
+export function creaCondiviso({ core = archivioDispositivo, cliente, url = D1_URL, f = (...a) => fetch(...a), uuid = () => crypto.randomUUID() }) {
   let gest = null, membri = null, nuovo = null, eventi = [], pendenti = [], msg = '', occupato = false, pronto = false; const pz = new Map(), esiti = new Map();
   const trG = () => (gest ??= httpTrasporto(url, { credenziale: () => cliente().provaD1(), spazio: SPAZIO }, f));
   /** Identità della postazione = codice (spazio + impronta): coda, rifiuti e trasporto sono suoi. Cambio codice o «Dimentica» non riattribuiscono mai eventi a un'altra postazione. */
@@ -37,7 +40,7 @@ export function creaCondiviso({ core, cliente, url = D1_URL, f = (...a) => fetch
       const r = await I.tr.push(op);
       if (![200, 400, 409, 422].includes(r.stato)) { for (const o of (await core().get(I.kQ)) ?? []) esiti.set(o.opid, 'in coda: ' + errore(r)); break; }
       const rifiuto = r.stato !== 200 && { ...op, motivo: errore(r).slice(0, 160), il: new Date().toISOString() };
-      await core().tx([I.kQ, I.kS], c => [[I.kQ, (c[I.kQ] ?? []).filter(x => x.opid !== op.opid)], ...(rifiuto ? [[I.kS, [...(c[I.kS] ?? []).filter(x => x.opid !== op.opid), rifiuto].slice(-200)]] : [])]);
+      await core().tx([I.kQ, I.kS], c => [[I.kQ, (c[I.kQ] ?? []).filter(x => x.opid !== op.opid)], ...(rifiuto ? [[I.kS, [...(c[I.kS] ?? []).filter(x => x.opid !== op.opid), rifiuto]]] : [])]);
       esiti.set(op.opid, rifiuto ? 'rifiutato: ' + rifiuto.motivo : 'registrato');
     }
     await stato(I);
@@ -85,5 +88,5 @@ export function creaCondiviso({ core, cliente, url = D1_URL, f = (...a) => fetch
     q('#c69-ev').onsubmit = az(async () => { const d = Object.fromEntries(new FormData(q('#c69-ev'))); return registra({ ...d, conferma: d.conferma === 'on' }); });
   }
   if (typeof addEventListener === 'function' && url) addEventListener('online', () => { invia().catch(() => {}); });
-  return { carta, lega, registra, invia, elenca, identita };
+  return { carta, lega, registra, invia, elenca, identita, rifiuto, pendenti: async () => (await stato(), pendenti) };
 }

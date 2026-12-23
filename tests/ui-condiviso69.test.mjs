@@ -64,6 +64,9 @@ T('postazioni: coda isolata per codice (cambio codice e «Dimentica» non riattr
   let blocca = true; await m.ctx.route('http://d1.local/v1/push', r => (blocca ? (blocca = false, r.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ errore: 'piazzale: valore non valido' }) })) : r.fallback()));
   const x = await ev('consegna', 'MSCU2222220'); assert.match(x, /NON registrato, rifiutato: piazzale: valore non valido/); assert.doesNotMatch(x, /^Evento registrato/);
   assert.match(await m.page.textContent('#c69-pend'), /MSCU2222220 — rifiutato: piazzale: valore non valido/); assert.equal(await conta('MSCU2222220'), 0);
+  // Accesso e uscita LTS di un altro utente sullo stesso dispositivo: coda e rifiuti della postazione restano (archivio del dispositivo, non dell'account).
+  await m.login('2'); await m.go('d1'); await m.page.waitForSelector('#c69 [data-ripr]'); await m.page.evaluate(() => window.__ltsGo('lts')); await m.page.waitForTimeout(300);
+  assert.equal(await m.page.locator('#l-out').count(), 1, 'utente LTS collegato'); await m.page.click('#l-out'); await m.page.waitForTimeout(800);
   await m.avvia(); await m.go('d1'); await m.page.waitForSelector('#c69 [data-ripr]'); await m.page.click('#c69 [data-ripr]'); await m.page.waitForSelector('#c69:not([aria-busy])');
   assert.equal(await conta('MSCU2222220'), 1); assert.equal(await m.page.locator('#c69-pend').count(), 0); assert.equal(await conta('TGHU7654320'), 1);
   // Ritorno a Nord: il suo evento parte con il suo codice, una volta sola.
