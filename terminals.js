@@ -19,7 +19,7 @@ export function festivi(y) {
 }
 /** Apertura: null se la struttura non ha orari (non verificabile). Patroni locali e ponti: solo inseriti a mano in `chiusure`. */
 export function isOpen(loc, abs) {
-  const o = loc?.orari; if (!o) return { ok: true, noData: true };
+  const o = loc?.orari; if (!o && !loc?.chiusure?.length && !loc?.straordinarie?.length) return { ok: true, noData: true };
   const day = Math.floor(abs / 1440), tod = abs - day * 1440, date = iso(day), dow = String(DOW(day));
   for (const c of loc.chiusure || []) if (c.data === date) {
     if (c.da == null && c.a == null) return { ok: false, why: 'chiusura ' + date + (c.motivo ? ' (' + c.motivo + ')' : '') };
@@ -29,6 +29,7 @@ export function isOpen(loc, abs) {
   const fest = festivi(new Date(day * 86400000).getUTCFullYear())[date];
   let iv, tag = '';
   if (ex) { iv = ex.intervalli; tag = 'apertura straordinaria '; }
+  else if (!o) return { ok: true, noData: true };
   else if (fest && loc.chiusoFestivi !== false) return { ok: false, why: 'chiuso per festività (' + fest + ')' };
   else iv = o[dow] ?? o['*'];
   if (!iv) return { ok: true, noData: true };
