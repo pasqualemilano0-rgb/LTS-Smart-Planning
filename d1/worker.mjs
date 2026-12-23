@@ -104,9 +104,37 @@ const capienza = (DB, P, b) => DB.prepare(`WITH ultimo AS (SELECT o.body ${BOOKI
   riusi AS (SELECT v.uid FROM vivi v, dati d, json_each(d.body, '$.dati.riusi') r WHERE v.bk = d.bk AND v.tipo = 'riutilizzo' AND r.key = v.uid AND r.type = 'true'),
   qta AS (SELECT CASE WHEN body IS NULL THEN 0 ELSE json_extract(body, '$.dati.qta') END AS q FROM dati)
   INSERT INTO vincoli (ok) SELECT CASE WHEN q IS NULL OR (SELECT COUNT(*) FROM ordinari) + (SELECT COUNT(*) FROM riusi) <= q THEN 1 END FROM qta`).bind(...qp(P.length, P, b), P.length, P.length, P, b);
+/** Se un viaggio esce da tutti i booking, può far rientrare un ritiro storico di un altro booking.
+ * Lettura per chiave prima della batch: il controllo di revisione nella stessa batch impedisce che una lettura obsoleta autorizzi una modifica. */
+async function liberaStorico(DB, P, ext) {
+  const candidati = ext.filter(c => c.t === 'viaggi' && c.base > 0 && (c.op === 'del' || !BK(c.body)));
+  if (!candidati.length) return [];
+  const base = new Map(candidati.map(c => [c.k, c.base]));
+  const { results } = await DB.prepare("SELECT uid, rev FROM viaggi WHERE uid IN (SELECT value FROM json_each(?)) AND eliminato = 0 AND COALESCE(json_extract(body, '$.bk68'), '') <> ''").bind(JSON.stringify([...base.keys()])).all();
+  return results.filter(r => r.rev === base.get(r.uid)).map(r => r.uid.slice(P.length));
+}
+/** Ultime revisioni valide che contengono davvero un ritiro storico toccato: un'altra revisione vecchia o annullata non basta. */
+const STORICI = `toccati AS (SELECT value AS uid FROM json_each(?)),
+  possibili AS (SELECT DISTINCT json_extract(o.body, '$.dati.id') AS bk FROM osservazioni o, json_each(o.body, '$.dati.ritiri') r
+    WHERE substr(o.id, 1, ?) = ? AND json_extract(o.body, '$.tipo') = 'booking' AND json_extract(r.value, '$.uid') IN (SELECT uid FROM toccati)),
+  valide AS (SELECT p.bk, o.body, ROW_NUMBER() OVER (PARTITION BY p.bk ORDER BY json_extract(o.body, '$.dati.rev') DESC) AS rn FROM osservazioni o JOIN possibili p ON json_extract(o.body, '$.dati.id') = p.bk
+    WHERE substr(o.id, 1, ?) = ? AND json_extract(o.body, '$.tipo') = 'booking' AND COALESCE(json_extract(o.body, '$.annullata'), 0) = 0 AND NOT ${ANNULLATA}),
+  storici AS (SELECT v.bk, v.body FROM valide v WHERE v.rn = 1 AND EXISTS (SELECT 1 FROM json_each(v.body, '$.dati.ritiri') r WHERE json_extract(r.value, '$.uid') IN (SELECT uid FROM toccati)))`;
+const sp = (P, uids) => [JSON.stringify(uids), P.length, P, P.length, P, P.length, P, P.length];
+/** Sullo stato FINALE atomico, ricontrolla anche i booking storici indirettamente coinvolti. */
+const capienzaStorici = (DB, P, uids) => DB.prepare(`WITH ${STORICI},
+  vivi AS (SELECT substr(uid, ? + 1) AS uid, json_extract(body, '$.bk68') AS bk, json_extract(body, '$.mag64.tipo') AS tipo FROM viaggi WHERE substr(uid, 1, ?) = ? AND eliminato = 0),
+  ordinari AS (SELECT d.bk, v.uid FROM storici d JOIN vivi v ON v.bk = d.bk WHERE COALESCE(v.tipo, '') <> 'riutilizzo'
+    UNION SELECT d.bk, json_extract(r.value, '$.uid') FROM storici d, json_each(d.body, '$.dati.ritiri') r
+    WHERE NOT EXISTS (SELECT 1 FROM vivi v WHERE v.uid = json_extract(r.value, '$.uid') AND v.bk <> '' AND v.bk <> d.bk)),
+  riusi AS (SELECT d.bk, v.uid FROM storici d JOIN vivi v ON v.bk = d.bk, json_each(d.body, '$.dati.riusi') r WHERE v.tipo = 'riutilizzo' AND r.key = v.uid AND r.type = 'true'),
+  eccessi AS (SELECT d.bk FROM storici d WHERE json_extract(d.body, '$.dati.qta') IS NOT NULL AND
+    (SELECT COUNT(*) FROM ordinari o WHERE o.bk = d.bk) + (SELECT COUNT(*) FROM riusi r WHERE r.bk = d.bk) > json_extract(d.body, '$.dati.qta'))
+  INSERT INTO vincoli (ok) SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM eccessi) THEN 1 END`).bind(...sp(P, uids), P.length, P.length, P);
 /** Quali cambiamenti violano un impegno, ricostruendo lo stato finale dell'operazione (che è stata annullata per intero). */
-async function impegnati(DB, P, ext) {
-  const N = P.length, out = [], bk = [...new Set(ext.map(BKDI).filter(Boolean))], ob = ext.filter(c => c.t === 'osservazioni' && c.body?.tipo === 'booking'), oc = ext.filter(c => c.t === 'osservazioni' && c.body?.tipo !== 'booking');
+async function impegnati(DB, P, ext, uidsStorici = []) {
+  const storico = uidsStorici.length ? (await DB.prepare(`WITH ${STORICI} SELECT bk FROM storici`).bind(...sp(P, uidsStorici)).all()).results.map(r => r.bk) : [];
+  const N = P.length, out = [], bk = [...new Set([...ext.map(BKDI).filter(Boolean), ...storico])], ob = ext.filter(c => c.t === 'osservazioni' && c.body?.tipo === 'booking'), oc = ext.filter(c => c.t === 'osservazioni' && c.body?.tipo !== 'booking');
   const ct = [...new Set(ext.map(TIENE).filter(Boolean))], tocca = new Set(ext.map(c => c.k));
   const rr = await DB.batch([...ct.map(x => DB.prepare(`SELECT uid FROM viaggi WHERE substr(uid, 1, ?) = ? AND ${VIVO} AND json_extract(body, '$.container') = ?`).bind(N, P, x)),
     ...ob.map(c => DB.prepare(`SELECT (SELECT COUNT(*) ${BOOKING} AND (o.id <> ? OR o.body <> ?) AND json_extract(o.body, '$.dati.rev') >= ?) + (SELECT COUNT(*) FROM osservazioni WHERE id = ? AND body <> ?) AS n`).bind(...qp(N, P, c.body.dati.id), c.k, JSON.stringify(c.body), c.body.dati.rev, c.k, JSON.stringify(c.body))),
@@ -122,7 +150,7 @@ async function impegnati(DB, P, ext) {
   for (const c of ext) if (c.t === 'viaggi') { if (c.op === 'del') finali.delete(c.k); else finali.set(c.k, { ...c.body, uid: c.k.slice(N) }); }
   bk.forEach((b, j) => {
     const nuovi = ob.filter(c => c.body.dati.id === b && !c.body.annullata).map(c => ({ rev: c.body.dati.rev, body: JSON.stringify(c.body), k: c.k.slice(N) })), revs = [...rr[off + 1 + j].results, ...nuovi].filter(x => !annullate.has(x.k)).sort((x, y) => y.rev - x.rev), dati = revs.length ? JSON.parse(revs[0].body).dati : null, q = dati ? dati.qta ?? null : 0;
-    if (q == null || usatiBooking(dati, [...finali.values()], b) <= q) return; const colpa = ext.filter(c => BKDI(c) === b && c.t === 'viaggi'); for (const c of colpa.length ? colpa : ext.filter(c => BKDI(c) === b)) out.push({ t: c.t, k: c.k.slice(N), impegno: 'booking' });
+    if (q == null || usatiBooking(dati, [...finali.values()], b) <= q) return; const colpa = ext.filter(c => c.t === 'viaggi' && (BKDI(c) === b || (dati?.ritiri ?? []).some(r => r.uid === c.k.slice(N)))); for (const c of colpa.length ? colpa : ext.filter(c => BKDI(c) === b)) out.push({ t: c.t, k: c.k.slice(N), impegno: 'booking' });
   });
   return out;
 }
@@ -159,6 +187,7 @@ async function push(env, ses, corpo) {
     const rr = ann.length ? await DB.batch(ann.map(c => DB.prepare('SELECT body FROM osservazioni WHERE id = ?').bind(P + c.body.rif))) : [];
     for (const [i, c] of ann.entries()) { const o = (rr[i].results[0] && JSON.parse(rr[i].results[0].body)) ?? nuove.get(P + c.body.rif); if (!o) return risp(400, { errore: 'annullamento di un’osservazione inesistente' }); if (o.tipo === 'booking') c.annBk = o.dati?.id; }
   }
+  const uidsStorici = P.startsWith('S:') ? await liberaStorico(DB, P, ext) : [];
   for (const c of [...ext].sort((a, b) => (b.t === 'osservazioni') - (a.t === 'osservazioni'))) {
     const T = c.t, K = TAB[T], id = T + '|' + c.k.slice(N);
     if (T === 'osservazioni') { st.push(...vincoli(DB, P, c)); st.push(DB.prepare('INSERT OR IGNORE INTO osservazioni (id, rev, eliminato, body) VALUES (?, 1, 0, ?)').bind(c.k, JSON.stringify(c.body))); revs[id] = 1; continue; }
@@ -166,12 +195,12 @@ async function push(env, ses, corpo) {
     st.push(DB.prepare(c.base === 0 ? `INSERT INTO guardia (ok) SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM ${T} WHERE ${K} = ?) THEN 1 END` : `INSERT INTO guardia (ok) SELECT CASE WHEN EXISTS (SELECT 1 FROM ${T} WHERE ${K} = ? AND rev = ?) THEN 1 END`).bind(...(c.base === 0 ? [c.k] : [c.k, c.base])));
     st.push(...vincoli(DB, P, c)); const [ins, bi, upd, bu] = SCRIVI[T]; st.push(c.base === 0 ? DB.prepare(ins(c)).bind(...bi(c)) : DB.prepare(upd(c)).bind(...bu(c))); revs[id] = c.base + 1;
   }
-  if (P.startsWith('S:')) { for (const x of new Set(ext.map(TIENE).filter(Boolean))) st.push(unico(DB, P, x)); for (const b of new Set(ext.map(BKDI).filter(Boolean))) st.push(capienza(DB, P, b)); }
+  if (P.startsWith('S:')) { for (const x of new Set(ext.map(TIENE).filter(Boolean))) st.push(unico(DB, P, x)); for (const b of new Set(ext.map(BKDI).filter(Boolean))) st.push(capienza(DB, P, b)); if (uidsStorici.length) st.push(capienzaStorici(DB, P, uidsStorici)); }
   st.push(DB.prepare('INSERT INTO operazioni (opid, client, ts, esito) VALUES (?, ?, ?, ?)').bind(opid, corpo.client, ora(), JSON.stringify({ ok: true, revs })));
   let res; try { res = await DB.batch(st); } catch (e) {
     const m = String(e?.message ?? e);
     if (/operazioni|guardia|UNIQUE|PRIMARY KEY/.test(m)) { const g = await DB.prepare('SELECT esito FROM operazioni WHERE opid = ?').bind(opid).first(); if (g) return risp(200, { ...JSON.parse(g.esito), replay: true }); }
-    if (/vincoli|viaggi_container_s/.test(m)) return risp(409, { errore: 'container o booking già impegnato, quantità insufficiente o revisione del booking superata', conflitti: await impegnati(DB, P, ext) });
+    if (/vincoli|viaggi_container_s/.test(m)) return risp(409, { errore: 'container o booking già impegnato, quantità insufficiente o revisione del booking superata', conflitti: await impegnati(DB, P, ext, uidsStorici) });
     if (/guardia/.test(m) || /UNIQUE constraint failed: (viaggi\.id|autisti\.id|strutture\.id|config\.id|viaggi\.uid|assegnazioni\.viaggio_uid)/.test(m)) {
       /** V6.2.1: righe in conflitto lette in UNA `DB.batch()` (una sola query per il limite di 50 per invocazione, qualunque sia il numero di cambiamenti). */
       const conflitti = [], cc = ext.filter(c => TAB[c.t] && c.t !== 'osservazioni' && c.t !== 'lapidi'), cv = /viaggi\.id/.test(m) ? ext.filter(x => x.t === 'viaggi') : [];

@@ -351,3 +351,49 @@ T('V6.9.1: vista piazzale ultimi 20 di 450 eventi, niente booking, cursore incre
     for (const old of [false, true]) { const app = creaCondiviso({ core: () => core, cliente: () => null, url: 'http://d1.local', f: (u, i) => b.f(old ? u.replace('&recenti=1', '') : u, i) }); assert.equal((await app.elenca()).stato, 200); const html = app.carta(); assert.match(html, /Evento 450/); assert.match(html, /Evento 431/); assert.doesNotMatch(html, /Evento 430|RISERVATO/); }
   } finally { await b.chiudi(); }
 });
+
+T('V6.9.1: ritiri storici rientrano nella capienza quando un viaggio lascia un altro booking, anche in eliminazione', async () => {
+  const b = await rig(); try {
+    const pc = await b.tok('A'), tel = await b.tok('B'), u = 'viaggio-storico-a', v = 'viaggio-nuovo-a';
+    const B = booking('STOR-B', 2), C = booking('STOR-C', 2), A = booking('STOR-A', 1);
+    A.body.dati.ritiri = [{ uid: u, numero: cont() }];
+    const a = viaggio(u, 0, { bk68: 'STOR-B' }), x = viaggio(v, 0, { bk68: 'STOR-A' });
+    assert.equal((await b.push(pc, [B, C, a, A, x])).stato, 200);
+    for (const change of [{ ...a, base: 1, body: { ...a.body, bk68: '' } }, { ...a, base: 1, op: 'del' }]) {
+      const denied = await b.push(tel, [change]);
+      assert.equal(denied.stato, 409, 'la capienza del booking storico A sarebbe superata');
+      assert.ok(denied.json.conflitti.some(c => c.k === u && c.impegno === 'booking'), JSON.stringify(denied.json));
+      const row = (await b.pull(pc)).json.righe.find(r => r.k === u);
+      assert.equal(row.rev, 1); assert.equal(row.body.bk68, 'STOR-B'); assert.equal(row.eliminato, 0);
+    }
+    assert.equal((await b.push(pc, [{ ...a, base: 1, body: { ...a.body, bk68: 'STOR-C' } }])).stato, 200, 'un altro booking continua a escludere il ritiro storico');
+    assert.equal((await b.push(tel, [{ ...a, base: 2, body: { ...a.body, bk68: '' } }, { ...x, base: 1, op: 'del' }])).stato, 200, 'liberazione capienza e uscita nella stessa operazione atomica');
+  } finally { await b.chiudi(); }
+});
+
+T('V6.9.1: due dispositivi non possono rioccupare contemporaneamente la stessa capienza storica', async () => {
+  const b = await rig(); try {
+    const pc = await b.tok('A'), tel = await b.tok('B'), u = 'viaggio-rientro-01', v = 'viaggio-rientro-02';
+    const A = booking('RACE-A', 2), B = booking('RACE-B', 2);
+    A.body.dati.ritiri = [{ uid: u, numero: cont() }, { uid: v, numero: cont() }];
+    const x = viaggio(u, 0, { bk68: 'RACE-B' }), y = viaggio(v, 0, { bk68: 'RACE-B' });
+    assert.equal((await b.push(pc, [B, x, y, A, viaggio('occupato-race-a', 0, { bk68: 'RACE-A' })])).stato, 200);
+    const results = await Promise.all([b.push(pc, [{ ...x, base: 1, body: { ...x.body, bk68: '' } }]), b.push(tel, [{ ...y, base: 1, body: { ...y.body, bk68: '' } }])]);
+    assert.deepEqual(results.map(r => r.stato).sort(), [200, 409]);
+    const fin = (await b.pull(pc)).json.righe.filter(r => [u, v].includes(r.k));
+    assert.equal(fin.filter(r => r.body.bk68 === 'RACE-B').length, 1);
+    assert.equal(fin.filter(r => r.body.bk68 === '').length, 1);
+  } finally { await b.chiudi(); }
+});
+
+T('V6.9.1: un ritiro presente solo in una revisione storica superata non blocca il viaggio', async () => {
+  const b = await rig(); try {
+    const pc = await b.tok('A'), tel = await b.tok('B'), u = 'viaggio-revisione-storico';
+    const A = booking('REV-A', 1), B = booking('REV-B', 2), a = viaggio(u, 0, { bk68: 'REV-B' });
+    A.body.dati.ritiri = [{ uid: u, numero: cont() }];
+    assert.equal((await b.push(pc, [B, a, A, viaggio('occupato-rev-a', 0, { bk68: 'REV-A' })])).stato, 200);
+    const nuova = booking('REV-A', 1, 2); nuova.body.dati.ritiri = [];
+    assert.equal((await b.push(pc, [nuova])).stato, 200);
+    assert.equal((await b.push(tel, [{ ...a, base: 1, body: { ...a.body, bk68: '' } }])).stato, 200);
+  } finally { await b.chiudi(); }
+});
