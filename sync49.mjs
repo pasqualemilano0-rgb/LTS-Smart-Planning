@@ -6,7 +6,7 @@ export const SYNC = { minMs: 30000, backoffBase: 60000, backoffMax: 900000, full
 const AUTH = [401, 403, 428];
 const err = (m, o) => Object.assign(new Error(m), o);
 const lc = e => !!e && (e.ended || AUTH.includes(e.status));
-const sig = d => JSON.stringify([d.name ?? null, d.status ?? null, d.counts ?? null]);
+const sig = d => JSON.stringify([d.name ?? null, d.status ?? null, d.counts ?? null, d.revision ?? null, d.updatedAt ?? null]);
 const diffMap = (a, b) => { const r = { added: [], changed: [], removed: [], same: 0 }; for (const [k, v] of b) { if (!a.has(k)) r.added.push(k); else if (JSON.stringify(a.get(k)) !== JSON.stringify(v)) r.changed.push([k, a.get(k), v]); else r.same++; } for (const k of a.keys()) if (!b.has(k)) r.removed.push(k); return r; };
 const eur = c => c == null ? 'n/d' : (c / 100).toFixed(2) + ' €';
 
@@ -21,7 +21,7 @@ export const suspendReason = ({ offline = false, hidden = false, editing = false
 export function createSync({ now = () => Date.now(), cfg = {} } = {}) {
   const C = { ...SYNC, ...cfg };
   const st = { partial: null, snap: null, arch: new Map(), n: 0, lastOk: null, lastTry: null, lastFull: null, lastErr: null, nextAt: 0, fails: 0, busy: false, hist: [] };
-  let generation = 0;
+  let generation = 0, letture = 0;
   const wait = () => Math.max(0, st.nextAt - now());
   const backoff = (retryAfter = 0) => {
     st.fails++;
@@ -43,13 +43,14 @@ export function createSync({ now = () => Date.now(), cfg = {} } = {}) {
       try {
         const tariffs = await client.tariffs(); live(); const drivers = await client.drivers(); live();
         const full = !!opt.full || !st.snap || (opt.auto ? st.lastFull === null || now() - st.lastFull >= C.fullAutoMs : st.n % C.fullEvery === 0), extraIssues = [], reads = { read: 0, reused: 0, failed: 0 }, arch = new Map(), states = []; let limited = false, hit429 = false, retryAfter = 0;
-        const act = (drivers.drivers ?? []).filter(x => x.status === 'active' && x.counts !== null && UUID.test(x.id || ''));
+        // Archivi degli autisti non attivi: solo storico per la memoria logistica, mai importati in pianificazione.
+        const act = (drivers.drivers ?? []).filter(x => x.counts !== null && UUID.test(x.id || '')).sort((a, b) => (b.status === 'active') - (a.status === 'active'));
         for (const d of act) {
-          const s = sig(d), prev = st.arch.get(d.id);
-          if (prev && prev.sig === s && !full) { arch.set(d.id, prev); states.push(prev.state); reads.reused++; continue; }
-          if (limited) { if (prev) { arch.set(d.id, prev); states.push(prev.state); reads.reused++; } else reads.failed++; continue; }
-          try { const r = await client.archive(d.id); live(); if (r.archive?.state) { arch.set(d.id, { sig: s, state: r.archive.state }); states.push(r.archive.state); reads.read++; } else reads.failed++; }
-          catch (e) { if (lc(e) || e instanceof TypeError || e.status === 504) throw e; if (e.status === 429) { retryAfter = e.retryAfter || 0; limited = hit429 = true; extraIssues.push({ code: 'LIMITE_API', msg: 'Limite richieste raggiunto (429): letture archivi interrotte, dati precedenti mantenuti dove disponibili.', partial: true }); if (prev) { arch.set(d.id, prev); states.push(prev.state); reads.reused++; } else reads.failed++; } else { reads.failed++; if (prev) { arch.set(d.id, prev); states.push(prev.state); } } }
+          const s = sig(d), prev = st.arch.get(d.id), on = d.status === 'active', keep = x => { arch.set(d.id, { ...x, on }); if (on) states.push(x.state); }, fail = () => { if (on) reads.failed++; else reads.storico = (reads.storico ?? 0) + 1; };
+          if (prev && prev.sig === s && !full && !opt.rileggi?.has(d.id)) { keep(prev); reads.reused++; continue; }
+          if (limited) { if (prev) { keep(prev); reads.reused++; } else fail(); continue; }
+          try { const r = await client.archive(d.id); live(); if (r.archive?.state) { keep({ sig: s, state: r.archive.state, rev: r.archive.revision ?? null, letto: ++letture }); reads.read++; } else fail(); }
+          catch (e) { if (lc(e) || e instanceof TypeError || e.status === 504) throw e; if (e.status === 429) { retryAfter = e.retryAfter || 0; limited = hit429 = true; extraIssues.push({ code: 'LIMITE_API', msg: 'Limite richieste raggiunto (429): letture archivi interrotte, dati precedenti mantenuti dove disponibili.', partial: true }); if (prev) { keep(prev); reads.reused++; } else fail(); } else { fail(); if (prev) keep(prev); } }
         }
         const ex = hit429 ? {} : await extra().catch(e => { if (lc(e)) throw e; if (e.status === 429) { retryAfter = e.retryAfter || 0; hit429 = true; extraIssues.push({ code: 'LIMITE_API', msg: 'Limite richieste (429) su report storico o catalogo clienti: dati non aggiornati.', partial: true }); } return { catalogo: null }; }); live();
         if (ex.limited) { retryAfter = ex.retryAfter || 0; hit429 = true; extraIssues.push({ code: 'LIMITE_API', msg: 'Limite richieste (429) sui dati porti: porti e depositi non aggiornati.', partial: true }); }
@@ -89,7 +90,7 @@ export function createSync({ now = () => Date.now(), cfg = {} } = {}) {
         for (const { n } of p.drv.link) an.push({ sev: 'info', code: 'AUTISTA_ASSOCIATO', msg: n.nome + ': associato all’autista manuale omonimo (unico).' });
         const total = ['tariffs', 'extras', 'drivers', 'sites', 'history', 'ports', 'catalogo'].reduce((s, k) => s + delta[k].added.length + delta[k].changed.length + delta[k].removed.length, 0);
         if (hit429) backoff(retryAfter);
-        return { data, plan: p, delta, anomalies: an, total, unchanged: !!prev && total === 0 && !data.blocked, first: !prev, limited: hit429, blocked: data.blocked, partial: data.partial, epoch: ep, snap: { ...cur, arch }, media: data.history?.mediaGiornoAutista ?? null, mese: data.history?.mese ?? null };
+        return { data, plan: p, delta, anomalies: an, total, unchanged: !!prev && total === 0 && !data.blocked, first: !prev, limited: hit429, blocked: data.blocked, partial: data.partial, epoch: ep, snap: { ...cur, arch }, elenco: { completo: Array.isArray(drivers.drivers) && drivers.drivers.length <= LIMITS.drivers && drivers.drivers.every(x => UUID.test(x?.id || '')), ids: new Set(act.map(x => x.id)) }, media: data.history?.mediaGiornoAutista ?? null, mese: data.history?.mese ?? null };
       } catch (e) {
         if (client.epoch === ep) {
           st.lastErr = e.message || 'Errore';
