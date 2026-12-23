@@ -37,7 +37,7 @@ test('sede rimossa dal catalogo: ordine e riconsegna non proposti né prenotabil
   const d = { ...c, numero: 'ALTRO', mag: { ...c.mag, ciclo: 'c2', intento: 'riconsegna' } }; assert.match(valutaRiconsegna(d, { data: '2037-01-12', ora: '10:00', terminal: 'DEP' }, S, x()).blocchi.join(), re);
 });
 test('versione, precache e pubblicazione comprendono i moduli delle tre PR', () => {
-  const leggiF = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8'), sw = leggiF('sw.js'), pg = leggiF('.github/workflows/pages.yml'); assert.match(sw, /^const V = 'lts-sp-v6\.8\.0-pwa23';/);
-  for (const f of ['magazzino64.mjs', 'magazzino64-ui.mjs', 'clienti65.mjs', 'continuita661.mjs', 'memoria67.mjs', 'd1/client.mjs', 'd1/integrazione.mjs']) assert.ok(sw.includes(`'${f}'`) && pg.includes(f), f);
+  const leggiF = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8'), sw = leggiF('sw.js'), pg = leggiF('.github/workflows/pages.yml'); assert.match(sw, /^const V = 'lts-sp-v6\.9\.0-pwa24';/);
+  for (const f of ['magazzino64.mjs', 'magazzino64-ui.mjs', 'clienti65.mjs', 'condiviso69.mjs', 'continuita661.mjs', 'memoria67.mjs', 'd1/client.mjs', 'd1/integrazione.mjs']) assert.ok(sw.includes(`'${f}'`) && pg.includes(f), f);
   assert.match(leggiF('app.js'), /if \(!editing\(\)\) render\(\);/, 'D1 non ridisegna durante una modifica');
 });

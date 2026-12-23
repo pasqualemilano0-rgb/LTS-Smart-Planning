@@ -52,10 +52,20 @@ test('cloud: il client invia solo bearer MFA al gateway previsto e chiude alla r
   await client.verifyTotp('123456');
   await assert.rejects(() => client.cloudPage(version(1)), {status:403});
   const [url,body,opts] = calls.at(-1);
-  assert.match(url,/\.supabase\.co\/rest\/v1\/rpc\/sp51_snapshot$/);
+  assert.match(url,/\.supabase\.co\/rest\/v1\/rpc\/sp69_snapshot$/);
   assert.deepEqual(body,{p_version:version(1),p_after:null});
   assert.equal(opts.headers.Authorization,'Bearer verified');
   assert.match(opts.headers.apikey,/^sb_publishable_/);
   assert.equal(opts.cache,'no-store');
   assert.equal(client.authenticated,false);
+});
+
+test('cloud V6.9: generazione intera sp69, memoria permanente solo aggregata e validata', async () => {
+  const mem = { viaggi: 6, autisti: 2, autistiInattivi: 1, viaggiInattivi: 2, giorniConDati: 3, autistaGiorni: 5, clienti: 2, localita: 2, importoRegistrato: 11000, importiMancanti: 1, senzaImporto: 1, mediaGiornoAutista: 2200, giorniObiettivo: 0, giornateIncomplete: 1, mesiObiettivo: 0, autistaMesi: 3, mesiIncompleti: 1, dal: '2026-01-02', al: '2026-01-04', perGiornoSettimana: [1], minutiDedotti: 0 };
+  const out = await readCloud({ cloudPage: async () => ({ ...head, version: 7, memory: mem, rows: [driver, site], next: null }) });
+  assert.equal(out.version, 7); assert.deepEqual([out.memoria.viaggi, out.memoria.importoRegistrato, out.memoria.al, out.memory], [6, 11000, '2026-01-04', []]);
+  assert.equal(cloudImport(out).drivers?.length ?? cloudImport(out).driversNew?.length ?? 1, 1);
+  for (const bad of [{ ...mem, viaggi: '6' }, { ...mem, importoRegistrato: 1.5 }, [mem], null]) assert.equal((await readCloud({ cloudPage: async () => ({ ...head, version: 8, memory: bad, rows: [site], next: null }) })).memoria, null);
+  const zero = await readCloud({ cloudPage: async () => ({ ...head, version: 0, rows: [], memory: null, next: null }) }); assert.deepEqual(Object.keys(zero), ['info'], 'generazione 0: nessuno snapshot, nessun errore');
+  for (const v of [-1, 1.5, '7']) await assert.rejects(() => readCloud({ cloudPage: async () => ({ ...head, version: v, rows: [], next: null }) }), /non valida/);
 });

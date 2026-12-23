@@ -189,3 +189,14 @@ test('app: memoria solo in sessione, azzerata alla disconnessione, nessun nuovo 
   assert.doesNotMatch(readFileSync(new URL('../lavoro.js', import.meta.url), 'utf8'), /MEM67|memoria67/);
   assert.ok(app.split('\n').length < 1800);
 });
+
+test('V6.9 contratto Registro: autisti rimossi (status removed) revocati anche con archivio leggibile; disabilitati solo storico', async () => {
+  const drivers = [['active', 1], ['disabled', 2], ['removed', 3]].map(([status, i]) => ({ id: U(i), name: 'A' + i, status, counts: { trips: 1 }, revision: 1 }));
+  const calls = []; let t = 0;
+  const client = { authenticated: true, epoch: 1, need() {}, async tariffs() { return { tariffs: [], extraRates: {} }; }, async drivers() { return { drivers: structuredClone(drivers) }; },
+    async archive(id) { calls.push(id); return { archive: { revision: 1, state: { trips: [trip('t', '2026-01-02')], customers: [] } } }; } };
+  const S = { drivers: [], locations: [], trips: [], sospesi: [], priv: { loc: {}, tt: {}, prof: {} } };
+  const sync = createSync({ now: () => (t += 100000) }), m = createLogisticMemory(), res = await sync.run(client, S, async () => ({}), { auto: true });
+  m.sync(res.snap.arch, { completa: true, elenco: res.elenco });
+  assert.deepEqual(calls.sort(), [U(1), U(2)], 'archivio rimosso mai letto'); assert.deepEqual([m.summary().autisti, m.summary().autistiInattivi, m.size], [1, 1, 2]);
+});

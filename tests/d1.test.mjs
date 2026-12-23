@@ -8,7 +8,7 @@ import { creaD1, httpTrasporto, entita, righeASnap, riepilogoLocale, NS_D1 } fro
 /** V6.1 D1 Foundation: Worker API + schema + coda offline + sincronizzazione + backup + migrazione, collaudati su D1 LOCALE (Miniflare) con dati sintetici. Nessuna risorsa cloud. */
 let Miniflare = null; try { ({ Miniflare } = createRequire(import.meta.url)('miniflare')); } catch {}
 const skip = Miniflare ? false : 'miniflare assente (npm i)';
-const ROOT = new URL('..', import.meta.url).pathname, SCHEMA = readFileSync(ROOT + 'd1/schema.sql', 'utf8').split(/;\s*\n\s*\n/).map(s => s.replace(/^(--.*\n)+/, '').trim()).filter(Boolean);
+const ROOT = new URL('..', import.meta.url).pathname, SCHEMA = (readFileSync(ROOT + 'd1/schema.sql', 'utf8') + '\n\n' + readFileSync(ROOT + 'd1/migrazioni/0004_v69_spazio_condiviso.sql', 'utf8')).split(/;\s*\n\s*\n/).map(s => s.replace(/^(--.*\n)+/, '').trim()).filter(Boolean);
 const U = n => '00000000-0000-4000-9000-' + String(n).padStart(12, '0');
 const PRE = U(901) + '|base|', aperti = [], UT = { A: U(901), B: U(902), C: U(903) }, TOK = { A: 'lts-access-A-0123456789abcdef', B: 'lts-access-B-0123456789abcdef', C: 'lts-access-C-0123456789abcdef', X: 'lts-access-X-0123456789abcdef' };
 /** Finto servizio LTS (solo locale): risponde all'azione `session` come il vero gateway. Stato modificabile dai test (revoca, MFA). */
