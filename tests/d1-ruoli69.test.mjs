@@ -302,3 +302,172 @@ test('worker D1: nessuna via di scrittura verso Registro/Supabase (solo verifica
   assert.deepEqual([...src.matchAll(/\bfetch\((?!req, env0\))([^,]+),/g)].map(m => m[1]), ['env.LTS_AUTH_URL'], 'unica chiamata esterna: verifica sessione');
   assert.doesNotMatch(src, /lts_account|lts_company|lts_shared|\/rest\/v1|service_role|SUPABASE/i);
 });
+
+T('V6.9.1: capienza condivisa include il riuso confermato e i ritiri storici, senza doppio conteggio', async () => {
+  const b = await rig(); try {
+    const pc = await b.tok('A'), tel = await b.tok('B'), id = 'R1', u = 'viaggio-rias-01';
+    const rev = (n, riusi = {}, ritiri = []) => { const r = booking(id, 1, n); Object.assign(r.body.dati, { riusi, ritiri }); return r; };
+    assert.equal((await b.push(pc, [rev(1), viaggio(u, 0, { bk68: id, mag64: { tipo: 'riutilizzo' } })])).stato, 200);
+    const race = await Promise.all([b.push(pc, [rev(2, { [u]: true })]), b.push(tel, [viaggio('viaggio-rias-02', 0, { bk68: id })])]);
+    assert.deepEqual(race.map(r => r.stato).sort(), [200, 409]);
+    if (race[0].stato === 200) { assert.equal((await b.push(tel, [viaggio('viaggio-rias-03', 0, { bk68: id })])).stato, 409); }
+    else { assert.equal((await b.push(pc, [rev(3, { [u]: true })])).stato, 409); }
+    const hist = booking('HIST', 1); hist.body.dati.ritiri = [{ uid: 'storico-rimosso', numero: cont() }];
+    assert.equal((await b.push(pc, [hist])).stato, 200);
+    assert.equal((await b.push(tel, [viaggio('viaggio-stor-01', 0, { bk68: 'HIST' })])).stato, 409);
+    const x = viaggio('storico-rimosso', 0, { bk68: 'HIST' }); assert.equal((await b.push(pc, [x])).stato, 200, 'ritiro con viaggio omonimo conta una sola volta');
+  } finally { await b.chiudi(); }
+});
+
+T('V6.9.1: cambi ruolo e ritorno al ruolo originale non riattivano i token precedenti', async () => {
+  const b = await rig(); try {
+    const admin = await b.tok('A'), old = await b.tok('B');
+    const role = r => b.api(admin, 'POST', '/v1/spazio/ruolo', { utente: UTENTE.B, ruolo: r });
+    assert.equal((await b.pull(old)).stato, 200);
+    assert.equal((await role('piazzale')).stato, 200); assert.equal((await b.pull(old)).stato, 401);
+    const intermediate = await b.tok('B'); assert.equal((await b.pull(intermediate)).stato, 200);
+    assert.equal((await role('programmatore')).stato, 200);
+    assert.equal((await b.pull(old)).stato, 401); assert.equal((await b.pull(intermediate)).stato, 401);
+    const fresh = await b.tok('B'); assert.equal((await b.pull(fresh)).stato, 200);
+    assert.equal((await role('programmatore')).stato, 200); assert.equal((await b.pull(fresh)).stato, 200, 'nessun cambio effettivo');
+    for (const via of ['piazzale', null]) { // accesso che aveva già letto il ruolo: la sua sessione è scritta dopo il cambio
+      const tardi = await b.tok('B'); assert.equal((await role(via)).stato, 200); await b.db.prepare("UPDATE sessioni SET revocata = 0 WHERE utente_id = ? AND ruolo = 'programmatore'").bind(UTENTE.B).run();
+      assert.equal((await b.pull(tardi)).stato, 401); assert.equal((await role('programmatore')).stato, 200); assert.equal((await b.pull(tardi)).stato, 401, 'mai riattivata dopo ' + via);
+    }
+  } finally { await b.chiudi(); }
+});
+
+T('V6.9.1: vista piazzale ultimi 20 di 450 eventi, niente booking, cursore incrementale invariato e fallback', async () => {
+  const { creaCondiviso } = await import('../condiviso69.mjs'), { memCore } = await import('../core60.mjs');
+  const b = await rig(); try {
+    const admin = await b.tok('A'), pz = await b.tok('C');
+    const eventi = Array.from({ length: 450 }, (_, i) => ({ ...evento('arrivo', { sede: 'Evento ' + String(i + 1).padStart(3, '0') }), k: 'ev-test-' + String(i + 1).padStart(3, '0') }));
+    for (let i = 0; i < eventi.length; i += 100) assert.equal((await b.push(admin, eventi.slice(i, i + 100))).stato, 200);
+    assert.equal((await b.push(admin, [booking('RISERVATO', 1)])).stato, 200);
+    const r = await b.api(pz, 'GET', '/v1/pull?since=0&limit=20&canale=m&recenti=1');
+    assert.equal(r.stato, 200); assert.equal(r.json.recenti, true); { const l0 = b.conta.l; await b.api(pz, 'GET', '/v1/pull?since=0&limit=20&canale=m&recenti=1'); assert.ok(b.conta.l - l0 < 100, 'righe lette indipendenti dalla cronologia: ' + (b.conta.l - l0)); } assert.deepEqual(r.json.righe.map(x => x.body.sede), eventi.slice(-20).map(x => x.body.sede));
+    const first = await b.pull(pz, 0, 'm'); assert.equal(first.json.altri, true); assert.equal(first.json.righe[0].body.sede, 'Evento 001');
+    const seg = (await b.api(admin, 'POST', '/v1/spazio/postazione', { nome: 'Test' })).json.segreto, core = memCore(); await core.put([['x:postazione69', seg]]);
+    for (const old of [false, true]) { const app = creaCondiviso({ core: () => core, cliente: () => null, url: 'http://d1.local', f: (u, i) => b.f(old ? u.replace('&recenti=1', '') : u, i) }); assert.equal((await app.elenca()).stato, 200); const html = app.carta(); assert.match(html, /Evento 450/); assert.match(html, /Evento 431/); assert.doesNotMatch(html, /Evento 430|RISERVATO/); }
+  } finally { await b.chiudi(); }
+});
+
+T('V6.9.1: ritiri storici rientrano nella capienza quando un viaggio lascia un altro booking, anche in eliminazione', async () => {
+  const b = await rig(); try {
+    const pc = await b.tok('A'), tel = await b.tok('B'), u = 'viaggio-storico-a', v = 'viaggio-nuovo-a';
+    const B = booking('STOR-B', 2), C = booking('STOR-C', 2), A = booking('STOR-A', 1);
+    A.body.dati.ritiri = [{ uid: u, numero: cont() }];
+    const a = viaggio(u, 0, { bk68: 'STOR-B' }), x = viaggio(v, 0, { bk68: 'STOR-A' });
+    assert.equal((await b.push(pc, [B, C, a, A, x])).stato, 200);
+    for (const change of [{ ...a, base: 1, body: { ...a.body, bk68: '' } }, { ...a, base: 1, op: 'del' }]) {
+      const denied = await b.push(tel, [change]);
+      assert.equal(denied.stato, 409, 'la capienza del booking storico A sarebbe superata');
+      assert.ok(denied.json.conflitti.some(c => c.k === u && c.impegno === 'booking'), JSON.stringify(denied.json));
+      const row = (await b.pull(pc)).json.righe.find(r => r.k === u);
+      assert.equal(row.rev, 1); assert.equal(row.body.bk68, 'STOR-B'); assert.equal(row.eliminato, 0);
+    }
+    assert.equal((await b.push(pc, [{ ...a, base: 1, body: { ...a.body, bk68: 'STOR-C' } }])).stato, 200, 'un altro booking continua a escludere il ritiro storico');
+    assert.equal((await b.push(tel, [{ ...a, base: 2, body: { ...a.body, bk68: '' } }, { ...x, base: 1, op: 'del' }])).stato, 200, 'liberazione capienza e uscita nella stessa operazione atomica');
+  } finally { await b.chiudi(); }
+});
+
+T('V6.9.1: due dispositivi non possono rioccupare contemporaneamente la stessa capienza storica', async () => {
+  const b = await rig(); try {
+    const pc = await b.tok('A'), tel = await b.tok('B'), u = 'viaggio-rientro-01', v = 'viaggio-rientro-02';
+    const A = booking('RACE-A', 2), B = booking('RACE-B', 2);
+    A.body.dati.ritiri = [{ uid: u, numero: cont() }, { uid: v, numero: cont() }];
+    const x = viaggio(u, 0, { bk68: 'RACE-B' }), y = viaggio(v, 0, { bk68: 'RACE-B' });
+    assert.equal((await b.push(pc, [B, x, y, A, viaggio('occupato-race-a', 0, { bk68: 'RACE-A' })])).stato, 200);
+    const results = await Promise.all([b.push(pc, [{ ...x, base: 1, body: { ...x.body, bk68: '' } }]), b.push(tel, [{ ...y, base: 1, body: { ...y.body, bk68: '' } }])]);
+    assert.deepEqual(results.map(r => r.stato).sort(), [200, 409]);
+    const fin = (await b.pull(pc)).json.righe.filter(r => [u, v].includes(r.k));
+    assert.equal(fin.filter(r => r.body.bk68 === 'RACE-B').length, 1);
+    assert.equal(fin.filter(r => r.body.bk68 === '').length, 1);
+  } finally { await b.chiudi(); }
+});
+
+T('V6.9.1: un ritiro presente solo in una revisione storica superata non blocca il viaggio', async () => {
+  const b = await rig(); try {
+    const pc = await b.tok('A'), tel = await b.tok('B'), u = 'viaggio-revisione-storico';
+    const A = booking('REV-A', 1), B = booking('REV-B', 2), a = viaggio(u, 0, { bk68: 'REV-B' });
+    A.body.dati.ritiri = [{ uid: u, numero: cont() }];
+    assert.equal((await b.push(pc, [B, a, A, viaggio('occupato-rev-a', 0, { bk68: 'REV-A' })])).stato, 200);
+    const nuova = booking('REV-A', 1, 2); nuova.body.dati.ritiri = [];
+    assert.equal((await b.push(pc, [nuova])).stato, 200);
+    assert.equal((await b.push(tel, [{ ...a, base: 1, body: { ...a.body, bk68: '' } }])).stato, 200);
+  } finally { await b.chiudi(); }
+});
+
+T('V6.9.1: D1 blocca export con booking senza accettazione valida, atomico e senza modificare lo storico', async () => {
+  const b = await rig(); try {
+    const tok = await b.tok('B'), k = 'export-000001', t = viaggio(k, 0, { operazione: 'carico', tipo: 'diretto', booking: 'BX', bk68: 'BX', compagnia: 'MSC', riconsegna: 'NA', esec: 'in_viaggio' });
+    assert.equal((await b.push(tok, [booking('BX', 5), t])).stato, 200);
+    const done = { ...t, base: 1, body: { ...t.body, esec: 'completato' } }, fp = [t.body.booking, t.body.compagnia, t.body.riconsegna, t.body.container].join('|');
+    const good = { stato: 'accettato', fonte: 'Porti LTS', k: fp, ts: Date.now() };
+    const aside = viaggio('export-000002', 0);
+    for (const a of [undefined, { ...good, fonte: undefined }, { ...good, fonte: ' ' }, { ...good, fonte: 'altro' }, { ...good, k: 'stale' }, { ...good, stato: 'non_accettato' }]) {
+      const r = await b.push(tok, [{ ...done, body: { ...done.body, acc68: a } }, aside]);
+      assert.equal(r.stato, 409); assert.ok(r.json.conflitti.some(c => c.k === k && c.impegno === 'accettazione'));
+      const rows = (await b.pull(tok)).json.righe; assert.equal(rows.find(c => c.k === k).body.esec, 'in_viaggio'); assert.ok(!rows.some(c => c.k === aside.k));
+    }
+    const ok = { ...done, body: { ...done.body, acc68: good } };
+    assert.equal((await b.push(tok,[ok])).stato, 200);
+    assert.equal((await b.push(tok,[{ ...ok, base: 2, body: { ...ok.body, nota: 'nota storica' } }])).stato, 200);
+    assert.equal((await b.push(tok,[{ ...ok, base: 3, body: { ...ok.body, acc68: undefined } }])).stato, 409);
+    const ex = x => viaggio('legacy-' + x, 0, { operazione: 'carico', tipo: 'diretto', esec: 'completato', riconsegna: 'NA', ...(x === 'dep' ? { booking:'BX',bk68:'BX',deposito68:{porto:'NA'},riconsegna:'MAG' } : x==='sgancio' ? { booking:'BX',bk68:'BX',tipo:'sgancio' } : {}) });
+    assert.equal((await b.push(tok,[ex('none'),ex('dep'),ex('sgancio')])).stato, 200);
+    assert.equal((await b.push(tok,[viaggio('export-000003',0,{ ...done.body,id:'V00003',container:cont() })])).stato, 409,'anche inserimento già completato respinto');
+  } finally { await b.chiudi(); }
+});
+
+T('V6.9.1: D1 Lavorato Porto richiede ultima osservazione valida, ciclo corrente, fonte ammessa e stessa area', async () => {
+  const b = await rig(); try {
+    const tok = await b.tok('B'), k = 'porto-000001', numero = cont(), ciclo = 'ciclo-1', src = 'Comunicazione del terminal';
+    const t = viaggio(k, 0, { operazione:'carico',tipo:'diretto',booking:'BP',compagnia:'MSC',riconsegna:'NA',esec:'in_viaggio',container:numero,mag64:{tipo:'porto',ciclo} });
+    const m = (n, rev, acc, c = ciclo) => ({t:'osservazioni',k:'mag-'+n+'-'+rev,op:'put',base:0,body:{tipo:'container',origine:'reale',cid:numero,ts:n*1000+rev,dati:{numero,direzione:'export',mag:{n,rev,ciclo:c,booking:'BP',acc}}}});
+    const a = {stato:'accettato',fonte:src,ts:1234}, done={...t,base:1,body:{...t.body,esec:'completato'}};
+    assert.equal((await b.push(tok,[t])).stato,200);
+    assert.equal((await b.push(tok,[done])).stato,409);
+    assert.equal((await b.push(tok,[m(1,1,a),m(1,2,{...a,fonte:' '})])).stato,200);
+    assert.equal((await b.push(tok,[done])).stato,409);
+    assert.equal((await b.push(tok,[m(2,1,a,'ciclo-2')])).stato,200);
+    assert.equal((await b.push(tok,[m(1,3,a),done])).stato,409,'vecchia permanenza non può sostituire quella corrente');
+    const cor={t:'osservazioni',k:'ann-ciclo-2',op:'put',base:0,body:{tipo:'correzione',origine:'reale',rif:'mag-2-1',a:{annullata:true},ts:9999}};
+    // Rimuove la revisione più recente e registra conferma valida nella stessa batch.
+    assert.equal((await b.push(tok,[cor,m(1,3,a),done])).stato,200);
+    assert.equal((await b.pull(tok)).json.righe.filter(r=>r.k===k).at(-1).body.esec,'completato');
+  } finally { await b.chiudi(); }
+});
+
+T('V6.9.1: D1 anche profilo personale, completamento e conferma piazzale in attesa di sincronizzazione', async () => {
+  const b = await rig(); try {
+    const pers=(await b.entra('A',{profilo:'base'})).json.sessione;
+    const k='pers-000001', p=viaggio(k,0,{operazione:'carico',tipo:'diretto',booking:'BP',compagnia:'MSC',riconsegna:'NA',esec:'completato'});
+    assert.equal((await b.push(pers,[p])).stato,409);
+    p.body.acc68={stato:'accettato',fonte:'Conferma manuale',k:['BP','MSC','NA',p.body.container].join('|'),ts:123};
+    assert.equal((await b.push(pers,[p])).stato,200);
+    const d=b.dispositivo('export-sync',{utente:'B',spazio:'lts'}); await d.attiva();
+    const numero=cont(), ciclo='sync-ciclo', t=d.crea({operazione:'carico',tipo:'diretto',booking:'BP',compagnia:'MSC',riconsegna:'NA',container:numero,mag64:{tipo:'porto',ciclo},esec:'completato'});
+    await d.obs({id:'mag-sync-1',tipo:'container',origine:'reale',cid:numero,ts:123,dati:{numero,direzione:'export',mag:{n:1,rev:1,ciclo,booking:'BP',acc:{stato:'accettato',fonte:'Porti LTS',ts:123}}}});
+    await d.salvaLocale(); await d.sync();
+    const sh=await b.tok('A'), r=(await b.pull(sh)).json.righe.find(x=>x.k===t.uid);
+    assert.ok(r);assert.equal(r.body.esec,'completato','il viaggio attende la memoria, senza scarto permanente');
+    assert.ok(!(await b.pull(pers)).json.righe.some(x=>x.k===t.uid),'isolamento profilo personale');
+  } finally { await b.chiudi(); }
+});
+
+T('V6.9.1: D1 completamento Lavorato Porto e revoca concorrente serializzati, nessuna scrittura parziale', async () => {
+  const b = await rig(); try {
+    const [a,z] = [await b.tok('A'),await b.tok('B')], n=cont(), ciclo='race-ciclo', k='porto-race-01';
+    const trip=viaggio(k,0,{operazione:'carico',tipo:'diretto',booking:'BR',compagnia:'MSC',riconsegna:'NA',esec:'in_viaggio',container:n,mag64:{tipo:'porto',ciclo}});
+    const obs=(rev,stato)=>({t:'osservazioni',k:'mag-race-'+rev,op:'put',base:0,body:{tipo:'container',origine:'reale',cid:n,ts:rev,dati:{numero:n,direzione:'export',mag:{n:1,rev,ciclo,booking:'BR',acc:{stato,fonte:'Porti LTS',ts:rev}}}}});
+    const init=await b.push(a,[trip,obs(1,'accettato')]); assert.equal(init.stato,200);
+    const done={...trip,base:1,body:{...trip.body,esec:'completato'}}, other=viaggio('porto-race-02',0);
+    const [revoca,completa]=await Promise.all([b.push(z,[obs(2,'non_accettato')]),b.push(a,[done,other])]); assert.equal(revoca.stato,200);
+    assert.ok([200,409].includes(completa.stato));
+    const reg=(await b.db.prepare("SELECT seq, tabella, chiave FROM registro WHERE chiave LIKE ? OR chiave LIKE ? ORDER BY seq").bind('%mag-race-2','%'+k).all()).results;
+    const r=reg.find(x=>x.chiave.endsWith('mag-race-2')), completamento=reg.filter(x=>x.chiave.endsWith(k)).at(1);
+    if(completa.stato===200) assert.ok(completamento.seq<r.seq,'il completamento valido precede la revoca');
+    else { assert.equal(completamento,undefined); assert.ok(!(await b.pull(a)).json.righe.some(x=>x.k===other.k),'batch interamente respinta'); }
+  } finally { await b.chiudi(); }
+});

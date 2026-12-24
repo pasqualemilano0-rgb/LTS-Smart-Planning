@@ -61,6 +61,14 @@ export function ricomponi(o, locations) {
 /** X: stato e funzioni di app.js (S, SES, vw, client, form, tab, ltsState, flash, render, modifica(), attiva()). */
 export function creaContinuita(X, cassa, doc = document, win = window) {
   const { S, SES } = X, q = s => doc.querySelector(s), ambito = uid => uid + '|' + SES.st.profilo;
+  // LTS e Direct Sync condividono il meccanismo della bozza, non le identità.
+  // Direct Sync espone soltanto l'account AAL2 della scheda e dell'archivio attivo.
+  const identita = () => {
+    const c = X.client;
+    if (c) return c.userId && (c.authenticated || c.inRipresa) ? { uid: c.userId, fonte: 'lts', pronta: c.authenticated } : null;
+    const d = X.diretto?.();
+    return d?.uid && d.uid === SES.st.account ? { uid: d.uid, fonte: 'direct71', pronta: d.pronta } : null;
+  };
   let timer = null, incorso = false, coda = cassa.bozze(), scritta = '';
   const attivati = new WeakSet(), mie = new WeakSet();
   const stato = t => { if (X.ltsState === t) return; X.ltsState = t; if (!X.modifica()) return X.render(); const m = q('#mode'); if (m) m.textContent = 'LTS ' + t; const f = q('#foot'); if (f) f.textContent = 'LTS ' + t; };
@@ -78,15 +86,15 @@ export function creaContinuita(X, cassa, doc = document, win = window) {
     } catch { if (X.client === c && (c.inRipresa || !attivati.has(c))) stato(lenta()); } finally { incorso = false; programma(); }
   }
   /** Bozza corrente: modulo Nuovo viaggio oppure soli campi cambiati di una modifica. */
-  function corrente(uid = X.client?.authenticated || X.client?.inRipresa ? X.client.userId : null) {
+  function corrente(uid = identita()?.uid, fonte = identita()?.fonte ?? 'lts') {
     if (!uid) return null;
-    const t = q('#tf'), e = q('[data-qe]'), base = { uid, amb: ambito(uid), fuoco: doc.activeElement?.closest?.('#tf,[data-qe]') ? doc.activeElement.name || '' : '' };
+    const t = q('#tf'), e = q('[data-qe]'), base = { uid, amb: ambito(uid), ...(fonte === 'direct71' ? { fonte } : {}), fuoco: doc.activeElement?.closest?.('#tf,[data-qe]') ? doc.activeElement.name || '' : '' };
     if (e) { const v = S.trips.find(x => x.id === e.dataset.qe), d = {}; for (const i of e.elements) if (i.name && (i.tagName === 'SELECT' ? i.value !== ([...i.options].find(o => o.defaultSelected) ?? i.options[0])?.value : i.value !== i.defaultValue)) d[i.name] = i.value; if (v?.uid && Object.keys(d).length) return { ...base, uv: v.uid, campi: Object.fromEntries(Object.entries(d).map(([k, x]) => (k === 'cliente' ? [riduci({ cliente: x }, S.locations)].map(r => (r._ch ? ['_ch', r._ch] : ['cliente', x]))[0] : [k, x]))) }; }
     const f = { ...X.form, ...(t ? Object.fromEntries(new FormData(t)) : {}) }; return isDirty(f) ? { ...base, form: riduci(f, S.locations), aperto: !!t } : null;
   }
   const scrivi = cur => { const v = [...coda, ...(cur ? [cur] : [])].slice(-MAX_BOZZE), j = JSON.stringify(v); if (j !== scritta) { scritta = j; cassa.salvaBozze(v); } };
-  const salva = () => { if (X.client?.userId) scrivi(corrente()); };
-  const mia = v => v.uid === X.client?.userId && v.amb === ambito(v.uid);
+  const salva = () => { if (identita()) scrivi(corrente()); };
+  const mia = v => { const i = identita(); return i?.uid === v.uid && i.fonte === (v.fonte ?? 'lts') && v.amb === ambito(v.uid); };
   function applica(v) {
     coda = coda.filter(x => x !== v); let persi = [];
     if (v.uv) {
@@ -117,6 +125,9 @@ export function creaContinuita(X, cassa, doc = document, win = window) {
     cassa, giro, salva, programma,
     /** All'apertura: solo una credenziale dello stesso account a cui appartiene l'archivio attivo; mai un cambio di archivio automatico. */
     async avvio() {
+      // Cambio account/profilo: non lasciare bozze Direct di un archivio diverso nella scheda.
+      const prima = coda.length; coda = coda.filter(v => v.fonte !== 'direct71' || (v.uid === SES.st.account && v.amb === ambito(v.uid)));
+      if (coda.length !== prima) scrivi(null);
       const r = await cassa.leggi(); if (!r || X.client) return;
       if (r.duplicata) { coda = []; X.messaggio = 'Sessione già attiva in un’altra scheda: per usare anche questa accedi di nuovo.'; return stato('non connesso'); }
       const c = X.nuovo(); c.riprendi(r);
@@ -128,14 +139,22 @@ export function creaContinuita(X, cassa, doc = document, win = window) {
     /** Prima di una ricarica per cambio archivio: la bozza segue l'account solo se l'archivio di partenza non era di un altro account. */
     trasferisci(da) { if (da && da !== X.client?.userId) { coda = []; cassa.salvaBozze([]); X.vw.edit = null; X.form = {}; } else salva(); },
     /** Sessione scaduta o revocata: la bozza completa resta ridotta e legata all'account, fuori dalla vista. */
-    scaduta(uid) { const v = corrente(uid); if (v) { mie.add(v); coda = [...coda, v].slice(-MAX_BOZZE); } scritta = ''; scrivi(null); clearTimeout(timer); },
-    chiusa() { if (coda.some(v => mie.has(v))) { coda = coda.filter(v => !mie.has(v)); scrivi(X.client?.userId ? corrente() : null); } },
+    scaduta(uid) { const v = corrente(uid, 'lts'); if (v) { mie.add(v); coda = [...coda, v].slice(-MAX_BOZZE); } scritta = ''; scrivi(null); clearTimeout(timer); },
+    /** Revoca/scadenza Direct: mantieni la bozza ridotta dell'archivio corrente, non mostrare i dati riservati senza accesso. */
+    scadutaDiretta(uid) {
+      if (!uid || uid !== SES.st.account) return;
+      const v = corrente(uid, 'direct71'); if (v) { mie.add(v); coda = [...coda, v].slice(-MAX_BOZZE); }
+      scritta = ''; scrivi(null);
+    },
+    /** Uscita esplicita: cancella la continuità persistita Direct, senza toccare viaggi o bozze manuali in memoria. */
+    scartaDiretta(uid) { coda = coda.filter(v => v.fonte !== 'direct71' || (uid && v.uid !== uid)); scritta = ''; scrivi(null); },
+    chiusa() { if (coda.some(v => mie.has(v))) { coda = coda.filter(v => !mie.has(v)); scrivi(identita() ? corrente() : null); } },
     scarta() { coda = []; scritta = ''; cassa.salvaBozze([]); clearTimeout(timer); },
-    get inAttesa() { return X.client?.authenticated && coda.some(mia); },
+    get inAttesa() { return !!identita()?.pronta && coda.some(mia); },
     /** Il primo aggiornamento può completarsi con il modulo ancora vuoto: non c'è nulla da perdere. */
     libero: () => coda.some(mia) && !occupato(),
-    riprendi() { const v = S.live && X.client?.authenticated && coda.find(mia); return v && (mie.has(v) ? !(X.vw.edit || X.vw.panel) : !occupato()) ? applica(v) : false; },
-    avviso() { return this.inAttesa ? `<section class="card draft" role="status"><b>Bozza in attesa dei dati LTS</b><span class="note">Riprende da sola dopo l’aggiornamento.</span><span class="row"><button type="button" class="btn sm" data-bz="ora">Riprendi ora</button><button type="button" class="btn alt sm" data-bz="via">Scarta</button></span></section>` : ''; },
+    riprendi() { const v = S.live && identita()?.pronta && coda.find(mia); return v && (mie.has(v) ? !(X.vw.edit || X.vw.panel) : !occupato()) ? applica(v) : false; },
+    avviso() { return this.inAttesa ? `<section class="card draft" role="status"><b>Bozza in attesa dei dati ${identita()?.fonte === 'direct71' ? 'Direct Sync' : 'LTS'}</b><span class="note">Riprende da sola dopo l’aggiornamento.</span><span class="row"><button type="button" class="btn sm" data-bz="ora">Riprendi ora</button><button type="button" class="btn alt sm" data-bz="via">Scarta</button></span></section>` : ''; },
     nota: () => (cassa.attiva ? 'Ricaricando questa scheda il collegamento riprende dopo la verifica di LTS; chiudendola serve un nuovo accesso.' : 'Questo browser non consente di mantenere la sessione: ricaricando la pagina serve un nuovo accesso.'),
   };
 }

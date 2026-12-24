@@ -103,12 +103,12 @@ export function creaAccesso71({ attivo = ATTIVO71, cliente = creaClient71(), cor
   let snap = null, msg = '', occupato = false;
   const K = uid => 'snap:' + uid, mio = () => !!cliente.uid && cliente.uid === host.account(), bus = attivo ? canale() : { invia() {}, ascolta() {} };
   const mostra = async uid => { const x = await core().get(K(uid)); snap = x && !x.bloccato && x.dati ? x : null; if (snap) { const e = host.applica(snap.dati); if (e) msg = e; } };
-  const via = (motivo, m) => { snap = null; host.ritira(motivo); msg = m; };
+  const via = (motivo, m, uid = null) => { snap = null; host.ritira(motivo, uid); msg = m; };
   const scrivi = async (uid, f) => { let out = null; await core().tx([K(uid)], c => { out = f(c[K(uid)] ?? null); return out ? [[K(uid), out]] : null; }); if (out) bus.invia({ uid, rev: out.rev }); return out; };
   /** Allinea questa scheda al record condiviso: blocco con revisione ≥ min ⇒ sessione chiusa e dati nascosti (un blocco già noto non chiude un nuovo accesso); altra revisione ⇒ dati ripresi dal dispositivo. */
   async function allinea(uid, motivo, min) {
     if (!uid || cliente.uid !== uid) return; const x = await core().get(K(uid));
-    if (x?.bloccato && x.rev >= min) { cliente.chiudi(); via('accesso revocato', 'Accesso revocato o non autorizzato: dati di questo account non più mostrati.'); return dopo(); }
+    if (x?.bloccato && x.rev >= min) { cliente.chiudi(); via('accesso revocato', 'Accesso revocato o non autorizzato: dati di questo account non più mostrati.', uid); return dopo(); }
     if (!x?.dati || x.bloccato || !mio() || x.rev === snap?.rev) return; snap = x; host.ritira(motivo); host.applica(x.dati); dopo();
   }
   bus.ascolta(m => { allinea(m?.uid, 'ambiti cambiati', m?.rev).catch(() => {}); });
@@ -135,8 +135,8 @@ export function creaAccesso71({ attivo = ATTIVO71, cliente = creaClient71(), cor
       if (ep !== cliente.epoch || !mio()) return; // uscita, cambio account o revoca durante la lettura: salvato solo per il suo account, mai mostrato qui
       snap = x; msg = host.applica(x.dati) || 'Snapshot aggiornato.';
     } catch (e) {
-      if (e.status === 403) { await scrivi(uid, c => ({ uid, dati: null, salvato: null, ...c, rev: (c?.rev ?? 0) + 1, bloccato: true })); if (cliente.uid === uid) cliente.chiudi(); return via('accesso revocato', 'Accesso revocato o non autorizzato: dati di questo account non più mostrati.'); }
-      if (!cliente.autenticato) return via('sessione terminata', 'Sessione terminata: accedi di nuovo. I dati restano salvati per il loro account.');
+      if (e.status === 403) { await scrivi(uid, c => ({ uid, dati: null, salvato: null, ...c, rev: (c?.rev ?? 0) + 1, bloccato: true })); if (cliente.uid === uid) cliente.chiudi(); if (!cliente.uid && host.account() === uid) return via('accesso revocato', 'Accesso revocato o non autorizzato: dati di questo account non più mostrati.', uid); return; }
+      if (!cliente.autenticato) { if (host.account() === uid) return via('sessione terminata', 'Sessione terminata: accedi di nuovo. I dati restano salvati per il loro account.', uid); return; }
       if (ep !== cliente.epoch) return;
       if (e.superata) { await allinea(uid, 'aggiornamento', r0 + 1); if (cliente.autenticato) msg = e.message; return; }
       msg = e.status === 0 ? 'Rete assente: resta l’ultimo snapshot valido per gli ambiti ancora permessi.' : e.message;
@@ -173,9 +173,9 @@ export function creaAccesso71({ attivo = ATTIVO71, cliente = creaClient71(), cor
     const l = q('#a71-login'); if (l) l.onsubmit = e => { e.preventDefault(); const [em, pw] = [q('#a71-email').value.trim(), q('#a71-pw').value]; q('#a71-pw').value = ''; run(async () => { await cliente.accedi(em, pw); msg = 'Inserisci il codice Authenticator.'; }); };
     const m = q('#a71-mfa'); if (m) m.onsubmit = e => { e.preventDefault(); const c = q('#a71-code').value.trim(); run(async () => { await cliente.verifica(c); msg = 'Accesso confermato.'; await entra(); }); };
     const r = q('#a71-leggi'); if (r) r.onclick = () => run(leggi);
-    const x = q('#a71-esci'); if (x) x.onclick = () => run(async () => { await cliente.esci(); via('non connesso', 'Uscito. I dati restano salvati per il loro account, non più mostrati.'); });
+    const x = q('#a71-esci'); if (x) x.onclick = () => run(async () => { const uid = cliente.uid; await cliente.esci(); via('non connesso', 'Uscito. I dati restano salvati per il loro account, non più mostrati.', uid); });
   }
   /** Avvio dell'app (dopo l'archivio locale e l'eventuale ripresa LTS): ripresa della sessione della scheda, mai di un altro account. */
   const avvio = () => (attivo && cliente.riprendi() ? run(() => entra(false)) : Promise.resolve());
-  return { carta, lega, avvio, leggi: () => run(leggi), entra: () => run(entra), get dati() { return snap && mio() ? snap.dati : null; }, get messaggio() { return msg; } };
+  return { carta, lega, avvio, leggi: () => run(leggi), entra: () => run(entra), get bozza() { return attivo && mio() && host.libero() ? { uid: cliente.uid, pronta: !!snap && !snap.bloccato } : null; }, get dati() { return snap && mio() ? snap.dati : null; }, get messaggio() { return msg; } };
 }

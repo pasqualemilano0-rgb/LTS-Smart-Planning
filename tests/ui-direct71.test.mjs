@@ -88,6 +88,7 @@ for (const [nome, dev] of Object.entries(DEV)) T(`${nome}: Direct Sync senza LTS
   // Bozza aperta durante uscita: intatta. Uscita: dati di A tolti dall'app, conservati per A.
   await a.go('nuovo'); await a.p.click('#tf .dir.ex'); await a.p.evaluate(() => { document.querySelector('#advf').open = true; }); await a.p.fill('#tf [name=booking]', 'BK71');
   await a.go('d1'); await a.p.click('#a71-esci'); await a.attendi(/Uscito/); assert.deepEqual(sel(await a.app()), vuoto); assert.equal(await a.p.locator('#a71-vuoto').count(), 1);
+  assert.doesNotMatch(await a.p.evaluate(() => sessionStorage.getItem('lts-sp-bozze-v1') || ''), /BK71/, 'uscita esplicita: nessuna bozza Direct persistita');
   await a.go('nuovo'); await a.p.evaluate(() => { const d = document.querySelector('#advf'); if (d) d.open = true; }); assert.equal(await a.p.inputValue('#tf [name=booking]'), 'BK71', 'bozza intatta');
   await a.ricarica(); await a.go('d1'); assert.equal(await a.p.locator('#a71-vuoto').count(), 1, 'dopo uscita e ricarica: nessun dato di A'); assert.deepEqual(sel(await a.app()), vuoto);
   // Cambio account: B (senza cache, solo clienti) nella seconda scheda; archivio del dispositivo passa a B, la scheda 1 si ricarica senza dati di A.
@@ -110,15 +111,16 @@ T('PC, due schede dello stesso account: 403 nella seconda nasconde subito anche 
   const pieno = { live: true, sedi: ['Cliente Prova'], autisti: ['Autista Prova'] }, vuoto = { live: false, sedi: [], autisti: [] }, sel = x => ({ live: x.live, sedi: x.sedi, autisti: x.autisti });
   assert.deepEqual([sel(await a.app()), sel(await b.app())], [pieno, pieno]);
   // Bozza aperta nella prima scheda.
-  await a.go('nuovo'); await a.p.click('#tf .dir.ex'); await a.p.evaluate(() => { document.querySelector('#advf').open = true; }); await a.p.fill('#tf [name=booking]', 'BK72');
+  await a.go('nuovo'); await a.p.click('#tf .dir.ex'); await a.p.evaluate(() => { document.querySelector('#advf').open = true; }); await a.p.fill('#tf [name=booking]', 'BK72'); await a.p.fill('#tf [name=cliente]', 'Cliente Prova');
+  const ridotta = await a.p.evaluate(() => sessionStorage.getItem('lts-sp-bozze-v1')); assert.match(ridotta, /direct71/); assert.doesNotMatch(ridotta, /Cliente Prova|segreta|refresh/);
   const n = t.sb.S.log.length; t.sb.S.ambiti[UID] = []; t.sb.S.gen = 2; await b.go('d1'); await b.leggi(/Accesso revocato/);
   await a.p.waitForFunction(() => !window.__lts.t.S.live); assert.deepEqual(sel(await a.app()), vuoto, 'prima scheda: dati ritirati senza una propria richiesta');
   assert.equal(t.sb.S.log.slice(n).filter(x => /sp71/.test(x)).length, 1, 'una sola richiesta: quella della seconda scheda');
-  assert.equal(await a.p.inputValue('#tf [name=booking]'), 'BK72', 'bozza intatta'); assert.deepEqual((await a.app()).viaggi, ['V1']);
+  assert.equal(await a.p.inputValue('#tf [name=booking]'), 'BK72', 'bozza intatta'); assert.notEqual(await a.p.inputValue('#tf [name=cliente]'), 'Cliente Prova', 'nome importato ritirato dalla vista dopo revoca'); assert.deepEqual((await a.app()).viaggi, ['V1']);
   await a.go('d1'); assert.equal(await a.p.locator('#a71-login').count(), 1, 'sessione della prima scheda chiusa'); assert.equal(await a.p.locator('#a71-vuoto').count(), 1);
   await a.ricarica(); await a.go('d1'); assert.equal(await a.p.locator('#a71-vuoto').count(), 1, 'dopo la ricarica: ancora nascosti');
   // Nuova autorizzazione: solo il nuovo accesso riabilita; la seconda scheda resta senza dati finché non rientra.
-  t.sb.S.ambiti[UID] = ['clienti']; await a.entra(); assert.deepEqual(sel(await a.app()), { ...pieno, autisti: [] }); await b.go('d1'); assert.equal(await p2.locator('#a71-vuoto').count(), 1);
+  t.sb.S.ambiti[UID] = ['clienti']; await a.entra('pianifica@prova.test', null); await a.p.waitForFunction(() => document.querySelector('#tf [name=booking]')?.value === 'BK72'); assert.equal(await a.p.inputValue('#tf [name=cliente]'), 'Cliente Prova', 'bozza ricomposta solo dopo nuovo accesso dello stesso account'); await a.go('d1'); await a.attendi(/Snapshot aggiornato/); assert.deepEqual(sel(await a.app()), { ...pieno, autisti: [] }); await b.go('d1'); assert.equal(await p2.locator('#a71-vuoto').count(), 1);
   assert.deepEqual(t.errs, []);
 });
 
@@ -131,4 +133,23 @@ T('PC: dopo la sola password nessuna credenziale nella scheda; ricarica con Supa
   assert.deepEqual([await a.p.locator('#a71-login').count(), await a.p.locator('#a71-vuoto').count(), sel(await a.app()), t.sb.S.log.length], [1, 1, { live: false, sedi: [] }, n]);
   t.sb.S.giu = false; await a.entra(); assert.match(await chiave(), /"aal":"aal2"/); t.sb.S.giu = true; await a.ricarica(); await a.go('d1');
   assert.match(await a.text(), /da riconfermare/); assert.deepEqual(sel(await a.app()), { live: true, sedi: ['Cliente Prova'] }); assert.deepEqual(t.errs, []);
+});
+
+for (const [nome, dev] of Object.entries(DEV)) T(`${nome}: bozza Direct Sync riprende nella stessa scheda dopo ricarica online e rete assente`, async () => {
+  const t = await banco(dev()), a = t.a; await a.entra();
+  const booking = async () => { await a.go('nuovo'); await a.p.evaluate(() => { const d = document.querySelector('#advf'); if (d) d.open = true; }); return a.p.inputValue('#tf [name=booking]'); };
+  await a.go('nuovo'); await a.p.click('#tf .dir.ex'); await a.p.evaluate(() => { document.querySelector('#advf').open = true; }); await a.p.fill('#tf [name=booking]', 'BK-71-RELOAD');
+  await a.ricarica(); await a.go('d1'); await a.attendi(/Snapshot aggiornato/); assert.equal(await booking(), 'BK-71-RELOAD', 'bozza dopo ricarica online');
+  t.sb.S.giu = true; await a.ricarica(); await a.go('d1'); assert.match(await a.text(), /da riconfermare/); assert.equal(await booking(), 'BK-71-RELOAD', 'bozza dalla cache dello stesso account nella scheda');
+  t.sb.S.giu = false; await a.go('d1'); await a.leggi(); assert.equal(await booking(), 'BK-71-RELOAD');
+});
+
+T('PC: modifica Direct Sync ripristinata per UID, senza salvare due volte né trasferire la bozza a un altro account', async () => {
+  const t = await banco(DEV.PC()), a = t.a; await a.entra(); await t.nuovoViaggio(1);
+  await a.p.evaluate(async () => { const { S, vw } = window.__lts.t, c = S.locations.find(l => l.cliente === 'Cliente Prova').id, o = S.locations.find(l => l.tipo === 'porto').id; Object.assign(S.trips.find(t => t.id === 'V1'), { cliente: 'Cliente Prova', compagnia: 'MSC', formato: '40', data: '2037-01-12', ora: '09:00', operazione: 'carico', tipo: 'diretto', ritiro: o, destinazione: c, riconsegna: o, valore: 50, booking: 'B1' }); await window.__lts.flush(); vw.mode = 'tutti'; vw.open.add('V1'); vw.edit = 'V1'; window.__ltsGo('viaggi'); });
+  await a.p.locator('[data-qe] [name=note]').fill('NOTA-DIRECT-71'); await a.ricarica(); await a.p.waitForFunction(() => document.querySelector('[data-qe] [name=note]')?.value === 'NOTA-DIRECT-71');
+  assert.notEqual(await a.p.evaluate(() => window.__lts.t.S.trips.find(t => t.id === 'V1')?.note), 'NOTA-DIRECT-71', 'modifica non committata prima di Salva');
+  await a.p.evaluate(() => document.querySelector('[data-qe]').requestSubmit()); await a.p.waitForFunction(() => window.__lts.t.S.trips.find(t => t.id === 'V1')?.note === 'NOTA-DIRECT-71');
+  await a.go('d1'); await a.p.click('#a71-esci'); await a.attendi(/Uscito/); await a.ricarica(); await a.go('d1'); assert.equal(await a.p.locator('[data-qe]').count(), 0);
+  const ric = a.p.waitForEvent('load'); await a.entra('altro@prova.test', null); await ric; await t.pronta(a.p); await a.go('d1'); await a.attendi(/Snapshot aggiornato/); assert.deepEqual((await a.app()).viaggi, []); assert.doesNotMatch(await a.p.evaluate(() => sessionStorage.getItem('lts-sp-bozze-v1') || ''), /NOTA-DIRECT-71/);
 });
