@@ -208,3 +208,9 @@ test('regola rotazione per servizio specifico, senza ereditare quella generica',
   const r=ro('singole',{rotazioni:[pair({servizioTariffario:'rotazione_prior'})],regoleRotazione:[rule('singole'),{...rule('unica_stesso_autista'),id:'speciale',servizio:'rotazione_prior'}]});assert.equal(r.programmatoCents,3800);
   assert.equal(ro('singole',{rotazioni:[pair({servizioTariffario:'ignoto'})]}).programmatoCents,null);
 });
+test('legame cliente con un solo viaggio assegnato: nessuna attribuzione unica inventata',()=>{
+ const r=calc({assegnazioni:{s:'D1'},rotazioni:[pair({autista:undefined,legameEconomico:true,coerente:false,stato:'da_verificare',...meta})],regoleRotazione:[rule('unica_anche_autisti_diversi')]});assert.equal(r.programmatoCents,null);assert.ok(get(r,'s').avvisi.includes('LEGAME_ECONOMICO_DA_VERIFICARE'));assert.equal(get(r,'s').extraCents,100);
+});
+test('legame non coerente con due leg non riduce né inventa trasferte',()=>{
+ const r=calc({rotazioni:[pair({autista:undefined,legameEconomico:true,coerente:false,stato:'da_verificare',...meta})],regoleRotazione:[rule('unica_stesso_autista')]});assert.equal(r.programmatoCents,null);assert.equal(get(r,'h').trasfertaCents,null);assert.equal(get(r,'s').extraCents,100);
+});

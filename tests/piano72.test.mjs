@@ -104,14 +104,14 @@ test('stale base approvata con dati viaggio differenti: non ripianificare',()=>{
   const ts=[S('s',{approvato:true,autista:'D1',valore:40})],p=base([S('s',{approvato:true,autista:'D1',valore:35})],{s:'D1'});
   assert.equal(piano72(input(ts,{s:'D1'},{pianoBase:p})).motivo,'VIAGGIO_BLOCCATO_MODIFICATO');
 });
-test('tempo preparazione esaurito con base invalida: NO-GO, mai fallback invalido',()=>{
-  const ts=[S()],a=drivers.map(d=>({...d,indisponibile:[data]}));const r=piano72(input(ts,{s:'D1'},{drivers:a,pianoBase:base(ts,{s:'D1'}),maxTempoRiparazioneMs:0}));assert.equal(r.ok,false);assert.equal(r.motivo,'LIMITE_RIPARAZIONE_BASE');assert.equal(r.piano,null);
+test('tempo preparazione esaurito con base legacy invalida: partizione parziale valida, non fallback invalido',()=>{
+  const ts=[S()],a=drivers.map(d=>({...d,indisponibile:[data]}));const r=piano72(input(ts,{s:'D1'},{drivers:a,pianoBase:base(ts,{s:'D1'}),maxTempoRiparazioneMs:0,maxTentativi:0}));validate(r,ts);assert.equal(r.riparazioneEsaurita,true);assert.equal(r.piano.kpi.assigned,0);assert.equal(r.piano.unassigned[0].code,'LIMITE_RIPARAZIONE72');
 });
-test('legame economico confermato tra autisti diversi non conta come rotazione fisica e resta protetto',()=>{
+test('legame economico confermato tra autisti diversi non conta come rotazione fisica, identità conservata',()=>{
   const ts=[S(),H()],r=piano72(input(ts,{s:'D1',h:'D2'},{economia:{tariffe:tariffa,regoleRotazione:[rule('singole')],rotazioniNote:[{sgancio:'s',aggancio:'h',stato:'confermata',...meta}]}}));validate(r,ts);assert.deepEqual(r.assegnazioni,{h:'D2',s:'D1'});assert.equal(r.metriche.rotazioniProposte,0);assert.equal(r.metriche.legamiEconomiciAutistiDiversi,1);
 });
-test('legame economico con appuntamento precedente alla fine accertata non genera una base valida',()=>{
-  const ts=[S(),H('h',{ora:'08:15'})],r=piano72(input(ts,{s:'D1',h:'D2'},{economia:{tariffe:tariffa,regoleRotazione:[rule('singole')],rotazioniNote:[{sgancio:'s',aggancio:'h',stato:'confermata',...meta}]}}));assert.equal(r.ok,false);assert.equal(r.piano,null);
+test('legame solo economico con orari incoerenti: piano valido, associazione da verificare',()=>{
+  const ts=[S(),H('h',{ora:'08:15'})],r=piano72(input(ts,{s:'D1',h:'D2'},{economia:{tariffe:tariffa,regoleRotazione:[rule('unica_anche_autisti_diversi')],rotazioniNote:[{sgancio:'s',aggancio:'h',stato:'confermata',...meta}]}}));validate(r,ts);assert.equal(r.piano.kpi.assigned,2);assert.equal(r.rotazioni[0].stato,'da_verificare');assert.equal(r.metriche.rotazioniProposte,0);assert.equal(r.metriche.nettoCents,null);
 });
 test('numero non comunicato in coppia non ancora assegnata: candidato distinto dal risultato',()=>{
   const ts=[S(),H()],r=piano72(input(ts,{s:'D1',h:'D2'},{statoNumero:{},maxTentativi:5}));validate(r,ts);assert.equal(r.metriche.rotazioniProposte,0);assert.deepEqual(r.candidatiInAttesa,[{sgancio:'s',aggancio:'h',stato:'in_attesa_cliente'}]);
@@ -145,4 +145,34 @@ for(let batch=0;batch<5;batch++)test('proprietà su 20 scenari variati '+batch,(
     validate(r,ts);assert.ok(r.metriche.assegnati>=r.base.metriche.assegnati);assert.ok(r.metriche.ritardi<=r.base.metriche.ritardi);assert.ok(r.metriche.vuotoMin<=r.base.metriche.vuotoMin+40);if(r.base.metriche.nettoCents!=null)assert.ok(r.metriche.nettoCents>=r.base.metriche.nettoCents);assert.ok(r.tentativi<=12);
     for(const g of r.piano.byDriver)if(g.driver.indisponibile?.includes(data))assert.equal(g.trips.length,0);
   }
+});
+
+test('regressione 5.1: link cliente non congela autista assente, entrambi recuperati con gli altri viaggi',()=>{
+  const ts=[S(),H(),T('z','13:00')],a=drivers.map(d=>d.id==='D1'?{...d,indisponibile:[data]}:d),p=base(ts,{s:'D1',h:'D2',z:'D3'});
+  const note={sgancio:'s',aggancio:'h',stato:'confermata',autista:'D1',...meta},r=piano72(input(ts,{}, {drivers:a,pianoBase:p,economia:{tariffe:tariffa,regoleRotazione:[rule('unica_anche_autisti_diversi')],rotazioniNote:[note]},maxTentativi:0}));validate(r,ts);
+  assert.equal(r.baseRiparata,true);assert.equal(r.piano.kpi.assigned,3);assert.notEqual(r.assegnazioni.s,'D1');assert.equal(r.assegnazioni.z,'D3');assert.equal(r.rotazioni[0].coerente,true);assert.equal(note.autista,'D1');
+});
+test('legame incompleto non blocca le altre richieste, componente economica non presunta',()=>{
+  const ts=[S(),H(),T('z','13:00')],p=base(ts,{s:'D1',z:'D3'});p.unassigned[0].code='BOOKING_NON_ACCETTATO';p.unassigned[0].reason='gate noto';
+  const r=piano72(input(ts,{}, {pianoBase:p,economia:{tariffe:tariffa,regoleRotazione:[rule('unica_anche_autisti_diversi')],rotazioniNote:[{sgancio:'s',aggancio:'h',stato:'confermata',...meta}]},maxTentativi:0}));validate(r,ts);
+  assert.equal(r.piano.kpi.assigned,2);assert.equal(r.rotazioni[0].coerente,false);assert.equal(r.economia.righe.find(x=>x.id==='s').trasfertaCents,null);assert.equal(r.economia.righe.find(x=>x.id==='z').nettoCents,3500);assert.equal(r.piano.unassigned[0].code,'BOOKING_NON_ACCETTATO');
+});
+test('dipendenza operativa distinta: recupero non assegnato se lo sgancio non può precederlo',()=>{
+  const ts=[S(),H('h',{ora:'08:15'}),T('z','13:00')],r=piano72(input(ts,{s:'D1',h:'D2',z:'D3'},{economia:{tariffe:tariffa,regoleRotazione:[rule('singole')],rotazioniNote:[{sgancio:'s',aggancio:'h',stato:'confermata',dipendenzaOperativa:true,...meta}]},maxTentativi:0}));validate(r,ts);
+  assert.equal(r.piano.kpi.assigned,2);assert.equal(r.assegnazioni.h,undefined);assert.equal(r.piano.unassigned.find(x=>x.id==='h').code,'DIPENDENZA_OPERATIVA72');assert.ok(r.assegnazioni.z);
+});
+test('dipendenza operativa con recupero realmente approvato incoerente non è aggirabile',()=>{
+  const ts=[S(),H('h',{ora:'08:15',approvato:true,autista:'D2',valore:35})],r=piano72(input(ts,{s:'D1',h:'D2'},{economia:{tariffe:tariffa,regoleRotazione:[rule('singole')],rotazioniNote:[{sgancio:'s',aggancio:'h',stato:'confermata',dipendenzaOperativa:true,...meta}]}}));assert.equal(r.ok,false);assert.equal(r.piano,null);
+});
+test('nota cliente con approvazione vera resta bloccata: non può essere scambiata con altra assegnazione',()=>{
+  const ts=[S('s',{approvato:true,autista:'D1',valore:35}),H()],a=drivers.map(d=>d.id==='D1'?{...d,indisponibile:[data]}:d),r=piano72(input(ts,{s:'D1',h:'D2'},{drivers:a,pianoBase:base(ts,{s:'D1',h:'D2'}),economia:{tariffe:tariffa,regoleRotazione:[rule()],rotazioniNote:[{sgancio:'s',aggancio:'h',stato:'confermata',...meta}]}}));assert.equal(r.ok,false);assert.equal(r.motivo,'BASE_CON_BLOCCHI_NON_CONVALIDABILI');
+});
+test('numero ignoto non viene resuscitato dalla nota economica confermata',()=>{
+ const ts=[S(),H()],r=piano72(input(ts,{s:'D1',h:'D1'},{statoNumero:{h:'da_comunicare'},economia:{tariffe:tariffa,regoleRotazione:[rule('unica_stesso_autista')],rotazioniNote:[{sgancio:'s',aggancio:'h',stato:'confermata',...meta}]},maxTentativi:0}));validate(r,ts);assert.equal(r.rotazioni[0].stato,'in_attesa_cliente');assert.equal(r.metriche.rotazioniProposte,0);assert.equal(r.metriche.nettoCents,null);
+});
+test('una riparazione a budget 0 conserva le sequenze già valide dei non interessati',()=>{
+ const ts=[S(),H(),T('z','13:00')],a=drivers.map(d=>d.id==='D1'?{...d,indisponibile:[data]}:d),p=base(ts,{s:'D1',h:'D2',z:'D3'}),r=piano72(input(ts,{},{drivers:a,pianoBase:p,maxTempoRiparazioneMs:0,maxTentativi:0}));validate(r,ts);assert.equal(r.piano.kpi.assigned,2);assert.equal(r.assegnazioni.z,'D3');assert.equal(r.assegnazioni.h,'D2');assert.equal(r.assegnazioni.s,undefined);
+});
+test('cache ricerca non altera il risultato: valutazioni effettive non maggiori dei tentativi',()=>{
+ const ts=[T('a','07:00'),T('b','10:00'),T('c','13:00'),T('d','16:00')],r=piano72(input(ts,{a:'D1',b:'D1',c:'D1',d:'D1'},{maxTentativi:120,maxVuotoAggiuntivoMin:100}));validate(r,ts);assert.ok(r.valutazioniEffettive<=r.tentativi);assert.ok(r.metriche.dispersioneCents<=r.base.metriche.dispersioneCents);
 });

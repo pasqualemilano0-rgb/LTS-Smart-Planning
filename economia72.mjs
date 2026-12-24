@@ -83,17 +83,20 @@ export function calcolaEconomia72({trips,assegnazioni={},confermati={},tariffe=[
     if(!a||!b||a.id===b.id||paired.has(a.id)||paired.has(b.id))throw new Error('Rotazione mancante o duplicata');
     paired.add(a.id);paired.add(b.id);
     const A=rows.get(a.id),B=rows.get(b.id);
-    if(!A||!B)continue; // almeno un viaggio non assegnato/annullato
+    if(!A&&!B)continue;
     if(a.dh||b.dh||a.merged||b.merged||a.tipo!=='sgancio'||a.recupero||!b.recupero||b.tipo!=='diretto'||!norm(a.cliente)||norm(a.cliente)!==norm(b.cliente)||a.destinazione!==b.ritiro||!a.destinazione||a.data!==b.data||parseTime(a.ora)==null||parseTime(b.ora)==null||parseTime(a.ora)>=parseTime(b.ora))throw new Error('Rotazione economica non coerente');
-    if(p.autista!=null&&(p.autista!==A.autista||p.autista!==B.autista))throw new Error('Autista della rotazione incoerente');
-    const invalidate=code=>{for(const r of[A,B])if(!r.congelato){r.trasfertaCents=null;issue(r,code);}};
+    if(p.autista!=null&&(!A||!B||p.autista!==A.autista||p.autista!==B.autista))throw new Error('Autista della rotazione incoerente');
+    const invalidate=code=>{for(const r of[A,B])if(r&&!r.congelato){r.trasfertaCents=null;issue(r,code);}};
     // La regola è esplicita per servizio rotazione, anche quando vanno
     // pagate due trasferte. Non inventare una regola aziendale generale.
     const rr=regolaEconomica72(regoleRotazione,chiave(a,p.servizioTariffario??'rotazione'));
     if(rr.stato!=='ok'){invalidate('REGOLA_ROTAZIONE_DA_VERIFICARE');continue;}
     const rule=rr.regola;if(!['singole','unica_stesso_autista','unica_anche_autisti_diversi'].includes(rule.modo)){invalidate('REGOLA_ROTAZIONE_DA_VERIFICARE');continue;}
-    if(rule.modo==='singole'||(rule.modo==='unica_stesso_autista'&&A.autista!==B.autista))continue;
-    if(p.stato!=='da_programmare'&&p.stato!=='confermata'){invalidate('ROTAZIONE_IN_ATTESA_CLIENTE');continue;}
+    if(rule.modo==='singole')continue;
+    if(!A||!B){if(p.legameEconomico===true)invalidate('LEGAME_ECONOMICO_DA_VERIFICARE');continue;}
+    if(p.legameEconomico===true&&p.coerente!==true){invalidate('LEGAME_ECONOMICO_DA_VERIFICARE');continue;}
+    if(rule.modo==='unica_stesso_autista'&&A.autista!==B.autista)continue;
+    if(p.stato!=='da_programmare'&&p.stato!=='confermata'){invalidate(p.stato==='da_verificare'?'LEGAME_ECONOMICO_DA_VERIFICARE':'ROTAZIONE_IN_ATTESA_CLIENTE');continue;}
     if(p.autista==null&&!meta(p)){invalidate('ABBINAMENTO_ROTAZIONE_DA_VERIFICARE');continue;}
     // Se uno è congelato, il totale già registrato non è scomponibile né
     // ricalcolabile. L'altro richiede una verifica contabile esplicita.
