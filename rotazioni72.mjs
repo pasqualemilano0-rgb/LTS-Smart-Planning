@@ -1,6 +1,7 @@
 /** V7.2 Fase 1: proposta offline, senza modifica del piano o dei compensi. */
 import { normalizeTrip, validateTrip, evaluate, compat, dayToDate } from './engine.js';
 import { alla, haSemirimorchio, sganciaAggancia } from './autisti.js';
+import { controllaSequenza72, storicoDaViaggi72 } from './disponibilita72.mjs';
 
 const cmp = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 const ordine = (a, b) => a.start - b.start || cmp(a.id, b.id);
@@ -24,10 +25,14 @@ const ammesso = (d, t, sost) => {
   const eff = alla(d, t.data, sost);
   return (!sganciaAggancia(t) || !haSemirimorchio(eff)) && Array.isArray(eff.formati) && compat(eff, t) && !eff.indisponibile?.includes(t.data);
 };
-function valuta(d, ts, { env, cfg, sost }) {
+function valuta(d, ts, opts) {
+  const { env, cfg, sost } = opts;
   if (!ts.every(t => !escluso(t) && valido(t, env) && ammesso(d, t, sost))) return null;
   const ev = evaluate(d, [...ts].sort(ordine), env, cfg);
-  return ev.ok ? ev : null;
+  if (!ev.ok) return null;
+  const pregresso = storicoDaViaggi72(d, opts.viaggiEseguiti ?? [], opts);
+  const controllo = controllaSequenza72(d, ev, { ...opts, storico: [...(opts.storico ?? []), ...pregresso.intervalli] });
+  return controllo.fattibile ? ev : null;
 }
 function distanza(ev, a, b) {
   const i = ev.per.findIndex(p => p.id === a.id), s = ev.per[i], h = ev.per[i + 1];
