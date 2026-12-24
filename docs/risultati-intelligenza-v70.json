@@ -1,0 +1,774 @@
+{
+ "nota": "Dati SINTETICI. Holdout: giorni 305-364, semi 101-116 mai usati per la messa a punto (semi 1-4). A = regole V6.8.",
+ "previsioni": {
+  "permanenza": {
+   "esiti": 27390,
+   "tutti": {
+    "A": {
+     "mae": 17.7,
+     "copertura80": 0.771,
+     "copertura90": 0.849,
+     "perdita": 7.618,
+     "ampiezza": 28.972
+    },
+    "B": {
+     "mae": 16.841,
+     "copertura80": 0.82,
+     "copertura90": 0.915,
+     "perdita": 7.087,
+     "ampiezza": 35.803
+    },
+    "C": {
+     "mae": 16.17,
+     "copertura80": 0.823,
+     "copertura90": 0.919,
+     "perdita": 6.739,
+     "ampiezza": 33.46
+    }
+   },
+   "sceltoMeglioDiA": 16,
+   "sceltoPeggioDiA": 0,
+   "anni": 16,
+   "mondi": {
+    "additivo": {
+     "A": {
+      "mae": 17.829,
+      "copertura80": 0.772,
+      "copertura90": 0.847,
+      "perdita": 7.635,
+      "ampiezza": 29.854
+     },
+     "B": {
+      "mae": 17.041,
+      "copertura80": 0.818,
+      "copertura90": 0.913,
+      "perdita": 7.11,
+      "ampiezza": 36.462
+     },
+     "C": {
+      "mae": 15.874,
+      "copertura80": 0.823,
+      "copertura90": 0.923,
+      "perdita": 6.566,
+      "ampiezza": 34.162
+     },
+     "sceltaC": "4/4",
+     "guadagnoSuA": [
+      0.172,
+      0.15,
+      0.14,
+      0.098
+     ]
+    },
+    "interazioni": {
+     "A": {
+      "mae": 16.206,
+      "copertura80": 0.766,
+      "copertura90": 0.844,
+      "perdita": 6.94,
+      "ampiezza": 25.878
+     },
+     "B": {
+      "mae": 15.338,
+      "copertura80": 0.825,
+      "copertura90": 0.917,
+      "perdita": 6.565,
+      "ampiezza": 34.099
+     },
+     "C": {
+      "mae": 15.266,
+      "copertura80": 0.814,
+      "copertura90": 0.909,
+      "perdita": 6.351,
+      "ampiezza": 30.041
+     },
+     "sceltaC": "3/4",
+     "guadagnoSuA": [
+      0.076,
+      0.099,
+      0.064,
+      0.085
+     ]
+    },
+    "cambiamenti": {
+     "A": {
+      "mae": 21.709,
+      "copertura80": 0.768,
+      "copertura90": 0.852,
+      "perdita": 9.408,
+      "ampiezza": 35.29
+     },
+     "B": {
+      "mae": 20.876,
+      "copertura80": 0.817,
+      "copertura90": 0.915,
+      "perdita": 8.677,
+      "ampiezza": 43.358
+     },
+     "C": {
+      "mae": 19.587,
+      "copertura80": 0.832,
+      "copertura90": 0.928,
+      "perdita": 8.183,
+      "ampiezza": 42.138
+     },
+     "sceltaC": "4/4",
+     "guadagnoSuA": [
+      0.177,
+      0.102,
+      0.093,
+      0.163
+     ]
+    },
+    "rumore": {
+     "A": {
+      "mae": 15.155,
+      "copertura80": 0.779,
+      "copertura90": 0.852,
+      "perdita": 6.531,
+      "ampiezza": 25.032
+     },
+     "B": {
+      "mae": 14.212,
+      "copertura80": 0.822,
+      "copertura90": 0.917,
+      "perdita": 6.038,
+      "ampiezza": 29.523
+     },
+     "C": {
+      "mae": 14.032,
+      "copertura80": 0.823,
+      "copertura90": 0.917,
+      "perdita": 5.886,
+      "ampiezza": 27.728
+     },
+     "sceltaC": "0/4",
+     "guadagnoSuA": [
+      0.103,
+      0.07,
+      0.063,
+      0.071
+     ]
+    }
+   }
+  },
+  "percorrenza": {
+   "esiti": 37432,
+   "tutti": {
+    "A": {
+     "mae": 7.975,
+     "copertura80": 0.828,
+     "copertura90": 0.901,
+     "perdita": 3.465,
+     "ampiezza": 12.109
+    },
+    "B": {
+     "mae": 7.728,
+     "copertura80": 0.826,
+     "copertura90": 0.915,
+     "perdita": 3.345,
+     "ampiezza": 12.658
+    },
+    "C": {
+     "mae": 6.024,
+     "copertura80": 0.817,
+     "copertura90": 0.916,
+     "perdita": 2.753,
+     "ampiezza": 8.928
+    }
+   },
+   "sceltoMeglioDiA": 15,
+   "sceltoPeggioDiA": 0,
+   "anni": 16,
+   "mondi": {
+    "additivo": {
+     "A": {
+      "mae": 8.685,
+      "copertura80": 0.824,
+      "copertura90": 0.899,
+      "perdita": 3.743,
+      "ampiezza": 13.38
+     },
+     "B": {
+      "mae": 8.425,
+      "copertura80": 0.822,
+      "copertura90": 0.914,
+      "perdita": 3.616,
+      "ampiezza": 13.986
+     },
+     "C": {
+      "mae": 6.171,
+      "copertura80": 0.817,
+      "copertura90": 0.915,
+      "perdita": 2.842,
+      "ampiezza": 9.211
+     },
+     "sceltaC": "4/4",
+     "guadagnoSuA": [
+      0.222,
+      0.238,
+      0.255,
+      0.251
+     ]
+    },
+    "interazioni": {
+     "A": {
+      "mae": 8.873,
+      "copertura80": 0.827,
+      "copertura90": 0.9,
+      "perdita": 3.762,
+      "ampiezza": 13.439
+     },
+     "B": {
+      "mae": 8.555,
+      "copertura80": 0.822,
+      "copertura90": 0.914,
+      "perdita": 3.602,
+      "ampiezza": 13.957
+     },
+     "C": {
+      "mae": 6.202,
+      "copertura80": 0.816,
+      "copertura90": 0.917,
+      "perdita": 2.816,
+      "ampiezza": 9.384
+     },
+     "sceltaC": "4/4",
+     "guadagnoSuA": [
+      0.223,
+      0.257,
+      0.242,
+      0.29
+     ]
+    },
+    "cambiamenti": {
+     "A": {
+      "mae": 8.441,
+      "copertura80": 0.827,
+      "copertura90": 0.902,
+      "perdita": 3.608,
+      "ampiezza": 13.101
+     },
+     "B": {
+      "mae": 8.2,
+      "copertura80": 0.828,
+      "copertura90": 0.918,
+      "perdita": 3.477,
+      "ampiezza": 13.686
+     },
+     "C": {
+      "mae": 5.951,
+      "copertura80": 0.814,
+      "copertura90": 0.913,
+      "perdita": 2.693,
+      "ampiezza": 8.647
+     },
+     "sceltaC": "4/4",
+     "guadagnoSuA": [
+      0.263,
+      0.237,
+      0.261,
+      0.252
+     ]
+    },
+    "rumore": {
+     "A": {
+      "mae": 5.932,
+      "copertura80": 0.835,
+      "copertura90": 0.905,
+      "perdita": 2.757,
+      "ampiezza": 8.575
+     },
+     "B": {
+      "mae": 5.762,
+      "copertura80": 0.831,
+      "copertura90": 0.913,
+      "perdita": 2.696,
+      "ampiezza": 9.064
+     },
+     "C": {
+      "mae": 5.771,
+      "copertura80": 0.821,
+      "copertura90": 0.917,
+      "perdita": 2.659,
+      "ampiezza": 8.464
+     },
+     "sceltaC": "0/4",
+     "guadagnoSuA": [
+      0.01,
+      0.023,
+      0.035,
+      0.02
+     ]
+    }
+   }
+  },
+  "terminale": {
+   "esiti": 37810,
+   "tutti": {
+    "A": {
+     "mae": 11.574,
+     "copertura80": 0.809,
+     "copertura90": 0.905,
+     "perdita": 4.788,
+     "ampiezza": 21.457
+    },
+    "B": {
+     "mae": 11.61,
+     "copertura80": 0.817,
+     "copertura90": 0.911,
+     "perdita": 4.814,
+     "ampiezza": 22.635
+    },
+    "C": {
+     "mae": 11.167,
+     "copertura80": 0.81,
+     "copertura90": 0.908,
+     "perdita": 4.615,
+     "ampiezza": 21.074
+    }
+   },
+   "sceltoMeglioDiA": 8,
+   "sceltoPeggioDiA": 3,
+   "anni": 16,
+   "mondi": {
+    "additivo": {
+     "A": {
+      "mae": 12.937,
+      "copertura80": 0.808,
+      "copertura90": 0.902,
+      "perdita": 5.412,
+      "ampiezza": 23.898
+     },
+     "B": {
+      "mae": 12.983,
+      "copertura80": 0.815,
+      "copertura90": 0.908,
+      "perdita": 5.444,
+      "ampiezza": 25.58
+     },
+     "C": {
+      "mae": 12.153,
+      "copertura80": 0.807,
+      "copertura90": 0.905,
+      "perdita": 5.074,
+      "ampiezza": 22.63
+     },
+     "sceltaC": "4/4",
+     "guadagnoSuA": [
+      0.058,
+      0.069,
+      0.051,
+      0.072
+     ]
+    },
+    "interazioni": {
+     "A": {
+      "mae": 10.267,
+      "copertura80": 0.813,
+      "copertura90": 0.903,
+      "perdita": 4.233,
+      "ampiezza": 18.603
+     },
+     "B": {
+      "mae": 10.279,
+      "copertura80": 0.818,
+      "copertura90": 0.909,
+      "perdita": 4.251,
+      "ampiezza": 19.488
+     },
+     "C": {
+      "mae": 10.258,
+      "copertura80": 0.811,
+      "copertura90": 0.907,
+      "perdita": 4.228,
+      "ampiezza": 18.969
+     },
+     "sceltaC": "0/4",
+     "guadagnoSuA": [
+      -0.003,
+      -0.004,
+      -0.003,
+      -0.007
+     ]
+    },
+    "cambiamenti": {
+     "A": {
+      "mae": 12.741,
+      "copertura80": 0.81,
+      "copertura90": 0.907,
+      "perdita": 5.258,
+      "ampiezza": 24.108
+     },
+     "B": {
+      "mae": 12.805,
+      "copertura80": 0.817,
+      "copertura90": 0.913,
+      "perdita": 5.294,
+      "ampiezza": 25.006
+     },
+     "C": {
+      "mae": 11.889,
+      "copertura80": 0.813,
+      "copertura90": 0.908,
+      "perdita": 4.905,
+      "ampiezza": 22.643
+     },
+     "sceltaC": "4/4",
+     "guadagnoSuA": [
+      0.064,
+      0.071,
+      0.059,
+      0.074
+     ]
+    },
+    "rumore": {
+     "A": {
+      "mae": 10.358,
+      "copertura80": 0.807,
+      "copertura90": 0.905,
+      "perdita": 4.252,
+      "ampiezza": 19.228
+     },
+     "B": {
+      "mae": 10.377,
+      "copertura80": 0.816,
+      "copertura90": 0.912,
+      "perdita": 4.27,
+      "ampiezza": 20.481
+     },
+     "C": {
+      "mae": 10.371,
+      "copertura80": 0.809,
+      "copertura90": 0.91,
+      "perdita": 4.255,
+      "ampiezza": 20.065
+     },
+     "sceltaC": "0/4",
+     "guadagnoSuA": [
+      -0.005,
+      -0.005,
+      -0.003,
+      -0.004
+     ]
+    }
+   }
+  }
+ },
+ "rischioAttesaOltre90min": {
+  "esiti": 27390,
+  "brier": 0.0753,
+  "brierCostante": 0.1394
+ },
+ "pianificazione": {
+  "violazioni": 0,
+  "nota": "Ogni viaggio ha un solo esito. inRitardo e chiusi comprendono entrambi i viaggi con due cause. km sintetici. dispersione, minimo e massimo: medie per scenario, euro per autista.",
+  "senzaRotazioni": {
+   "scenari": 1000,
+   "stress200x25": 200,
+   "richieste": 92556,
+   "sganci": 23086,
+   "agganci": 0,
+   "attualeV68": {
+    "richieste": 92556,
+    "assegnati": 68381,
+    "riusciti": 58037,
+    "soloRitardo": 8575,
+    "soloChiuso": 1155,
+    "ritardoEChiuso": 614,
+    "inRitardo": 9189,
+    "minutiRitardo": 318545,
+    "chiusi": 1769,
+    "vuoto": 1077257,
+    "vuotoKm": 1007493,
+    "compensi": 1786273,
+    "doppiEvitati": 0,
+    "rotazioni": 0,
+    "nonAssegnati": 24175,
+    "dispersioneMedio": 21.18,
+    "minimoMedio": 69.15,
+    "massimoMedio": 147.13,
+    "compensoMedioAutista": 111.22,
+    "vuotoPerAssegnato": 15.75,
+    "cause": {
+     "IMPOSSIBILE_DA_SOLO/RICONSEGNA_CHIUSA": 7143,
+     "PORTO_CHIUSO": 3346,
+     "IMPOSSIBILE_DA_SOLO/LIMITE_GUIDA": 8895,
+     "CAPACITA/APPUNTAMENTO": 4788,
+     "CAPACITA/PORTO_CHIUSO": 2,
+     "CAPACITA/LIMITE_GUIDA": 1
+    }
+   },
+   "appresi": {
+    "richieste": 92556,
+    "assegnati": 64483,
+    "riusciti": 63106,
+    "soloRitardo": 1164,
+    "soloChiuso": 201,
+    "ritardoEChiuso": 12,
+    "inRitardo": 1176,
+    "minutiRitardo": 25426,
+    "chiusi": 213,
+    "vuoto": 1108016,
+    "vuotoKm": 1048151,
+    "compensi": 1682793.62,
+    "doppiEvitati": 0,
+    "rotazioni": 0,
+    "nonAssegnati": 28073,
+    "dispersioneMedio": 21.18,
+    "minimoMedio": 62.71,
+    "massimoMedio": 140.95,
+    "compensoMedioAutista": 104.78,
+    "vuotoPerAssegnato": 17.18,
+    "cause": {
+     "IMPOSSIBILE_DA_SOLO/RICONSEGNA_CHIUSA": 11513,
+     "PORTO_CHIUSO": 3346,
+     "CAPACITA/APPUNTAMENTO": 6201,
+     "IMPOSSIBILE_DA_SOLO/LIMITE_GUIDA": 7006,
+     "CAPACITA/PORTO_CHIUSO": 7
+    }
+   },
+   "differenzaPercentualeIC95": {
+    "assegnati": [
+     -6.5,
+     -4.9
+    ],
+    "riusciti": [
+     7.9,
+     9.5
+    ],
+    "inRitardo": [
+     -88.6,
+     -85.6
+    ],
+    "vuoto": [
+     0.7,
+     5.1
+    ],
+    "compensi": [
+     -6.6,
+     -4.9
+    ],
+    "dispersione": [
+     -3.4,
+     3.9
+    ]
+   },
+   "stress": {
+    "attualeV68": {
+     "richieste": 33705,
+     "assegnati": 27877,
+     "riusciti": 24765,
+     "soloRitardo": 2438,
+     "soloChiuso": 483,
+     "ritardoEChiuso": 191,
+     "inRitardo": 2629,
+     "minutiRitardo": 89374,
+     "chiusi": 674,
+     "vuoto": 412293,
+     "vuotoKm": 390878,
+     "compensi": 753135.39,
+     "doppiEvitati": 0,
+     "rotazioni": 0,
+     "nonAssegnati": 5828,
+     "dispersioneMedio": 23.97,
+     "minimoMedio": 99.21,
+     "massimoMedio": 197.55,
+     "compensoMedioAutista": 150.63,
+     "vuotoPerAssegnato": 14.79,
+     "cause": {
+      "IMPOSSIBILE_DA_SOLO/RICONSEGNA_CHIUSA": 1906,
+      "PORTO_CHIUSO": 679,
+      "IMPOSSIBILE_DA_SOLO/LIMITE_GUIDA": 3232,
+      "CAPACITA/APPUNTAMENTO": 9,
+      "CAPACITA/PORTO_CHIUSO": 1,
+      "CAPACITA/LIMITE_GUIDA": 1
+     }
+    },
+    "appresi": {
+     "richieste": 33705,
+     "assegnati": 26954,
+     "riusciti": 26469,
+     "soloRitardo": 396,
+     "soloChiuso": 85,
+     "ritardoEChiuso": 4,
+     "inRitardo": 400,
+     "minutiRitardo": 7657,
+     "chiusi": 89,
+     "vuoto": 455663,
+     "vuotoKm": 437796,
+     "compensi": 727212.66,
+     "doppiEvitati": 0,
+     "rotazioni": 0,
+     "nonAssegnati": 6751,
+     "dispersioneMedio": 24.59,
+     "minimoMedio": 94.47,
+     "massimoMedio": 195.08,
+     "compensoMedioAutista": 145.44,
+     "vuotoPerAssegnato": 16.91,
+     "cause": {
+      "IMPOSSIBILE_DA_SOLO/RICONSEGNA_CHIUSA": 3478,
+      "PORTO_CHIUSO": 679,
+      "CAPACITA/APPUNTAMENTO": 50,
+      "IMPOSSIBILE_DA_SOLO/LIMITE_GUIDA": 2537,
+      "CAPACITA/PORTO_CHIUSO": 7
+     }
+    }
+   }
+  },
+  "conRotazioni": {
+   "scenari": 1000,
+   "stress200x25": 200,
+   "richieste": 104767,
+   "sganci": 23086,
+   "agganci": 12211,
+   "attualeV68": {
+    "richieste": 104767,
+    "assegnati": 76452,
+    "riusciti": 64800,
+    "soloRitardo": 9826,
+    "soloChiuso": 1163,
+    "ritardoEChiuso": 663,
+    "inRitardo": 10489,
+    "minutiRitardo": 376995,
+    "chiusi": 1826,
+    "vuoto": 1164332,
+    "vuotoKm": 1097215,
+    "compensi": 1952867.35,
+    "doppiEvitati": 43376.62,
+    "rotazioni": 2066,
+    "nonAssegnati": 28315,
+    "dispersioneMedio": 21.85,
+    "minimoMedio": 77.77,
+    "massimoMedio": 157.69,
+    "compensoMedioAutista": 121.6,
+    "vuotoPerAssegnato": 15.23,
+    "cause": {
+     "IMPOSSIBILE_DA_SOLO/RICONSEGNA_CHIUSA": 8138,
+     "PORTO_CHIUSO": 3346,
+     "IMPOSSIBILE_DA_SOLO/LIMITE_GUIDA": 9213,
+     "NUMERO_NON_COMUNICATO": 1831,
+     "CAPACITA/APPUNTAMENTO": 5786,
+     "CAPACITA/PORTO_CHIUSO": 1
+    }
+   },
+   "appresi": {
+    "richieste": 104767,
+    "assegnati": 72316,
+    "riusciti": 70741,
+    "soloRitardo": 1366,
+    "soloChiuso": 199,
+    "ritardoEChiuso": 10,
+    "inRitardo": 1376,
+    "minutiRitardo": 31990,
+    "chiusi": 209,
+    "vuoto": 1167393,
+    "vuotoKm": 1106005,
+    "compensi": 1842136.96,
+    "doppiEvitati": 42152.54,
+    "rotazioni": 2015,
+    "nonAssegnati": 32451,
+    "dispersioneMedio": 21.98,
+    "minimoMedio": 70.87,
+    "massimoMedio": 151.58,
+    "compensoMedioAutista": 114.7,
+    "vuotoPerAssegnato": 16.14,
+    "cause": {
+     "IMPOSSIBILE_DA_SOLO/RICONSEGNA_CHIUSA": 12515,
+     "PORTO_CHIUSO": 3346,
+     "NUMERO_NON_COMUNICATO": 1831,
+     "CAPACITA/APPUNTAMENTO": 7531,
+     "IMPOSSIBILE_DA_SOLO/LIMITE_GUIDA": 7227,
+     "CAPACITA/PORTO_CHIUSO": 1
+    }
+   },
+   "differenzaPercentualeIC95": {
+    "assegnati": [
+     -6.1,
+     -4.7
+    ],
+    "riusciti": [
+     8.2,
+     10.2
+    ],
+    "inRitardo": [
+     -88.6,
+     -85
+    ],
+    "vuoto": [
+     -1.5,
+     2.3
+    ],
+    "compensi": [
+     -6.3,
+     -4.9
+    ],
+    "dispersione": [
+     -2.6,
+     3.8
+    ]
+   },
+   "stress": {
+    "attualeV68": {
+     "richieste": 38198,
+     "assegnati": 31328,
+     "riusciti": 27676,
+     "soloRitardo": 2959,
+     "soloChiuso": 478,
+     "ritardoEChiuso": 215,
+     "inRitardo": 3174,
+     "minutiRitardo": 112198,
+     "chiusi": 693,
+     "vuoto": 445628,
+     "vuotoKm": 422700,
+     "compensi": 829492.51,
+     "doppiEvitati": 15285.28,
+     "rotazioni": 725,
+     "nonAssegnati": 6870,
+     "dispersioneMedio": 23.8,
+     "minimoMedio": 115.61,
+     "massimoMedio": 214,
+     "compensoMedioAutista": 165.9,
+     "vuotoPerAssegnato": 14.22,
+     "cause": {
+      "IMPOSSIBILE_DA_SOLO/RICONSEGNA_CHIUSA": 2115,
+      "PORTO_CHIUSO": 679,
+      "IMPOSSIBILE_DA_SOLO/LIMITE_GUIDA": 3359,
+      "NUMERO_NON_COMUNICATO": 698,
+      "CAPACITA/APPUNTAMENTO": 19
+     }
+    },
+    "appresi": {
+     "richieste": 38198,
+     "assegnati": 30429,
+     "riusciti": 29895,
+     "soloRitardo": 445,
+     "soloChiuso": 88,
+     "ritardoEChiuso": 1,
+     "inRitardo": 446,
+     "minutiRitardo": 9855,
+     "chiusi": 89,
+     "vuoto": 480384,
+     "vuotoKm": 460219,
+     "compensi": 802652.49,
+     "doppiEvitati": 16334.73,
+     "rotazioni": 760,
+     "nonAssegnati": 7769,
+     "dispersioneMedio": 24.33,
+     "minimoMedio": 110.04,
+     "massimoMedio": 209.21,
+     "compensoMedioAutista": 160.53,
+     "vuotoPerAssegnato": 15.79,
+     "cause": {
+      "IMPOSSIBILE_DA_SOLO/RICONSEGNA_CHIUSA": 3686,
+      "PORTO_CHIUSO": 679,
+      "NUMERO_NON_COMUNICATO": 698,
+      "CAPACITA/APPUNTAMENTO": 82,
+      "IMPOSSIBILE_DA_SOLO/LIMITE_GUIDA": 2623,
+      "CAPACITA/PORTO_CHIUSO": 1
+     }
+    }
+   }
+  }
+ }
+}
