@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULTS, makeEnv, evaluate, normalizeTrip, planTrips, dayIndex, rng } from '../engine.js';
 import { creaBase71, piano72 } from '../piano72.mjs';
+import { piano72 as piano72Fase56 } from '../piano72-fase56.mjs';
 import { creaBase72 } from '../base72-54.mjs';
 import { planTrips55, statistichePlan55 } from '../plan-base72-55.mjs';
 import { verify } from './verify.mjs';
@@ -268,4 +269,17 @@ test('5.5: sovrapposizione obbligatoria filtrata solo in snapshot puro; nessuna 
 test('5.5: chiusura del porto conserva esattamente il motivo legacy',()=>{
   const closed=makeEnv(ids.map(id=>({id,nome:id,tipo:id.startsWith('C')?'cliente':id==='B'?'deposito':'porto',orari:{'*':id==='N'?[[0,360]]:[[0,1440]]}})),Object.fromEntries(ids.map(a=>[a,Object.fromEntries(ids.map(b=>[b,a===b?0:20]))])));
   const t=[S('closed')],p=planTrips(t,drivers,closed,cfg);assert.equal(p.unassigned[0].code,'PORTO_CHIUSO');assert.deepEqual(planTrips55(t,drivers,closed,cfg),p);
+});
+
+test('5.6: ultimo passaggio non supera il budget e non opera nel contesto dinamico o a contabilità ignota',()=>{
+  const ts=[S(),H()],a=ds(2),asg={s:'D1',h:'D2'};
+  for(const extra of [{ammessoOperativo:()=>true},{economia:{tariffe:[],regoleRotazione:[rule()]}},{maxTentativi:0},{ricercaSnapshotPuro:false}]){
+    const r=piano72Fase56(input(ts,asg,{drivers:a,pianoBase:base(ts,asg,a),ricercaSnapshotPuro:true,maxTentativi:80,maxVuotoAggiuntivoMin:0,...extra}));
+    validate(r,ts);assert.equal(r.diagnosiRotazioni.ultimoPassaggioProvate,0);assert.equal(r.diagnosiRotazioni.ultimoPassaggioAccettate,0);assert.ok(r.tentativi<=(extra.maxTentativi??80));
+  }
+});
+test('5.6: il passaggio finale non promuove container non comunicati né modifica richieste approvate',()=>{
+  const ts=[S('s',{approvato:true,autista:'D1'}),H()],a=ds(2),asg={s:'D1',h:'D2'},p=base(ts,asg,a);
+  const r=piano72Fase56(input(ts,asg,{drivers:a,pianoBase:p,statoNumero:{h:'in_attesa_cliente'},ricercaSnapshotPuro:true,maxTentativi:80}));
+  validate(r,ts);assert.equal(r.assegnazioni.s,'D1');assert.equal(r.metriche.rotazioniProposte,0);assert.equal(r.diagnosiRotazioni.ultimoPassaggioAccettate,0);assert.ok(r.tentativi<=80);
 });

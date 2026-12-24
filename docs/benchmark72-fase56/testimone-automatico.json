@@ -1,0 +1,86 @@
+{
+  "network": 74801,
+  "j": 13,
+  "seed": 75474762,
+  "previous": {
+    "metrics": {
+      "assegnati": 32,
+      "nonAssegnati": 10,
+      "ritardi": 1,
+      "minutiRitardo": 5,
+      "vuotoMin": 482,
+      "attesaMin": 337,
+      "rotazioniProposte": 0,
+      "rotazioniInAttesa": 0,
+      "legamiEconomiciAutistiDiversi": 1,
+      "legamiEconomiciDaVerificare": 1,
+      "nettoCents": 120213,
+      "trasferteLordeCents": 109403,
+      "trasferteNetteCents": 105413,
+      "dispersioneCents": 1452.6876024532464,
+      "minimoGiornoCents": 3753,
+      "autistiConGiorniPotenziali": 23
+    },
+    "attempts": 242,
+    "rotazioni": [
+      {
+        "sgancio": "V0007",
+        "aggancio": "V0008",
+        "stato": "confermata",
+        "verificato": true,
+        "fonte": "benchmark sintetico",
+        "rilevatoIl": "2027-01-10T12:00:00Z",
+        "autisti": {
+          "sgancio": "D09",
+          "aggancio": "D18"
+        },
+        "legameEconomico": true,
+        "coerente": true,
+        "fisica": false
+      }
+    ]
+  },
+  "experimental": {
+    "metrics": {
+      "assegnati": 32,
+      "nonAssegnati": 10,
+      "ritardi": 1,
+      "minutiRitardo": 5,
+      "vuotoMin": 482,
+      "attesaMin": 262,
+      "rotazioniProposte": 1,
+      "rotazioniInAttesa": 0,
+      "legamiEconomiciAutistiDiversi": 0,
+      "legamiEconomiciDaVerificare": 1,
+      "nettoCents": 120213,
+      "trasferteLordeCents": 109403,
+      "trasferteNetteCents": 105413,
+      "dispersioneCents": 1452.6876024532464,
+      "minimoGiornoCents": 3753,
+      "autistiConGiorniPotenziali": 23
+    },
+    "attempts": 246,
+    "rotazioni": [
+      {
+        "sgancio": "V0007",
+        "aggancio": "V0008",
+        "stato": "confermata",
+        "verificato": true,
+        "fonte": "benchmark sintetico",
+        "rilevatoIl": "2027-01-10T12:00:00Z",
+        "autista": "D09",
+        "autisti": {
+          "sgancio": "D09",
+          "aggancio": "D09"
+        },
+        "legameEconomico": true,
+        "coerente": true,
+        "fisica": true
+      }
+    ],
+    "diagnostic": {
+      "ultimoPassaggioProvate": 4,
+      "ultimoPassaggioAccettate": 1
+    }
+  }
+}
