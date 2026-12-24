@@ -39,5 +39,8 @@ test('pacchetto Pages congiunto con service worker: installazione e precache com
     const files = [...R('sw.js').match(/const FILES = \[([^\]]+)\]/)[1].matchAll(/'([^']+)'/g)].map(m => m[1]);
     const r = await p.evaluate(async fl => { const k = await caches.keys(), c = await caches.open(k[0]), mancanti = []; for (const f of fl) if (!(await c.match(f))) mancanti.push(f); const m = await (await c.match('manifest.json')).json(); return { n: k.length, mancanti, ok: !!m.start_url && Array.isArray(m.icons) }; }, files);
     assert.deepEqual(r, { n: 1, mancanti: [], ok: true });
-    await ctx.setOffline(true); await p.reload(); await p.waitForSelector('#view h1'); assert.deepEqual(errs, []); } finally { await b.close(); srv.close(); rmSync(tmp, { recursive: true, force: true }); }
+    await ctx.setOffline(true); await p.reload(); await p.waitForSelector('#view h1');
+    // Il logo deve essere decodificato dalla cache reale, senza rete o mock della risorsa.
+    await p.waitForFunction(() => { const logo = document.querySelector('img.brand-logo'); return logo?.complete && logo.naturalWidth > 0; });
+    assert.deepEqual(errs, []); } finally { await b.close(); srv.close(); rmSync(tmp, { recursive: true, force: true }); }
 });
