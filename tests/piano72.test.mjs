@@ -1,0 +1,148 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { DEFAULTS, makeEnv, evaluate, normalizeTrip, planTrips, dayIndex, rng } from '../engine.js';
+import { creaBase71, piano72 } from '../piano72.mjs';
+import { verify } from './verify.mjs';
+const oggi='2027-01-11',data='2027-01-12', stamp='2027-01-11T09:00:00Z';
+const meta={verificato:true,fonte:'titolare sintetico',rilevatoIl:stamp};
+const cfg={...DEFAULTS,portService:0};
+const ids=['B','N','S','C','C2'];
+const env=makeEnv(ids.map(id=>({id,nome:id,tipo:id.startsWith('C')?'cliente':id==='B'?'deposito':'porto',orari:{'*':[[0,1440]]}})),Object.fromEntries(ids.map(a=>[a,Object.fromEntries(ids.map(b=>[b,a===b?0:20]))])));
+const ds=(n=3)=>Array.from({length:n},(_,i)=>({id:'D'+(i+1),nome:'Autista sintetico '+i,base:'B',formati:['40'],compagnie:['MSC'],semirimorchio:false}));
+const drivers=ds();
+const S=(id='s',etc={})=>({id,cliente:'UNO',tipo:'sgancio',operazione:'scarico',destinazione:'C',ritiro:'N',data,ora:'08:00',compagnia:'MSC',formato:'40',valore:35,...etc});
+const H=(id='h',etc={})=>({id,cliente:'UNO',tipo:'diretto',recupero:true,ritiro:'C',destinazione:'S',riconsegna:'S',data,ora:'10:00',compagnia:'MSC',formato:'40',operazione:'scarico',valore:35,...etc});
+const T=(id,ora,alt={})=>S(id,{tipo:'diretto',riconsegna:'N',ora,...alt});
+const rate=(id,servizio,trasfertaCents,extra={})=>({id,cliente:'UNO',sede:'C',servizio,trasfertaCents,extraCents:0,...meta,...extra});
+const tariffa=[rate('s','sgancio',3500),rate('h','aggancio',3500),rate('t','diretto',3500),rate('n','navetta',null,{navettaCents:800})];
+const rule=(modo='singole')=>({id:'r',cliente:'UNO',sede:'C',servizio:'rotazione',modo,attribuzione:'sgancio',...meta});
+const base=(trips,asg,d=drivers)=>({cfg,byDriver:d.map(driver=>{const ts=trips.filter(t=>asg[t.id]===driver.id).map(normalizeTrip).sort((a,b)=>a.start-b.start||a.id.localeCompare(b.id));return {driver,trips:ts,ev:evaluate(driver,ts,env,cfg)};}),unassigned:trips.filter(t=>!asg[t.id]).map(t=>({id:t.id,code:'CAPACITA',reason:'non assegnato'}))});
+const input=(trips=[S(),H()],asg={s:'D1',h:'D2'},extra={})=>({trips,drivers,env,cfg,oggi,pianoBase:base(trips,asg,extra.drivers??drivers),statoNumero:{h:'comunicato'},economia:{tariffe:tariffa,regoleRotazione:[rule()]},...extra});
+const validate=(o,ts)=>{assert.equal(o.ok,true,o.motivo+": "+o.dettaglio);assert.equal(o.piano.kpi.assigned+o.piano.kpi.unassigned,ts.length);assert.deepEqual(verify(o.piano,ts,env),[]);assert.equal(new Set([...Object.keys(o.assegnazioni),...o.piano.unassigned.map(u=>u.id)]).size,ts.length);};
+const deepFreeze=o=>{if(o&&typeof o==='object'&&!Object.isFrozen(o)){Object.freeze(o);Object.values(o).forEach(deepFreeze);}return o;};
+
+test('orchestrazione con baseline del percorso Suggerisci V7.1, senza modifiche',()=>{
+  const ts=[S(),H()];const p=creaBase71({trips:ts,drivers,env,cfg,oggi});const r=piano72(input(ts,{}, {pianoBase:p}));validate(r,ts);assert.equal(r.bozza,true);assert.equal(r.daVerificare,true);
+});
+test('base legacy con autista assente viene rigenerata, non restituita come fallback valido',()=>{
+  const ts=[S(),H()],a=drivers.map(d=>d.id==='D1'?{...d,indisponibile:[data]}:d);
+  const r=piano72(input(ts,{s:'D1',h:'D2'},{drivers:a,pianoBase:base(ts,{s:'D1',h:'D2'}),maxTentativi:0}));validate(r,ts);assert.equal(r.baseRiparata,true);assert.notEqual(r.assegnazioni.s,'D1');assert.equal(r.piano.kpi.assigned,2);
+});
+test('partenza reale prima della finestra non passa; riassegna richiesta su altro autista',()=>{
+  const ts=[S()],r=piano72(input(ts,{s:'D1'},{disponibilita:[{autista:'D1',data,stato:'parziale',finestre:[['08:00','12:00']],...meta}],maxTentativi:0}));validate(r,ts);assert.equal(r.baseRiparata,true);assert.notEqual(r.assegnazioni.s,'D1');
+});
+test('nessun autista disponibile: richieste tutte non assegnate, nessuna perdita',()=>{
+  const ts=[S(),H()],a=drivers.map(d=>({...d,indisponibile:[data]}));const r=piano72(input(ts,{s:'D1',h:'D2'},{drivers:a,pianoBase:base(ts,{s:'D1',h:'D2'}),maxTentativi:0}));validate(r,ts);assert.equal(r.piano.kpi.unassigned,2);assert.equal(r.piano.kpi.assigned,0);
+});
+test('assenza verificata di autista approvato: NO-GO, mai blocco spostato o base invalida',()=>{
+  const ts=[S('s',{approvato:true,autista:'D1',valore:35})];const a=drivers.map(d=>d.id==='D1'?{...d,indisponibile:[data]}:d);
+  const r=piano72(input(ts,{s:'D1'},{drivers:a,pianoBase:base(ts,{s:'D1'})}));assert.equal(r.ok,false);assert.equal(r.piano,null);assert.equal(r.motivo,'BASE_CON_BLOCCHI_NON_CONVALIDABILI');
+});
+test('orario e autista approvati invariati, persino se tentativo di miglioramento possibile',()=>{
+  const ts=[S('s',{approvato:true,autista:'D1',valore:35}),H()];const arg=input(ts,{s:'D1',h:'D2'}),p=arg.pianoBase.byDriver[0].ev.per[0];const r=piano72(arg);validate(r,ts);assert.equal(r.assegnazioni.s,'D1');const q=r.piano.byDriver[0].ev.per.find(x=>x.id==='s');assert.deepEqual([q.begin,q.end],[p.begin,p.end]);
+});
+test('blocco senza orario o non assegnato non genera nuova proposta',()=>{
+  const ts=[S('s',{approvato:true,autista:'D1',valore:35})];const p=base(ts,{s:'D1'});p.byDriver[0].ev.per=[];assert.equal(piano72(input(ts,{s:'D1'},{pianoBase:p})).motivo,'ORARIO_BLOCCATO_NON_VERIFICABILE');
+  assert.equal(piano72(input(ts,{})).motivo,'BLOCCO_NON_ASSEGNATO');
+});
+test('storico completato escluso dal motore, occupazione verificata limita i turni futuri',()=>{
+  const finished=S('done',{autista:'D1',esec:'completato',tsIn:Date.parse('2027-01-12T06:30:00Z'),tsFine:Date.parse('2027-01-12T07:30:00Z')});
+  const planned=S(),ts=[finished,planned];const r=piano72(input(ts,{s:'D1'},{pianoBase:base([planned],{s:'D1'}),osservatoIl:'2027-01-12T08:00:00Z',maxTentativi:0}));validate(r,[planned]);assert.equal(r.nonRiprogrammati[0].id,'done');assert.notEqual(r.assegnazioni.s,'D1');
+});
+test('base incoerente con duplicati o richieste mancanti rifiutata',()=>{
+  const ts=[S(),H()],p=base(ts,{s:'D1',h:'D2'});p.unassigned.push({id:'s',code:'x',reason:'x'});assert.equal(piano72(input(ts,{}, {pianoBase:p})).motivo,'BASE_INCOERENTE');
+  assert.throws(()=>piano72(input([S('s'),H('s')],{})),/duplicato/);
+});
+test('timeout zero restituisce la base convalidata, inalterata',()=>{
+  const ts=[S(),H()];const arg=input(ts);const before=JSON.stringify(arg.pianoBase);const r=piano72({...arg,tempoMs:0});validate(r,ts);assert.equal(r.motivo,'LIMITE_RICERCA');assert.equal(r.tempoEsaurito,true);assert.deepEqual(r.assegnazioni,r.base.assegnazioni);assert.equal(JSON.stringify(arg.pianoBase),before);
+});
+test('limite tentativi effettivo, nessuna perdita anche se ricerca interrotta',()=>{
+  const ts=[S(),H()],r=piano72(input(ts,{s:'D1',h:'D2'},{maxTentativi:1}));validate(r,ts);assert.ok(r.tentativi<=1);assert.equal(r.tempoEsaurito,true);
+});
+test('netto ignoto: non applica compenso inventato né un miglioramento economico fittizio',()=>{
+  const ts=[S(),H()],r=piano72(input(ts,{s:'D1',h:'D2'},{economia:{},maxVuotoAggiuntivoMin:100}));validate(r,ts);assert.equal(r.metriche.nettoCents,null);assert.deepEqual(r.assegnazioni,r.base.assegnazioni);
+});
+test('una trasferta legittima riduce netto: evidenzia alternativa, non la sceglie in silenzio',()=>{
+  const ts=[S(),H()],r=piano72(input(ts,{s:'D1',h:'D2'},{economia:{tariffe:tariffa,regoleRotazione:[rule('unica_stesso_autista')]}}));validate(r,ts);assert.equal(r.base.metriche.nettoCents,7000);assert.equal(r.metriche.nettoCents,7000);assert.ok(r.alternativaDaValutare);assert.equal(r.alternativaDaValutare.motivo,'NETTO_INFERIORE');assert.equal(r.alternativaDaValutare.metriche.nettoCents,3500);
+});
+test('coppia già consecutiva nel piano legacy è valorizzata una volta anche nel baseline',()=>{
+  const ts=[S(),H()],r=piano72(input(ts,{s:'D1',h:'D1'},{economia:{tariffe:tariffa,regoleRotazione:[rule('unica_stesso_autista')]},maxTentativi:0}));validate(r,ts);assert.equal(r.base.metriche.nettoCents,3500);assert.equal(r.rotazioni.length,1);
+});
+test('abbinamento a blocco e compensi: piano equo già con coppie sbilanciate, una nuova rotazione migliora senza peggiorare netto',()=>{
+  const ts=[S('s1'),H('h1'),S('s2',{ora:'13:00'}),H('h2',{ora:'15:00'})];
+  const a=ds(2),r=piano72(input(ts,{s1:'D1',h1:'D2',s2:'D1',h2:'D1'},{drivers:a,statoNumero:{h1:'comunicato',h2:'comunicato'},maxTentativi:80}));
+  validate(r,ts);assert.equal(r.metriche.nettoCents,14000);assert.equal(r.base.metriche.rotazioniProposte,1);assert.equal(r.metriche.rotazioniProposte,2);assert.equal(r.metriche.dispersioneCents,0);for(const q of r.rotazioni)assert.equal(r.assegnazioni[q.sgancio],r.assegnazioni[q.aggancio]);
+});
+test('riequilibrio su netto effettivo: autista pieno cede unità senza perdere richieste',()=>{
+  const ts=[T('a','07:00'),T('b','10:00'),T('c','13:00'),T('d','16:00')];const a=ds(2),asg={a:'D1',b:'D1',c:'D1',d:'D1'};
+  const r=piano72(input(ts,asg,{drivers:a,pianoBase:base(ts,asg,a),maxVuotoAggiuntivoMin:100,maxTentativi:80}));validate(r,ts);assert.ok(r.metriche.dispersioneCents<r.base.metriche.dispersioneCents);assert.equal(r.metriche.nettoCents,r.base.metriche.nettoCents);assert.ok(Object.values(r.assegnazioni).includes('D2'));
+});
+test('rotazione in attesa cliente non conteggiata come effettiva',()=>{
+  const ts=[S(),H()],r=piano72(input(ts,{s:'D1',h:'D1'},{statoNumero:{},maxTentativi:0}));validate(r,ts);assert.equal(r.metriche.rotazioniProposte,0);assert.equal(r.metriche.rotazioniInAttesa,1);
+});
+test('assenza non peggiora dispersione: autista assente non incluso nel denominatore',()=>{
+  const ts=[S(),H()],a=drivers.map(d=>d.id==='D3'?{...d,indisponibile:[data]}:d);const r=piano72(input(ts,{s:'D1',h:'D2'},{drivers:a,maxTentativi:0}));validate(r,ts);assert.equal(r.metriche.autistiConGiorniPotenziali,2);assert.equal(r.metriche.dispersioneCents,0);
+});
+test('tutto puro: piano, autisti, tariffe e storico restano identici',()=>{
+  const arg=input();const before=JSON.stringify({trips:arg.trips,drivers:arg.drivers,economia:arg.economia,pianoBase:arg.pianoBase});deepFreeze(arg);piano72(arg);assert.equal(JSON.stringify({trips:arg.trips,drivers:arg.drivers,economia:arg.economia,pianoBase:arg.pianoBase}),before);
+});
+test('25 autisti, richieste sintetiche, convalida indipendente e confronto senza perdite',()=>{
+  const a=ds(25),ts=Array.from({length:10},(_,i)=>[S('s'+i),H('h'+i)]).flat(),n=Object.fromEntries(ts.filter(t=>t.recupero).map(t=>[t.id,'comunicato']));
+  const p=planTrips(ts,a,env,cfg),r=piano72(input(ts,{}, {drivers:a,pianoBase:p,statoNumero:n,maxTentativi:30,tempoMs:1500}));validate(r,ts);assert.equal(r.piano.kpi.assigned,20);assert.ok(r.metriche.nettoCents>=r.base.metriche.nettoCents);assert.ok(r.tentativi<=30);
+});
+test('hard gate V7.1 di sede rimossa e booking impedisce reinserimento anche con capacità libera',()=>{
+  const ts=[S('s'),H('h')],p=base(ts,{});p.unassigned[0].code='SEDE_RIMOSSA';p.unassigned[0].reason='Sede non attiva';p.unassigned[1].code='BOOKING_NON_ACCETTATO';p.unassigned[1].reason='Booking non accettato';
+  const r=piano72(input(ts,{}, {pianoBase:p,maxTentativi:30,maxVuotoAggiuntivoMin:100}));validate(r,ts);assert.equal(r.piano.kpi.assigned,0);assert.deepEqual(r.piano.unassigned.map(u=>u.code).sort(),['BOOKING_NON_ACCETTATO','SEDE_RIMOSSA']);
+});
+test('gate operativo esplicito applicato anche alla rigenerazione della base',()=>{
+  const ts=[S()],r=piano72(input(ts,{s:'D1'},{esclusioniOperative:[{id:'s',code:'SEDE_RIMOSSA',reason:'non attiva'}],maxTentativi:0}));validate(r,ts);assert.equal(r.piano.kpi.assigned,0);assert.equal(r.piano.unassigned[0].code,'SEDE_RIMOSSA');
+});
+test('gate per compatibilità operativa verificata: nessuna mossa può aggirarlo',()=>{
+  const ts=[S()],r=piano72(input(ts,{s:'D1'},{ammessoOperativo:(d,t)=>d.id==='D2',maxTentativi:100}));validate(r,ts);assert.equal(r.assegnazioni.s,'D2');
+});
+test('stale base approvata con dati viaggio differenti: non ripianificare',()=>{
+  const ts=[S('s',{approvato:true,autista:'D1',valore:40})],p=base([S('s',{approvato:true,autista:'D1',valore:35})],{s:'D1'});
+  assert.equal(piano72(input(ts,{s:'D1'},{pianoBase:p})).motivo,'VIAGGIO_BLOCCATO_MODIFICATO');
+});
+test('tempo preparazione esaurito con base invalida: NO-GO, mai fallback invalido',()=>{
+  const ts=[S()],a=drivers.map(d=>({...d,indisponibile:[data]}));const r=piano72(input(ts,{s:'D1'},{drivers:a,pianoBase:base(ts,{s:'D1'}),maxTempoRiparazioneMs:0}));assert.equal(r.ok,false);assert.equal(r.motivo,'LIMITE_RIPARAZIONE_BASE');assert.equal(r.piano,null);
+});
+test('legame economico confermato tra autisti diversi non conta come rotazione fisica e resta protetto',()=>{
+  const ts=[S(),H()],r=piano72(input(ts,{s:'D1',h:'D2'},{economia:{tariffe:tariffa,regoleRotazione:[rule('singole')],rotazioniNote:[{sgancio:'s',aggancio:'h',stato:'confermata',...meta}]}}));validate(r,ts);assert.deepEqual(r.assegnazioni,{h:'D2',s:'D1'});assert.equal(r.metriche.rotazioniProposte,0);assert.equal(r.metriche.legamiEconomiciAutistiDiversi,1);
+});
+test('legame economico con appuntamento precedente alla fine accertata non genera una base valida',()=>{
+  const ts=[S(),H('h',{ora:'08:15'})],r=piano72(input(ts,{s:'D1',h:'D2'},{economia:{tariffe:tariffa,regoleRotazione:[rule('singole')],rotazioniNote:[{sgancio:'s',aggancio:'h',stato:'confermata',...meta}]}}));assert.equal(r.ok,false);assert.equal(r.piano,null);
+});
+test('numero non comunicato in coppia non ancora assegnata: candidato distinto dal risultato',()=>{
+  const ts=[S(),H()],r=piano72(input(ts,{s:'D1',h:'D2'},{statoNumero:{},maxTentativi:5}));validate(r,ts);assert.equal(r.metriche.rotazioniProposte,0);assert.deepEqual(r.candidatiInAttesa,[{sgancio:'s',aggancio:'h',stato:'in_attesa_cliente'}]);
+});
+test('obiettivi verificati non vincolanti: il residuo raggiungibile orienta il netto a parità di dispersione',()=>{
+  const a=ds(2),ts=[T('a','07:00'),T('b','10:00'),T('c','13:00')],asg={a:'D1',b:'D2',c:'D2'};
+  const archivio=(autista,totaleCents)=>({autista,mese:'2027-01',totaleCents,finoAl:'2027-01-10',giorniLavorati:totaleCents?['2027-01-04']:[],parziale:false,tariffeMancanti:0,...meta,fonte:'registro'});
+  const e={tariffe:tariffa,regoleRotazione:[rule()],obiettivi:{mensileCents:10000},maturato:{D1:archivio('D1',0),D2:archivio('D2',10000)},offerteResidue:[{id:'o',massimoCents:10000,limiteSuperiore:true,...meta}],offerteComplete:true};
+  const r=piano72(input(ts,asg,{drivers:a,pianoBase:base(ts,asg,a),economia:e,maxTentativi:100,maxVuotoAggiuntivoMin:100}));validate(r,ts);
+  assert.ok(r.pressioneCents<r.base.pressioneCents);assert.equal(r.metriche.dispersioneCents,r.base.metriche.dispersioneCents);assert.equal(r.metriche.nettoCents,r.base.metriche.nettoCents);
+});
+test('navetta ricalcolata dalle sequenze finali, una volta per giorno e tariffa nuova distinta da cfg legacy',()=>{
+  const envN=makeEnv([{id:'N',nome:'Napoli',tipo:'porto',porto:'NA',orari:{'*':[[0,1440]]}},{id:'S',nome:'Salerno',tipo:'porto',porto:'SA',orari:{'*':[[0,1440]]}},{id:'C',nome:'Cliente',tipo:'cliente',orari:{'*':[[0,1440]]}}],{N:{S:20,C:20},S:{N:20,C:20},C:{N:20,S:20}});
+  const d=[{...drivers[0],base:'N'}],ts=[T('a','08:00',{ritiro:'S'}),T('b','13:00',{ritiro:'S'})],p=planTrips(ts,d,envN,cfg);
+  assert.equal(p.byDriver[0].ev.navs.length,2);const r=piano72(input(ts,{}, {drivers:d,env:envN,pianoBase:p,maxTentativi:0}));assert.equal(r.ok,true,r.dettaglio);assert.deepEqual(verify(r.piano,ts,envN),[]);assert.equal(r.metriche.nettoCents,7800);assert.equal(r.economia.righe.reduce((n,x)=>n+x.navettaCents,0),800);
+});
+test('callback operativa incoerente durante la verifica: non restituire fallback non riconvalidabile',()=>{
+  const ts=[S()],r=piano72(input(ts,{s:'D1'},{maxTentativi:0,ammessoOperativo:(()=>{let calls=0;return ()=>++calls===1;})()}));assert.equal(r.ok,false);assert.equal(r.motivo,'NESSUNA_BASE_RICONVALIDABILE');assert.equal(r.piano,null);
+});
+test('legame non verificato rifiutato, non inferisce stato cliente o tariffa',()=>{
+  const r=piano72(input([S(),H()],{s:'D1',h:'D2'},{economia:{tariffe:tariffa,rotazioniNote:[{sgancio:'s',aggancio:'h',stato:'confermata'}]}}));assert.equal(r.ok,false);assert.equal(r.motivo,'ROTAZIONE_NOTA_INCOERENTE');
+});
+// 100 scenari sintetici indipendenti, dimensione piccola: nessun viaggio perso,
+// nessuna violazione segnalata dal validatore separato, guardrail economici.
+for(let batch=0;batch<5;batch++)test('proprietà su 20 scenari variati '+batch,()=>{
+  const rnd=rng(795+batch);for(let n=0;n<20;n++){
+    const d=ds(3).map((x,i)=>i===2&&rnd()<.3?{...x,indisponibile:[data]}:x),ts=[];
+    for(let i=0;i<4;i++){const hh=6+2*i,ora=String(hh).padStart(2,'0')+':00';ts.push(i%2?H('x'+i,{ora}):S('x'+i,{ora}));}
+    const p=planTrips(ts,d,env,cfg),nstate={x1:rnd()<.5?'comunicato':'da_comunicare',x3:'comunicato'};
+    const r=piano72(input(ts,{}, {drivers:d,pianoBase:p,statoNumero:nstate,economia:{tariffe:tariffa,regoleRotazione:[rule(rnd()<.5?'singole':'unica_stesso_autista')]},maxTentativi:12,tempoMs:500,maxVuotoAggiuntivoMin:40}));
+    validate(r,ts);assert.ok(r.metriche.assegnati>=r.base.metriche.assegnati);assert.ok(r.metriche.ritardi<=r.base.metriche.ritardi);assert.ok(r.metriche.vuotoMin<=r.base.metriche.vuotoMin+40);if(r.base.metriche.nettoCents!=null)assert.ok(r.metriche.nettoCents>=r.base.metriche.nettoCents);assert.ok(r.tentativi<=12);
+    for(const g of r.piano.byDriver)if(g.driver.indisponibile?.includes(data))assert.equal(g.trips.length,0);
+  }
+});

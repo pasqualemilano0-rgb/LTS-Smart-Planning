@@ -34,12 +34,28 @@ function valuta(d, ts, opts) {
   const controllo = controllaSequenza72(d, ev, { ...opts, storico: [...(opts.storico ?? []), ...pregresso.intervalli] });
   return controllo.fattibile ? ev : null;
 }
-function distanza(ev, a, b) {
+export function attesaRotazione72(ev, a, b) {
   const i = ev.per.findIndex(p => p.id === a.id), s = ev.per[i], h = ev.per[i + 1];
   // evaluate ammette una tolleranza: qui il secondo appuntamento non può
   // precedere la fine del primo, né slittare per creare una rotazione fittizia.
   return i >= 0 && h?.id === b.id && s.end <= b.start && h.begin >= s.end && h.begin <= b.start &&
     Math.floor(s.end / 1440) === Math.floor(b.start / 1440) && Math.floor(h.end / 1440) === Math.floor(b.start / 1440) ? Math.ceil(h.begin - s.end) : null;
+}
+
+/** Condizioni strutturali comuni alla ricerca e alla rilevazione di coppie già presenti. */
+const struttura = (a,b) => sgancio(a) && aggancio(b) && !eseguito(a) && !eseguito(b) && norm(a.cliente) && norm(a.cliente) === norm(b.cliente) && a.data === b.data && a.destinazione === b.ritiro && (!a.via.length || a.via.at(-1).sito === a.destinazione) && a.start < b.start;
+export function riconosciRotazioni72(piano, opts = {}) {
+  const out=[], usati=new Set(opts.escludiRotazioni??[]);
+  for(const g of [...piano.byDriver].sort((a,b)=>cmp(a.driver.id,b.driver.id))){
+    const ts=g.trips.map(normalizeTrip).sort(ordine);
+    for(let i=1;i<ts.length;i++){
+      opts.checkTempo?.(); const a=ts[i-1],b=ts[i],numero=lookup(opts.statoNumero,b.id);
+      if(usati.has(a.id)||usati.has(b.id)||!struttura(a,b)||(numero!=null&&!['comunicato','da_comunicare'].includes(numero))||!g.ev?.ok)continue;
+      if(!ammesso(g.driver,a,opts.sost)||!ammesso(g.driver,b,opts.sost))continue;
+      const attesa=attesaRotazione72(g.ev,a,b);if(attesa==null)continue;
+      usati.add(a.id);usati.add(b.id);out.push({sgancio:a.id,aggancio:b.id,autista:g.driver.id,stato:numero==='comunicato'?'da_programmare':'in_attesa_cliente',attesa});
+    }
+  }return out;
 }
 
 /** Le informazioni sui numeri provengono dal chiamante: comunicato / da_comunicare / bloccato.
@@ -48,19 +64,21 @@ function distanza(ev, a, b) {
 export function candidatiRotazioni(trips, drivers, opts) {
   const { env, sost, confermati = {}, statoNumero = {} } = opts;
   idsUnici(trips, 'viaggi'); idsUnici(drivers, 'autisti');
-  const T = trips.filter(t => !escluso(t) && !eseguito(t)).map(normalizeTrip).filter(t => valido(t, env)).sort(ordine);
+  const esclusi=new Set(opts.escludiRotazioni??[]);
+  const T = trips.filter(t => !esclusi.has(t.id) && !escluso(t) && !eseguito(t)).map(normalizeTrip).filter(t => valido(t, env)).sort(ordine);
   const D = [...drivers].sort((a, b) => cmp(a.id, b.id));
   const candidati = [];
   for (const a of T.filter(sgancio)) for (const b of T.filter(aggancio)) {
-    if (!norm(a.cliente) || norm(a.cliente) !== norm(b.cliente) || a.data !== b.data || a.destinazione !== b.ritiro || (a.via.length && a.via.at(-1).sito !== a.destinazione) || a.start >= b.start) continue;
+    opts.checkTempo?.(); if (!struttura(a,b)) continue;
     const numero = lookup(statoNumero, b.id);
     if (numero != null && !['comunicato', 'da_comunicare'].includes(numero)) continue;
     const A = lookup(confermati, a.id) ?? (a.approvato === true ? a.autista : undefined), B = lookup(confermati, b.id) ?? (b.approvato === true ? b.autista : undefined);
     if ((a.approvato === true && !A) || (b.approvato === true && !B) || (A && B && A !== B)) continue;
     const ammessi = [];
     for (const d of D) {
+      opts.checkTempo?.();
       if ((A && A !== d.id) || (B && B !== d.id)) continue;
-      const ev = valuta(d, [a, b], opts), attesa = ev ? distanza(ev, a, b) : null;
+      const ev = valuta(d, [a, b], opts), attesa = ev ? attesaRotazione72(ev, a, b) : null;
       if (attesa != null) ammessi.push({ id: d.id, attesa });
     }
     if (ammessi.length) candidati.push({ sgancio: a.id, aggancio: b.id, stato: numero === 'comunicato' ? 'da_programmare' : 'in_attesa_cliente', ammessi, attesa: Math.min(...ammessi.map(d => d.attesa)) });
@@ -71,7 +89,7 @@ export function candidatiRotazioni(trips, drivers, opts) {
 /** Matching bipartito esatto: cardinalità massima, poi minimo totale di attesa.
  * Cammini aumentanti a costo minimo con archi residui: una scelta locale non
  * può impedire il ripensamento di un abbinamento già inserito. */
-export function abbinaRotazioni(candidati) {
+export function abbinaRotazioni(candidati, {checkTempo} = {}) {
   const C = [...candidati].sort((a, b) => cmp(a.sgancio, b.sgancio) || cmp(a.aggancio, b.aggancio));
   const S = [...new Set(C.map(c => c.sgancio))], H = [...new Set(C.map(c => c.aggancio))].sort(cmp);
   if (S.some(id => H.includes(id))) throw new Error('Un viaggio non può essere sia sgancio sia aggancio');
@@ -92,8 +110,10 @@ export function abbinaRotazioni(candidati) {
     add(si.get(c.sgancio), hi.get(c.aggancio), c.attesa, c);
   }
   for (;;) {
+    checkTempo?.();
     const dist = Array(n).fill(Infinity), pred = Array(n).fill(null); dist[0] = 0;
     for (let k = 1; k < n; k++) {
+      checkTempo?.();
       let changed = false;
       for (let u = 0; u < n; u++) if (Number.isFinite(dist[u])) for (const e of g[u]) {
         if (e.cap && dist[u] + e.cost < dist[e.v]) { dist[e.v] = dist[u] + e.cost; pred[e.v] = [u, e]; changed = true; }
@@ -151,9 +171,9 @@ export function proponiRotazioni(piano, opts) {
         res.set(g.driver.id, ev);
       }
       if (!valid) continue;
-      const wait = distanza(res.get(id), a, b); if (wait == null) continue;
+      const wait = attesaRotazione72(res.get(id), a, b); if (wait == null) continue;
       // Una nuova mossa non può rendere non consecutiva una coppia già accettata.
-      if (rotazioni.some(r => affected.has(r.autista) && distanza(res.get(r.autista), byId.get(r.sgancio), byId.get(r.aggancio)) == null)) continue;
+      if (rotazioni.some(r => affected.has(r.autista) && attesaRotazione72(res.get(r.autista), byId.get(r.sgancio), byId.get(r.aggancio)) == null)) continue;
       const empty = [...affected].reduce((v, d) => v + res.get(d).empty - baseline.get(d).empty, 0);
       if (!best || empty < best.empty || (empty === best.empty && (wait < best.wait || (wait === best.wait && cmp(id, best.id) < 0)))) best = { next, res, empty, wait, id };
     }
@@ -168,6 +188,6 @@ export function proponiRotazioni(piano, opts) {
   const residui = C.filter(c => !falliti.has(c) && !usati.has(c.sgancio) && !usati.has(c.aggancio));
   for (const c of abbinaRotazioni(residui)) prova(c);
   // Le attese possono cambiare dopo una mossa compatibile; restituisci il dato finale.
-  for (const r of rotazioni) r.attesa = distanza(baseline.get(r.autista), byId.get(r.sgancio), byId.get(r.aggancio));
+  for (const r of rotazioni) r.attesa = attesaRotazione72(baseline.get(r.autista), byId.get(r.sgancio), byId.get(r.aggancio));
   return { ok: true, assegnazioni: Object.fromEntries(owner), rotazioni, nonAssegnati, giaCombinati, massimoAbbinabile: matching.length, daVerificare: true };
 }
