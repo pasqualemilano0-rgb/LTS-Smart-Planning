@@ -7,6 +7,7 @@ import { creaBase72 } from './base72-54.mjs';
 import { valutaDisponibilita72, giornateUtili72, giornataDisponibile } from './disponibilita72.mjs';
 import { candidatiRotazioni, abbinaRotazioni, riconosciRotazioni72, attesaRotazione72 } from './rotazioni72.mjs';
 import { calcolaEconomia72, creaValutatoreEconomia72, navetteDaPiano72, fabbisogno72, raggiungibilita72 } from './economia72.mjs';
+import { vincoloExtra62 } from './preferenza62.mjs';
 const cmp=(a,b)=>a<b?-1:a>b?1:0;
 const order=(a,b)=>a.start-b.start||String(a.id).localeCompare(String(b.id))||cmp(a.id,b.id);
 const prior={alta:0,normale:1,bassa:2};
@@ -264,7 +265,7 @@ export function piano72(input){
     if(ok){const eff=alla(d,t.data,input.sost);ok=giornataDisponibile(d,t.data,opts).stato!=='non_disponibile'&&(!eff.formati?.length||eff.formati.includes(t.formato))&&(!eff.compagnie?.length||eff.compagnie.includes(t.compagnia))&&(!sganciaAggancia(t)||!haSemirimorchio(eff));}
     eleggibilita.set(k,ok);return ok;
   }
-  let mosseVuoto=0;
+  let mosseVuoto=0;const scartiExtra={};
   function tenta(next,required=null,soloVuoto=false){
     check();
     // Una proposta non deve far sparire viaggi già assegnati.
@@ -276,6 +277,8 @@ export function piano72(input){
     if(!c){scarti.sequenza++;return false;}const pairs=new Set(c.rotazioni.filter(r=>r.fisica!==false&&(r.coerente!==false)).map(chiave));
     const links=new Set(c.rotazioni.filter(r=>r.legameEconomico&&r.coerente).map(chiave));
     if([...protectedPairs()].some(k=>!pairs.has(k))||best.rotazioni.some(r=>r.legameEconomico&&r.coerente&&!links.has(chiave(r)))||required&&!pairs.has(required)){scarti.coppia++;return false;}
+    const bloccoExtra=input.proteggiExtra62===true?vincoloExtra62(c,best):null;
+    if(bloccoExtra){scarti.preferenza++;scartiExtra[bloccoExtra]=(scartiExtra[bloccoExtra]??0)+1;return false;}
     const gate=gatePreferenza(c,best,base,maxVuotoAggiuntivoMin,available);
     if(gate&&soloVuoto){
       const x=c.metriche,y=best.metriche;
@@ -464,5 +467,5 @@ export function piano72(input){
   }
   // An optional trade-off is never allowed to invalidate the checked plan.
   try{if(alternative)alternative=completaDescrizione(alternative);}catch{alternative=null;}
-  return {ok:true,stato:moves?'proposta':'fallback',motivo:errore?'ERRORE_RICERCA':scaduto?'LIMITE_RICERCA':moves?'MIGLIORAMENTO_CONVALIDATO':'NESSUN_MIGLIORAMENTO_SICURO',errore,bozza:true,daVerificare:true,baseRiparata:repaired,riparazioneEsaurita,nonRiprogrammati,base,...best,alternativaDaValutare:alternative,scartiRicerca:scarti,mosseVuoto,massimoAbbinabile,candidatiInAttesa,tentativi,valutazioniEffettive,riusoSequenze,moves,tempoPreparazioneMs:baseMs,tempoRicercaMs:ricercaMs,tempoVerificaFinaleMs:now()-verificaStart,tempoEsaurito:scaduto};
+  return {ok:true,stato:moves?'proposta':'fallback',motivo:errore?'ERRORE_RICERCA':scaduto?'LIMITE_RICERCA':moves?'MIGLIORAMENTO_CONVALIDATO':'NESSUN_MIGLIORAMENTO_SICURO',errore,bozza:true,daVerificare:true,baseRiparata:repaired,riparazioneEsaurita,nonRiprogrammati,base,...best,alternativaDaValutare:alternative,scartiRicerca:scarti,...(Object.keys(scartiExtra).length?{scartiExtra}:{}),mosseVuoto,massimoAbbinabile,candidatiInAttesa,tentativi,valutazioniEffettive,riusoSequenze,moves,tempoPreparazioneMs:baseMs,tempoRicercaMs:ricercaMs,tempoVerificaFinaleMs:now()-verificaStart,tempoEsaurito:scaduto};
 }
