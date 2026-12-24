@@ -32,10 +32,9 @@ export function creaBase71({trips,drivers,env,cfg,oggi,confermati={},sost,tuttiV
 /** Statistiche di confronto: ritardo previsto del ritiro, non puntualità reale.
  * Equità non stimata se una tariffa non è nota. I giorni assenti non entrano
  * nel denominatore; quelli ignoti sono separati (denominatore potenziale). */
-function metriche(p,eco,drivers,date,opts,rotazioni){
+function metriche(p,eco,drivers,available,rotazioni){
   const owners=new Map(p.byDriver.flatMap(g=>g.trips.map(t=>[t.id,g.driver.id]))),fisiche=rotazioni.filter(r=>r.fisica!==false&&owners.has(r.sgancio)&&owners.get(r.sgancio)===owners.get(r.aggancio));
   const counts=p.byDriver.flatMap(g=>g.ev.per.map(x=>Math.max(0,x.begin-x.start)));
-  const available=drivers.map(d=>({id:d.id,giorni:giornateUtili72(d,date,opts)})).filter(d=>d.giorni.utiliPotenziali>0);
   const by=new Map(drivers.map(d=>[d.id,0]));for(const r of eco.righe.filter(r=>!r.completato)){if(r.nettoCents==null)by.set(r.autista,null);else if(by.get(r.autista)!=null)by.set(r.autista,by.get(r.autista)+r.nettoCents);}
   const rates=available.map(d=>by.get(d.id)==null?null:by.get(d.id)/d.giorni.utiliPotenziali);
   const all=rates.every(x=>x!=null),mean=all&&rates.length?rates.reduce((a,b)=>a+b,0)/rates.length:null;
@@ -45,19 +44,56 @@ function metriche(p,eco,drivers,date,opts,rotazioni){
 /** Preferenza lessicografica, non vincolo di legge o obiettivo di pagamento.
  * Guardrail prudente: nessun peggioramento del netto noto, minimo o dispersione
  * rispetto al piano convalidato; eventuale trade-off è riportato separatamente. */
-function migliore(c,b,base,maxVuoto){
+// A partial subtotal never becomes a total: unknown rows and their owners stay
+// bit-for-bit unchanged. Only drivers with a completely known balance may
+// exchange known components; the overall economic report remains null.
+function bilancio(c,available){
+  const per=new Map(available.map(d=>[d.id,{id:d.id,giorni:d.giorni.utiliPotenziali,known:0,unknown:false}]));
+  const ignote=[];
+  for(const r of c.economia.righe.filter(r=>!r.completato)){
+    const x=per.get(r.autista);
+    if(r.nettoCents==null){ignote.push(r);if(x)x.unknown=true;}else if(x)x.known+=r.nettoCents;
+  }
+  for(const x of per.values())x.media=x.unknown?null:x.known/x.giorni;
+  const known=[...per.values()].filter(x=>!x.unknown),medie=known.map(x=>x.media),mean=medie.length?medie.reduce((a,b)=>a+b,0)/medie.length:null;
+  return {per,ignote:JSON.stringify(ignote),anomalie:JSON.stringify(c.economia.anomalie),
+    subtotal:c.economia.programmatoNotoCents,minimo:medie.length?Math.min(...medie):null,
+    dispersione:mean==null?null:Math.sqrt(medie.reduce((n,x)=>n+(x-mean)**2,0)/medie.length),noti:known.length};
+}
+function parziale(c,b,base,available){
+  if([c,b,base].some(q=>q.economia.anomalie.length))return null;
+  const X=bilancio(c,available),Y=bilancio(b,available),Z=bilancio(base,available);
+  if(X.noti<2||X.ignote!==Y.ignote||X.ignote!==Z.ignote||X.subtotal<Y.subtotal||X.subtotal<Z.subtotal)return null;
+  // Even known increments on an unknown driver's account cannot be scored
+  // as equity: we require that driver's known subtotal to remain identical.
+  if([...X.per].some(([id,x])=>x.unknown&&(x.known!==Y.per.get(id)?.known||x.known!==Z.per.get(id)?.known)))return null;
+  if(X.dispersione>Z.dispersione+1e-8||X.minimo<Z.minimo-1e-8)return null;
+  return {X,Y,Z};
+}
+function gatePreferenza(c,b,base,maxVuoto,available){
   const x=c.metriche,y=b.metriche,z=base.metriche;
-  if(x.assegnati<y.assegnati||x.ritardi>y.ritardi||x.minutiRitardo>y.minutiRitardo||x.vuotoMin>z.vuotoMin+maxVuoto||x.rotazioniProposte<y.rotazioniProposte)return false;
-  if(x.nettoCents!=null&&(y.nettoCents!=null&&x.nettoCents<y.nettoCents||z.nettoCents!=null&&x.nettoCents<z.nettoCents))return false;
-  if(x.assegnati>y.assegnati&&(x.nettoCents==null||y.nettoCents==null||z.nettoCents==null))return true; // incremento logistico, non un miglioramento economico dimostrato
-  if(x.nettoCents==null||y.nettoCents==null||z.nettoCents==null)return false;
-  if(x.dispersioneCents==null||z.dispersioneCents==null||x.dispersioneCents>z.dispersioneCents+1e-8||x.minimoGiornoCents<z.minimoGiornoCents-1e-8)return false;
+  if(x.assegnati<y.assegnati||x.ritardi>y.ritardi||x.minutiRitardo>y.minutiRitardo||x.vuotoMin>z.vuotoMin+maxVuoto||x.rotazioniProposte<y.rotazioniProposte)return null;
+  if(x.nettoCents!=null&&(y.nettoCents!=null&&x.nettoCents<y.nettoCents||z.nettoCents!=null&&x.nettoCents<z.nettoCents))return null;
+  if(x.assegnati>y.assegnati&&(x.nettoCents==null||y.nettoCents==null||z.nettoCents==null))return {logistico:true};
+  if(x.nettoCents==null||y.nettoCents==null||z.nettoCents==null){const p=parziale(c,b,base,available);return p?{parziale:p}:null;}
+  if(x.dispersioneCents==null||z.dispersioneCents==null||x.dispersioneCents>z.dispersioneCents+1e-8||x.minimoGiornoCents<z.minimoGiornoCents-1e-8)return null;
+  return {completo:true};
+}
+function migliore(c,b,gate){
+  const x=c.metriche,y=b.metriche;
+  if(gate.logistico)return true;
   if(x.assegnati!==y.assegnati)return x.assegnati>y.assegnati;
   if(x.rotazioniProposte!==y.rotazioniProposte)return x.rotazioniProposte>y.rotazioniProposte;
   if(c.pressioneCents!=null&&b.pressioneCents!=null&&c.pressioneCents!==b.pressioneCents)return c.pressioneCents<b.pressioneCents;
-  if(!stesso(x.dispersioneCents,y.dispersioneCents))return x.dispersioneCents<y.dispersioneCents;
-  if(!stesso(x.minimoGiornoCents,y.minimoGiornoCents))return x.minimoGiornoCents>y.minimoGiornoCents;
-  if(x.nettoCents!==y.nettoCents)return x.nettoCents>y.nettoCents;
+  if(gate.parziale){const {X,Y}=gate.parziale;
+    if(!stesso(X.dispersione,Y.dispersione))return X.dispersione<Y.dispersione;
+    if(!stesso(X.minimo,Y.minimo))return X.minimo>Y.minimo;
+    if(X.subtotal!==Y.subtotal)return X.subtotal>Y.subtotal;
+  }else{
+    if(!stesso(x.dispersioneCents,y.dispersioneCents))return x.dispersioneCents<y.dispersioneCents;
+    if(!stesso(x.minimoGiornoCents,y.minimoGiornoCents))return x.minimoGiornoCents>y.minimoGiornoCents;
+    if(x.nettoCents!==y.nettoCents)return x.nettoCents>y.nettoCents;
+  }
   return x.vuotoMin<y.vuotoMin||(x.vuotoMin===y.vuotoMin&&x.attesaMin<y.attesaMin);
 }
 
@@ -73,6 +109,7 @@ export function piano72(input){
   // Eventi ripetuti vengono deduplicati nel modulo storico; evitare di
   // importare o ripianificare viaggi effettivi dal modulo di produzione.
   const opts={...input,viaggiEseguiti,statoNumero};
+  const available=drivers.map(d=>({id:d.id,giorni:giornateUtili72(d,date,opts)})).filter(d=>d.giorni.utiliPotenziali>0);
   const operativi=ids(input.esclusioniOperative??[],'esclusioni operative');
   const locks=new Map(),fixedTime=new Map();
   const fail=(motivo,detail)=>({ok:false,stato:'no_go',motivo,dettaglio:detail??null,piano:null,nonRiprogrammati,richieste:T.map(t=>t.id),daVerificare:true,bozza:true});
@@ -110,11 +147,12 @@ export function piano72(input){
     for(const n of r.ev.navs)if(n.credited){if(nav.has(n.day))return null;nav.add(n.day);}
     return {driver:d,trips:ts,ev:r.ev,disponibilita:{stato:r.stato,avvisi:r.avvisi}};
   };
-  function valutaPiano(owner,reasons,check=()=>{},previous=null){
+  const seqCache=new Map();let riusoSequenze=0;
+  function valutaPiano(owner,reasons,check=()=>{},previous=null,cacheSequenze=false){
     const group=new Map(drivers.map(d=>[d.id,[]]));for(const [id,d]of owner){if(!by.has(id)||!D.has(d))return null;group.get(d).push(by.get(id));}
     if([...locks].some(([id,d])=>owner.get(id)!==d))return null;
     const old=new Map((previous?.byDriver??[]).map(g=>[g.driver.id,g]));
-    const gs=[];for(const d of [...drivers].sort((a,b)=>cmp(a.id,b.id))){check();const ts=group.get(d.id).sort(order),prev=old.get(d.id);const reuse=prev&&ts.length===prev.trips.length&&ts.every((t,i)=>t.id===prev.trips[i].id);const g=reuse?prev:seq(d,ts);if(!g)return null;gs.push(g);}
+    const gs=[];for(const d of [...drivers].sort((a,b)=>cmp(a.id,b.id))){check();const ts=group.get(d.id).sort(order),prev=old.get(d.id);const reuse=prev&&ts.length===prev.trips.length&&ts.every((t,i)=>t.id===prev.trips[i].id);let g;if(reuse)g=prev;else if(cacheSequenze&&!input.ammessoOperativo){const k=JSON.stringify([d.id,ts.map(t=>t.id)]);if(seqCache.has(k)){g=seqCache.get(k);riusoSequenze++;}else{g=seq(d,ts);if(seqCache.size<4000)seqCache.set(k,g);}}else g=seq(d,ts);if(!g)return null;gs.push(g);}
     if(!dipendenzeOK(gs))return null;
     const unassigned=T.filter(t=>!owner.has(t.id)).map(t=>({id:t.id,code:operativi.get(t.id)?.code??reasons.get(t.id)?.code??'CAPACITA72',reason:operativi.get(t.id)?.reason??reasons.get(t.id)?.reason??'Nessuna sequenza convalidata nella ricerca disponibile'}));
     return {cfg,byDriver:gs,unassigned,legal:legalSummary(gs,cfg),kpi:{trips:T.length,assigned:owner.size,unassigned:unassigned.length,emptyMin:gs.reduce((n,g)=>n+g.ev.empty,0)}};
@@ -164,17 +202,21 @@ export function piano72(input){
   let baseMs=0,searchStart=0;let tentativi=0,scaduto=false,errore=null;
   const check=()=>{if(now()-searchStart>=tempoMs||tentativi>=maxTentativi)throw budgetError;};
   const realLocks=Object.fromEntries(locks),economicInput=economia;
-  function descrivi(p,asg,checkTempo){
+  function descrivi(p,asg,checkTempo,soloSintesi=false){
     const auto=riconosciRotazioni72(p,{...opts,escludiRotazioni:notedIds,checkTempo});
     const noteValutate=note.map(n=>{const l=legame(p.byDriver,n),numero=lookup(statoNumero,n.aggancio),pronto=numero==='comunicato'||numero==null&&n.numeroComunicazioneVerificata===true;const stato=!l.coerente?'da_verificare':pronto&&['da_programmare','confermata'].includes(n.stato)?n.stato:'in_attesa_cliente';return {...n,autista:l.fisica?l.a:undefined,autisti:{sgancio:l.a??null,aggancio:l.b??null},legameEconomico:true,coerente:l.coerente,fisica:l.fisica,stato,motivo:!l.coerente?'LEGAME_ECONOMICO_DA_VERIFICARE':undefined};});
     const rotazioni=[...noteValutate,...auto];
     // In una nuova proposta, le navette vanno sempre rilette dalla sequenza
     // appena convalidata, non copiate dalla valutazione precedente.
     const eco=calcolaEconomia72({trips:T,assegnazioni:Object.fromEntries(asg),confermati:realLocks,tariffe:economicInput.tariffe??[],regoleRotazione:economicInput.regoleRotazione??[],rotazioni,navette:navetteDaPiano72(p),statoNavetta:economicInput.statoNavetta??[],oggi});
+    const sintesi={piano:p,assegnazioni:Object.fromEntries(asg),rotazioni,economia:eco,metriche:metriche(p,eco,drivers,available,rotazioni)};
+    if(soloSintesi)return sintesi;return completaDescrizione(sintesi);
+  }
+  function completaDescrizione(sintesi){if(Object.hasOwn(sintesi,'fabbisogni'))return sintesi;const eco=sintesi.economia;
     const fs=drivers.map(d=>fabbisogno72({driver:d,oggi,obiettivi:{...economicInput.obiettivi,...lookup(economicInput.obiettiviPerAutista,d.id)},storico:lookup(economicInput.maturato,d.id),righe:eco.righe,anomalie:eco.anomalie,calendario:lookup(economicInput.calendari,d.id)?.calendario,calendarioCompleto:lookup(economicInput.calendari,d.id)?.calendarioCompleto,festivi:lookup(economicInput.calendari,d.id)?.festivi,giorniImpegnati:lookup(economicInput.calendari,d.id)?.giorniImpegnati,disponibilita:opts.disponibilita}));
     const reach=raggiungibilita72({fabbisogni:fs,offerte:economicInput.offerteResidue??[],completo:economicInput.offerteComplete===true});
     const cap=reach.autisti.map(x=>x.residuoRaggiungibileCents);const pressure=cap.every(x=>x!=null)?cap.reduce((n,x)=>n+x,0):null;
-    return {piano:p,assegnazioni:Object.fromEntries(asg),rotazioni,economia:eco,fabbisogni:fs,raggiungibilita:reach,pressioneCents:pressure,metriche:metriche(p,eco,drivers,date,opts,rotazioni)};
+    return Object.assign(sintesi,{fabbisogni:fs,raggiungibilita:reach,pressioneCents:pressure});
   }
   let base;
   try{base=descrivi(basePlan,owner);}catch(e){return fail('ECONOMIA_BASE_NON_CONVALIDABILE',String(e.message));}
@@ -185,46 +227,105 @@ export function piano72(input){
   const useCache=!input.ammessoOperativo,cache=new Map([[signature(bestOwner),best]]);let valutazioniEffettive=0;
   const reasons=new Map(basePlan.unassigned.map(u=>[u.id,u]));
   function tenta(next,required=null){
-    check();tentativi++;
+    check();
     // Una proposta non deve far sparire viaggi già assegnati.
     if([...bestOwner.keys()].some(id=>!next.has(id)))return false;
     const key=signature(next);if(key===signature(bestOwner))return false;let c=cache.get(key);
-    if(!useCache||!cache.has(key)){valutazioniEffettive++;const p=valutaPiano(next,reasons,()=>{if(now()-searchStart>=tempoMs)throw budgetError;},input.ammessoOperativo?null:best.piano);c=p?descrivi(p,next,()=>{if(now()-searchStart>=tempoMs)throw budgetError;}):null;cache.set(key,c);}
+    if(!useCache||!cache.has(key)){tentativi++;valutazioniEffettive++;const p=valutaPiano(next,reasons,()=>{if(now()-searchStart>=tempoMs)throw budgetError;},input.ammessoOperativo?null:best.piano,true);c=p?descrivi(p,next,()=>{if(now()-searchStart>=tempoMs)throw budgetError;},true):null;cache.set(key,c);}
     if(!c)return false;const pairs=new Set(c.rotazioni.filter(r=>r.fisica!==false&&(r.coerente!==false)).map(chiave));
     const links=new Set(c.rotazioni.filter(r=>r.legameEconomico&&r.coerente).map(chiave));
     if([...protectedPairs()].some(k=>!pairs.has(k))||best.rotazioni.some(r=>r.legameEconomico&&r.coerente&&!links.has(chiave(r)))||required&&!pairs.has(required))return false;
-    if(migliore(c,best,base,maxVuotoAggiuntivoMin)){best=c;bestOwner=next;moves++;return true;}
+    const gate=gatePreferenza(c,best,base,maxVuotoAggiuntivoMin,available);
+    if(gate&&migliore(completaDescrizione(c),best,gate)){best=c;bestOwner=next;moves++;return true;}
     if(c.metriche.rotazioniProposte>base.metriche.rotazioniProposte&&c.metriche.assegnati>=base.metriche.assegnati&&c.metriche.ritardi<=base.metriche.ritardi&&c.metriche.minutiRitardo<=base.metriche.minutiRitardo&&c.metriche.vuotoMin<=base.metriche.vuotoMin+maxVuotoAggiuntivoMin){
-      if(!alternative||c.metriche.rotazioniProposte>alternative.metriche.rotazioniProposte||c.metriche.rotazioniProposte===alternative.metriche.rotazioniProposte&&c.metriche.vuotoMin<alternative.metriche.vuotoMin)alternative={...c,motivo:c.metriche.nettoCents==null||base.metriche.nettoCents==null?'COMPENSI_DA_VERIFICARE':c.metriche.nettoCents<base.metriche.nettoCents?'NETTO_INFERIORE':'TRADE_OFF_ECONOMICO_DA_VERIFICARE'};
+      if(!alternative||c.metriche.rotazioniProposte>alternative.metriche.rotazioniProposte||c.metriche.rotazioniProposte===alternative.metriche.rotazioniProposte&&c.metriche.vuotoMin<alternative.metriche.vuotoMin)alternative={...completaDescrizione(c),motivo:c.metriche.nettoCents==null||base.metriche.nettoCents==null?'COMPENSI_DA_VERIFICARE':c.metriche.nettoCents<base.metriche.nettoCents?'NETTO_INFERIORE':'TRADE_OFF_ECONOMICO_DA_VERIFICARE'};
     }
     return false;
   }
+  // Every phase has a reserved budget. The old first exhaustive rotation
+  // loop spent all attempts before the fair distribution pass could run.
+  const limite=f=>Math.max(1,Math.floor(maxTentativi*f));
+  const within=n=>tentativi<n&&tentativi<maxTentativi;
+  const saldo=()=>bilancio(best,available).per;
+  const load=id=>best.piano.byDriver.find(g=>g.driver.id===id)?.trips.length??0;
+  function orderDrivers(unit,allowed=drivers.map(d=>d.id)){
+    const B=saldo(),owners=new Set(unit.map(id=>bestOwner.get(id)).filter(Boolean));
+    return [...new Set(allowed)].sort((a,b)=>{
+      // Prefer one-owner moves for pairs, then least compensated known
+      // recipient; workload is a logistical tie-breaker, not a monetary guess.
+      const keepA=unit.filter(id=>bestOwner.get(id)===a).length,keepB=unit.filter(id=>bestOwner.get(id)===b).length;
+      const ma=B.get(a)?.media,mb=B.get(b)?.media;
+      return (unit.length>1?keepB-keepA:0)||(ma!=null&&mb!=null?ma-mb:ma!=null?-1:mb!=null?1:0)||load(a)-load(b)||cmp(a,b);
+    });
+  }
+  function unitsCorrenti(){
+    const paired=new Set(),units=[];
+    for(const r of best.rotazioni){if(r.fisica===false||!bestOwner.has(r.sgancio)||!bestOwner.has(r.aggancio)||bestOwner.get(r.sgancio)!==bestOwner.get(r.aggancio))continue;paired.add(r.sgancio);paired.add(r.aggancio);if(!protectedIds.has(r.sgancio)&&!protectedIds.has(r.aggancio))units.push([r.sgancio,r.aggancio]);}
+    for(const t of T)if(bestOwner.has(t.id)&&!paired.has(t.id)&&!protectedIds.has(t.id))units.push([t.id]);return units;
+  }
+  function tryPair(c,cap,compound=false){
+    if(c.stato!=='da_programmare'||best.rotazioni.some(r=>(r.sgancio===c.sgancio||r.aggancio===c.aggancio)&&r.fisica!==false&&r.coerente!==false&&r.stato!=='da_verificare'))return false;
+    const pair=[c.sgancio,c.aggancio],allowed=orderDrivers(pair,c.ammessi.map(x=>x.id)),key=chiave(c);
+    // The full plan, not an isolated pair, decides feasibility. Limit the
+    // direct alternatives per pair to share the budget across all requests.
+    for(const d of allowed.slice(0,8)){if(!within(cap))break;check();const next=new Map(bestOwner);for(const id of pair)next.set(id,d);if(tenta(next,key))return true;}
+    if(!compound)return false;
+    const sources=[...new Set(pair.map(id=>bestOwner.get(id)).filter(Boolean))];
+    for(const d of allowed.slice(0,4)){if(!within(cap))break;
+      const around=unitsCorrenti().filter(u=>u.every(id=>bestOwner.get(id)===d&&!pair.includes(id))&&u.some(id=>by.get(id)?.data===by.get(pair[0])?.data))
+        .sort((a,b)=>Math.min(...a.map(id=>Math.abs(by.get(id).start-by.get(pair[0]).start)))-Math.min(...b.map(id=>Math.abs(by.get(id).start-by.get(pair[0]).start)))).slice(0,3);
+      for(const u of around)for(const source of sources.filter(id=>id!==d)){if(!within(cap))return false;check();const next=new Map(bestOwner);for(const id of pair)next.set(id,d);for(const id of u)next.set(id,source);if(tenta(next,key))return true;}
+    }
+    return false;
+  }
+  function riequilibra(cap){
+    const R=saldo(),rows=new Map(best.economia.righe.map(r=>[r.id,r]));
+    const amount=u=>u.every(id=>rows.get(id)?.nettoCents!=null)?u.reduce((n,id)=>n+rows.get(id).nettoCents,0):null;
+    const units=unitsCorrenti().sort((a,b)=>{
+      const x=R.get(bestOwner.get(a[0]))?.media,y=R.get(bestOwner.get(b[0]))?.media;
+      return (y??-1)-(x??-1)||(amount(b)??-1)-(amount(a)??-1)||cmp(a[0],b[0]);
+    });
+    let changed=false;
+    for(const u of units){if(!within(cap))break;check();const from=bestOwner.get(u[0]);const fromRate=saldo().get(from)?.media;
+      const targets=orderDrivers(u).filter(d=>d!==from);
+      for(const d of targets.slice(0,6)){if(!within(cap))break;check();
+        const toRate=saldo().get(d)?.media;
+        if(fromRate!=null&&toRate!=null&&fromRate<toRate&&amount(u)>0)continue;
+        const next=new Map(bestOwner);for(const id of u)next.set(id,d);if(tenta(next)){changed=true;break;}
+        const others=units.filter(v=>v!==u&&v.every(id=>bestOwner.get(id)===d)&&v.some(id=>by.get(id)?.data===by.get(u[0])?.data))
+          .sort((a,b)=>(amount(a)??Infinity)-(amount(b)??Infinity)||cmp(a[0],b[0])).slice(0,2);
+        for(const v of others){if(!within(cap))break;check();const sw=new Map(bestOwner);for(const id of u)sw.set(id,d);for(const id of v)sw.set(id,from);if(tenta(sw)){changed=true;break;}}
+      }
+    }
+    return changed;
+  }
   try{
-    check();const C=candidatiRotazioni(T.filter(t=>bestOwner.has(t.id)),drivers,{...opts,confermati:realLocks,escludiRotazioni:notedIds,checkTempo:check});
+    check();const C=candidatiRotazioni(T.filter(t=>!operativi.has(t.id)),drivers,{...opts,confermati:realLocks,escludiRotazioni:notedIds,checkTempo:check});
     const M=abbinaRotazioni(C,{checkTempo:check});massimoAbbinabile=M.length;candidatiInAttesa=M.filter(c=>c.stato==='in_attesa_cliente').map(c=>({sgancio:c.sgancio,aggancio:c.aggancio,stato:c.stato}));
-    // Matching preferito, poi alternative: ogni coppia prova gli autisti
-    // ammessi e il netto entra nella scelta, non in un report postumo.
-    const used=new Set(best.rotazioni.flatMap(r=>[r.sgancio,r.aggancio]));
-    for(const c of [...M,...C.filter(x=>!M.includes(x))]){
-      check();if(used.has(c.sgancio)||used.has(c.aggancio)||c.stato!=='da_programmare')continue;
-      for(const a of c.ammessi){check();const next=new Map(bestOwner);next.set(c.sgancio,a.id);next.set(c.aggancio,a.id);if(tenta(next,chiave(c))){used.add(c.sgancio);used.add(c.aggancio);}}
+    const ready=C.filter(c=>c.stato==='da_programmare'),matching=abbinaRotazioni(ready,{checkTempo:check});
+    const ordered=[...matching,...ready.filter(x=>!matching.includes(x))].sort((a,b)=>{
+      const newly=c=>Number(!bestOwner.has(c.sgancio))+Number(!bestOwner.has(c.aggancio));
+      return Number(matching.includes(b))-Number(matching.includes(a))||newly(b)-newly(a)||a.ammessi.length-b.ammessi.length||a.attesa-b.attesa||cmp(chiave(a),chiave(b));
+    });
+    for(const c of ordered){if(!within(limite(.40)))break;tryPair(c,limite(.40));}
+    // Links may involve two different drivers: physical pairing only after
+    // independent validation, never treating a customer's note as a lock.
+    for(const n of note){if(!within(limite(.55)))break;for(const d of orderDrivers([n.sgancio,n.aggancio]).slice(0,8)){
+      if(!within(limite(.55)))break;check();if(protectedIds.has(n.sgancio)&&bestOwner.get(n.sgancio)!==d||protectedIds.has(n.aggancio)&&bestOwner.get(n.aggancio)!==d)continue;const next=new Map(bestOwner);next.set(n.sgancio,d);next.set(n.aggancio,d);if(tenta(next,chiave(n)))break;
+    }}
+    // Give residual operational capacity its own budget; prefer verified
+    // availability/low known daily balance, not arbitrary driver ID.
+    for(const u of [...best.piano.unassigned].sort((a,b)=>(prior[by.get(a.id)?.priorita]??1)-(prior[by.get(b.id)?.priorita]??1)||order(by.get(a.id),by.get(b.id)))){
+      if(!within(limite(.70)))break;if(operativi.has(u.id)||bestOwner.has(u.id))continue;for(const d of orderDrivers([u.id]).slice(0,12)){if(!within(limite(.70)))break;check();const next=new Map(bestOwner);next.set(u.id,d);if(tenta(next))break;}
     }
-    // I legami cliente possono essere riassegnati a blocchi; proprietà
-    // economica e approvazione operativa non sono la stessa cosa.
-    for(const n of note){for(const d of drivers){check();if(protectedIds.has(n.sgancio)&&bestOwner.get(n.sgancio)!==d.id||protectedIds.has(n.aggancio)&&bestOwner.get(n.aggancio)!==d.id)continue;const next=new Map(bestOwner);next.set(n.sgancio,d.id);next.set(n.aggancio,d.id);tenta(next,chiave(n));}}
-    // Uno scambio muove tutta l'unità fisica già concordata. I legami
-    // economici fra autisti distinti si possono modificare senza spezzarli.
-    for(let pass=0;pass<2;pass++){
-      check();let changed=false;const paired=new Set();const units=[];
-      for(const r of best.rotazioni){if(r.fisica===false||!bestOwner.has(r.sgancio)||!bestOwner.has(r.aggancio)||bestOwner.get(r.sgancio)!==bestOwner.get(r.aggancio))continue;paired.add(r.sgancio);paired.add(r.aggancio);if(!protectedIds.has(r.sgancio)&&!protectedIds.has(r.aggancio))units.push([r.sgancio,r.aggancio]);}
-      for(const t of T)if(bestOwner.has(t.id)&&!paired.has(t.id)&&!protectedIds.has(t.id))units.push([t.id]);
-      for(const unit of units){for(const d of [...drivers].sort((a,b)=>cmp(a.id,b.id))){check();const from=bestOwner.get(unit[0]);if(d.id===from)continue;const next=new Map(bestOwner);unit.forEach(id=>next.set(id,d.id));if(tenta(next)){changed=true;continue;}
-          const swaps=units.filter(u=>u!==unit&&u.every(id=>bestOwner.get(id)===d.id));
-          for(const other of swaps){check();const sw=new Map(bestOwner);unit.forEach(id=>sw.set(id,d.id));other.forEach(id=>sw.set(id,from));if(tenta(sw)){changed=true;break;}}
-      }}
-      for(const u of best.piano.unassigned){if(operativi.has(u.id))continue;for(const d of drivers){check();const next=new Map(bestOwner);next.set(u.id,d.id);if(tenta(next)){changed=true;break;}}}
-      if(!changed)break;
-    }
+    // A guaranteed portion stays for the fairness pass, ordered by economic
+    // gap rather than the old lexicographic driver loop.
+    for(let pass=0;pass<2;pass++){if(!within(limite(.90)))break;check();if(!riequilibra(limite(.90)))break;}
+    // Bounded compound moves: one nearby unit may exchange with one of
+    // the original pair owners, retaining every trip and all frozen locks.
+    for(const c of ordered){if(!within(maxTentativi))break;tryPair(c,maxTentativi,true);}
+    if(within(maxTentativi))riequilibra(maxTentativi);
+    if(tentativi>=maxTentativi)scaduto=true;
   }catch(e){if(e===budgetError)scaduto=true;else{errore=String(e.message);best=base;bestOwner=new Map(owner);alternative=null;moves=0;}}
   // Verifica indipendente della partizione e delle assegnazioni prima di
   // riconsegnare la proposta. Una anomalia torna solo alla base convalidata.
@@ -235,5 +336,5 @@ export function piano72(input){
   }catch(e){errore=String(e.message);alternative=null;moves=0;
     try{const fallback=valutaPiano(owner,reasons);if(!fallback)throw Error('Base non riconvalidabile');const checked=descrivi(fallback,owner);if(JSON.stringify(checked.metriche)!==JSON.stringify(base.metriche)||JSON.stringify(checked.rotazioni)!==JSON.stringify(base.rotazioni)||JSON.stringify(checked.economia)!==JSON.stringify(base.economia))throw Error('Base cambiata durante la verifica');best=checked;}catch(f){return fail('NESSUNA_BASE_RICONVALIDABILE',String(f.message));}
   }
-  return {ok:true,stato:moves?'proposta':'fallback',motivo:errore?'ERRORE_RICERCA':scaduto?'LIMITE_RICERCA':moves?'MIGLIORAMENTO_CONVALIDATO':'NESSUN_MIGLIORAMENTO_SICURO',errore,bozza:true,daVerificare:true,baseRiparata:repaired,riparazioneEsaurita,nonRiprogrammati,base,...best,alternativaDaValutare:alternative,massimoAbbinabile,candidatiInAttesa,tentativi,valutazioniEffettive,moves,tempoPreparazioneMs:baseMs,tempoRicercaMs:ricercaMs,tempoVerificaFinaleMs:now()-verificaStart,tempoEsaurito:scaduto};
+  return {ok:true,stato:moves?'proposta':'fallback',motivo:errore?'ERRORE_RICERCA':scaduto?'LIMITE_RICERCA':moves?'MIGLIORAMENTO_CONVALIDATO':'NESSUN_MIGLIORAMENTO_SICURO',errore,bozza:true,daVerificare:true,baseRiparata:repaired,riparazioneEsaurita,nonRiprogrammati,base,...best,alternativaDaValutare:alternative,massimoAbbinabile,candidatiInAttesa,tentativi,valutazioniEffettive,riusoSequenze,moves,tempoPreparazioneMs:baseMs,tempoRicercaMs:ricercaMs,tempoVerificaFinaleMs:now()-verificaStart,tempoEsaurito:scaduto};
 }

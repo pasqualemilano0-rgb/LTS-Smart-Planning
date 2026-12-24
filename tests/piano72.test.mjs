@@ -176,3 +176,36 @@ test('una riparazione a budget 0 conserva le sequenze già valide dei non intere
 test('cache ricerca non altera il risultato: valutazioni effettive non maggiori dei tentativi',()=>{
  const ts=[T('a','07:00'),T('b','10:00'),T('c','13:00'),T('d','16:00')],r=piano72(input(ts,{a:'D1',b:'D1',c:'D1',d:'D1'},{maxTentativi:120,maxVuotoAggiuntivoMin:100}));validate(r,ts);assert.ok(r.valutazioniEffettive<=r.tentativi);assert.ok(r.metriche.dispersioneCents<=r.base.metriche.dispersioneCents);
 });
+
+test('5.2: un saldo globale ignoto non congela lo scambio di soli importi noti',()=>{
+  const a=ds(3),ts=[T('a','07:00'),T('b','10:00'),T('c','13:00'),T('d','16:00'),T('ignota','09:00',{cliente:'SCONOSCIUTO'})];
+  const asg={a:'D1',b:'D1',c:'D1',d:'D1',ignota:'D3'},r=piano72(input(ts,asg,{drivers:a,pianoBase:base(ts,asg,a),maxVuotoAggiuntivoMin:100,maxTentativi:100}));
+  validate(r,ts);assert.equal(r.metriche.nettoCents,null);assert.equal(r.base.metriche.nettoCents,null);
+  assert.deepEqual(r.economia.righe.find(x=>x.id==='ignota'),r.base.economia.righe.find(x=>x.id==='ignota'));
+  assert.equal(r.economia.programmatoNotoCents,r.base.economia.programmatoNotoCents);
+  const known=id=>r.economia.righe.filter(x=>x.autista===id&&x.nettoCents!=null).reduce((n,x)=>n+x.nettoCents,0);
+  assert.ok(known('D2')>0);assert.ok(Math.abs(known('D1')-known('D2'))<14000);
+});
+
+test('5.2: il matching include richieste non assegnate se la coppia incrementa capacità senza sacrificare il saldo noto',()=>{
+  const a=ds(2),ts=[T('a','07:00'),T('b','15:00'),S('s',{ora:'08:00'}),H('h',{ora:'10:00'})];
+  const asg={a:'D1',b:'D1'},r=piano72(input(ts,asg,{drivers:a,pianoBase:base(ts,asg,a),maxVuotoAggiuntivoMin:100,maxTentativi:30}));
+  validate(r,ts);assert.equal(r.piano.kpi.assigned,4);assert.equal(r.metriche.rotazioniProposte,1);
+  assert.equal(r.assegnazioni.s,r.assegnazioni.h);assert.ok(r.metriche.nettoCents>=r.base.metriche.nettoCents);
+  assert.ok(r.metriche.dispersioneCents<=r.base.metriche.dispersioneCents);assert.ok(r.tentativi<=30);
+});
+
+test('5.2: una tariffa ignota che cambia proprietario non diventa miglioramento economico noto',()=>{
+  const a=ds(3),ts=[T('a','07:00'),T('u','10:00',{cliente:'IGNOTO'}),T('b','13:00')];
+  const asg={a:'D1',u:'D1',b:'D2'},r=piano72(input(ts,asg,{drivers:a,pianoBase:base(ts,asg,a),maxVuotoAggiuntivoMin:100,maxTentativi:120}));
+  validate(r,ts);assert.equal(r.metriche.nettoCents,null);
+  assert.deepEqual(r.economia.righe.find(x=>x.id==='u'),r.base.economia.righe.find(x=>x.id==='u'));
+  assert.equal(r.assegnazioni.u,'D1');
+});
+
+test('5.2: sequenze memoizzate nella ricerca, verifica finale e tetto tentativi rispettati',()=>{
+  const a=ds(4),ts=[T('a','07:00'),T('b','10:00'),T('c','13:00'),T('d','16:00')],asg={a:'D1',b:'D1',c:'D1',d:'D1'};
+  const r=piano72(input(ts,asg,{drivers:a,pianoBase:base(ts,asg,a),maxVuotoAggiuntivoMin:100,maxTentativi:100}));validate(r,ts);
+  assert.ok(r.riusoSequenze>=0);assert.ok(r.valutazioniEffettive<=r.tentativi&&r.tentativi<=100);
+  assert.ok(r.metriche.dispersioneCents<=r.base.metriche.dispersioneCents);
+});
