@@ -6,7 +6,7 @@ const manifest = JSON.parse(read('manifest.json')), html = read('index.html').to
 const icons = ['icons/icon-pro-192.png', 'icons/icon-pro-512.png', 'icons/icon-pro.svg'];
 test('Icona Pro: URL nuovi, identità PWA invariata', () => {
   assert.deepEqual(manifest.icons.map(i => i.src), icons);
-  assert.deepEqual([manifest.id, manifest.scope, manifest.start_url, manifest.name, manifest.short_name], ['./', './', './', 'LTS Smart Planning V6.9.0', 'Smart Planning']);
+  assert.deepEqual([manifest.id, manifest.scope, manifest.start_url, manifest.name, manifest.short_name], ['./', './', './', 'LTS Smart Planning V6.9.1', 'Smart Planning']);
   assert.match(html, /rel="apple-touch-icon" href="icons\/icon-pro-192\.png"/);
   assert.match(html, /rel="icon" href="icons\/icon-pro\.svg"/);
 });

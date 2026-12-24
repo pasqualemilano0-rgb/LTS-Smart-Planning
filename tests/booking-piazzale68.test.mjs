@@ -94,3 +94,22 @@ test('controprova 2: apertura spostata dopo l’accettazione = conferma conserva
 test('piazzale: pieno accettato, apertura spostata: il Lavorato Porto prima dell’apertura è rifiutato', async () => {
   const s = await conBooking(1); await depositato(s); const N = num(1); await s.op('accettaPieno', N, { stato: 'accettato', fonte: 'Porti LTS' }); await s.bk('salva', ID, { ...DB, apertura: '2027-01-14T08:00' }); await ko(s.op('porto', N, { data: '2027-01-13', ora: '10:00', conferma: true }), /apertura accettazione/); await s.op('porto', N, { data: '2027-01-14', ora: '10:00', conferma: true }); assert.equal(s.S.trips.filter(t => t.servizio).length, 1); assert.match(consegnaAlPorto(s.S.trips.at(-1), s.B()[0], null, s.now).blocco, /fuori finestra/);
 });
+
+test('V6.9.1: export booking non verificato o conferma obsoleta non può completarsi; accettazione piazzale del ciclo corretto', async () => {
+  const s = await conBooking(1); await s.bk('ritiro', ID, { uid: 'u1', numero: num(1) }); const cp = (t = s.t(1), c = null) => consegnaAlPorto(t, s.B()[0], null, s.now, c);
+  assert.match(cp().blocco, /da verificare/); await s.bk('accetta', ID, { uid: 'u1', stato: 'accettato', fonte: 'Conferma manuale' }); assert.deepEqual(cp(), {});
+  assert.match(cp({ ...s.t(1), container: num(2) }).blocco, /da verificare/);
+  const porto = { ...s.t(1), acc68: undefined, mag64: { tipo: 'porto', ciclo: 'c1' } }, inv = { numero: porto.container, mag: { ciclo: 'c1', booking: porto.booking, acc: { stato: 'accettato', fonte: 'Comunicazione del terminal' } } };
+  assert.match(cp(porto).blocco, /da verificare/); assert.match(cp(porto, { ...inv, mag: { ...inv.mag, ciclo: 'altro' } }).blocco, /da verificare/); assert.deepEqual(cp(porto, inv), {});
+});
+
+test('V6.9.1: fonte assente, vuota o non riconosciuta non costituisce accettazione del pieno', async () => {
+  const s = await conBooking(1); await s.bk('ritiro', ID, { uid: 'u1', numero: num(1) }); await s.bk('accetta', ID, { uid: 'u1', stato: 'accettato', fonte: 'Conferma manuale' });
+  for (const fonte of [undefined, '', '  ', 'Non riconosciuta']) {
+    const t = { ...s.t(1), acc68: { ...s.t(1).acc68, fonte } };
+    assert.match(consegnaAlPorto(t, s.B()[0], null, s.now).blocco, /da verificare/);
+    const p = { ...t, acc68: undefined, mag64: { tipo: 'porto', ciclo: 'c1' } }, inv = { numero: p.container, mag: { ciclo: 'c1', booking: p.booking, acc: { stato: 'accettato', fonte } } };
+    assert.match(consegnaAlPorto(p, s.B()[0], null, s.now, inv).blocco, /da verificare/);
+  }
+  await s.bk('deposito', ID, { uid: 'u1' }); assert.deepEqual(consegnaAlPorto(s.t(1), s.B()[0], null, s.now), {});
+});

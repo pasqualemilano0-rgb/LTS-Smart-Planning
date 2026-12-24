@@ -27,6 +27,10 @@ async function rig(dev = {}) {
     if (ep === 'lts-admin-records') return b.action === 'list' ? send({ drivers: [{ id: U(11), name: 'Autista Uno', status: 'active', counts: {}, revision: d.rev ?? 1 }] }) : send({ archive: { state: { customers: [...d.archivio, { name: 'Alfa s.r.l.', city: 'Nola', address: 'Via Uno, 1' }, { name: 'Alfa srl', city: 'Nola', address: 'Via Due 2' }], ...(d.viaggi ? { trips: d.viaggi } : {}) }, revision: d.rev ?? 1 } }); return send({});
   });
   await ctx.route('https://pasqualemilano0-rgb.github.io/**', r => r.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: '{}' })); await ctx.route('https://maps.app.goo.gl/**', r => r.fulfill({ status: 200, body: 'mappa' }));
+  // Il service worker è bloccato in questa fixture: fornisci solo il logo locale reale
+  // anche offline. Tutti gli altri errori console e le verifiche di rete restano attivi.
+  // Il precache e il caricamento offline del logo sono collaudati sul pacchetto Pages reale.
+  await ctx.route('http://localhost:' + srv.address().port + '/icons/lts-logo.png', r => r.fulfill({ path: join(ROOT, 'icons/lts-logo.png'), contentType: 'image/png' }));
   await page.goto('http://localhost:' + srv.address().port + '/'); await page.waitForFunction(() => window.__lts?.st().ready);
   const go = async t => { await page.evaluate(t => window.__ltsGo(t), t); await page.waitForTimeout(150); }, testo = () => page.evaluate(() => document.querySelector('#view').innerText);
   const accedi = async (atteso = /Sincronizzazione completata/) => { await go('lts'); await page.fill('#ph', '1'); await page.fill('#pw', 'x'); await page.click('#l-login'); await page.fill('#otp', '123456'); await page.click('#l-otp'); await messaggio(atteso); };

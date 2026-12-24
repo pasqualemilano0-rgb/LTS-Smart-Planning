@@ -57,7 +57,7 @@ export const httpTrasporto = (base, { credenziale, profilo = 'base', spazio = nu
     const { rid, blocchi } = i.json; for (let n = 0; n < blocchi; n++) { const b = await ch('POST', '/v1/ripristino/blocco', { rid, i: n }); if (b.stato !== 200) { await ch('POST', '/v1/ripristino/annulla', { rid }); return b; } await dopoBlocco?.(n, blocchi); }
     return ch('POST', '/v1/ripristino/convalida', { rid });
   };
-  return { push: c => ch('POST', '/v1/push', c), pull: (da, lim = 200, canale = 'd') => ch('GET', `/v1/pull?since=${da}&limit=${lim}&canale=${canale}`), riepilogo: () => ch('GET', '/v1/riepilogo'), quota: () => ch('GET', '/v1/quota'), elenco: () => ch('GET', '/v1/backup'), backup: (completo = false) => ch('POST', '/v1/backup', { completo, opid: 'bk-' + crypto.randomUUID() }), verificaBackup: id => ch('GET', `/v1/backup/${id}/verifica`), ripristina, manutenzione: () => ch('POST', '/v1/manutenzione', {}),
+  return { push: c => ch('POST', '/v1/push', c), pull: (da, lim = 200, canale = 'd', recenti = false) => ch('GET', `/v1/pull?since=${da}&limit=${lim}&canale=${canale}${recenti ? '&recenti=1' : ''}`), riepilogo: () => ch('GET', '/v1/riepilogo'), quota: () => ch('GET', '/v1/quota'), elenco: () => ch('GET', '/v1/backup'), backup: (completo = false) => ch('POST', '/v1/backup', { completo, opid: 'bk-' + crypto.randomUUID() }), verificaBackup: id => ch('GET', `/v1/backup/${id}/verifica`), ripristina, manutenzione: () => ch('POST', '/v1/manutenzione', {}),
     spazio: (m, p = '', corpo) => ch(m, '/v1/spazio' + p, corpo), ruolo: () => ruolo,
     async scopo() { if (sess && !postazione) { const t = await lts(); if (t !== tok) sess = null; } if (!sess) { const r = await accedi(); if (r.stato !== 200) return null; } return scopo; },
     /** Ultimo accesso rifiutato (per distinguere D1 disabilitato, quota, rete e autorizzazione). */
@@ -115,13 +115,13 @@ export function creaD1(core, { trasporto, client = uuid() } = {}) {
   /** Conflitto: la cancellazione prevale; vince la modifica più recente (`mod`); contenuto identico ⇒ si adotta la revisione senza scarti. Numero duplicato ⇒ la modifica NON si scarta: si ritira dalla coda (con le sue assegnazioni) e dopo la prossima ricezione, che rinumera in locale, viene riproposta con il nuovo numero. Ritorna true se serve rinumerare. */
   async function risolvi(op, conflitti) {
     /** Booking non ancora sul server ma in attesa nella coda delle osservazioni (stesso salvataggio locale): nessuno scarto, il viaggio si ripropone dopo l'invio delle osservazioni. */
-    const bkm = new Set(((await core.get(K('m', 'coda'))) ?? []).flatMap(o => o.changes.filter(c => c.body?.tipo === 'booking').map(c => c.body.dati?.id))), per = new Map(op.changes.map(c => [kk(c.t, c.k), c]));
-    if (conflitti.some(x => x.impegno === 'booking' && x.t === 'viaggi' && bkm.has(per.get(kk(x.t, x.k))?.body?.bk68))) return 'attesa';
+    const mem = ((await core.get(K('m', 'coda'))) ?? []).flatMap(o => o.changes), bkm = new Set(mem.filter(c => c.body?.tipo === 'booking').map(c => c.body.dati?.id)), magm = new Set(mem.filter(c => c.body?.tipo === 'container').map(c => c.body.cid)), per = new Map(op.changes.map(c => [kk(c.t, c.k), c]));
+    if (conflitti.some(x => x.t === 'viaggi' && (x.impegno === 'booking' && bkm.has(per.get(kk(x.t, x.k))?.body?.bk68) || x.impegno === 'accettazione' && per.get(kk(x.t, x.k))?.body?.mag64?.tipo === 'porto' && magm.has(per.get(kk(x.t, x.k))?.body?.container)))) return 'attesa';
     let rinumera = false; const kA = K('d', 'ack'), kQ = K('d', 'coda'), kS = K('d', 'scarti'), kB = K('d', 'bloccati');
     await core.tx([kA, kQ, kS, kB], cur => {
       /** V6.9 impegno (container o booking già preso da un altro dispositivo): nessuna sovrascrittura, scarto visibile; la stessa modifica non si ripropone finché non cambia. */
       const bl = { ...(cur[kB] ?? {}) }, sx = [...(cur[kS] ?? [])], imp = new Map(conflitti.filter(x => x.impegno).flatMap(x => [[kk(x.t, x.k), x.impegno], [kk('assegnazioni', x.k), x.impegno]])); // viaggio e assegnazione restano atomici: nessuna assegnazione orfana riproposta
-      for (const c of op.changes) if (imp.has(kk(c.t, c.k))) { bl[kk(c.t, c.k)] = canon(c.body); sx.push({ opid: op.opid, motivo: imp.get(kk(c.t, c.k)) === 'booking' ? 'booking-esaurito' : 'container-gia-impegnato', t: c.t, k: c.k }); }
+      for (const c of op.changes) if (imp.has(kk(c.t, c.k))) { bl[kk(c.t, c.k)] = canon(c.body); sx.push({ opid: op.opid, motivo: imp.get(kk(c.t, c.k)) === 'booking' ? 'booking-esaurito' : imp.get(kk(c.t, c.k)) === 'accettazione' ? 'accettazione-pieno-da-verificare' : 'container-gia-impegnato', t: c.t, k: c.k }); }
       op = { ...op, changes: op.changes.filter(c => !imp.has(kk(c.t, c.k))) };
       const a = { ...(cur[kA] ?? {}) }, coda = cur[kQ] ?? [], sc = sx, per = new Map(conflitti.filter(x => !x.numero && !x.impegno).map(x => [kk(x.t, x.k), x])), num = new Set(conflitti.filter(x => x.numero).map(x => x.per)), tieni = [];
       for (const c of op.changes) {
