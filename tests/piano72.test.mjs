@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULTS, makeEnv, evaluate, normalizeTrip, planTrips, dayIndex, rng } from '../engine.js';
 import { creaBase71, piano72 } from '../piano72.mjs';
+import { creaBase72 } from '../base72-54.mjs';
 import { verify } from './verify.mjs';
 const oggi='2027-01-11',data='2027-01-12', stamp='2027-01-11T09:00:00Z';
 const meta={verificato:true,fonte:'titolare sintetico',rilevatoIl:stamp};
@@ -232,4 +233,19 @@ test('5.3: prefiltri non trasformano disponibilità ignota in assenza né aggira
   const a=ds(3).map(d=>d.id==='D3'?{...d,indisponibile:[data]}:d),ts=[T('a','07:00'),T('b','10:00'),T('c','13:00')],asg={a:'D1',b:'D1',c:'D1'};
   const r=piano72(input(ts,asg,{drivers:a,pianoBase:base(ts,asg,a),maxVuotoAggiuntivoMin:100,maxTentativi:100}));validate(r,ts);
   assert.ok(Object.values(r.assegnazioni).includes('D2'));assert.ok(!Object.values(r.assegnazioni).includes('D3'));
+});
+
+
+test('5.4: base isolata memoizzata è identica al percorso legacy, con assenze, esclusioni e blocchi',()=>{
+  const a=ds(6).map((d,i)=>i===4?{...d,indisponibile:[data]}:i===5?{...d,semirimorchio:true}:d),ts=[S('s1'),H('h1'),T('z','13:00'),T('w','16:00'),T('no','18:00')];
+  const args={trips:ts,drivers:a,env,cfg,oggi,confermati:{z:'D2'},esclusioniOperative:[{id:'no',code:'BOOKING_NON_ACCETTATO',reason:'non accettato'}],tuttiViaggi:[]};
+  const legacy=creaBase71(args),memo=creaBase72({...args,snapshotPuro:true}),plain=creaBase72(args);assert.deepEqual(memo.piano,legacy);assert.deepEqual(plain.piano,legacy);assert.equal(plain.cache,null);assert.ok(memo.cache.calls>=memo.cache.hits);assert.equal(memo.cache.calls,memo.cache.hits+memo.cache.misses);
+});
+test('5.4: la scelta base puro non modifica assegnazioni approvate o risultato verificato',()=>{
+  const ts=[S(),H(),T('z','13:00')],args={trips:ts,drivers,env,cfg,oggi,economia:{tariffe:tariffa,regoleRotazione:[rule()]},statoNumero:{h:'comunicato'},maxTentativi:80,maxVuotoAggiuntivoMin:100};
+  const a=piano72(args),b=piano72({...args,baseSnapshotPuro:true});validate(a,ts);validate(b,ts);assert.deepEqual(b.assegnazioni,a.assegnazioni);assert.deepEqual(b.metriche,a.metriche);
+});
+test('5.4: vuoto ridotto con due trasferte note equivalenti, senza perdere equità o rotazioni',()=>{
+  const a=ds(2).map((d,i)=>({...d,base:i?'S':'N'})),ts=[T('a','08:00',{ritiro:'S'}),T('b','08:00',{ritiro:'N'})],asg={a:'D1',b:'D2'},p=base(ts,asg,a);
+  const r=piano72(input(ts,asg,{drivers:a,pianoBase:p,maxTentativi:120,maxVuotoAggiuntivoMin:0}));validate(r,ts);assert.equal(r.metriche.assegnati,2);assert.equal(r.metriche.nettoCents,r.base.metriche.nettoCents);assert.equal(r.metriche.minimoGiornoCents,r.base.metriche.minimoGiornoCents);assert.equal(r.metriche.dispersioneCents,r.base.metriche.dispersioneCents);assert.ok(r.metriche.vuotoMin<r.base.metriche.vuotoMin);
 });
