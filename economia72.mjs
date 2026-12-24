@@ -1,6 +1,7 @@
 /** V7.2 Fase 3: economia di proposta in centesimi. Nessuna scrittura o tariffa presunta. */
 import { dayIndex, dayToDate, parseTime } from './engine.js';
 import { giornateUtili72 } from './disponibilita72.mjs';
+import { applicaExtra72 } from './extra72.mjs';
 const norm=x=>String(x??'').normalize('NFC').trim().replace(/\s+/gu,' ').toUpperCase();
 const cmp=(a,b)=>a<b?-1:a>b?1:0;
 const dataValida=d=>dayIndex(d)!=null&&dayToDate(dayIndex(d))===d;
@@ -68,7 +69,7 @@ export function creaValutatoreEconomia72(tariffe=[],regoleRotazione=[]){
   const tariffa=resolver(tariffe),rotazione=resolver(regoleRotazione);
   return input=>calcolaEconomiaInterna72({...input,tariffe,regoleRotazione},tariffa,rotazione);
 }
-function calcolaEconomiaInterna72({trips,assegnazioni={},confermati={},tariffe=[],regoleRotazione=[],rotazioni=[],navette=null,statoNavetta=[],oggi},risolviTariffa=key=>regolaEconomica72(tariffe,key),risolviRotazione=key=>regolaEconomica72(regoleRotazione,key)){
+function calcolaEconomiaInterna72({trips,assegnazioni={},confermati={},tariffe=[],regoleRotazione=[],rotazioni=[],navette=null,statoNavetta=[],regoleExtra=[],statoExtraGiornaliero=[],oggi},risolviTariffa=key=>regolaEconomica72(tariffe,key),risolviRotazione=key=>regolaEconomica72(regoleRotazione,key)){
   if(!dataValida(oggi))throw new Error('Oggi non valido');
   unici(tariffe,'tariffe');unici(regoleRotazione,'regole rotazione');
   const T=unici(trips,'viaggi'), rows=new Map(), anomalies=[];
@@ -93,6 +94,7 @@ function calcolaEconomiaInterna72({trips,assegnazioni={},confermati={},tariffe=[
     if(t.data<oggi&&!r.completato)issue(r,'VIAGGIO_PASSATO_NON_COMPLETATO');
     rows.set(t.id,r);
   }
+  applicaExtra72({rows,T,regoleExtra,statoExtraGiornaliero,oggi,chiave,risolvi:regolaEconomica72,issue});
   // Un viaggio non può far parte di più rotazioni; rifiutare i duplicati
   // invece di scegliere arbitrariamente un abbinamento economico.
   const paired=new Set();

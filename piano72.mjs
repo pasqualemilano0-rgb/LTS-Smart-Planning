@@ -214,7 +214,7 @@ export function piano72(input){
     const rotazioni=[...noteValutate,...auto];
     // In una nuova proposta, le navette vanno sempre rilette dalla sequenza
     // appena convalidata, non copiate dalla valutazione precedente.
-    const eco=(soloSintesi?economiaRicerca:calcolaEconomia72)({trips:T,assegnazioni:Object.fromEntries(asg),confermati:realLocks,tariffe:economicInput.tariffe??[],regoleRotazione:economicInput.regoleRotazione??[],rotazioni,navette:navetteDaPiano72(p),statoNavetta:economicInput.statoNavetta??[],oggi});
+    const eco=(soloSintesi?economiaRicerca:calcolaEconomia72)({trips:T,assegnazioni:Object.fromEntries(asg),confermati:realLocks,tariffe:economicInput.tariffe??[],regoleRotazione:economicInput.regoleRotazione??[],rotazioni,navette:navetteDaPiano72(p),statoNavetta:economicInput.statoNavetta??[],regoleExtra:economicInput.regoleExtra??[],statoExtraGiornaliero:economicInput.statoExtraGiornaliero??[],oggi});
     const sintesi={piano:p,assegnazioni:Object.fromEntries(asg),rotazioni,economia:eco,metriche:metriche(p,eco,drivers,available,rotazioni)};
     if(soloSintesi)return sintesi;return completaDescrizione(sintesi);
   }
