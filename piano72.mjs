@@ -9,6 +9,7 @@ import { candidatiRotazioni, abbinaRotazioni, riconosciRotazioni72, attesaRotazi
 import { calcolaEconomia72, creaValutatoreEconomia72, navetteDaPiano72, fabbisogno72, raggiungibilita72 } from './economia72.mjs';
 import { vincoloExtra62 } from './preferenza62.mjs';
 import { configuraRischio63, valutaRischio63, miglioraRischio63 } from './rischio63.mjs';
+import { creaOrdinatore64, confrontaRischio64 } from './rischio64.mjs';
 const cmp=(a,b)=>a<b?-1:a>b?1:0;
 const order=(a,b)=>a.start-b.start||String(a.id).localeCompare(String(b.id))||cmp(a.id,b.id);
 const prior={alta:0,normale:1,bassa:2};
@@ -270,30 +271,39 @@ export function piano72(input){
   const rischioCache63=new WeakMap();
   function rischioDi63(p){if(!rischioCache63.has(p))rischioCache63.set(p,valutaRischio63(p.piano,profiloRischio63));return rischioCache63.get(p);}
   let primaRischio63=null;
+  const diag64={proposte:0,trials:0,budgetPrima:null,scarti:{},mosse:0,prefiltri:0};
+  const selettivo64=input.strategiaRischio64===true;
+  const scarta64=(solo,k)=>{if(solo&&input.diagnosticaRischio64===true)diag64.scarti[k]=(diag64.scarti[k]??0)+1;return false;};
 
   function tenta(next,required=null,soloVuoto=false,soloRischio=false){
     check();
     // Una proposta non deve far sparire viaggi già assegnati.
-    if([...bestOwner.keys()].some(id=>!next.has(id)))return false;
-    if([...next].some(([id,d])=>bestOwner.get(id)!==d&&!eleggibile(id,d))){scarti.incompatibilitaNota++;return false;}
-    if(overlapCerto(next)){scarti.sovrapposizioneCerta++;return false;}
-    const key=signature(next);if(key===signature(bestOwner))return false;let c=cache.get(key);
+    if([...bestOwner.keys()].some(id=>!next.has(id)))return scarta64(soloRischio,'partizione');
+    if([...next].some(([id,d])=>bestOwner.get(id)!==d&&!eleggibile(id,d))){scarti.incompatibilitaNota++;return scarta64(soloRischio,'compatibilita');}
+    if(overlapCerto(next)){scarti.sovrapposizioneCerta++;return scarta64(soloRischio,'sovrapposizione');}
+    const key=signature(next);if(key===signature(bestOwner))return scarta64(soloRischio,'identica');let c=cache.get(key);
     if(!useCache||!cache.has(key)){tentativi++;valutazioniEffettive++;const p=valutaPiano(next,reasons,()=>{if(now()-searchStart>=tempoMs)throw budgetError;},input.ammessoOperativo?null:best.piano,true);c=p?descrivi(p,next,()=>{if(now()-searchStart>=tempoMs)throw budgetError;},true):null;cache.set(key,c);}
-    if(!c){scarti.sequenza++;return false;}const pairs=new Set(c.rotazioni.filter(r=>r.fisica!==false&&(r.coerente!==false)).map(chiave));
+    if(!c){scarti.sequenza++;return scarta64(soloRischio,'sequenza');}const pairs=new Set(c.rotazioni.filter(r=>r.fisica!==false&&(r.coerente!==false)).map(chiave));
     const links=new Set(c.rotazioni.filter(r=>r.legameEconomico&&r.coerente).map(chiave));
-    if([...protectedPairs()].some(k=>!pairs.has(k))||best.rotazioni.some(r=>r.legameEconomico&&r.coerente&&!links.has(chiave(r)))||required&&!pairs.has(required)){scarti.coppia++;return false;}
+    if([...protectedPairs()].some(k=>!pairs.has(k))||best.rotazioni.some(r=>r.legameEconomico&&r.coerente&&!links.has(chiave(r)))||required&&!pairs.has(required)){scarti.coppia++;return scarta64(soloRischio,'rotazione');}
     const bloccoExtra=(input.proteggiExtra62===true||soloRischio)?vincoloExtra62(c,best):null;
-    if(bloccoExtra){scarti.preferenza++;scartiExtra[bloccoExtra]=(scartiExtra[bloccoExtra]??0)+1;return false;}
+    if(bloccoExtra){scarti.preferenza++;scartiExtra[bloccoExtra]=(scartiExtra[bloccoExtra]??0)+1;return scarta64(soloRischio,'extra');}
     const gate=gatePreferenza(c,best,base,maxVuotoAggiuntivoMin,available);
     if(soloRischio){
-      if(!gate||gate.logistico)return false;
+      if(!gate||gate.logistico){
+        const x=c.metriche,y=best.metriche,z=base.metriche;
+        const op=x.assegnati<y.assegnati||x.ritardi>y.ritardi||x.minutiRitardo>y.minutiRitardo||x.vuotoMin>z.vuotoMin+maxVuotoAggiuntivoMin||x.rotazioniProposte<y.rotazioniProposte;
+        return scarta64(true,op?'gate_operativo':'gate_economico');
+      }
       const x=c.metriche,y=best.metriche;
-      if(x.assegnati!==y.assegnati||x.rotazioniProposte<y.rotazioniProposte||x.vuotoMin>y.vuotoMin+1e-8)return false;
+      if(x.assegnati!==y.assegnati||x.rotazioniProposte<y.rotazioniProposte||x.vuotoMin>y.vuotoMin+1e-8)return scarta64(true,'vuoto_o_rotazioni');
       const stable=gate.parziale?gate.parziale.X.minimo>=gate.parziale.Y.minimo-1e-8&&gate.parziale.X.dispersione<=gate.parziale.Y.dispersione+1e-8&&gate.parziale.X.subtotal>=gate.parziale.Y.subtotal:x.minimoGiornoCents>=y.minimoGiornoCents-1e-8&&x.dispersioneCents<=y.dispersioneCents+1e-8&&x.nettoCents>=y.nettoCents;
-      if(!stable||best.rotazioni.some(r=>r.fisica!==false&&r.coerente!==false&&!pairs.has(chiave(r)))||!miglioraRischio63(rischioDi63(c),rischioDi63(best)))return false;
+      if(!stable)return scarta64(true,'equita_incumbent');
+      if(best.rotazioni.some(r=>r.fisica!==false&&r.coerente!==false&&!pairs.has(chiave(r))))return scarta64(true,'rotazione_fisica');
+      if(!miglioraRischio63(rischioDi63(c),rischioDi63(best)))return scarta64(true,'rischio');
       completaDescrizione(c);completaDescrizione(best);
-      if(c.pressioneCents!=null&&best.pressioneCents!=null&&c.pressioneCents>best.pressioneCents)return false;
-      best=c;bestOwner=next;moves++;mosseRischio63++;return true;
+      if(c.pressioneCents!=null&&best.pressioneCents!=null&&c.pressioneCents>best.pressioneCents)return scarta64(true,'pressione');
+      best=c;bestOwner=next;moves++;mosseRischio63++;if(input.diagnosticaRischio64===true)diag64.mosse++;return true;
     }
     if(gate&&soloVuoto){
       const x=c.metriche,y=best.metriche;
@@ -458,18 +468,23 @@ export function piano72(input){
       const opts=[];
       for(const u of affected){
         check();const from=bestOwner.get(u[0]);if(R.get(from)?.media==null)continue;
-        const toIds=orderDrivers(u).filter(to=>to!==from&&R.get(to)?.media!=null).slice(0,8);
+        const toIds=orderDrivers(u).filter(to=>to!==from&&R.get(to)?.media!=null).slice(0,selettivo64?drivers.length:8);
         for(const to of toIds){
           const rank=Math.max(...u.map(id=>score.get(id)??0));
           opts.push({from,to,u,v:[],conflicts:conflicts(u,to),rank});
-          const options=units.filter(v=>bestOwner.get(v[0])===to&&v.some(id=>by.get(id)?.data===by.get(u[0])?.data)&&v.every(id=>eleggibile(id,from))).sort((a,b)=>conflicts(a,from,u)-conflicts(b,from,u)||cmp(a[0],b[0])).slice(0,3);
+          const options=units.filter(v=>bestOwner.get(v[0])===to&&v.some(id=>by.get(id)?.data===by.get(u[0])?.data)&&v.every(id=>eleggibile(id,from))).sort((a,b)=>conflicts(a,from,u)-conflicts(b,from,u)||cmp(a[0],b[0])).slice(0,selettivo64?6:3);
           for(const v of options)opts.push({from,to,u,v,conflicts:conflicts(u,to,v)+conflicts(v,from,u),rank});
         }
       }
-      opts.sort((a,b)=>a.conflicts-b.conflicts||b.rank-a.rank||a.v.length-b.v.length||cmp(a.u[0],b.u[0])||cmp(a.to,b.to)||cmp(a.v[0]??'',b.v[0]??''));
-      let moved=false;for(const {from,to,u,v}of opts){
-        if(!within(limit)||trials>=30)break;check();trials++;
+      if(input.diagnosticaRischio64===true)diag64.proposte+=opts.length;
+      let ordered=opts;if(selettivo64){const rank=creaOrdinatore64({piano:best.piano,righe:best.economia.righe,saldi:R,tt:env.tt,scenari:profiloRischio63});ordered=opts.map(o=>{check();return rank(o);}).sort(confrontaRischio64);}
+      else opts.sort((a,b)=>a.conflicts-b.conflicts||b.rank-a.rank||a.v.length-b.v.length||cmp(a.u[0],b.u[0])||cmp(a.to,b.to)||cmp(a.v[0]??'',b.v[0]??''));
+      let moved=false;const seen64=new Set();for(const {from,to,u,v}of ordered){
+        if(!within(limit)||trials>=30)break;check();
         const next=new Map(bestOwner);for(const id of u)next.set(id,to);for(const id of v)next.set(id,from);
+        if(selettivo64){const sig=signature(next);if(seen64.has(sig)||useCache&&cache.has(sig)&&cache.get(sig)===null||overlapCerto(next)){if(input.diagnosticaRischio64===true)diag64.prefiltri++;continue;}seen64.add(sig);}
+        trials++;if(input.diagnosticaRischio64===true)diag64.trials++;
+
         if(tenta(next,null,false,true)){moved=true;break;}
       }
       if(!moved)return;
@@ -506,7 +521,7 @@ export function piano72(input){
     for(const c of ordered){if(!within(limite(.96)))break;tryPair(c,limite(.96),true);}
     if(within(limite(.96)))riequilibra(limite(.96));
     if(within(maxTentativi))riduciVuoto(maxTentativi);
-    if(profiloRischio63){primaRischio63=rischioDi63(best);if(within(maxTentativi))riduciRischio63(maxTentativi);}
+    if(profiloRischio63){if(input.diagnosticaRischio64===true)diag64.budgetPrima=maxTentativi-tentativi;primaRischio63=rischioDi63(best);if(within(maxTentativi))riduciRischio63(maxTentativi);}
     if(tentativi>=maxTentativi)scaduto=true;
   }catch(e){if(e===budgetError)scaduto=true;else{errore=String(e.message);best=base;bestOwner=new Map(owner);alternative=null;moves=0;mosseVuoto=0;mosseRischio63=0;}}
   // Verifica indipendente della partizione e delle assegnazioni prima di
@@ -521,5 +536,5 @@ export function piano72(input){
   const rischioFinale63=profiloRischio63?valutaRischio63(best.piano,profiloRischio63):null;
   // An optional trade-off is never allowed to invalidate the checked plan.
   try{if(alternative)alternative=completaDescrizione(alternative);}catch{alternative=null;}
-  return {ok:true,stato:moves?'proposta':'fallback',motivo:errore?'ERRORE_RICERCA':scaduto?'LIMITE_RICERCA':moves?'MIGLIORAMENTO_CONVALIDATO':'NESSUN_MIGLIORAMENTO_SICURO',errore,bozza:true,daVerificare:true,baseRiparata:repaired,riparazioneEsaurita,nonRiprogrammati,base,...best,alternativaDaValutare:alternative,scartiRicerca:scarti,...(Object.keys(scartiExtra).length?{scartiExtra}:{}),mosseVuoto,...(profiloRischio63?{rischio63:rischioFinale63,primaRischio63,mosseRischio63}:{}),massimoAbbinabile,candidatiInAttesa,tentativi,valutazioniEffettive,riusoSequenze,moves,tempoPreparazioneMs:baseMs,tempoRicercaMs:ricercaMs,tempoVerificaFinaleMs:now()-verificaStart,tempoEsaurito:scaduto};
+  return {ok:true,stato:moves?'proposta':'fallback',motivo:errore?'ERRORE_RICERCA':scaduto?'LIMITE_RICERCA':moves?'MIGLIORAMENTO_CONVALIDATO':'NESSUN_MIGLIORAMENTO_SICURO',errore,bozza:true,daVerificare:true,baseRiparata:repaired,riparazioneEsaurita,nonRiprogrammati,base,...best,alternativaDaValutare:alternative,scartiRicerca:scarti,...(Object.keys(scartiExtra).length?{scartiExtra}:{}),mosseVuoto,...(profiloRischio63?{rischio63:rischioFinale63,primaRischio63,mosseRischio63,...(input.diagnosticaRischio64===true?{diagnostica64:diag64}: {})}:{}),massimoAbbinabile,candidatiInAttesa,tentativi,valutazioniEffettive,riusoSequenze,moves,tempoPreparazioneMs:baseMs,tempoRicercaMs:ricercaMs,tempoVerificaFinaleMs:now()-verificaStart,tempoEsaurito:scaduto};
 }
