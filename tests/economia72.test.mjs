@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { dayIndex, rng, DEFAULTS, makeEnv, planTrips } from '../engine.js';
-import { regolaEconomica72, calcolaEconomia72, navetteDaPiano72, obiettiviModificabili72, fabbisogno72, raggiungibilita72 } from '../economia72.mjs';
+import { regolaEconomica72, calcolaEconomia72, creaValutatoreEconomia72, navetteDaPiano72, obiettiviModificabili72, fabbisogno72, raggiungibilita72 } from '../economia72.mjs';
 import { proponiRotazioni } from '../rotazioni72.mjs';
 const oggi='2027-01-11',data='2027-01-12', stamp='2027-01-11T09:00:00Z';
 const meta={verificato:true,fonte:'titolare (sintetico)',rilevatoIl:stamp};
@@ -213,4 +213,16 @@ test('legame cliente con un solo viaggio assegnato: nessuna attribuzione unica i
 });
 test('legame non coerente con due leg non riduce né inventa trasferte',()=>{
  const r=calc({rotazioni:[pair({autista:undefined,legameEconomico:true,coerente:false,stato:'da_verificare',...meta})],regoleRotazione:[rule('unica_stesso_autista')]});assert.equal(r.programmatoCents,null);assert.equal(get(r,'h').trasfertaCents,null);assert.equal(get(r,'s').extraCents,100);
+});
+
+
+test('5.3: memoizzazione esatta su regole mancanti, conflitti, jolly, giorni e navette',()=>{
+  const inputs=[ts,[...ts,tariffa('conflict','sgancio',4200)],[...ts,tariffa('wild','*',900,0,{cliente:'*',sede:'*'}),tariffa('invalid','aggancio',3500,0,{dal:'2027-02-01',al:'2027-01-01'})],[...ts.slice(1)]];
+  for(const rates of inputs)for(const mode of ['singole','unica_stesso_autista','unica_anche_autisti_diversi']){
+    const rules=[rule(mode)],memo=creaValutatoreEconomia72(rates,rules);deepFreeze(rates);deepFreeze(rules);
+    for(const plan of [{...opts,navette:[nav('s',400),nav('h',600)]},{...opts,rotazioni:[pair()]},{...opts,assegnazioni:{s:'D2',h:'D1'}},{...opts,trips:[S('s',{cliente:'Altro'}),H()]},{...opts,trips:[S('s',{approvato:true,autista:'D1',valore:34}),H()]}]){
+      assert.deepEqual(memo(plan),calcolaEconomia72({...plan,tariffe:rates,regoleRotazione:rules}));
+      assert.deepEqual(memo(plan),calcolaEconomia72({...plan,tariffe:rates,regoleRotazione:rules}));
+    }
+  }
 });

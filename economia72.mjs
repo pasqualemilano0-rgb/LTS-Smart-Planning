@@ -50,7 +50,25 @@ export function navetteDaPiano72(piano){
 
 /** Valorizza solo bozze assegnate. Snapshot approvati/in corso/conclusi restano
  * opachi e immutati. Un totale noto non è un dettaglio di trasferta/extra noto. */
-export function calcolaEconomia72({trips,assegnazioni={},confermati={},tariffe=[],regoleRotazione=[],rotazioni=[],navette=null,statoNavetta=[],oggi}){
+// Only the optimising caller may reuse results between synchronous proposals.
+// Direct calculation, and the final independently recalculated proposal, remain
+// on the original resolver. No tariff or missing value is synthesized.
+export function calcolaEconomia72(input){return calcolaEconomiaInterna72(input);}
+export function creaValutatoreEconomia72(tariffe=[],regoleRotazione=[]){
+  const resolver=regole=>{
+    const cache=new Map();
+    return key=>{
+      const parti=[key.cliente,key.sede,key.servizio,key.data];
+      if(parti.some(x=>x!=null&&typeof x!=='string'))return regolaEconomica72(regole,key);
+      const k=JSON.stringify(parti);
+      if(!cache.has(k)){const v=regolaEconomica72(regole,key);if(cache.size>=4096)return v;cache.set(k,v);}
+      return cache.get(k);
+    };
+  };
+  const tariffa=resolver(tariffe),rotazione=resolver(regoleRotazione);
+  return input=>calcolaEconomiaInterna72({...input,tariffe,regoleRotazione},tariffa,rotazione);
+}
+function calcolaEconomiaInterna72({trips,assegnazioni={},confermati={},tariffe=[],regoleRotazione=[],rotazioni=[],navette=null,statoNavetta=[],oggi},risolviTariffa=key=>regolaEconomica72(tariffe,key),risolviRotazione=key=>regolaEconomica72(regoleRotazione,key)){
   if(!dataValida(oggi))throw new Error('Oggi non valido');
   unici(tariffe,'tariffe');unici(regoleRotazione,'regole rotazione');
   const T=unici(trips,'viaggi'), rows=new Map(), anomalies=[];
@@ -68,7 +86,7 @@ export function calcolaEconomia72({trips,assegnazioni={},confermati={},tariffe=[
       r.registratoCents=t.compensoConfermatoCents!=null?cents(t.compensoConfermatoCents):euro(t.valore);
       if(r.registratoCents==null)issue(r,'COMPENSO_REGISTRATO_DA_VERIFICARE');
     }else{
-      const tariffa=regolaEconomica72(tariffe,chiave(t));
+      const tariffa=risolviTariffa(chiave(t));
       r.trasfertaCents=valoreReg(tariffa,'trasfertaCents');r.extraCents=valoreReg(tariffa,'extraCents');r.lordoTrasfertaCents=r.trasfertaCents;
       if(r.trasfertaCents==null||r.extraCents==null)issue(r,tariffa.stato==='ok'?'IMPORTO_TARIFFA_MANCANTE':tariffa.motivo);
     }
@@ -89,7 +107,7 @@ export function calcolaEconomia72({trips,assegnazioni={},confermati={},tariffe=[
     const invalidate=code=>{for(const r of[A,B])if(r&&!r.congelato){r.trasfertaCents=null;issue(r,code);}};
     // La regola è esplicita per servizio rotazione, anche quando vanno
     // pagate due trasferte. Non inventare una regola aziendale generale.
-    const rr=regolaEconomica72(regoleRotazione,chiave(a,p.servizioTariffario??'rotazione'));
+    const rr=risolviRotazione(chiave(a,p.servizioTariffario??'rotazione'));
     if(rr.stato!=='ok'){invalidate('REGOLA_ROTAZIONE_DA_VERIFICARE');continue;}
     const rule=rr.regola;if(!['singole','unica_stesso_autista','unica_anche_autisti_diversi'].includes(rule.modo)){invalidate('REGOLA_ROTAZIONE_DA_VERIFICARE');continue;}
     if(rule.modo==='singole')continue;
@@ -129,7 +147,7 @@ export function calcolaEconomia72({trips,assegnazioni={},confermati={},tariffe=[
     };
     if(!allVerified||statuses.size>1||[...statuses].some(s=>s!=='nessuna')||(records.length===0&&(first.data<=oggi||R.some(r=>r.congelato)))||R.some(r=>r.congelato)){missing();continue;}
     if(G.some(n=>n.minuto===first.minuto&&n.viaggio!==first.viaggio)){missing();continue;}
-    const r=R[0],v=valoreReg(regolaEconomica72(tariffe,chiave(T.get(r.id),first.servizioTariffario??'navetta',first.data)),'navettaCents');
+    const r=R[0],v=valoreReg(risolviTariffa(chiave(T.get(r.id),first.servizioTariffario??'navetta',first.data)),'navettaCents');
     if(v==null){missing();continue;}
     // Il giorno del compenso è quello della navetta; se cade in altro mese
     // il riepilogo deve separarlo (non attribuirlo alla data appuntamento).

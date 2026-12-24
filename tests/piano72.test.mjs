@@ -209,3 +209,27 @@ test('5.2: sequenze memoizzate nella ricerca, verifica finale e tetto tentativi 
   assert.ok(r.riusoSequenze>=0);assert.ok(r.valutazioniEffettive<=r.tentativi&&r.tentativi<=100);
   assert.ok(r.metriche.dispersioneCents<=r.base.metriche.dispersioneCents);
 });
+
+
+test('5.3: prefiltra interposizione di viaggio approvato senza toccare blocco né perdere richieste',()=>{
+  const a=ds(3),ts=[S(),T('z','09:00',{approvato:true,autista:'D1',valore:35}),H('h',{ora:'12:00'})],asg={s:'D1',z:'D1',h:'D2'};
+  const p=base(ts,asg,a),r=piano72(input(ts,asg,{drivers:a,pianoBase:p,maxTentativi:120,maxVuotoAggiuntivoMin:100}));validate(r,ts);
+  assert.equal(r.assegnazioni.z,'D1');const before=p.byDriver[0].ev.per.find(x=>x.id==='z'),after=r.piano.byDriver[0].ev.per.find(x=>x.id==='z');assert.deepEqual([after.begin,after.end],[before.begin,before.end]);
+  assert.ok(r.scartiRicerca.interposizione>0);assert.equal(r.piano.kpi.assigned,3);
+});
+test('5.3: il riequilibrio tutela insieme minimo, dispersione e netto noto',()=>{
+  const a=ds(4),ts=[T('a','07:00'),T('b','10:00'),T('c','13:00'),T('d','16:00')],asg={a:'D1',b:'D1',c:'D2',d:'D3'};
+  const r=piano72(input(ts,asg,{drivers:a,pianoBase:base(ts,asg,a),maxTentativi:100,maxVuotoAggiuntivoMin:100}));validate(r,ts);
+  assert.equal(r.metriche.rotazioniProposte,0);assert.ok(r.metriche.minimoGiornoCents>r.base.metriche.minimoGiornoCents);assert.ok(r.metriche.dispersioneCents<r.base.metriche.dispersioneCents);assert.equal(r.metriche.nettoCents,r.base.metriche.nettoCents);
+});
+
+test('5.3: rotazione con trasferta unica può essere accettata insieme a una richiesta residua reale',()=>{
+  const a=ds(2),ts=[S(),H(),T('r','13:00')],asg={s:'D1',h:'D2'};
+  const r=piano72(input(ts,asg,{drivers:a,pianoBase:base(ts,asg,a),economia:{tariffe:tariffa,regoleRotazione:[rule('unica_stesso_autista')]},maxTentativi:120,maxVuotoAggiuntivoMin:100}));validate(r,ts);
+  assert.equal(r.piano.kpi.assigned,3);assert.equal(r.metriche.rotazioniProposte,1);assert.equal(r.metriche.nettoCents,r.base.metriche.nettoCents);assert.equal(r.metriche.minimoGiornoCents,r.base.metriche.minimoGiornoCents);
+});
+test('5.3: prefiltri non trasformano disponibilità ignota in assenza né aggirano quella verificata',()=>{
+  const a=ds(3).map(d=>d.id==='D3'?{...d,indisponibile:[data]}:d),ts=[T('a','07:00'),T('b','10:00'),T('c','13:00')],asg={a:'D1',b:'D1',c:'D1'};
+  const r=piano72(input(ts,asg,{drivers:a,pianoBase:base(ts,asg,a),maxVuotoAggiuntivoMin:100,maxTentativi:100}));validate(r,ts);
+  assert.ok(Object.values(r.assegnazioni).includes('D2'));assert.ok(!Object.values(r.assegnazioni).includes('D3'));
+});
