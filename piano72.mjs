@@ -1,6 +1,6 @@
 /** V7.2 Fase 4 - orchestratore di proposte offline. Non approva, non salva,
  * non importa cloud. Un fallback è restituito solo dopo convalida effettiva. */
-import { normalizeTrip, dayIndex, dayToDate, legalSummary, planTrips } from './engine.js';
+import { normalizeTrip, dayIndex, dayToDate, legalSummary, planTrips, legs } from './engine.js';
 import { vincoliSemirimorchio, completaPiano, alla, haSemirimorchio, sganciaAggancia } from './autisti.js';
 import { suggerisci, firma } from './assign53.mjs';
 import { creaBase72 } from './base72-54.mjs';
@@ -232,7 +232,26 @@ export function piano72(input){
   const signature=m=>JSON.stringify([...m].sort((a,b)=>cmp(a[0],b[0])));
   const useCache=!input.ammessoOperativo,cache=new Map([[signature(bestOwner),best]]);let valutazioniEffettive=0;
   const reasons=new Map(basePlan.unassigned.map(u=>[u.id,u]));
-  const scarti={sequenza:0,coppia:0,preferenza:0,interposizione:0,incompatibilitaNota:0};
+  const scarti={sequenza:0,coppia:0,preferenza:0,interposizione:0,incompatibilitaNota:0,sovrapposizioneCerta:0};
+  // Necessary overlap test on a caller-certified pure snapshot only. Every
+  // appointment begins at or after start and at most tolerance later, and
+  // completed service durations alone lower-bound its end. Travel/port wait
+  // are intentionally ignored. Two positive mandatory windows cannot overlap
+  // under the full sequence contract; this does not assert feasibility otherwise.
+  const intervalliMinimi=new Map();
+  if(input.ricercaSnapshotPuro===true&&!input.ammessoOperativo)try{for(const t of T){
+    if(!Number.isFinite(t.start)||!Number.isFinite(cfg.tolerance)||cfg.tolerance<0)continue;
+    const r=legs(t,env,cfg);if(r.err)continue;
+    const durata=r.L.reduce((n,x)=>n+(Number.isFinite(x.svc)&&x.svc>0?x.svc:0),0),a=t.start+cfg.tolerance,b=t.start+durata;
+    if(Number.isFinite(a)&&Number.isFinite(b)&&a<b)intervalliMinimi.set(t.id,[a,b]);
+  }}catch{intervalliMinimi.clear();}
+  function overlapCerto(next){
+    if(!intervalliMinimi.size)return false;
+    const changed=new Set();for(const [id,d]of next){const from=bestOwner.get(id);if(d!==from){changed.add(d);if(from)changed.add(from);}}
+    const timelines=new Map([...changed].map(d=>[d,[]]));for(const [id,d]of next){const w=intervalliMinimi.get(id);if(w&&timelines.has(d))timelines.get(d).push(w);}
+    for(const A of timelines.values()){let end=-Infinity;for(const [a,b]of A.sort((x,y)=>x[0]-y[0]||x[1]-y[1])){if(a<end-1e-8)return true;end=Math.max(end,b);}}
+    return false;
+  }
   const eleggibilita=new Map();
   // Only exclusions already enforced by seq are screened here. Unknown
   // availability/compatibility is not a rejection; partial windows and all
@@ -251,6 +270,7 @@ export function piano72(input){
     // Una proposta non deve far sparire viaggi già assegnati.
     if([...bestOwner.keys()].some(id=>!next.has(id)))return false;
     if([...next].some(([id,d])=>bestOwner.get(id)!==d&&!eleggibile(id,d))){scarti.incompatibilitaNota++;return false;}
+    if(overlapCerto(next)){scarti.sovrapposizioneCerta++;return false;}
     const key=signature(next);if(key===signature(bestOwner))return false;let c=cache.get(key);
     if(!useCache||!cache.has(key)){tentativi++;valutazioniEffettive++;const p=valutaPiano(next,reasons,()=>{if(now()-searchStart>=tempoMs)throw budgetError;},input.ammessoOperativo?null:best.piano,true);c=p?descrivi(p,next,()=>{if(now()-searchStart>=tempoMs)throw budgetError;},true):null;cache.set(key,c);}
     if(!c){scarti.sequenza++;return false;}const pairs=new Set(c.rotazioni.filter(r=>r.fisica!==false&&(r.coerente!==false)).map(chiave));

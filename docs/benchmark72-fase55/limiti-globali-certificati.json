@@ -1,0 +1,5036 @@
+{
+  "summary": {
+    "cases": 48,
+    "isolated": 151,
+    "lower": 59,
+    "upperOperational": 200,
+    "knownCases": 37,
+    "isolatedKnown": 115,
+    "lowerKnown": 40,
+    "upperKnownPay": 149,
+    "operationalBelow85": 0,
+    "knownPayBelow85": 0,
+    "optimalOperationalCases": 6,
+    "optimalKnownPayCases": 5,
+    "lowerIsolated": 59,
+    "upperIsolated": 151,
+    "lowerIsolatedKnown": 40,
+    "upperIsolatedKnownPay": 115,
+    "isolatedUpperBelow85": 0,
+    "isolatedKnownPayBelow85": 0
+  },
+  "rows": [
+    {
+      "network": 74200,
+      "i": 0,
+      "j": 10,
+      "seed": 74868242,
+      "strato": "scarichi_lunghi",
+      "trips": 42,
+      "drivers": 25,
+      "isolated": 1,
+      "lower": 1,
+      "lowerIsolated": 1,
+      "knownWitness": true,
+      "operational": {
+        "upper": 2,
+        "dual": [
+          [
+            145,
+            1000000
+          ],
+          [
+            147,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 2000000,
+        "lpUpperFloat": 2.0
+      },
+      "economic": {
+        "upper": 2,
+        "dual": [
+          [
+            145,
+            1000000
+          ],
+          [
+            147,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 2000000,
+        "lpUpperFloat": 2.0
+      },
+      "isolatedOperational": {
+        "upper": 1,
+        "dual": [
+          [
+            145,
+            1000000
+          ],
+          [
+            1407,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 1000000,
+        "lpUpperFloat": 1.0
+      },
+      "isolatedEconomic": {
+        "upper": 1,
+        "dual": [
+          [
+            145,
+            1000000
+          ],
+          [
+            1432,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 1000000,
+        "lpUpperFloat": 1.0
+      },
+      "nVars": 865,
+      "nRows": 1432
+    },
+    {
+      "network": 74200,
+      "i": 0,
+      "j": 13,
+      "seed": 74868353,
+      "strato": "imprevisti",
+      "trips": 44,
+      "drivers": 25,
+      "isolated": 2,
+      "lower": 1,
+      "lowerIsolated": 1,
+      "knownWitness": true,
+      "operational": {
+        "upper": 2,
+        "dual": [
+          [
+            352,
+            1000000
+          ],
+          [
+            353,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 2000000,
+        "lpUpperFloat": 2.0
+      },
+      "economic": {
+        "upper": 2,
+        "dual": [
+          [
+            352,
+            1000000
+          ],
+          [
+            353,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 2000000,
+        "lpUpperFloat": 2.0000000000000004
+      },
+      "isolatedOperational": {
+        "upper": 2,
+        "dual": [
+          [
+            352,
+            1000000
+          ],
+          [
+            353,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 2000000,
+        "lpUpperFloat": 2.0
+      },
+      "isolatedEconomic": {
+        "upper": 2,
+        "dual": [
+          [
+            352,
+            1000000
+          ],
+          [
+            353,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 2000000,
+        "lpUpperFloat": 2.0
+      },
+      "nVars": 867,
+      "nRows": 1448
+    },
+    {
+      "network": 74200,
+      "i": 0,
+      "j": 16,
+      "seed": 74868464,
+      "strato": "sabato",
+      "trips": 183,
+      "drivers": 25,
+      "isolated": 5,
+      "lower": 1,
+      "lowerIsolated": 1,
+      "knownWitness": true,
+      "operational": {
+        "upper": 8,
+        "dual": [
+          [
+            758,
+            1000000
+          ],
+          [
+            760,
+            1000000
+          ],
+          [
+            763,
+            1000000
+          ],
+          [
+            765,
+            1000000
+          ],
+          [
+            767,
+            1000000
+          ],
+          [
+            770,
+            1000000
+          ],
+          [
+            772,
+            1000000
+          ],
+          [
+            774,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 8000000,
+        "lpUpperFloat": 8.0
+      },
+      "economic": {
+        "upper": 8,
+        "dual": [
+          [
+            758,
+            1000000
+          ],
+          [
+            761,
+            1000000
+          ],
+          [
+            762,
+            1000000
+          ],
+          [
+            763,
+            1000000
+          ],
+          [
+            767,
+            1000000
+          ],
+          [
+            770,
+            1000000
+          ],
+          [
+            772,
+            1000000
+          ],
+          [
+            774,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 8000000,
+        "lpUpperFloat": 8.0
+      },
+      "isolatedOperational": {
+        "upper": 5,
+        "dual": [
+          [
+            758,
+            1000000
+          ],
+          [
+            763,
+            1000000
+          ],
+          [
+            770,
+            1000000
+          ],
+          [
+            772,
+            1000000
+          ],
+          [
+            774,
+            1000000
+          ],
+          [
+            6049,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 5000000,
+        "lpUpperFloat": 5.0
+      },
+      "isolatedEconomic": {
+        "upper": 5,
+        "dual": [
+          [
+            758,
+            1000000
+          ],
+          [
+            763,
+            1000000
+          ],
+          [
+            770,
+            1000000
+          ],
+          [
+            772,
+            1000000
+          ],
+          [
+            774,
+            1000000
+          ],
+          [
+            6075,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 5000000,
+        "lpUpperFloat": 5.0
+      },
+      "nVars": 3712,
+      "nRows": 6075
+    },
+    {
+      "network": 74200,
+      "i": 0,
+      "j": 19,
+      "seed": 74868575,
+      "strato": "porti",
+      "trips": 43,
+      "drivers": 25,
+      "isolated": 2,
+      "lower": 1,
+      "lowerIsolated": 1,
+      "knownWitness": true,
+      "operational": {
+        "upper": 3,
+        "dual": [
+          [
+            241,
+            1000000
+          ],
+          [
+            243,
+            1000000
+          ],
+          [
+            246,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 3000000,
+        "lpUpperFloat": 3.0
+      },
+      "economic": {
+        "upper": 3,
+        "dual": [
+          [
+            241,
+            1000000
+          ],
+          [
+            243,
+            1000000
+          ],
+          [
+            246,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 3000000,
+        "lpUpperFloat": 3.0
+      },
+      "isolatedOperational": {
+        "upper": 2,
+        "dual": [
+          [
+            241,
+            1000000
+          ],
+          [
+            246,
+            1000000
+          ],
+          [
+            1339,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 2000000,
+        "lpUpperFloat": 2.0
+      },
+      "isolatedEconomic": {
+        "upper": 2,
+        "dual": [
+          [
+            241,
+            1000000
+          ],
+          [
+            246,
+            1000000
+          ],
+          [
+            1363,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 2000000,
+        "lpUpperFloat": 2.0
+      },
+      "nVars": 876,
+      "nRows": 1363
+    },
+    {
+      "network": 74200,
+      "i": 0,
+      "j": 2,
+      "seed": 74867946,
+      "strato": "ordinario",
+      "trips": 43,
+      "drivers": 25,
+      "isolated": 3,
+      "lower": 0,
+      "lowerIsolated": 0,
+      "knownWitness": true,
+      "operational": {
+        "upper": 4,
+        "dual": [
+          [
+            286,
+            1000000
+          ],
+          [
+            288,
+            1000000
+          ],
+          [
+            291,
+            1000000
+          ],
+          [
+            292,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 4000000,
+        "lpUpperFloat": 4.0
+      },
+      "economic": {
+        "upper": 4,
+        "dual": [
+          [
+            286,
+            1000000
+          ],
+          [
+            289,
+            1000000
+          ],
+          [
+            290,
+            1000000
+          ],
+          [
+            292,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 4000000,
+        "lpUpperFloat": 4.0
+      },
+      "isolatedOperational": {
+        "upper": 3,
+        "dual": [
+          [
+            288,
+            1000000
+          ],
+          [
+            290,
+            1000000
+          ],
+          [
+            292,
+            1000000
+          ],
+          [
+            1411,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 3000000,
+        "lpUpperFloat": 3.0
+      },
+      "isolatedEconomic": {
+        "upper": 3,
+        "dual": [
+          [
+            288,
+            1000000
+          ],
+          [
+            290,
+            1000000
+          ],
+          [
+            292,
+            1000000
+          ],
+          [
+            1435,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 3000000,
+        "lpUpperFloat": 3.0
+      },
+      "nVars": 888,
+      "nRows": 1435
+    },
+    {
+      "network": 74200,
+      "i": 0,
+      "j": 7,
+      "seed": 74868131,
+      "strato": "rotazioni",
+      "trips": 32,
+      "drivers": 25,
+      "isolated": 4,
+      "lower": 1,
+      "lowerIsolated": 1,
+      "knownWitness": true,
+      "operational": {
+        "upper": 5,
+        "dual": [
+          [
+            253,
+            1000000
+          ],
+          [
+            256,
+            1000000
+          ],
+          [
+            257,
+            1000000
+          ],
+          [
+            259,
+            1000000
+          ],
+          [
+            262,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 5000000,
+        "lpUpperFloat": 5.0
+      },
+      "economic": {
+        "upper": 5,
+        "dual": [
+          [
+            253,
+            1000000
+          ],
+          [
+            256,
+            1000000
+          ],
+          [
+            257,
+            1000000
+          ],
+          [
+            259,
+            1000000
+          ],
+          [
+            262,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 5000000,
+        "lpUpperFloat": 5.0
+      },
+      "isolatedOperational": {
+        "upper": 4,
+        "dual": [
+          [
+            253,
+            1000000
+          ],
+          [
+            257,
+            1000000
+          ],
+          [
+            259,
+            1000000
+          ],
+          [
+            262,
+            1000000
+          ],
+          [
+            1106,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 4000000,
+        "lpUpperFloat": 4.0
+      },
+      "isolatedEconomic": {
+        "upper": 4,
+        "dual": [
+          [
+            253,
+            1000000
+          ],
+          [
+            257,
+            1000000
+          ],
+          [
+            259,
+            1000000
+          ],
+          [
+            262,
+            1000000
+          ],
+          [
+            1130,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 4000000,
+        "lpUpperFloat": 4.0
+      },
+      "nVars": 669,
+      "nRows": 1130
+    },
+    {
+      "network": 74201,
+      "i": 1,
+      "j": 10,
+      "seed": 74869251,
+      "strato": "porti",
+      "trips": 39,
+      "drivers": 25,
+      "isolated": 1,
+      "lower": 0,
+      "lowerIsolated": 0,
+      "knownWitness": false,
+      "operational": {
+        "upper": 4,
+        "dual": [
+          [
+            181,
+            1000000
+          ],
+          [
+            183,
+            1000000
+          ],
+          [
+            185,
+            1000000
+          ],
+          [
+            187,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 4000000,
+        "lpUpperFloat": 4.0
+      },
+      "economic": null,
+      "isolatedOperational": {
+        "upper": 1,
+        "dual": [
+          [
+            183,
+            1000000
+          ],
+          [
+            1142,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 1000000,
+        "lpUpperFloat": 1.0
+      },
+      "isolatedEconomic": null,
+      "nVars": 711,
+      "nRows": 1142
+    },
+    {
+      "network": 74201,
+      "i": 1,
+      "j": 13,
+      "seed": 74869362,
+      "strato": "scarichi_lunghi",
+      "trips": 39,
+      "drivers": 25,
+      "isolated": 1,
+      "lower": 0,
+      "lowerIsolated": 0,
+      "knownWitness": true,
+      "operational": {
+        "upper": 1,
+        "dual": [
+          [
+            126,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 1000000,
+        "lpUpperFloat": 1.0
+      },
+      "economic": {
+        "upper": 1,
+        "dual": [
+          [
+            126,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 1000000,
+        "lpUpperFloat": 1.0
+      },
+      "isolatedOperational": {
+        "upper": 1,
+        "dual": [
+          [
+            125,
+            1000000
+          ],
+          [
+            1134,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 1000000,
+        "lpUpperFloat": 1.0
+      },
+      "isolatedEconomic": {
+        "upper": 1,
+        "dual": [
+          [
+            125,
+            1000000
+          ],
+          [
+            1158,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 1000000,
+        "lpUpperFloat": 1.0
+      },
+      "nVars": 713,
+      "nRows": 1158
+    },
+    {
+      "network": 74201,
+      "i": 1,
+      "j": 16,
+      "seed": 74869473,
+      "strato": "imprevisti",
+      "trips": 36,
+      "drivers": 25,
+      "isolated": 1,
+      "lower": 1,
+      "lowerIsolated": 1,
+      "knownWitness": false,
+      "operational": {
+        "upper": 1,
+        "dual": [
+          [
+            95,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 1000000,
+        "lpUpperFloat": 1.0
+      },
+      "economic": null,
+      "isolatedOperational": {
+        "upper": 1,
+        "dual": [
+          [
+            95,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 1000000,
+        "lpUpperFloat": 1.0
+      },
+      "isolatedEconomic": null,
+      "nVars": 680,
+      "nRows": 1068
+    },
+    {
+      "network": 74201,
+      "i": 1,
+      "j": 19,
+      "seed": 74869584,
+      "strato": "sabato",
+      "trips": 186,
+      "drivers": 25,
+      "isolated": 7,
+      "lower": 5,
+      "lowerIsolated": 5,
+      "knownWitness": false,
+      "operational": {
+        "upper": 8,
+        "dual": [
+          [
+            685,
+            1000000
+          ],
+          [
+            687,
+            1000000
+          ],
+          [
+            689,
+            1000000
+          ],
+          [
+            691,
+            1000000
+          ],
+          [
+            693,
+            1000000
+          ],
+          [
+            695,
+            1000000
+          ],
+          [
+            698,
+            1000000
+          ],
+          [
+            701,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 8000000,
+        "lpUpperFloat": 8.0
+      },
+      "economic": null,
+      "isolatedOperational": {
+        "upper": 7,
+        "dual": [
+          [
+            685,
+            1000000
+          ],
+          [
+            689,
+            1000000
+          ],
+          [
+            691,
+            1000000
+          ],
+          [
+            693,
+            1000000
+          ],
+          [
+            695,
+            1000000
+          ],
+          [
+            698,
+            1000000
+          ],
+          [
+            701,
+            1000000
+          ],
+          [
+            5796,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 7000000,
+        "lpUpperFloat": 7.0
+      },
+      "isolatedEconomic": null,
+      "nVars": 3574,
+      "nRows": 5796
+    },
+    {
+      "network": 74201,
+      "i": 1,
+      "j": 2,
+      "seed": 74868955,
+      "strato": "ordinario",
+      "trips": 35,
+      "drivers": 25,
+      "isolated": 1,
+      "lower": 1,
+      "lowerIsolated": 1,
+      "knownWitness": true,
+      "operational": {
+        "upper": 2,
+        "dual": [
+          [
+            195,
+            1000000
+          ],
+          [
+            197,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 2000000,
+        "lpUpperFloat": 2.0
+      },
+      "economic": {
+        "upper": 2,
+        "dual": [
+          [
+            195,
+            1000000
+          ],
+          [
+            197,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 2000000,
+        "lpUpperFloat": 2.0
+      },
+      "isolatedOperational": {
+        "upper": 1,
+        "dual": [
+          [
+            196,
+            1000000
+          ],
+          [
+            1059,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 1000000,
+        "lpUpperFloat": 1.0
+      },
+      "isolatedEconomic": {
+        "upper": 1,
+        "dual": [
+          [
+            196,
+            1000000
+          ],
+          [
+            1083,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 1000000,
+        "lpUpperFloat": 1.0
+      },
+      "nVars": 674,
+      "nRows": 1083
+    },
+    {
+      "network": 74201,
+      "i": 1,
+      "j": 7,
+      "seed": 74869140,
+      "strato": "rotazioni",
+      "trips": 38,
+      "drivers": 25,
+      "isolated": 6,
+      "lower": 3,
+      "lowerIsolated": 3,
+      "knownWitness": true,
+      "operational": {
+        "upper": 9,
+        "dual": [
+          [
+            609,
+            1000000
+          ],
+          [
+            611,
+            1000000
+          ],
+          [
+            613,
+            1000000
+          ],
+          [
+            616,
+            1000000
+          ],
+          [
+            619,
+            1000000
+          ],
+          [
+            621,
+            1000000
+          ],
+          [
+            624,
+            1000000
+          ],
+          [
+            628,
+            1000000
+          ],
+          [
+            633,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 9000000,
+        "lpUpperFloat": 9.000000000000002
+      },
+      "economic": {
+        "upper": 9,
+        "dual": [
+          [
+            609,
+            1000000
+          ],
+          [
+            611,
+            1000000
+          ],
+          [
+            613,
+            1000000
+          ],
+          [
+            616,
+            1000000
+          ],
+          [
+            619,
+            1000000
+          ],
+          [
+            621,
+            1000000
+          ],
+          [
+            624,
+            1000000
+          ],
+          [
+            628,
+            1000000
+          ],
+          [
+            633,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 9000000,
+        "lpUpperFloat": 9.0
+      },
+      "isolatedOperational": {
+        "upper": 6,
+        "dual": [
+          [
+            609,
+            1000000
+          ],
+          [
+            613,
+            1000000
+          ],
+          [
+            616,
+            1000000
+          ],
+          [
+            619,
+            1000000
+          ],
+          [
+            621,
+            1000000
+          ],
+          [
+            633,
+            1000000
+          ],
+          [
+            1456,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 6000000,
+        "lpUpperFloat": 6.0
+      },
+      "isolatedEconomic": {
+        "upper": 6,
+        "dual": [
+          [
+            609,
+            1000000
+          ],
+          [
+            613,
+            1000000
+          ],
+          [
+            616,
+            1000000
+          ],
+          [
+            619,
+            1000000
+          ],
+          [
+            621,
+            1000000
+          ],
+          [
+            633,
+            1000000
+          ],
+          [
+            1481,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 6000000,
+        "lpUpperFloat": 5.999999999999999
+      },
+      "nVars": 876,
+      "nRows": 1481
+    },
+    {
+      "network": 74202,
+      "i": 2,
+      "j": 10,
+      "seed": 74870260,
+      "strato": "sabato",
+      "trips": 183,
+      "drivers": 25,
+      "isolated": 6,
+      "lower": 2,
+      "lowerIsolated": 2,
+      "knownWitness": true,
+      "operational": {
+        "upper": 6,
+        "dual": [
+          [
+            659,
+            1000000
+          ],
+          [
+            660,
+            1000000
+          ],
+          [
+            663,
+            1000000
+          ],
+          [
+            665,
+            1000000
+          ],
+          [
+            668,
+            1000000
+          ],
+          [
+            671,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 6000000,
+        "lpUpperFloat": 6.0
+      },
+      "economic": {
+        "upper": 6,
+        "dual": [
+          [
+            659,
+            1000000
+          ],
+          [
+            660,
+            1000000
+          ],
+          [
+            663,
+            1000000
+          ],
+          [
+            665,
+            1000000
+          ],
+          [
+            668,
+            1000000
+          ],
+          [
+            671,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 6000000,
+        "lpUpperFloat": 6.0
+      },
+      "isolatedOperational": {
+        "upper": 6,
+        "dual": [
+          [
+            659,
+            1000000
+          ],
+          [
+            660,
+            1000000
+          ],
+          [
+            663,
+            1000000
+          ],
+          [
+            665,
+            1000000
+          ],
+          [
+            668,
+            1000000
+          ],
+          [
+            671,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 6000000,
+        "lpUpperFloat": 6.0
+      },
+      "isolatedEconomic": {
+        "upper": 6,
+        "dual": [
+          [
+            659,
+            1000000
+          ],
+          [
+            660,
+            1000000
+          ],
+          [
+            663,
+            1000000
+          ],
+          [
+            665,
+            1000000
+          ],
+          [
+            668,
+            1000000
+          ],
+          [
+            671,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 6000000,
+        "lpUpperFloat": 6.0
+      },
+      "nVars": 3396,
+      "nRows": 5457
+    },
+    {
+      "network": 74202,
+      "i": 2,
+      "j": 13,
+      "seed": 74870371,
+      "strato": "porti",
+      "trips": 41,
+      "drivers": 25,
+      "isolated": 0,
+      "lower": 0,
+      "lowerIsolated": 0,
+      "knownWitness": true,
+      "operational": {
+        "upper": 1,
+        "dual": [
+          [
+            124,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 1000000,
+        "lpUpperFloat": 1.0
+      },
+      "economic": {
+        "upper": 1,
+        "dual": [
+          [
+            124,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 1000000,
+        "lpUpperFloat": 1.0
+      },
+      "isolatedOperational": {
+        "upper": 0,
+        "dual": [
+          [
+            1226,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 0,
+        "lpUpperFloat": -0.0
+      },
+      "isolatedEconomic": {
+        "upper": 0,
+        "dual": [
+          [
+            1252,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 0,
+        "lpUpperFloat": -0.0
+      },
+      "nVars": 816,
+      "nRows": 1252
+    },
+    {
+      "network": 74202,
+      "i": 2,
+      "j": 16,
+      "seed": 74870482,
+      "strato": "scarichi_lunghi",
+      "trips": 38,
+      "drivers": 25,
+      "isolated": 0,
+      "lower": 0,
+      "lowerIsolated": 0,
+      "knownWitness": true,
+      "operational": {
+        "upper": 0,
+        "dual": [],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 0,
+        "lpUpperFloat": -0.0
+      },
+      "economic": {
+        "upper": 0,
+        "dual": [],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 0,
+        "lpUpperFloat": -0.0
+      },
+      "isolatedOperational": {
+        "upper": 0,
+        "dual": [],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 0,
+        "lpUpperFloat": -0.0
+      },
+      "isolatedEconomic": {
+        "upper": 0,
+        "dual": [],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 0,
+        "lpUpperFloat": -0.0
+      },
+      "nVars": 703,
+      "nRows": 1182
+    },
+    {
+      "network": 74202,
+      "i": 2,
+      "j": 19,
+      "seed": 74870593,
+      "strato": "imprevisti",
+      "trips": 39,
+      "drivers": 25,
+      "isolated": 0,
+      "lower": 0,
+      "lowerIsolated": 0,
+      "knownWitness": false,
+      "operational": {
+        "upper": 1,
+        "dual": [
+          [
+            108,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 1000000,
+        "lpUpperFloat": 1.0
+      },
+      "economic": null,
+      "isolatedOperational": {
+        "upper": 0,
+        "dual": [
+          [
+            1301,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 0,
+        "lpUpperFloat": -0.0
+      },
+      "isolatedEconomic": null,
+      "nVars": 803,
+      "nRows": 1301
+    },
+    {
+      "network": 74202,
+      "i": 2,
+      "j": 2,
+      "seed": 74869964,
+      "strato": "ordinario",
+      "trips": 33,
+      "drivers": 25,
+      "isolated": 1,
+      "lower": 0,
+      "lowerIsolated": 0,
+      "knownWitness": true,
+      "operational": {
+        "upper": 1,
+        "dual": [
+          [
+            92,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 1000000,
+        "lpUpperFloat": 1.0
+      },
+      "economic": {
+        "upper": 1,
+        "dual": [
+          [
+            92,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 1000000,
+        "lpUpperFloat": 1.0
+      },
+      "isolatedOperational": {
+        "upper": 1,
+        "dual": [
+          [
+            92,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 1000000,
+        "lpUpperFloat": 1.0
+      },
+      "isolatedEconomic": {
+        "upper": 1,
+        "dual": [
+          [
+            92,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 1000000,
+        "lpUpperFloat": 1.0
+      },
+      "nVars": 599,
+      "nRows": 980
+    },
+    {
+      "network": 74202,
+      "i": 2,
+      "j": 7,
+      "seed": 74870149,
+      "strato": "rotazioni",
+      "trips": 37,
+      "drivers": 25,
+      "isolated": 10,
+      "lower": 4,
+      "lowerIsolated": 4,
+      "knownWitness": true,
+      "operational": {
+        "upper": 10,
+        "dual": [
+          [
+            665,
+            1000000
+          ],
+          [
+            669,
+            1000000
+          ],
+          [
+            671,
+            1000000
+          ],
+          [
+            674,
+            1000000
+          ],
+          [
+            675,
+            1000000
+          ],
+          [
+            678,
+            1000000
+          ],
+          [
+            681,
+            1000000
+          ],
+          [
+            682,
+            1000000
+          ],
+          [
+            683,
+            1000000
+          ],
+          [
+            687,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 10000000,
+        "lpUpperFloat": 10.0
+      },
+      "economic": {
+        "upper": 10,
+        "dual": [
+          [
+            666,
+            1000000
+          ],
+          [
+            667,
+            1000001
+          ],
+          [
+            668,
+            1000001
+          ],
+          [
+            669,
+            1000000
+          ],
+          [
+            671,
+            1000000
+          ],
+          [
+            674,
+            1000000
+          ],
+          [
+            675,
+            1000000
+          ],
+          [
+            678,
+            1000000
+          ],
+          [
+            683,
+            1000000
+          ],
+          [
+            687,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 10000002,
+        "lpUpperFloat": 10.000000000000002
+      },
+      "isolatedOperational": {
+        "upper": 10,
+        "dual": [
+          [
+            665,
+            1000000
+          ],
+          [
+            669,
+            1000000
+          ],
+          [
+            671,
+            1000000
+          ],
+          [
+            674,
+            1000000
+          ],
+          [
+            675,
+            1000000
+          ],
+          [
+            678,
+            1000000
+          ],
+          [
+            681,
+            1000000
+          ],
+          [
+            682,
+            1000000
+          ],
+          [
+            683,
+            1000000
+          ],
+          [
+            687,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 10000000,
+        "lpUpperFloat": 10.0
+      },
+      "isolatedEconomic": {
+        "upper": 10,
+        "dual": [
+          [
+            666,
+            1000000
+          ],
+          [
+            667,
+            1000000
+          ],
+          [
+            668,
+            1000000
+          ],
+          [
+            669,
+            1000000
+          ],
+          [
+            671,
+            1000000
+          ],
+          [
+            674,
+            1000000
+          ],
+          [
+            675,
+            1000000
+          ],
+          [
+            678,
+            1000000
+          ],
+          [
+            683,
+            1000000
+          ],
+          [
+            687,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 10000000,
+        "lpUpperFloat": 10.0
+      },
+      "nVars": 899,
+      "nRows": 1557
+    },
+    {
+      "network": 74203,
+      "i": 3,
+      "j": 10,
+      "seed": 74871269,
+      "strato": "imprevisti",
+      "trips": 38,
+      "drivers": 25,
+      "isolated": 2,
+      "lower": 1,
+      "lowerIsolated": 1,
+      "knownWitness": false,
+      "operational": {
+        "upper": 2,
+        "dual": [
+          [
+            105,
+            1000000
+          ],
+          [
+            107,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 2000000,
+        "lpUpperFloat": 2.0
+      },
+      "economic": null,
+      "isolatedOperational": {
+        "upper": 2,
+        "dual": [
+          [
+            105,
+            1000000
+          ],
+          [
+            107,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 2000000,
+        "lpUpperFloat": 2.0
+      },
+      "isolatedEconomic": null,
+      "nVars": 584,
+      "nRows": 887
+    },
+    {
+      "network": 74203,
+      "i": 3,
+      "j": 13,
+      "seed": 74871380,
+      "strato": "sabato",
+      "trips": 197,
+      "drivers": 25,
+      "isolated": 8,
+      "lower": 3,
+      "lowerIsolated": 3,
+      "knownWitness": true,
+      "operational": {
+        "upper": 9,
+        "dual": [
+          [
+            649,
+            1000000
+          ],
+          [
+            651,
+            1000000
+          ],
+          [
+            653,
+            1000000
+          ],
+          [
+            655,
+            1000000
+          ],
+          [
+            657,
+            1000000
+          ],
+          [
+            660,
+            1000000
+          ],
+          [
+            661,
+            1000000
+          ],
+          [
+            663,
+            1000000
+          ],
+          [
+            665,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 9000000,
+        "lpUpperFloat": 9.0
+      },
+      "economic": {
+        "upper": 9,
+        "dual": [
+          [
+            649,
+            1000000
+          ],
+          [
+            651,
+            1000000
+          ],
+          [
+            653,
+            1000000
+          ],
+          [
+            655,
+            1000000
+          ],
+          [
+            657,
+            1000000
+          ],
+          [
+            660,
+            1000000
+          ],
+          [
+            661,
+            1000000
+          ],
+          [
+            663,
+            1000000
+          ],
+          [
+            665,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 9000000,
+        "lpUpperFloat": 9.0
+      },
+      "isolatedOperational": {
+        "upper": 8,
+        "dual": [
+          [
+            649,
+            1000000
+          ],
+          [
+            651,
+            1000000
+          ],
+          [
+            653,
+            1000000
+          ],
+          [
+            655,
+            1000000
+          ],
+          [
+            658,
+            1000000
+          ],
+          [
+            661,
+            1000000
+          ],
+          [
+            663,
+            1000000
+          ],
+          [
+            665,
+            1000000
+          ],
+          [
+            6185,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 8000000,
+        "lpUpperFloat": 8.0
+      },
+      "isolatedEconomic": {
+        "upper": 8,
+        "dual": [
+          [
+            649,
+            1000000
+          ],
+          [
+            651,
+            1000000
+          ],
+          [
+            653,
+            1000000
+          ],
+          [
+            655,
+            1000000
+          ],
+          [
+            658,
+            1000000
+          ],
+          [
+            661,
+            1000000
+          ],
+          [
+            663,
+            1000000
+          ],
+          [
+            665,
+            1000000
+          ],
+          [
+            6211,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 8000000,
+        "lpUpperFloat": 8.0
+      },
+      "nVars": 3783,
+      "nRows": 6211
+    },
+    {
+      "network": 74203,
+      "i": 3,
+      "j": 16,
+      "seed": 74871491,
+      "strato": "porti",
+      "trips": 41,
+      "drivers": 25,
+      "isolated": 2,
+      "lower": 2,
+      "lowerIsolated": 2,
+      "knownWitness": true,
+      "operational": {
+        "upper": 2,
+        "dual": [
+          [
+            144,
+            1000000
+          ],
+          [
+            145,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 2000000,
+        "lpUpperFloat": 2.0
+      },
+      "economic": {
+        "upper": 2,
+        "dual": [
+          [
+            144,
+            1000000
+          ],
+          [
+            145,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 2000000,
+        "lpUpperFloat": 2.0
+      },
+      "isolatedOperational": {
+        "upper": 2,
+        "dual": [
+          [
+            143,
+            1000000
+          ],
+          [
+            145,
+            1000000
+          ],
+          [
+            1257,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 2000000,
+        "lpUpperFloat": 2.0
+      },
+      "isolatedEconomic": {
+        "upper": 2,
+        "dual": [
+          [
+            143,
+            1000000
+          ],
+          [
+            145,
+            1000000
+          ],
+          [
+            1281,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 2000000,
+        "lpUpperFloat": 2.0
+      },
+      "nVars": 774,
+      "nRows": 1281
+    },
+    {
+      "network": 74203,
+      "i": 3,
+      "j": 19,
+      "seed": 74871602,
+      "strato": "scarichi_lunghi",
+      "trips": 38,
+      "drivers": 25,
+      "isolated": 3,
+      "lower": 1,
+      "lowerIsolated": 1,
+      "knownWitness": false,
+      "operational": {
+        "upper": 5,
+        "dual": [
+          [
+            207,
+            1000000
+          ],
+          [
+            209,
+            1000000
+          ],
+          [
+            211,
+            1000000
+          ],
+          [
+            213,
+            1000000
+          ],
+          [
+            215,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 5000000,
+        "lpUpperFloat": 5.0
+      },
+      "economic": null,
+      "isolatedOperational": {
+        "upper": 3,
+        "dual": [
+          [
+            207,
+            1000000
+          ],
+          [
+            209,
+            1000000
+          ],
+          [
+            215,
+            1000000
+          ],
+          [
+            1198,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 3000000,
+        "lpUpperFloat": 3.0
+      },
+      "isolatedEconomic": null,
+      "nVars": 707,
+      "nRows": 1198
+    },
+    {
+      "network": 74203,
+      "i": 3,
+      "j": 2,
+      "seed": 74870973,
+      "strato": "ordinario",
+      "trips": 42,
+      "drivers": 25,
+      "isolated": 3,
+      "lower": 1,
+      "lowerIsolated": 1,
+      "knownWitness": true,
+      "operational": {
+        "upper": 4,
+        "dual": [
+          [
+            189,
+            1000000
+          ],
+          [
+            191,
+            1000000
+          ],
+          [
+            193,
+            1000000
+          ],
+          [
+            195,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 4000000,
+        "lpUpperFloat": 4.0
+      },
+      "economic": {
+        "upper": 4,
+        "dual": [
+          [
+            189,
+            1000000
+          ],
+          [
+            191,
+            1000000
+          ],
+          [
+            193,
+            1000000
+          ],
+          [
+            195,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 4000000,
+        "lpUpperFloat": 4.0
+      },
+      "isolatedOperational": {
+        "upper": 3,
+        "dual": [
+          [
+            191,
+            1000000
+          ],
+          [
+            193,
+            1000000
+          ],
+          [
+            195,
+            1000000
+          ],
+          [
+            1128,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 3000000,
+        "lpUpperFloat": 3.0
+      },
+      "isolatedEconomic": {
+        "upper": 3,
+        "dual": [
+          [
+            191,
+            1000000
+          ],
+          [
+            193,
+            1000000
+          ],
+          [
+            195,
+            1000000
+          ],
+          [
+            1150,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 3000000,
+        "lpUpperFloat": 3.0
+      },
+      "nVars": 739,
+      "nRows": 1150
+    },
+    {
+      "network": 74203,
+      "i": 3,
+      "j": 7,
+      "seed": 74871158,
+      "strato": "rotazioni",
+      "trips": 37,
+      "drivers": 25,
+      "isolated": 6,
+      "lower": 0,
+      "lowerIsolated": 0,
+      "knownWitness": true,
+      "operational": {
+        "upper": 11,
+        "dual": [
+          [
+            718,
+            1000000
+          ],
+          [
+            721,
+            1000000
+          ],
+          [
+            722,
+            1000000
+          ],
+          [
+            725,
+            1000000
+          ],
+          [
+            727,
+            1000000
+          ],
+          [
+            729,
+            1000000
+          ],
+          [
+            733,
+            1000000
+          ],
+          [
+            734,
+            1000000
+          ],
+          [
+            735,
+            1000000
+          ],
+          [
+            737,
+            1000000
+          ],
+          [
+            738,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 11000000,
+        "lpUpperFloat": 11.000000000000002
+      },
+      "economic": {
+        "upper": 11,
+        "dual": [
+          [
+            718,
+            1000000
+          ],
+          [
+            721,
+            1000000
+          ],
+          [
+            722,
+            1000000
+          ],
+          [
+            725,
+            1000000
+          ],
+          [
+            727,
+            1000000
+          ],
+          [
+            730,
+            1000000
+          ],
+          [
+            731,
+            1000000
+          ],
+          [
+            732,
+            1000000
+          ],
+          [
+            735,
+            1000000
+          ],
+          [
+            737,
+            1000000
+          ],
+          [
+            738,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 11000000,
+        "lpUpperFloat": 11.000000000000002
+      },
+      "isolatedOperational": {
+        "upper": 6,
+        "dual": [
+          [
+            725,
+            1000000
+          ],
+          [
+            727,
+            1000000
+          ],
+          [
+            733,
+            1000000
+          ],
+          [
+            734,
+            1000000
+          ],
+          [
+            735,
+            1000000
+          ],
+          [
+            738,
+            1000000
+          ],
+          [
+            1631,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 6000000,
+        "lpUpperFloat": 6.0
+      },
+      "isolatedEconomic": {
+        "upper": 6,
+        "dual": [
+          [
+            725,
+            1000000
+          ],
+          [
+            727,
+            1000000
+          ],
+          [
+            732,
+            1000000
+          ],
+          [
+            733,
+            1000000
+          ],
+          [
+            735,
+            1000000
+          ],
+          [
+            738,
+            1000000
+          ],
+          [
+            1655,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 6000000,
+        "lpUpperFloat": 6.0
+      },
+      "nVars": 924,
+      "nRows": 1655
+    },
+    {
+      "network": 74204,
+      "i": 4,
+      "j": 10,
+      "seed": 74872278,
+      "strato": "scarichi_lunghi",
+      "trips": 41,
+      "drivers": 25,
+      "isolated": 2,
+      "lower": 1,
+      "lowerIsolated": 1,
+      "knownWitness": true,
+      "operational": {
+        "upper": 3,
+        "dual": [
+          [
+            217,
+            1000000
+          ],
+          [
+            218,
+            1000000
+          ],
+          [
+            220,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 3000000,
+        "lpUpperFloat": 3.0
+      },
+      "economic": {
+        "upper": 3,
+        "dual": [
+          [
+            217,
+            1000000
+          ],
+          [
+            218,
+            1000000
+          ],
+          [
+            220,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 3000000,
+        "lpUpperFloat": 3.0
+      },
+      "isolatedOperational": {
+        "upper": 2,
+        "dual": [
+          [
+            218,
+            1000000
+          ],
+          [
+            220,
+            1000000
+          ],
+          [
+            1389,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 2000000,
+        "lpUpperFloat": 2.0
+      },
+      "isolatedEconomic": {
+        "upper": 2,
+        "dual": [
+          [
+            218,
+            1000000
+          ],
+          [
+            220,
+            1000000
+          ],
+          [
+            1415,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 2000000,
+        "lpUpperFloat": 2.0
+      },
+      "nVars": 827,
+      "nRows": 1415
+    },
+    {
+      "network": 74204,
+      "i": 4,
+      "j": 13,
+      "seed": 74872389,
+      "strato": "imprevisti",
+      "trips": 42,
+      "drivers": 25,
+      "isolated": 4,
+      "lower": 2,
+      "lowerIsolated": 2,
+      "knownWitness": true,
+      "operational": {
+        "upper": 4,
+        "dual": [
+          [
+            219,
+            1000000
+          ],
+          [
+            221,
+            1000000
+          ],
+          [
+            223,
+            1000000
+          ],
+          [
+            225,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 4000000,
+        "lpUpperFloat": 4.0
+      },
+      "economic": {
+        "upper": 4,
+        "dual": [
+          [
+            219,
+            1000000
+          ],
+          [
+            221,
+            1000000
+          ],
+          [
+            223,
+            1000000
+          ],
+          [
+            225,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 4000000,
+        "lpUpperFloat": 4.0
+      },
+      "isolatedOperational": {
+        "upper": 4,
+        "dual": [
+          [
+            219,
+            1000000
+          ],
+          [
+            221,
+            1000000
+          ],
+          [
+            223,
+            1000000
+          ],
+          [
+            225,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 4000000,
+        "lpUpperFloat": 4.0
+      },
+      "isolatedEconomic": {
+        "upper": 4,
+        "dual": [
+          [
+            219,
+            1000000
+          ],
+          [
+            221,
+            1000000
+          ],
+          [
+            223,
+            1000000
+          ],
+          [
+            225,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 4000000,
+        "lpUpperFloat": 4.0
+      },
+      "nVars": 831,
+      "nRows": 1318
+    },
+    {
+      "network": 74204,
+      "i": 4,
+      "j": 16,
+      "seed": 74872500,
+      "strato": "sabato",
+      "trips": 180,
+      "drivers": 25,
+      "isolated": 7,
+      "lower": 4,
+      "lowerIsolated": 4,
+      "knownWitness": true,
+      "operational": {
+        "upper": 8,
+        "dual": [
+          [
+            660,
+            1000000
+          ],
+          [
+            662,
+            1000000
+          ],
+          [
+            664,
+            1000000
+          ],
+          [
+            667,
+            1000000
+          ],
+          [
+            668,
+            1000000
+          ],
+          [
+            671,
+            1000000
+          ],
+          [
+            674,
+            1000000
+          ],
+          [
+            677,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 8000000,
+        "lpUpperFloat": 8.0
+      },
+      "economic": {
+        "upper": 8,
+        "dual": [
+          [
+            660,
+            1000000
+          ],
+          [
+            662,
+            1000000
+          ],
+          [
+            664,
+            1000000
+          ],
+          [
+            667,
+            1000000
+          ],
+          [
+            668,
+            1000000
+          ],
+          [
+            671,
+            1000000
+          ],
+          [
+            674,
+            1000000
+          ],
+          [
+            677,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 8000000,
+        "lpUpperFloat": 8.0
+      },
+      "isolatedOperational": {
+        "upper": 7,
+        "dual": [
+          [
+            660,
+            1000000
+          ],
+          [
+            662,
+            1000000
+          ],
+          [
+            664,
+            1000000
+          ],
+          [
+            668,
+            1000000
+          ],
+          [
+            671,
+            1000000
+          ],
+          [
+            674,
+            1000000
+          ],
+          [
+            677,
+            1000000
+          ],
+          [
+            5698,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 7000000,
+        "lpUpperFloat": 7.0
+      },
+      "isolatedEconomic": {
+        "upper": 7,
+        "dual": [
+          [
+            660,
+            1000000
+          ],
+          [
+            662,
+            1000000
+          ],
+          [
+            664,
+            1000000
+          ],
+          [
+            668,
+            1000000
+          ],
+          [
+            671,
+            1000000
+          ],
+          [
+            674,
+            1000000
+          ],
+          [
+            677,
+            1000000
+          ],
+          [
+            5724,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 7000000,
+        "lpUpperFloat": 7.0
+      },
+      "nVars": 3479,
+      "nRows": 5724
+    },
+    {
+      "network": 74204,
+      "i": 4,
+      "j": 19,
+      "seed": 74872611,
+      "strato": "porti",
+      "trips": 37,
+      "drivers": 25,
+      "isolated": 2,
+      "lower": 0,
+      "lowerIsolated": 0,
+      "knownWitness": true,
+      "operational": {
+        "upper": 4,
+        "dual": [
+          [
+            221,
+            1000000
+          ],
+          [
+            222,
+            1000000
+          ],
+          [
+            225,
+            1000000
+          ],
+          [
+            227,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 4000000,
+        "lpUpperFloat": 4.0
+      },
+      "economic": {
+        "upper": 4,
+        "dual": [
+          [
+            221,
+            1000000
+          ],
+          [
+            222,
+            1000000
+          ],
+          [
+            225,
+            1000000
+          ],
+          [
+            227,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 4000000,
+        "lpUpperFloat": 4.0
+      },
+      "isolatedOperational": {
+        "upper": 2,
+        "dual": [
+          [
+            222,
+            1000000
+          ],
+          [
+            227,
+            1000000
+          ],
+          [
+            1168,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 2000000,
+        "lpUpperFloat": 2.0
+      },
+      "isolatedEconomic": {
+        "upper": 2,
+        "dual": [
+          [
+            222,
+            1000000
+          ],
+          [
+            227,
+            1000000
+          ],
+          [
+            1193,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 2000000,
+        "lpUpperFloat": 2.0
+      },
+      "nVars": 742,
+      "nRows": 1193
+    },
+    {
+      "network": 74204,
+      "i": 4,
+      "j": 2,
+      "seed": 74871982,
+      "strato": "ordinario",
+      "trips": 37,
+      "drivers": 25,
+      "isolated": 0,
+      "lower": 0,
+      "lowerIsolated": 0,
+      "knownWitness": true,
+      "operational": {
+        "upper": 1,
+        "dual": [
+          [
+            92,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 1000000,
+        "lpUpperFloat": 1.0
+      },
+      "economic": {
+        "upper": 1,
+        "dual": [
+          [
+            92,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 1000000,
+        "lpUpperFloat": 1.0
+      },
+      "isolatedOperational": {
+        "upper": 0,
+        "dual": [
+          [
+            1058,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 0,
+        "lpUpperFloat": -0.0
+      },
+      "isolatedEconomic": {
+        "upper": 0,
+        "dual": [
+          [
+            1082,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 0,
+        "lpUpperFloat": -0.0
+      },
+      "nVars": 652,
+      "nRows": 1082
+    },
+    {
+      "network": 74204,
+      "i": 4,
+      "j": 7,
+      "seed": 74872167,
+      "strato": "rotazioni",
+      "trips": 33,
+      "drivers": 25,
+      "isolated": 4,
+      "lower": 0,
+      "lowerIsolated": 0,
+      "knownWitness": true,
+      "operational": {
+        "upper": 5,
+        "dual": [
+          [
+            201,
+            1000000
+          ],
+          [
+            203,
+            1000000
+          ],
+          [
+            205,
+            1000000
+          ],
+          [
+            207,
+            1000000
+          ],
+          [
+            209,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 5000000,
+        "lpUpperFloat": 5.0
+      },
+      "economic": {
+        "upper": 5,
+        "dual": [
+          [
+            201,
+            1000000
+          ],
+          [
+            203,
+            1000000
+          ],
+          [
+            205,
+            1000000
+          ],
+          [
+            207,
+            1000000
+          ],
+          [
+            209,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 5000000,
+        "lpUpperFloat": 5.0
+      },
+      "isolatedOperational": {
+        "upper": 4,
+        "dual": [
+          [
+            201,
+            1000000
+          ],
+          [
+            203,
+            1000000
+          ],
+          [
+            205,
+            1000000
+          ],
+          [
+            207,
+            1000000
+          ],
+          [
+            1019,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 4000000,
+        "lpUpperFloat": 4.0
+      },
+      "isolatedEconomic": {
+        "upper": 4,
+        "dual": [
+          [
+            201,
+            1000000
+          ],
+          [
+            203,
+            1000000
+          ],
+          [
+            205,
+            1000000
+          ],
+          [
+            207,
+            1000000
+          ],
+          [
+            1044,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 4000000,
+        "lpUpperFloat": 4.0
+      },
+      "nVars": 608,
+      "nRows": 1044
+    },
+    {
+      "network": 74205,
+      "i": 5,
+      "j": 10,
+      "seed": 74873287,
+      "strato": "porti",
+      "trips": 39,
+      "drivers": 25,
+      "isolated": 0,
+      "lower": 0,
+      "lowerIsolated": 0,
+      "knownWitness": true,
+      "operational": {
+        "upper": 0,
+        "dual": [],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 0,
+        "lpUpperFloat": -0.0
+      },
+      "economic": {
+        "upper": 0,
+        "dual": [],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 0,
+        "lpUpperFloat": -0.0
+      },
+      "isolatedOperational": {
+        "upper": 0,
+        "dual": [],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 0,
+        "lpUpperFloat": -0.0
+      },
+      "isolatedEconomic": {
+        "upper": 0,
+        "dual": [],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 0,
+        "lpUpperFloat": -0.0
+      },
+      "nVars": 658,
+      "nRows": 1081
+    },
+    {
+      "network": 74205,
+      "i": 5,
+      "j": 13,
+      "seed": 74873398,
+      "strato": "scarichi_lunghi",
+      "trips": 39,
+      "drivers": 25,
+      "isolated": 3,
+      "lower": 0,
+      "lowerIsolated": 0,
+      "knownWitness": true,
+      "operational": {
+        "upper": 3,
+        "dual": [
+          [
+            278,
+            1000000
+          ],
+          [
+            281,
+            1000000
+          ],
+          [
+            283,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 3000000,
+        "lpUpperFloat": 3.0
+      },
+      "economic": {
+        "upper": 3,
+        "dual": [
+          [
+            278,
+            1000000
+          ],
+          [
+            281,
+            1000000
+          ],
+          [
+            283,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 3000000,
+        "lpUpperFloat": 3.0
+      },
+      "isolatedOperational": {
+        "upper": 3,
+        "dual": [
+          [
+            278,
+            1000000
+          ],
+          [
+            281,
+            1000000
+          ],
+          [
+            283,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 3000000,
+        "lpUpperFloat": 3.0
+      },
+      "isolatedEconomic": {
+        "upper": 3,
+        "dual": [
+          [
+            278,
+            1000000
+          ],
+          [
+            281,
+            1000000
+          ],
+          [
+            283,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 3000000,
+        "lpUpperFloat": 3.0
+      },
+      "nVars": 808,
+      "nRows": 1382
+    },
+    {
+      "network": 74205,
+      "i": 5,
+      "j": 16,
+      "seed": 74873509,
+      "strato": "imprevisti",
+      "trips": 35,
+      "drivers": 25,
+      "isolated": 2,
+      "lower": 0,
+      "lowerIsolated": 0,
+      "knownWitness": true,
+      "operational": {
+        "upper": 3,
+        "dual": [
+          [
+            156,
+            1000000
+          ],
+          [
+            158,
+            1000000
+          ],
+          [
+            160,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 3000000,
+        "lpUpperFloat": 3.0
+      },
+      "economic": {
+        "upper": 3,
+        "dual": [
+          [
+            156,
+            1000000
+          ],
+          [
+            158,
+            1000000
+          ],
+          [
+            160,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 3000000,
+        "lpUpperFloat": 3.0
+      },
+      "isolatedOperational": {
+        "upper": 2,
+        "dual": [
+          [
+            156,
+            1000000
+          ],
+          [
+            160,
+            1000000
+          ],
+          [
+            1098,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 2000000,
+        "lpUpperFloat": 2.0
+      },
+      "isolatedEconomic": {
+        "upper": 2,
+        "dual": [
+          [
+            156,
+            1000000
+          ],
+          [
+            160,
+            1000000
+          ],
+          [
+            1120,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 2000000,
+        "lpUpperFloat": 2.0
+      },
+      "nVars": 638,
+      "nRows": 1120
+    },
+    {
+      "network": 74205,
+      "i": 5,
+      "j": 19,
+      "seed": 74873620,
+      "strato": "sabato",
+      "trips": 190,
+      "drivers": 25,
+      "isolated": 9,
+      "lower": 3,
+      "lowerIsolated": 3,
+      "knownWitness": true,
+      "operational": {
+        "upper": 10,
+        "dual": [
+          [
+            846,
+            1000000
+          ],
+          [
+            848,
+            1000000
+          ],
+          [
+            850,
+            1000000
+          ],
+          [
+            853,
+            1000000
+          ],
+          [
+            855,
+            1000000
+          ],
+          [
+            857,
+            1000000
+          ],
+          [
+            859,
+            1000000
+          ],
+          [
+            861,
+            1000000
+          ],
+          [
+            864,
+            1000000
+          ],
+          [
+            868,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 10000000,
+        "lpUpperFloat": 9.999999999999998
+      },
+      "economic": {
+        "upper": 10,
+        "dual": [
+          [
+            846,
+            1000000
+          ],
+          [
+            848,
+            1000000
+          ],
+          [
+            850,
+            1000000
+          ],
+          [
+            853,
+            1000000
+          ],
+          [
+            855,
+            1000000
+          ],
+          [
+            857,
+            1000000
+          ],
+          [
+            859,
+            1000000
+          ],
+          [
+            861,
+            1000000
+          ],
+          [
+            864,
+            1000000
+          ],
+          [
+            868,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 10000000,
+        "lpUpperFloat": 10.0
+      },
+      "isolatedOperational": {
+        "upper": 9,
+        "dual": [
+          [
+            848,
+            1000000
+          ],
+          [
+            850,
+            1000000
+          ],
+          [
+            853,
+            1000000
+          ],
+          [
+            855,
+            1000000
+          ],
+          [
+            857,
+            1000000
+          ],
+          [
+            859,
+            1000000
+          ],
+          [
+            861,
+            1000000
+          ],
+          [
+            864,
+            1000000
+          ],
+          [
+            868,
+            1000000
+          ],
+          [
+            6209,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 9000000,
+        "lpUpperFloat": 9.0
+      },
+      "isolatedEconomic": {
+        "upper": 9,
+        "dual": [
+          [
+            848,
+            1000000
+          ],
+          [
+            850,
+            1000000
+          ],
+          [
+            853,
+            1000000
+          ],
+          [
+            855,
+            1000000
+          ],
+          [
+            857,
+            1000000
+          ],
+          [
+            859,
+            1000000
+          ],
+          [
+            861,
+            1000000
+          ],
+          [
+            864,
+            1000000
+          ],
+          [
+            868,
+            1000000
+          ],
+          [
+            6235,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 9000000,
+        "lpUpperFloat": 9.000000000000002
+      },
+      "nVars": 3768,
+      "nRows": 6235
+    },
+    {
+      "network": 74205,
+      "i": 5,
+      "j": 2,
+      "seed": 74872991,
+      "strato": "ordinario",
+      "trips": 39,
+      "drivers": 25,
+      "isolated": 1,
+      "lower": 0,
+      "lowerIsolated": 0,
+      "knownWitness": true,
+      "operational": {
+        "upper": 1,
+        "dual": [
+          [
+            141,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 1000000,
+        "lpUpperFloat": 1.0
+      },
+      "economic": {
+        "upper": 1,
+        "dual": [
+          [
+            141,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 1000000,
+        "lpUpperFloat": 1.0
+      },
+      "isolatedOperational": {
+        "upper": 1,
+        "dual": [
+          [
+            141,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 1000000,
+        "lpUpperFloat": 1.0
+      },
+      "isolatedEconomic": {
+        "upper": 1,
+        "dual": [
+          [
+            141,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 1000000,
+        "lpUpperFloat": 1.0
+      },
+      "nVars": 767,
+      "nRows": 1223
+    },
+    {
+      "network": 74205,
+      "i": 5,
+      "j": 7,
+      "seed": 74873176,
+      "strato": "rotazioni",
+      "trips": 41,
+      "drivers": 25,
+      "isolated": 7,
+      "lower": 4,
+      "lowerIsolated": 4,
+      "knownWitness": false,
+      "operational": {
+        "upper": 12,
+        "dual": [
+          [
+            38,
+            1000000
+          ],
+          [
+            347,
+            1000000
+          ],
+          [
+            349,
+            1000000
+          ],
+          [
+            351,
+            1000000
+          ],
+          [
+            353,
+            1000000
+          ],
+          [
+            355,
+            1000000
+          ],
+          [
+            357,
+            1000000
+          ],
+          [
+            359,
+            1000000
+          ],
+          [
+            361,
+            1000000
+          ],
+          [
+            363,
+            1000000
+          ],
+          [
+            365,
+            1000000
+          ],
+          [
+            367,
+            1000000
+          ],
+          [
+            369,
+            1000000
+          ],
+          [
+            371,
+            1000000
+          ],
+          [
+            373,
+            1000000
+          ],
+          [
+            375,
+            1000000
+          ],
+          [
+            377,
+            1000000
+          ],
+          [
+            379,
+            1000000
+          ],
+          [
+            381,
+            1000000
+          ],
+          [
+            383,
+            1000000
+          ],
+          [
+            733,
+            1000000
+          ],
+          [
+            736,
+            1000000
+          ],
+          [
+            737,
+            1000000
+          ],
+          [
+            739,
+            1000000
+          ],
+          [
+            741,
+            1000000
+          ],
+          [
+            744,
+            1000000
+          ],
+          [
+            745,
+            1000000
+          ],
+          [
+            746,
+            1000000
+          ],
+          [
+            749,
+            1000000
+          ],
+          [
+            751,
+            1000000
+          ],
+          [
+            757,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 12000000,
+        "lpUpperFloat": 12.0
+      },
+      "economic": null,
+      "isolatedOperational": {
+        "upper": 7,
+        "dual": [
+          [
+            733,
+            1000000
+          ],
+          [
+            736,
+            1000000
+          ],
+          [
+            739,
+            1000000
+          ],
+          [
+            741,
+            1000000
+          ],
+          [
+            744,
+            1000000
+          ],
+          [
+            745,
+            1000000
+          ],
+          [
+            751,
+            1000000
+          ],
+          [
+            1690,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 7000000,
+        "lpUpperFloat": 7.0
+      },
+      "isolatedEconomic": null,
+      "nVars": 1077,
+      "nRows": 1690
+    },
+    {
+      "network": 74206,
+      "i": 6,
+      "j": 10,
+      "seed": 74874296,
+      "strato": "sabato",
+      "trips": 191,
+      "drivers": 25,
+      "isolated": 11,
+      "lower": 5,
+      "lowerIsolated": 5,
+      "knownWitness": true,
+      "operational": {
+        "upper": 12,
+        "dual": [
+          [
+            1080,
+            1000001
+          ],
+          [
+            1081,
+            1000000
+          ],
+          [
+            1086,
+            1000000
+          ],
+          [
+            1090,
+            1000000
+          ],
+          [
+            1092,
+            1000000
+          ],
+          [
+            1094,
+            1000000
+          ],
+          [
+            1097,
+            1000000
+          ],
+          [
+            1098,
+            1000000
+          ],
+          [
+            1101,
+            1000000
+          ],
+          [
+            1103,
+            1000000
+          ],
+          [
+            1106,
+            1000000
+          ],
+          [
+            1108,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 12000001,
+        "lpUpperFloat": 12.0
+      },
+      "economic": {
+        "upper": 12,
+        "dual": [
+          [
+            1080,
+            1000000
+          ],
+          [
+            1081,
+            1000000
+          ],
+          [
+            1086,
+            1000000
+          ],
+          [
+            1090,
+            1000000
+          ],
+          [
+            1092,
+            1000000
+          ],
+          [
+            1094,
+            1000000
+          ],
+          [
+            1097,
+            1000000
+          ],
+          [
+            1098,
+            1000000
+          ],
+          [
+            1101,
+            1000000
+          ],
+          [
+            1103,
+            1000000
+          ],
+          [
+            1106,
+            1000000
+          ],
+          [
+            1108,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 12000000,
+        "lpUpperFloat": 12.0
+      },
+      "isolatedOperational": {
+        "upper": 11,
+        "dual": [
+          [
+            1080,
+            1000000
+          ],
+          [
+            1086,
+            1000000
+          ],
+          [
+            1090,
+            1000000
+          ],
+          [
+            1092,
+            1000000
+          ],
+          [
+            1094,
+            1000000
+          ],
+          [
+            1097,
+            1000000
+          ],
+          [
+            1098,
+            1000000
+          ],
+          [
+            1101,
+            1000000
+          ],
+          [
+            1103,
+            1000000
+          ],
+          [
+            1106,
+            1000000
+          ],
+          [
+            1108,
+            1000000
+          ],
+          [
+            6022,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 11000000,
+        "lpUpperFloat": 11.000000000000002
+      },
+      "isolatedEconomic": {
+        "upper": 11,
+        "dual": [
+          [
+            1080,
+            1000000
+          ],
+          [
+            1086,
+            1000000
+          ],
+          [
+            1090,
+            1000000
+          ],
+          [
+            1092,
+            1000000
+          ],
+          [
+            1094,
+            1000000
+          ],
+          [
+            1097,
+            1000000
+          ],
+          [
+            1098,
+            1000000
+          ],
+          [
+            1101,
+            1000000
+          ],
+          [
+            1103,
+            1000000
+          ],
+          [
+            1106,
+            1000000
+          ],
+          [
+            1108,
+            1000000
+          ],
+          [
+            6048,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 11000000,
+        "lpUpperFloat": 11.0
+      },
+      "nVars": 3751,
+      "nRows": 6048
+    },
+    {
+      "network": 74206,
+      "i": 6,
+      "j": 13,
+      "seed": 74874407,
+      "strato": "porti",
+      "trips": 41,
+      "drivers": 25,
+      "isolated": 0,
+      "lower": 0,
+      "lowerIsolated": 0,
+      "knownWitness": true,
+      "operational": {
+        "upper": 1,
+        "dual": [
+          [
+            80,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 1000000,
+        "lpUpperFloat": 1.0
+      },
+      "economic": {
+        "upper": 1,
+        "dual": [
+          [
+            80,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 1000000,
+        "lpUpperFloat": 1.0
+      },
+      "isolatedOperational": {
+        "upper": 0,
+        "dual": [
+          [
+            1141,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 0,
+        "lpUpperFloat": -0.0
+      },
+      "isolatedEconomic": {
+        "upper": 0,
+        "dual": [
+          [
+            1166,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 0,
+        "lpUpperFloat": -0.0
+      },
+      "nVars": 777,
+      "nRows": 1166
+    },
+    {
+      "network": 74206,
+      "i": 6,
+      "j": 16,
+      "seed": 74874518,
+      "strato": "scarichi_lunghi",
+      "trips": 33,
+      "drivers": 25,
+      "isolated": 0,
+      "lower": 0,
+      "lowerIsolated": 0,
+      "knownWitness": true,
+      "operational": {
+        "upper": 0,
+        "dual": [],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 0,
+        "lpUpperFloat": -0.0
+      },
+      "economic": {
+        "upper": 0,
+        "dual": [],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 0,
+        "lpUpperFloat": -0.0
+      },
+      "isolatedOperational": {
+        "upper": 0,
+        "dual": [],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 0,
+        "lpUpperFloat": -0.0
+      },
+      "isolatedEconomic": {
+        "upper": 0,
+        "dual": [],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 0,
+        "lpUpperFloat": -0.0
+      },
+      "nVars": 553,
+      "nRows": 839
+    },
+    {
+      "network": 74206,
+      "i": 6,
+      "j": 19,
+      "seed": 74874629,
+      "strato": "imprevisti",
+      "trips": 35,
+      "drivers": 25,
+      "isolated": 1,
+      "lower": 0,
+      "lowerIsolated": 0,
+      "knownWitness": false,
+      "operational": {
+        "upper": 2,
+        "dual": [
+          [
+            113,
+            1000000
+          ],
+          [
+            115,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 2000000,
+        "lpUpperFloat": 2.0
+      },
+      "economic": null,
+      "isolatedOperational": {
+        "upper": 1,
+        "dual": [
+          [
+            113,
+            1000000
+          ],
+          [
+            938,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 1000000,
+        "lpUpperFloat": 1.0
+      },
+      "isolatedEconomic": null,
+      "nVars": 565,
+      "nRows": 938
+    },
+    {
+      "network": 74206,
+      "i": 6,
+      "j": 2,
+      "seed": 74874000,
+      "strato": "ordinario",
+      "trips": 37,
+      "drivers": 25,
+      "isolated": 0,
+      "lower": 0,
+      "lowerIsolated": 0,
+      "knownWitness": true,
+      "operational": {
+        "upper": 0,
+        "dual": [],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 0,
+        "lpUpperFloat": -0.0
+      },
+      "economic": {
+        "upper": 0,
+        "dual": [],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 0,
+        "lpUpperFloat": -0.0
+      },
+      "isolatedOperational": {
+        "upper": 0,
+        "dual": [],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 0,
+        "lpUpperFloat": -0.0
+      },
+      "isolatedEconomic": {
+        "upper": 0,
+        "dual": [],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 0,
+        "lpUpperFloat": -0.0
+      },
+      "nVars": 679,
+      "nRows": 1129
+    },
+    {
+      "network": 74206,
+      "i": 6,
+      "j": 7,
+      "seed": 74874185,
+      "strato": "rotazioni",
+      "trips": 34,
+      "drivers": 25,
+      "isolated": 8,
+      "lower": 3,
+      "lowerIsolated": 3,
+      "knownWitness": false,
+      "operational": {
+        "upper": 8,
+        "dual": [
+          [
+            443,
+            1000000
+          ],
+          [
+            446,
+            1000000
+          ],
+          [
+            447,
+            1000000
+          ],
+          [
+            448,
+            1000000
+          ],
+          [
+            450,
+            1000000
+          ],
+          [
+            453,
+            1000000
+          ],
+          [
+            456,
+            1000000
+          ],
+          [
+            458,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 8000000,
+        "lpUpperFloat": 8.0
+      },
+      "economic": null,
+      "isolatedOperational": {
+        "upper": 8,
+        "dual": [
+          [
+            443,
+            1000000
+          ],
+          [
+            446,
+            1000000
+          ],
+          [
+            447,
+            1000000
+          ],
+          [
+            448,
+            1000000
+          ],
+          [
+            450,
+            1000000
+          ],
+          [
+            453,
+            1000000
+          ],
+          [
+            456,
+            1000000
+          ],
+          [
+            458,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 8000000,
+        "lpUpperFloat": 8.0
+      },
+      "isolatedEconomic": null,
+      "nVars": 779,
+      "nRows": 1323
+    },
+    {
+      "network": 74207,
+      "i": 7,
+      "j": 10,
+      "seed": 74875305,
+      "strato": "imprevisti",
+      "trips": 39,
+      "drivers": 25,
+      "isolated": 2,
+      "lower": 1,
+      "lowerIsolated": 1,
+      "knownWitness": false,
+      "operational": {
+        "upper": 2,
+        "dual": [
+          [
+            124,
+            1000000
+          ],
+          [
+            126,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 2000000,
+        "lpUpperFloat": 2.0
+      },
+      "economic": null,
+      "isolatedOperational": {
+        "upper": 2,
+        "dual": [
+          [
+            124,
+            1000000
+          ],
+          [
+            126,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 2000000,
+        "lpUpperFloat": 2.0
+      },
+      "isolatedEconomic": null,
+      "nVars": 687,
+      "nRows": 1060
+    },
+    {
+      "network": 74207,
+      "i": 7,
+      "j": 13,
+      "seed": 74875416,
+      "strato": "sabato",
+      "trips": 180,
+      "drivers": 25,
+      "isolated": 4,
+      "lower": 3,
+      "lowerIsolated": 3,
+      "knownWitness": false,
+      "operational": {
+        "upper": 6,
+        "dual": [
+          [
+            548,
+            1000000
+          ],
+          [
+            550,
+            1000000
+          ],
+          [
+            552,
+            1000000
+          ],
+          [
+            555,
+            1000000
+          ],
+          [
+            557,
+            1000000
+          ],
+          [
+            559,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 6000000,
+        "lpUpperFloat": 6.0
+      },
+      "economic": null,
+      "isolatedOperational": {
+        "upper": 4,
+        "dual": [
+          [
+            550,
+            1000000
+          ],
+          [
+            555,
+            1000000
+          ],
+          [
+            557,
+            1000000
+          ],
+          [
+            559,
+            1000000
+          ],
+          [
+            5230,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 4000000,
+        "lpUpperFloat": 4.0
+      },
+      "isolatedEconomic": null,
+      "nVars": 3275,
+      "nRows": 5230
+    },
+    {
+      "network": 74207,
+      "i": 7,
+      "j": 16,
+      "seed": 74875527,
+      "strato": "porti",
+      "trips": 39,
+      "drivers": 25,
+      "isolated": 3,
+      "lower": 3,
+      "lowerIsolated": 3,
+      "knownWitness": true,
+      "operational": {
+        "upper": 4,
+        "dual": [
+          [
+            213,
+            1000000
+          ],
+          [
+            216,
+            1000000
+          ],
+          [
+            217,
+            1000000
+          ],
+          [
+            220,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 4000000,
+        "lpUpperFloat": 4.0
+      },
+      "economic": {
+        "upper": 4,
+        "dual": [
+          [
+            213,
+            1000000
+          ],
+          [
+            216,
+            1000000
+          ],
+          [
+            217,
+            1000000
+          ],
+          [
+            220,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 4000000,
+        "lpUpperFloat": 4.0
+      },
+      "isolatedOperational": {
+        "upper": 3,
+        "dual": [
+          [
+            213,
+            1000000
+          ],
+          [
+            216,
+            1000000
+          ],
+          [
+            220,
+            1000000
+          ],
+          [
+            1090,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 3000000,
+        "lpUpperFloat": 3.0
+      },
+      "isolatedEconomic": {
+        "upper": 3,
+        "dual": [
+          [
+            213,
+            1000000
+          ],
+          [
+            216,
+            1000000
+          ],
+          [
+            220,
+            1000000
+          ],
+          [
+            1112,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 3000000,
+        "lpUpperFloat": 3.0
+      },
+      "nVars": 658,
+      "nRows": 1112
+    },
+    {
+      "network": 74207,
+      "i": 7,
+      "j": 19,
+      "seed": 74875638,
+      "strato": "scarichi_lunghi",
+      "trips": 40,
+      "drivers": 25,
+      "isolated": 1,
+      "lower": 0,
+      "lowerIsolated": 0,
+      "knownWitness": true,
+      "operational": {
+        "upper": 1,
+        "dual": [
+          [
+            200,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 1000000,
+        "lpUpperFloat": 1.0
+      },
+      "economic": {
+        "upper": 1,
+        "dual": [
+          [
+            200,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 1000000,
+        "lpUpperFloat": 1.0
+      },
+      "isolatedOperational": {
+        "upper": 1,
+        "dual": [
+          [
+            200,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 1000000,
+        "lpUpperFloat": 1.0
+      },
+      "isolatedEconomic": {
+        "upper": 1,
+        "dual": [
+          [
+            200,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 1000000,
+        "lpUpperFloat": 1.0
+      },
+      "nVars": 818,
+      "nRows": 1367
+    },
+    {
+      "network": 74207,
+      "i": 7,
+      "j": 2,
+      "seed": 74875009,
+      "strato": "ordinario",
+      "trips": 40,
+      "drivers": 25,
+      "isolated": 2,
+      "lower": 1,
+      "lowerIsolated": 1,
+      "knownWitness": true,
+      "operational": {
+        "upper": 2,
+        "dual": [
+          [
+            148,
+            1000000
+          ],
+          [
+            150,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 2000000,
+        "lpUpperFloat": 2.0
+      },
+      "economic": {
+        "upper": 2,
+        "dual": [
+          [
+            148,
+            1000000
+          ],
+          [
+            150,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 2000000,
+        "lpUpperFloat": 2.0
+      },
+      "isolatedOperational": {
+        "upper": 2,
+        "dual": [
+          [
+            148,
+            1000000
+          ],
+          [
+            150,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 2000000,
+        "lpUpperFloat": 2.0
+      },
+      "isolatedEconomic": {
+        "upper": 2,
+        "dual": [
+          [
+            148,
+            1000000
+          ],
+          [
+            150,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 2000000,
+        "lpUpperFloat": 2.0
+      },
+      "nVars": 803,
+      "nRows": 1356
+    },
+    {
+      "network": 74207,
+      "i": 7,
+      "j": 7,
+      "seed": 74875194,
+      "strato": "rotazioni",
+      "trips": 32,
+      "drivers": 25,
+      "isolated": 3,
+      "lower": 0,
+      "lowerIsolated": 0,
+      "knownWitness": true,
+      "operational": {
+        "upper": 7,
+        "dual": [
+          [
+            470,
+            1000000
+          ],
+          [
+            472,
+            1000000
+          ],
+          [
+            474,
+            1000000
+          ],
+          [
+            476,
+            1000000
+          ],
+          [
+            478,
+            1000000
+          ],
+          [
+            482,
+            1000000
+          ],
+          [
+            483,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 7000000,
+        "lpUpperFloat": 7.000000000000001
+      },
+      "economic": {
+        "upper": 7,
+        "dual": [
+          [
+            470,
+            1000000
+          ],
+          [
+            472,
+            1000000
+          ],
+          [
+            474,
+            1000000
+          ],
+          [
+            476,
+            1000000
+          ],
+          [
+            479,
+            1000000
+          ],
+          [
+            480,
+            1000000
+          ],
+          [
+            481,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 7000000,
+        "lpUpperFloat": 7.000000000000001
+      },
+      "isolatedOperational": {
+        "upper": 3,
+        "dual": [
+          [
+            470,
+            1000000
+          ],
+          [
+            472,
+            1000000
+          ],
+          [
+            476,
+            1000000
+          ],
+          [
+            1356,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 3000000,
+        "lpUpperFloat": 3.0
+      },
+      "isolatedEconomic": {
+        "upper": 3,
+        "dual": [
+          [
+            470,
+            1000000
+          ],
+          [
+            472,
+            1000000
+          ],
+          [
+            476,
+            1000000
+          ],
+          [
+            1381,
+            1000000
+          ]
+        ],
+        "scale": 1000000,
+        "status": "0",
+        "objectiveNumerator": 3000000,
+        "lpUpperFloat": 3.0
+      },
+      "nVars": 807,
+      "nRows": 1381
+    }
+  ]
+}

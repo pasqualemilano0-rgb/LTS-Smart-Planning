@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { DEFAULTS, makeEnv, evaluate, normalizeTrip, planTrips, dayIndex, rng } from '../engine.js';
 import { creaBase71, piano72 } from '../piano72.mjs';
 import { creaBase72 } from '../base72-54.mjs';
+import { planTrips55, statistichePlan55 } from '../plan-base72-55.mjs';
 import { verify } from './verify.mjs';
 const oggi='2027-01-11',data='2027-01-12', stamp='2027-01-11T09:00:00Z';
 const meta={verificato:true,fonte:'titolare sintetico',rilevatoIl:stamp};
@@ -248,4 +249,23 @@ test('5.4: la scelta base puro non modifica assegnazioni approvate o risultato v
 test('5.4: vuoto ridotto con due trasferte note equivalenti, senza perdere equità o rotazioni',()=>{
   const a=ds(2).map((d,i)=>({...d,base:i?'S':'N'})),ts=[T('a','08:00',{ritiro:'S'}),T('b','08:00',{ritiro:'N'})],asg={a:'D1',b:'D2'},p=base(ts,asg,a);
   const r=piano72(input(ts,asg,{drivers:a,pianoBase:p,maxTentativi:120,maxVuotoAggiuntivoMin:0}));validate(r,ts);assert.equal(r.metriche.assegnati,2);assert.equal(r.metriche.nettoCents,r.base.metriche.nettoCents);assert.equal(r.metriche.minimoGiornoCents,r.base.metriche.minimoGiornoCents);assert.equal(r.metriche.dispersioneCents,r.base.metriche.dispersioneCents);assert.ok(r.metriche.vuotoMin<r.base.metriche.vuotoMin);
+});
+
+
+test('5.5: planTrips ottimizzato identico a engine per 60 casi, anche con blocchi',()=>{
+  const rnd=rng(75501);for(let n=0;n<60;n++){const a=ds(3+n%3).map((d,i)=>i===1&&n%3===0?{...d,indisponibile:[data]}:d),ts=Array.from({length:3+n%5},(_,i)=>T('f'+i,String(7+Math.floor(rnd()*10)).padStart(2,'0')+':00',{cliente:'UNO'}));const locks=n%4===0?{f0:'D1'}:{};const stats=statistichePlan55();assert.deepEqual(planTrips55(ts,a,env,cfg,{locks},stats),planTrips(ts,a,env,cfg,{locks}));assert.equal(stats.calls,stats.hits+stats.misses);}
+});
+test('5.5: base pura nuova e precedente identiche anche con esclusioni e ricerca multi-turno',()=>{
+  const a=ds(6),ts=[S(),H(),T('z','13:00'),T('w','16:00'),T('no','18:00')],args={trips:ts,drivers:a,env,cfg,oggi,confermati:{z:'D2'},esclusioniOperative:[{id:'no',code:'BOOKING_NON_ACCETTATO',reason:'non accettato'}],tuttiViaggi:[],snapshotPuro:true};
+  const old=creaBase72({...args,plan55:false}),next=creaBase72(args);assert.deepEqual(next.piano,old.piano);assert.deepEqual(next.piano,creaBase71(args));assert.ok(next.planCache.soloHits>=0);assert.equal(old.planCache,null);
+});
+test('5.5: sovrapposizione obbligatoria filtrata solo in snapshot puro; nessuna richiesta persa',()=>{
+  const a=ds(3),ts=[T('a','07:00'),T('b','07:15'),T('c','10:00'),T('d','10:15'),T('e','13:00')],asg={a:'D1',b:'D2',c:'D1',d:'D2',e:'D1'};
+  const common=input(ts,asg,{drivers:a,pianoBase:base(ts,asg,a),maxVuotoAggiuntivoMin:100,maxTentativi:120}),strict=piano72({...common,ricercaSnapshotPuro:true}),ordinary=piano72(common);validate(strict,ts);validate(ordinary,ts);assert.equal(strict.piano.kpi.assigned,5);assert.ok(strict.metriche.nettoCents>=strict.base.metriche.nettoCents);assert.equal(ordinary.scartiRicerca.sovrapposizioneCerta,0);assert.ok(strict.scartiRicerca.sovrapposizioneCerta>=0);
+});
+
+
+test('5.5: chiusura del porto conserva esattamente il motivo legacy',()=>{
+  const closed=makeEnv(ids.map(id=>({id,nome:id,tipo:id.startsWith('C')?'cliente':id==='B'?'deposito':'porto',orari:{'*':id==='N'?[[0,360]]:[[0,1440]]}})),Object.fromEntries(ids.map(a=>[a,Object.fromEntries(ids.map(b=>[b,a===b?0:20]))])));
+  const t=[S('closed')],p=planTrips(t,drivers,closed,cfg);assert.equal(p.unassigned[0].code,'PORTO_CHIUSO');assert.deepEqual(planTrips55(t,drivers,closed,cfg),p);
 });
