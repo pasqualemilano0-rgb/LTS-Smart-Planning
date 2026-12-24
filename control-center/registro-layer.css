@@ -1,0 +1,18 @@
+/** Fogli di stile reali di LTS Admin, nello stesso ordine della pagina originale, isolati in un livello: il portale prevale senza !important. */
+@layer registro;
+@import "/LTS-Registro-Viaggi/amministratore/admin.css" layer(registro);
+@import "/LTS-Registro-Viaggi/amministratore/pro-theme.css" layer(registro);
+@import "/LTS-Registro-Viaggi/amministratore/dashboard-v6.css" layer(registro);
+@import "/LTS-Registro-Viaggi/amministratore/smart-console.css" layer(registro);
+@import "/LTS-Registro-Viaggi/amministratore/customer-overview.css" layer(registro);
+@import "/LTS-Registro-Viaggi/amministratore/company-rates.css" layer(registro);
+@import "/LTS-Registro-Viaggi/amministratore/driver-records.css" layer(registro);
+@import "/LTS-Registro-Viaggi/visual-theme.css" layer(registro);
+@import "/LTS-Registro-Viaggi/amministratore/admin-login-refreshed.css" layer(registro);
+@import "/LTS-Registro-Viaggi/amministratore/control-center-v10.css" layer(registro);
+@import "/LTS-Registro-Viaggi/amministratore/dashboard-unified-v11.css" layer(registro);
+@import "/LTS-Registro-Viaggi/amministratore/control-center-home.css" layer(registro);
+@import "/LTS-Registro-Viaggi/amministratore/control-center-integration.css" layer(registro);
+@import "/LTS-Registro-Viaggi/documenti/documents-embedded.css" layer(registro);
+@import "/LTS-Registro-Viaggi/amministratore/admin-area-choice.css" layer(registro);
+@import "/LTS-Registro-Viaggi/amministratore/dashboard-refresh.css" layer(registro);
