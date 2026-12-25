@@ -1,0 +1,35 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+import {rng,parseTime} from '../engine.js';
+import {fixtureGiornataMista73 as fixture} from '../prototipi/giornata-mista73/fixture.mjs';
+import {valutaGiornataMista73 as v} from '../giornataMista73.mjs';
+const N=400,rows=[],tot={candidati:0,assenti:0,fissi:0,flessibili:0,iniziali:0,finali:0,recuperati:0,navettaPrima:0,clientePrima:0,quoteNote:0,quoteIgnote:0,compensiNotiCents:0,guidaMin:0,impegnoMin:0,vuotoMin:0,stressCompatibili:0,stressConfermati:0,sabati:0},motivi={},motiviStress={};
+const compat=r=>r.stato==='compatibile_stima';
+for(let i=0;i<N;i++){
+ const seed=94000+i,r=rng(seed),sabato=i%23>=21,data=sabato?'2027-01-16':'2027-01-13',row=Object.fromEntries(Object.keys(tot).map(k=>[k,0]));row.seed=seed;row.sabati=sabato?1:0;
+ const choose=a=>a[Math.floor(r()*a.length)],range=(a,b)=>a+Math.floor(r()*(b-a+1));
+ for(let j=0;j<25;j++){
+  const id='M'+i+'-'+j,autista='D'+(j+1),prefer=r()<.5?'navetta_cliente':'cliente_navetta',flex=r()<.45,assente=r()<.08,servizioMin=r()<.15?240:range(30,120),tragitti=Array.from({length:4},()=>range(10,40)),tariffaCents=r()<.08?null:choose([2000,2500,3000]),oraM=choose(['07:15','07:30','07:45','08:00']),oraP=choose(['13:15','13:30','14:00']),revoca=r()<.06,mancaPausa=r()<.10,impegno=r()<.08,late=r()<.08;
+  const create=(ordine,stress=false)=>{
+   const x=fixture({id,autista,data,ordine,clienteOra:ordine==='navetta_cliente'?oraP:oraM,servizioMin,tragitti:stress?tragitti.map(m=>Math.ceil(m*1.25)):tragitti,tariffaCents,assente,pausa:!mancaPausa,profiloPercorrenza:stress?'stress25':'dichiarato'});
+   if(revoca)x.provaCliente.ritiro.stato='attesa';
+   if(impegno)x.impegni=[{autista,data,da:'12:00',a:'12:30',verificato:true}];
+   if(late){x.disponibilita[0].stato=assente?'assente':'parziale';x.disponibilita[0].finestre=[['09:00','18:00']];}
+   return x;
+  };
+  const x=create(prefer),before=JSON.stringify(x),a=v(x);assert.equal(JSON.stringify(x),before);
+  let b=a,used=prefer;if(!compat(a)&&flex){const alt=prefer==='navetta_cliente'?'cliente_navetta':'navetta_cliente',q=v(create(alt));if(compat(q)){b=q;used=alt;row.recuperati++;}}
+  row.candidati++;row[flex?'flessibili':'fissi']++;if(assente)row.assenti++;if(compat(a))row.iniziali++;
+  assert.equal(a.assegna,false);assert.equal(b.assegna,false);assert.ok(!compat(a)||compat(b));if(!flex)assert.equal(used,prefer);
+  if(compat(b)){
+   assert.ok(!assente&&!revoca&&!mancaPausa&&!late&&!impegno&&!sabato);assert.equal(b.includeNelPiano,false);assert.equal(b.pausaMin,45);assert.equal(b.impegnoMin,b.lavoroMin+b.pausaMin);assert.ok(b.guidaMin<=600);assert.ok(parseTime(b.inizio)>=420&&parseTime(b.fine)<=1080);
+   assert.equal(b.compensoCents,tariffaCents==null||b.compensoNavettaCents==null?null:tariffaCents+b.compensoNavettaCents);
+   row.finali++;row[used==='navetta_cliente'?'navettaPrima':'clientePrima']++;row.guidaMin+=b.guidaMin;row.impegnoMin+=b.impegnoMin;row.vuotoMin+=b.vuotoMin;
+   if(b.compensoCents==null)row.quoteIgnote++;else{row.quoteNote++;row.compensiNotiCents+=b.compensoCents;}
+  }else motivi[b.motivo]=(motivi[b.motivo]??0)+1;
+  const s=v(create(used,true));assert.equal(s.assegna,false);if(compat(s)){row.stressCompatibili++;if(compat(b))row.stressConfermati++;}else motiviStress[s.motivo]=(motiviStress[s.motivo]??0)+1;
+ }
+ assert.equal(row.finali-row.iniziali,row.recuperati);rows.push(row);for(const k of Object.keys(tot))tot[k]+=row[k];
+}
+assert.equal(tot.candidati,10000);assert.equal(tot.finali-tot.iniziali,tot.recuperati);assert.equal(tot.quoteNote+tot.quoteIgnote,tot.finali);
+const result={tipo:'simulazione sintetica',giornate:N,autisti:25,tot,motivi,motiviStress,rows};fs.writeFileSync(process.argv[2]??'/tmp/mista73.json',JSON.stringify(result,null,2));console.log(JSON.stringify({tot,motivi,motiviStress},null,2));

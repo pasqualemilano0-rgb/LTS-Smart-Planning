@@ -1,0 +1,17 @@
+import {fixtureGiornataMista73 as fixture} from './fixture.mjs';
+import {valutaGiornataMista73 as v} from '../../giornataMista73.mjs';
+const $=s=>document.getElementById(s),nf=new Intl.NumberFormat('it-IT'),money=n=>n==null?'Da verificare':new Intl.NumberFormat('it-IT',{style:'currency',currency:'EUR',maximumFractionDigits:2}).format(n/100),mins=n=>n==null?'—':Math.floor(n/60)+' h '+(n%60)+' min',el=(tag,txt='',cls='')=>{const e=document.createElement(tag);e.className=cls;e.textContent=txt;return e;};
+const t=window.MISTA73_DATA.tot;for(const [id,n] of [['candidates',t.candidati],['compatible',t.finali],['recovered',t.recuperati],['stress',t.stressConfermati]])$(id).textContent=nf.format(n);
+$('summary').textContent=nf.format(t.iniziali)+' turni compatibili nell’ordine iniziale → '+nf.format(t.finali)+' con alternative esplicite. '+nf.format(t.quoteNote)+' compensi completi e '+nf.format(t.quoteIgnote)+' indeterminati. '+nf.format(t.stressConfermati)+' dei turni compatibili restano validi con +25% guida e orari immutati; non è una previsione reale.';
+const reasons={PORTO_CHIUSO:'Terminal fuori orario o non confermato',CALENDARIO_DA_VERIFICARE73:'Calendario terminal da verificare',CALENDARIO_FUORI_ORARIO73:'Operazione oltre orario terminal',PROVE_CLIENTE73:'Autorizzazione cliente mancante o revocata',PAUSA_TURNO_DA_VERIFICARE73:'Pausa del turno da verificare',PAUSA_NON_COMPATIBILE73:'Pausa incompatibile con rientro e partenza',INDISPONIBILE:'Autista assente',FUORI_DISPONIBILITA:'Autista non disponibile',SOVRAPPOSIZIONE_O_RIENTRO73:'Rientro troppo tardi per il secondo incarico',RIENTRO_PIAZZALE_CLIENTE73:'Rientro oltre orario piazzale'};
+const labels={preparazione:'Piazzale · carico',andata:'Piazzale → SCT',visita_sct:'SCT · scarico + ritiro vuoto',ritorno:'SCT → Piazzale',consegna_piazzale:'Piazzale · scarico',P:'Piazzale',CT:'CONATECO',CLI:'Cliente demo',NCT:'NCT', 'rientro piazzale':'Rientro piazzale'};
+function render(){
+ const s=$('scenario').value,x=fixture({ordine:s==='cliente_navetta'?'cliente_navetta':'navetta_cliente',servizioMin:s==='lungo'?240:60,data:s==='sabato'?'2027-01-16':'2027-01-13',pausa:s!=='pausa',assente:s==='assente',tariffaCents:s==='tariffa'?null:2000,profiloPercorrenza:s==='stress'?'stress25':'dichiarato',tragitti:s==='stress'?[19,32,32,19]:[15,25,25,15]});
+ if(s==='revoca')x.provaCliente.ritiro.stato='revocato';const r=v(x),ok=r.stato==='compatibile_stima';
+ $('status').dataset.stato=r.stato;$('status').dataset.warning=ok?'0':'1';$('status').textContent=ok?'Compatibile in simulazione · da confermare':reasons[r.motivo]??r.motivo;
+ $('steps').replaceChildren();for(const t of r.timeline??[]){const e=el('div','','stage'+(t.label==='visita_sct'?' gate':t.k==='pausa'?' break':''));const label=t.k.startsWith('guida-')&&t.b?((labels[t.a]??t.a)+' → '+(labels[t.b]??t.b)):labels[t.label]??t.label;e.append(el('b',t.da+'–'+t.aOra),el('span',label),el('strong',t.minuti+' min'));$('steps').append(e);}
+ $('details').textContent=ok?'07:00 piazzale · rientro '+r.fine+' · ore pregresse da verificare.': 'Nessuna assegnazione proposta.';
+ for(const [id,n] of [['nav',r.compensoNavettaCents],['client',r.trasfertaCents],['pay',r.compensoCents]]){$(id).textContent=money(n);$(id).dataset.cents=n??'';}
+ $('duty').textContent=mins(r.impegnoMin);$('drive').textContent=mins(r.guidaMin);$('break').textContent=mins(r.pausaMin);
+}
+$('scenario').addEventListener('change',render);render();
