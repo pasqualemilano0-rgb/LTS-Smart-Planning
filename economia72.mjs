@@ -2,6 +2,7 @@
 import { dayIndex, dayToDate, parseTime } from './engine.js';
 import { giornateUtili72 } from './disponibilita72.mjs';
 import { applicaExtra72 } from './extra72.mjs';
+import { candidatoPorto73,analisiPortoGenerata73 } from './porto73.mjs';
 const norm=x=>String(x??'').normalize('NFC').trim().replace(/\s+/gu,' ').toUpperCase();
 const cmp=(a,b)=>a<b?-1:a>b?1:0;
 const dataValida=d=>dayIndex(d)!=null&&dayToDate(dayIndex(d))===d;
@@ -39,7 +40,8 @@ export function regolaEconomica72(regole,{cliente,sede:site,servizio:svc,data}){
 }
 const chiave=(t,svc=servizio(t),data=t.data)=>({cliente:t.cliente,sede:sede(t),servizio:svc,data});
 const valoreReg=(r,k)=>r.stato==='ok'?cents(r.regola[k]):null;
-const totRiga=r=>r.congelato?r.registratoCents:sum([r.trasfertaCents,r.extraCents,r.navettaCents]);
+const quotaPorto=r=>Object.hasOwn(r,'portoCents')?r.portoCents:0;
+const totRiga=r=>r.congelato?r.registratoCents:sum([r.trasfertaCents,r.extraCents,r.navettaCents,quotaPorto(r)]);
 
 /** Eventi di navetta dal motore, compresi quelli non accreditati per ripetizione.
  * Giorno della partenza, non data dell'appuntamento del viaggio. */
@@ -69,10 +71,22 @@ export function creaValutatoreEconomia72(tariffe=[],regoleRotazione=[]){
   const tariffa=resolver(tariffe),rotazione=resolver(regoleRotazione);
   return input=>calcolaEconomiaInterna72({...input,tariffe,regoleRotazione},tariffa,rotazione);
 }
-function calcolaEconomiaInterna72({trips,assegnazioni={},confermati={},tariffe=[],regoleRotazione=[],rotazioni=[],navette=null,statoNavetta=[],regoleExtra=[],statoExtraGiornaliero=[],oggi},risolviTariffa=key=>regolaEconomica72(tariffe,key),risolviRotazione=key=>regolaEconomica72(regoleRotazione,key)){
+function calcolaEconomiaInterna72({trips,assegnazioni={},confermati={},tariffe=[],regoleRotazione=[],rotazioni=[],navette=null,statoNavetta=[],regoleExtra=[],statoExtraGiornaliero=[],porto73=null,oggi},risolviTariffa=key=>regolaEconomica72(tariffe,key),risolviRotazione=key=>regolaEconomica72(regoleRotazione,key)){
   if(!dataValida(oggi))throw new Error('Oggi non valido');
   unici(tariffe,'tariffe');unici(regoleRotazione,'regole rotazione');
   const T=unici(trips,'viaggi'), rows=new Map(), anomalies=[];
+  const portoVoci=porto73==null?null:unici(porto73.voci??[],'voci porto');
+  if(portoVoci){
+    if(porto73.ok!==true||!analisiPortoGenerata73(porto73))throw Error('Analisi porto non convalidata');
+    const groups=new Map();
+    for(const v of portoVoci.values()){
+      const t=T.get(v.id);
+      if(!t||!candidatoPorto73(t)||v.autista!==lookup(assegnazioni,t.id)||t.data!==v.data||!['M','P'].includes(v.fascia)||![null,0,1500].includes(v.cents))throw Error('Voce porto incoerente');
+      const k=JSON.stringify([v.autista,v.data,v.fascia]),gr=groups.get(k)??[];gr.push(v.cents);groups.set(k,gr);
+    }
+    if([...groups.values()].some(g=>g.filter(x=>x===1500).length>1||g.some(x=>x===null)&&g.some(x=>x!==null)))throw Error('Compenso fascia duplicato o incoerente');
+  }
+
   for(const t of [...trips].sort((a,b)=>cmp(a.id,b.id))){
     if(escluso(t))continue;
     const frozen=congelato(t,confermati),lock=lookup(confermati,t.id),assigned=lookup(assegnazioni,t.id),owner=frozen?(t.autista??lock):assigned;
@@ -86,6 +100,16 @@ function calcolaEconomiaInterna72({trips,assegnazioni={},confermati={},tariffe=[
       // oscurato da revoca LTS non ricostruirlo con una tariffa corrente.
       r.registratoCents=t.compensoConfermatoCents!=null?cents(t.compensoConfermatoCents):euro(t.valore);
       if(r.registratoCents==null)issue(r,'COMPENSO_REGISTRATO_DA_VERIFICARE');
+    }else if(portoVoci&&candidatoPorto73(t)){
+      const v=portoVoci.get(t.id);
+      r.trasfertaCents=0;r.lordoTrasfertaCents=0;
+      // Una bozza con compenso preesistente o extra LP selezionati non
+      // viene riscritta: il nuovo regime è una stima distinta da verificare.
+      const legacy=t.valore!=null||t.compensoConfermatoCents!=null||t.extraCents!=null&&t.extraCents!==0;
+      const extra=Object.hasOwn(t,'extraDettaglio')&&(!meta(t.extraDettaglio)||!Array.isArray(t.extraDettaglio.servizi)||t.extraDettaglio.servizi.length!==0);
+      r.portoCents=legacy?null:v?.cents??null;r.extraCents=legacy||extra?null:0;
+      r.porto73=v?{...v,cents:r.portoCents,stato:r.portoCents==null?'da_verificare':v.stato}:null;
+      if(r.portoCents==null||r.extraCents==null)issue(r,'COMPENSO_PORTO_DA_VERIFICARE73');
     }else{
       const tariffa=risolviTariffa(chiave(t));
       r.trasfertaCents=valoreReg(tariffa,'trasfertaCents');r.extraCents=valoreReg(tariffa,'extraCents');r.lordoTrasfertaCents=r.trasfertaCents;
@@ -100,7 +124,7 @@ function calcolaEconomiaInterna72({trips,assegnazioni={},confermati={},tariffe=[
   const paired=new Set();
   for(const p of rotazioni){
     const a=T.get(p.sgancio),b=T.get(p.aggancio);
-    if(!a||!b||a.id===b.id||paired.has(a.id)||paired.has(b.id))throw new Error('Rotazione mancante o duplicata');
+    if(!a||!b||a.id===b.id||paired.has(a.id)||paired.has(b.id)||portoVoci&&(candidatoPorto73(a)||candidatoPorto73(b)))throw new Error('Rotazione mancante o duplicata');
     paired.add(a.id);paired.add(b.id);
     const A=rows.get(a.id),B=rows.get(b.id);
     if(!A&&!B)continue;
@@ -200,7 +224,7 @@ export function fabbisogno72({driver,oggi,obiettivi={},storico,righe=[],anomalie
   for(const r of R){
     if(sameMonth(r.data)){
       if(sovrapposto(r.data)){avvisi.push('SOVRAPPOSIZIONE_ARCHIVIO_DA_VERIFICARE');aggiungi(r.data,null);}
-      else aggiungi(r.data,r.congelato?cents(r.registratoCents):sum([r.trasfertaCents,r.extraCents]));
+      else aggiungi(r.data,r.congelato?cents(r.registratoCents):sum([r.trasfertaCents,r.extraCents,quotaPorto(r)]));
     }
     if(!r.congelato)for(const n of r.navetteGiorni??[]){
       if(!sameMonth(n.data))continue;
@@ -214,7 +238,7 @@ export function fabbisogno72({driver,oggi,obiettivi={},storico,righe=[],anomalie
   const sabati=R.filter(r=>sameMonth(r.data)&&r.data>=oggi&&giornoSettimana(r.data)===6);
   const giornaliere=[...perData].sort((a,b)=>cmp(a[0],b[0])).map(([data,valori])=>{const giorno=giornoSettimana(data),netto=sum(valori),target=giorno>=1&&giorno<=5&&!festivi.includes(data)?goal.ferialeCents:null;return {data,programmatoCents:netto,obiettivoCents:target,scostamentoCents:netto==null||target==null?null:netto-target};});
   const sabatiEffettivi=[...worked.filter(d=>giornoSettimana(d)===6),...new Set(sabati.map(r=>r.data))].sort();
-  return {autista:driver.id,mese,obiettivi:goal,giornaliere,maturatoCents:maturato,maturatoAl:archivio?storico.finoAl:null,maturatoRilevatoIl:archivio?storico.rilevatoIl:null,maturatoDichiaratoCents:record&&storico.fonte!=='registro'?storicoNoto:null,maturatoParzialeCents:record&&storico.fonte==='registro'&&!archivio?storicoNoto:null,programmatoCents:previsto,programmatoNotoCents:sum(quote.filter(x=>x!=null)),residuoCents:residuo,mediaGiornalieraCents:med,giorniLavorati:worked,giorniResidui:giorni,necessarioGiornoCertoCents:perGiorno(giorni.utiliCerti),necessarioGiornoPotenzialeCents:perGiorno(giorni.utiliPotenziali),sabatiEffettivi:[...new Set(sabatiEffettivi)],sabatiLavorati:worked.filter(d=>giornoSettimana(d)===6),sabatiProgrammati:[...new Set(sabati.map(r=>r.data))].sort(),sabatiProgrammatoCents:sum([...sabati.map(r=>sovrapposto(r.data)?null:r.congelato?cents(r.registratoCents):sum([r.trasfertaCents,r.extraCents])),...R.filter(r=>!r.congelato).flatMap(r=>(r.navetteGiorni??[]).filter(n=>sameMonth(n.data)&&n.data>=oggi&&giornoSettimana(n.data)===6).map(n=>sovrapposto(n.data)?null:n.cents))]),nessunaGiornata:calendarioCompleto===true&&residuo>0&&giorni.utiliPotenziali===0,avvisi:[...new Set(avvisi)],vincolante:false};
+  return {autista:driver.id,mese,obiettivi:goal,giornaliere,maturatoCents:maturato,maturatoAl:archivio?storico.finoAl:null,maturatoRilevatoIl:archivio?storico.rilevatoIl:null,maturatoDichiaratoCents:record&&storico.fonte!=='registro'?storicoNoto:null,maturatoParzialeCents:record&&storico.fonte==='registro'&&!archivio?storicoNoto:null,programmatoCents:previsto,programmatoNotoCents:sum(quote.filter(x=>x!=null)),residuoCents:residuo,mediaGiornalieraCents:med,giorniLavorati:worked,giorniResidui:giorni,necessarioGiornoCertoCents:perGiorno(giorni.utiliCerti),necessarioGiornoPotenzialeCents:perGiorno(giorni.utiliPotenziali),sabatiEffettivi:[...new Set(sabatiEffettivi)],sabatiLavorati:worked.filter(d=>giornoSettimana(d)===6),sabatiProgrammati:[...new Set(sabati.map(r=>r.data))].sort(),sabatiProgrammatoCents:sum([...sabati.map(r=>sovrapposto(r.data)?null:r.congelato?cents(r.registratoCents):sum([r.trasfertaCents,r.extraCents,quotaPorto(r)])),...R.filter(r=>!r.congelato).flatMap(r=>(r.navetteGiorni??[]).filter(n=>sameMonth(n.data)&&n.data>=oggi&&giornoSettimana(n.data)===6).map(n=>sovrapposto(n.data)?null:n.cents))]),nessunaGiornata:calendarioCompleto===true&&residuo>0&&giorni.utiliPotenziali===0,avvisi:[...new Set(avvisi)],vincolante:false};
 }
 
 /** Il limite superiore deve davvero sovrastimare tutte le entrate residue:
