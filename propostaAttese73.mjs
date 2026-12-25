@@ -38,8 +38,8 @@ export function propostaAttese73(input){
  // Last validation is independent; no proposal from a partially checked state.
  if(mosse.length){
   const final=piano72({...input,trips:all,pianoBase:best.piano,tempoMs:0,maxTentativi:0,maxTempoRiparazioneMs:0,capacita73:null,posizionamenti73:null,attese73:null});
-  if(!final.ok||final.baseRiparata||!equalPartition(final,best)||JSON.stringify(final.metriche)!==JSON.stringify(best.metriche)||JSON.stringify(final.economia)!==JSON.stringify(best.economia)||JSON.stringify(final.porto73)!==JSON.stringify(best.porto73))return {...base,attese73:{stato:'fallback',motivo:'RICONVALIDA_FALLITA',tentativi,mosse:[]}};
+  if(!final.ok||final.baseRiparata||!equalPartition(final,best)||JSON.stringify(final.rotazioni)!==JSON.stringify(best.rotazioni)||JSON.stringify(final.piano.byDriver.map(g=>g.trips.map(t=>[t.id,t.ora])))!==JSON.stringify(best.piano.byDriver.map(g=>g.trips.map(t=>[t.id,t.ora])))||JSON.stringify(final.metriche)!==JSON.stringify(best.metriche)||JSON.stringify(final.economia)!==JSON.stringify(best.economia)||JSON.stringify(final.porto73)!==JSON.stringify(best.porto73))return {...base,attese73:{stato:'fallback',motivo:'RICONVALIDA_FALLITA',tentativi,mosse:[]}};
   best=final;
  }
- return {...best,baseAttese73:initial,attese73:diag(),bozza:true,daVerificare:true};
+ return {...best,...(mosse.length?{stato:'proposta',motivo:'ATTESA_RIDOTTA_CONVALIDATA73'}:{}),baseAttese73:initial,attese73:diag(),bozza:true,daVerificare:true};
 }

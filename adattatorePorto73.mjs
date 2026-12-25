@@ -9,6 +9,7 @@ import { dayIndex,dayToDate,parseTime,normalizeTrip,validateTrip,evaluate } from
 import { isOpen } from './terminals.js';
 import { candidatoPorto73,configuraPorto73,ritiroLP73,cicloLP73,terminalLP73,tipoLP73 } from './porto73.mjs';
 import { piano72 } from './piano72.mjs';
+import { propostaAttese73 } from './propostaAttese73.mjs';
 
 const txt=x=>typeof x==='string'&&x.trim().length>0;
 const nz=x=>String(x??'').trim().toUpperCase().replace(/\s+/g,' ');
@@ -184,7 +185,7 @@ export function preparaPorto73({S,obs,navi=[],snapshot,now,env,cfg,magazzino,fas
 /** A single read-only command: collect, validate and calculate a preview.
  * Caller still owns operational exclusions, locks and verified economics.
  * Snapshot is never exposed to any UI save/publish path. */
-export function propostaPortoSnapshot73({fonte,input={}}){
+export function propostaPortoSnapshot73({fonte,input={},integrazione73=false}){
   const p=preparaPorto73(fonte);
   if(fonte.S.prog?.approval||fonte.S.approval||Object.keys(fonte.S.prog?.conf53??fonte.S.conf53??{}).length)return {ok:false,stato:'no_go',motivo:'PROGRAMMAZIONE_CONFERMATA_DA_PRESERVARE73',bozza:true,diagnostica:p.diagnostica,proposta:null};
   if(!p.ok)return {ok:false,stato:'no_go',motivo:'SNAPSHOT_NON_VALIDO73',bozza:true,diagnostica:p.diagnostica,proposta:null};
@@ -195,6 +196,7 @@ export function propostaPortoSnapshot73({fonte,input={}}){
     if(Object.hasOwn(locks,id)&&locks[id]!==d)return {ok:false,stato:'no_go',motivo:'BLOCCO_INCOERENTE73',bozza:true,diagnostica:p.diagnostica,proposta:null};
     Object.defineProperty(locks,id,{value:d,enumerable:true,writable:true,configurable:true});
   }
-  const r=piano72({...input,trips:p.trips,drivers:input.drivers??copy(fonte.S.drivers??[]),env:fonte.env,cfg:fonte.cfg,oggi:p.oggi,osservatoIl:fonte.snapshot.osservatoIl,confermati:locks,esclusioniOperative:[...esclusi.values()],economia:{...input.economia,porto73:p.economiaPorto}});
+  const pianifica=integrazione73===true?propostaAttese73:piano72;
+  const r=pianifica({...input,trips:p.trips,drivers:input.drivers??copy(fonte.S.drivers??[]),env:fonte.env,cfg:fonte.cfg,oggi:p.oggi,osservatoIl:fonte.snapshot.osservatoIl,confermati:locks,esclusioniOperative:[...esclusi.values()],economia:{...input.economia,porto73:p.economiaPorto}});
   return {ok:r.ok,stato:r.stato,motivo:r.motivo,bozza:true,solaLettura:true,revisione:p.revisione,diagnostica:p.diagnostica,proposta:r};
 }
