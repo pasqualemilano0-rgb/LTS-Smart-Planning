@@ -84,3 +84,22 @@ test('attesa piazzale ipotetica separata e stress guida; sabato 08:55 ingresso 1
  const late=v(f({data:'2027-01-16',partenza:'08:56',cutoff:'13:00',profiloPercorrenza:'dichiarato',profiloPiazzale:'dichiarato'}));assert.equal(late.motivo,'ORARIO_SCT73');
  const early=f({profiloPiazzale:'dichiarato'});early.env.loc.P.chiusure=[{data:'2027-01-13',da:360,a:363}];assert.equal(v(early).motivo,'ORARIO_PIAZZALE73');
 });
+import {stimaOrarioPiazzale73} from '../navettaSct73.mjs';
+const fc=o=>f({profiloPercorrenza:'dichiarato',profiloPiazzale:'dichiarato',calendarioPiazzale:'dichiarato',partenza:'07:00',...o});
+test('piazzale confermato: 07:00, fine 12:10, attraversamento fascia non accreditato automaticamente',()=>{
+ const r=v(fc());assert.equal(r.stato,'compatibile_stima');assert.equal(r.ingresso,'08:05');assert.equal(r.fine,'12:10');assert.equal(r.compensoCents,null);assert.equal(r.orarioPiazzale.da,'07:00');
+ assert.equal(v(fc({partenza:'06:59'})).motivo,'CALENDARIO_PIAZZALE_FUORI_ORARIO73');
+ const p=v(fc({partenza:'12:50',fascia:'P'}));assert.equal(p.stato,'compatibile_stima');assert.equal(p.fine,'18:00');assert.equal(p.compensoCents,1500);
+ assert.equal(v(fc({partenza:'12:51',fascia:'P'})).motivo,'CALENDARIO_PIAZZALE_FUORI_ORARIO73');
+});
+test('sabato ultimo avvio teorico 07:50, non basta rientrare negli orari SCT',()=>{
+ const a=v(fc({data:'2027-01-16',partenza:'07:50',cutoff:'13:00'}));assert.equal(a.stato,'compatibile_stima');assert.equal(a.fine,'13:00');assert.equal(a.uscita,'11:55');
+ assert.equal(v(fc({data:'2027-01-16',partenza:'07:51',cutoff:'13:00'})).motivo,'CALENDARIO_PIAZZALE_FUORI_ORARIO73');
+});
+test('calendario specifico, non retroattivo, festivi e domenica ignoti; chiusura locale preservata',()=>{
+ for(const data of ['2026-11-18','2027-01-06','2027-01-17','2026-12-25','2027-02-30'])assert.equal(stimaOrarioPiazzale73({data}),null);
+ const x=fc();delete x.calendario.piazzaleDichiarato;assert.equal(v(x).motivo,'IDENTITA_PIAZZALE73');
+ const y=fc();y.env.loc.P.chiusure=[{data:y.richiesta.data,da:420,a:430}];assert.equal(v(y).motivo,'ORARIO_PIAZZALE73');
+ const z=fc();z.env.loc.P.orari={'*':[[450,1080]]};assert.equal(v(z).motivo,'ORARIO_PIAZZALE73');
+ const w=fc({data:'2027-01-16',partenza:'07:51',cutoff:'13:00'});w.env.loc.P.straordinarie=[{data:w.richiesta.data,intervalli:[[0,1440]]}];assert.equal(v(w).motivo,'CALENDARIO_PIAZZALE_FUORI_ORARIO73');
+});

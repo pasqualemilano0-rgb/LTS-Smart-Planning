@@ -6,7 +6,7 @@ import {dayIndex,dayToDate,parseTime,DEFAULTS} from './engine.js';
 import {conCalendarioTerminal73} from './calendarioTerminal73.mjs';
 import {stimaVisitaSct73} from './tempiTerminal73.mjs';
 import {controllaSequenza72} from './disponibilita72.mjs';
-import {isOpen} from './terminals.js';
+import {isOpen,festivi} from './terminals.js';
 const txt=x=>typeof x==='string'&&x.trim().length>0;
 const time=x=>typeof x==='string'&&/^\d{2}:\d{2}$/.test(x)?parseTime(x):null;
 const hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
@@ -35,6 +35,16 @@ export function stimaPiazzaleNavetta73({data,citta,profilo='dichiarato'}={}){
  return {caricoMin:5,scaricoMin:5,attesaAggiuntivaIpotesiMin:attesa,preparazioneMin:5+attesa,consegnaMin:5+attesa,attesaConfermata:false,profilo,fonte:profilo==='attesa10'?'stress sintetico: 10 min attesa per movimento':'dichiarazione operatore'};
 }
 
+/** Ordinary hours for the specifically mapped Naples yard; not for other depots.
+ * Sunday, holidays, exceptions and any earlier historical dates are unconfirmed. */
+export const ORARI_PIAZZALE73=Object.freeze({fonte:'dichiarazione operatore',dal:'2026-12-25',feriali:Object.freeze([420,1080]),sabato:Object.freeze([420,780])});
+export function stimaOrarioPiazzale73({data}={}){
+ const d=dayIndex(data);if(d==null||dayToDate(d)!==data||data<ORARI_PIAZZALE73.dal||festivi(Number(data.slice(0,4)))[data])return null;
+ const dow=new Date(data+'T00:00:00Z').getUTCDay();if(dow===0)return null;
+ const [da,a]=dow===6?ORARI_PIAZZALE73.sabato:ORARI_PIAZZALE73.feriali;
+ return {da:hm(da),a:hm(a),fonte:ORARI_PIAZZALE73.fonte,ordinario:true};
+}
+
 export function valutaNavettaSct73({richiesta:r,driver,env,calendario,cfg=DEFAULTS,disponibilita=[],storico=[],impegni=[],fasce}={}){
  if(r?.modalita!=='simulazione')return unknown('SOLO_SIMULAZIONE73');
  const day=dayIndex(r.data),partenza=time(r.partenza),a=r.consegna,b=r.ritiro;
@@ -50,6 +60,11 @@ export function valutaNavettaSct73({richiesta:r,driver,env,calendario,cfg=DEFAUL
  if(profilo!=='fixture'&&(!percorso||yard.citta!=='Napoli'))return unknown('CORRIDOIO_DA_VERIFICARE73');
  const profiloPiazzale=r.profiloPiazzale??'fixture',sito=profiloPiazzale==='fixture'?null:stimaPiazzaleNavetta73({data:r.data,citta:yard.citta,profilo:profiloPiazzale});
  if(profiloPiazzale!=='fixture'&&(!sito||yard.tipo!=='deposito'))return unknown('PIAZZALE_DA_VERIFICARE73');
+ const calPiazzale=r.calendarioPiazzale??'fixture';
+ if(!['fixture','dichiarato'].includes(calPiazzale))return unknown('IDENTITA_PIAZZALE73');
+ if(calPiazzale==='dichiarato'&&(calendario.piazzaleDichiarato!==r.piazzale||yard.tipo!=='deposito'||yard.citta!=='Napoli'))return unknown('IDENTITA_PIAZZALE73');
+ const orario=calPiazzale==='dichiarato'?stimaOrarioPiazzale73({data:r.data}):null;
+ if(calPiazzale==='dichiarato'&&!orario)return unknown('CALENDARIO_PIAZZALE_DA_VERIFICARE73');
  const andata=percorso?.andataMin??env.tt?.[r.piazzale]?.[r.terminal],ritorno=percorso?.ritornoMin??env.tt?.[r.terminal]?.[r.piazzale],prep=sito?.preparazioneMin??r.preparazioneMin,scar=sito?.consegnaMin??r.consegnaPiazzaleMin;
  if(![andata,ritorno,prep,scar].every(dur)||r.fontePercorsi!=='fixture sintetica')return unknown('PERCORSI_O_PIAZZALE73');
  // No implicit driving rest: wait-inclusive terminal dwell counts as work.
@@ -58,11 +73,12 @@ export function valutaNavettaSct73({richiesta:r,driver,env,calendario,cfg=DEFAUL
  if(fine>1440)return fail('OLTRE_GIORNATA73');
  const stima=stimaVisitaSct73({data:r.data,ingresso:hm(ingresso),consegna:a.operazione,ritiro:b.operazione,stessaVisita:true});
  const timeline=[{tipo:'preparazione',da:hm(partenza),a:hm(partenza+prep),minuti:prep},{tipo:'andata',da:hm(partenza+prep),a:hm(ingresso),minuti:andata},{tipo:'visita_sct',da:hm(ingresso),a:hm(uscita),minuti:180},{tipo:'ritorno',da:hm(uscita),a:hm(uscita+ritorno),minuti:ritorno},{tipo:'consegna_piazzale',da:hm(uscita+ritorno),a:hm(fine),minuti:scar}];
- const info={timeline,partenza:hm(partenza),ingresso:hm(ingresso),uscita:hm(uscita),fine:hm(fine),minutiSct:180,intermedio:null,attesaInclusa:true,guidaMin:andata+ritorno,impegnoMin:fine-partenza,...(percorso?{percorrenza:percorso}:{}),...(sito?{piazzale:sito}:{})};
+ const info={timeline,partenza:hm(partenza),ingresso:hm(ingresso),uscita:hm(uscita),fine:hm(fine),minutiSct:180,intermedio:null,attesaInclusa:true,guidaMin:andata+ritorno,impegnoMin:fine-partenza,...(percorso?{percorrenza:percorso}:{}),...(sito?{piazzale:sito}:{}),...(orario?{orarioPiazzale:orario}:{})};
  if(stima.stato!=='compatibile_orario_ordinario')return (stima.stato==='fuori_orario'?fail:unknown)('ORARIO_SCT73',info);
  // Whole gate interval covered by both windows: conservative since individual completion times are unknown.
  if([a,b].some(m=>ingresso<time(m.apertura)||uscita>time(m.cutoff)))return fail('FINESTRA_MOVIMENTI73',info);
  const base=day*1440;
+ if(orario&&(partenza<time(orario.da)||partenza+prep>time(orario.a)||uscita+ritorno<time(orario.da)||fine>time(orario.a)))return fail('CALENDARIO_PIAZZALE_FUORI_ORARIO73',info);
  for(const m of [a,b]){const v=e.calendarioTerminal73.check(r.terminal,m.operazione,base+ingresso,base+uscita,m);if(v)return fail(v.code,info);}
  if(!interval(env.loc[r.piazzale],base+partenza,base+partenza+prep)||!interval(env.loc[r.piazzale],base+uscita+ritorno,base+fine))return unknown('ORARIO_PIAZZALE73',info);
  if(!Array.isArray(impegni)||impegni.some(x=>!txt(x.autista)||dayIndex(x.data)==null||time(x.da)==null||time(x.a)==null||time(x.da)>=time(x.a)||x.verificato!==true))return unknown('IMPEGNI_DA_VERIFICARE73',info);
