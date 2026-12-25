@@ -7,7 +7,7 @@ import { registro,trovaBk,contatori,conAccettazione,chiaveBk } from './booking68
 import { validateIso6346,inMagazzino } from './containers.js';
 import { dayIndex,dayToDate,parseTime,normalizeTrip,validateTrip,evaluate } from './engine.js';
 import { isOpen } from './terminals.js';
-import { candidatoPorto73,configuraPorto73 } from './porto73.mjs';
+import { candidatoPorto73,configuraPorto73,ritiroLP73,cicloLP73,terminalLP73,tipoLP73 } from './porto73.mjs';
 import { piano72 } from './piano72.mjs';
 
 const txt=x=>typeof x==='string'&&x.trim().length>0;
@@ -52,7 +52,7 @@ function confermaPosizioni(trips,positions,choices,at,fasce){
   const ok=new Map();
   for(const t of trips.filter(t=>live(t)&&candidatoPorto73(t))){
     const a=assign.get(t.id)??[],s=a[0];
-    if(a.length!==1||!meta(s,at)||s.uid!==t.uid||s.container!==t.container||s.ciclo!==t.mag64?.ciclo||s.data!==t.data||s.terminal!==t.destinazione||!txt(s.posizione)||!Object.hasOwn(fasce,s.fascia)){
+    if(a.length!==1||!meta(s,at)||s.uid!==t.uid||s.container!==t.container||s.ciclo!==cicloLP73(t)||s.data!==t.data||s.terminal!==terminalLP73(t)||!txt(s.posizione)||!Object.hasOwn(fasce,s.fascia)){
       fail(t.id,'POSIZIONE_DA_VERIFICARE73','Manca una posizione esplicita, univoca e associata a questo ciclo e viaggio.');continue;
     }
     const k=key(s.data,s.fascia,s.terminal,s.posizione),p=pos.get(k);
@@ -78,13 +78,37 @@ function finestraVerificata(t,b,R,navi,at,ora){
   const enriched=conAccettazione(raw,{...b,apertura:a,cutoff:z},null);
   return {reasons,enriched,apertura:a,cutoff:z,fonte:b.apertura&&b.cutoff?'registro booking':'registro + nave confermata'};
 }
+function verificaRitiroSnapshot73({t,all,S,obs,ritiriPorto,at,ora,cf,env,cfg,magazzino,ps,regimeCompleto}){
+ const errors=[],warnings=[],sources={},add=(c,m)=>errors.push(no(c,m)),x=t.porto73;
+ const rs=ritiriPorto.filter(e=>e?.viaggio===t.id),r=rs[0],n=normalizeTrip(t);
+ if(!regimeCompleto||t.servizio!=='Lavorato Porto'||!validateIso6346(t.container).ok||rs.length!==1||!meta(r,at)||r.uid!==t.uid||r.container!==t.container||r.ciclo!==x.ciclo||r.tipoMovimento!==x.tipo||r.pienoVuoto!==x.pienoVuoto||r.terminal!==t.ritiro||r.destinazione!==t.destinazione||r.data!==t.data||r.ritiroAutorizzato!==true||r.rifAutorizzazione!==x.rifAutorizzazione||!txt(r.rifAutorizzazione)||r.apertura!==x.apertura||r.cutoff!==x.cutoff||r.servizioMin!==x.servizioMin||r.viaggioSuccessivo!==(x.viaggioSuccessivo??null)||r.uidSuccessivo!==(x.uidSuccessivo??null)||!txt(r.osservazioneContainer))add('RITIRO_FONTE_NON_VERIFICATA73','Ritiro non autorizzato o riferimento, ciclo, posizione e finestra non coerenti.');
+ // Inventory at terminal does not necessarily have a warehouse cycle.
+ // The latest observation must match the explicitly verified release,
+ // never a copied prior yard cycle or an old presumed availability.
+ const obsC=obs.filter(o=>o?.tipo==='container'&&o.cid===t.container),latest=Math.max(-1,...obsC.map(o=>Number.isSafeInteger(o.ts)?o.ts:-1)),heads=obsC.filter(o=>o.ts===latest),o=heads[0],c=o?.dati;
+ if(obsC.some(v=>!Number.isSafeInteger(v.ts))||heads.length!==1||!o||o.annullata||o.origine!=='reale'||!finiteTs(o.ts,at)||o.id!==r?.osservazioneContainer||!c||c.numero!==t.container||inMagazzino(c)||c.posizione!==t.ritiro||c.pienoVuoto!==x.pienoVuoto||nz(c.compagnia)!==nz(t.compagnia)||c.formato!==t.formato||!['disponibile_terminal','da_ritirare','ritiro_programmato','in_terminal','disponibile_ritiro'].includes(c.stato)||tsLoc(c.dispConfermata)==null||tsLoc(c.dispConfermata)>n.start)add('CONTAINER_RITIRO_NON_DISPONIBILE73','Ultima disponibilità confermata del container al terminal non verificabile.');
+ const a=tsLoc(x.apertura),z=tsLoc(x.cutoff),scad=c?.scadenzaRitiro?tsLoc(c.scadenzaRitiro):null;
+ if(a==null||z==null||a>z||n.start==null||n.start<ora.minuto||n.start<a||n.start>z||z<ora.minuto||c?.scadenzaRitiro&&(scad==null||z>scad))add('FINESTRA_RITIRO_NON_VERIFICATA73','Finestra di ritiro scaduta, futura rispetto all’appuntamento o incompatibile con scadenza registrata.');
+ const next=x.viaggioSuccessivo?S.trips.find(v=>v.id===x.viaggioSuccessivo):null;
+ if(t.bk68||t.booking&&(!r?.booking||nz(t.booking)!==nz(r.booking)||x.viaggioSuccessivo&&nz(next?.booking)!==nz(t.booking)))add('RITIRO_BOOKING_DA_VERIFICARE73','Il ritiro non crea una seconda riserva: collegamento booking da verificare.');
+ const nextOK=!!next&&live(next)&&!next.esec&&!candidatoPorto73(next)&&next.uid===x.uidSuccessivo&&next.container===t.container&&next.ritiro===t.destinazione&&normalizeTrip(next).start>n.start;
+ if(x.tipo?.endsWith('_viaggio')?!nextOK:!!x.viaggioSuccessivo||t.destinazione!==magazzino)add('PASSAGGIO_VIAGGIO_NON_VERIFICATO73','Destinazione magazzino o passaggio al viaggio successivo non confermato.');
+ if(all.some(v=>live(v)&&v.container===t.container&&v.uid!==t.uid&&(!nextOK||v.uid!==next.uid)))add('CONTAINER_IMPEGNATO73','Container impegnato da una richiesta diversa dal passaggio esplicito.');
+ if(!errors.length&&ps){
+   const envLP={...env,porto73Attivo:true},probs=validateTrip(n,envLP),ev=probs.length?null:evaluate({base:t.ritiro,formati:[n.formato],compagnie:[n.compagnia]},[n],envLP,cfg);
+   if(!ev?.ok)add('SEQUENZA_RITIRO_NON_FATTIBILE73','Ritiro non convalidabile dal motore, finestra o compatibilità non rispettata.');
+   else{const p=ev.per[0],f=cf.fasce[ps.s.fascia],d0=dayIndex(n.data)*1440;if(p.begin<d0+f.da||p.end>d0+f.a||nextOK&&p.end>normalizeTrip(next).start)add('FASCIA_RITIRO_NON_FATTIBILE73','Il ritiro supera la fascia o l’ora del viaggio collegato.');}
+ }
+ if(r)sources.ritiro={osservazione:o?.id??null,ciclo:x.ciclo,riferimento:r.rifAutorizzazione,apertura:x.apertura,cutoff:x.cutoff,pienoVuoto:x.pienoVuoto,viaggioSuccessivo:x.viaggioSuccessivo??null};
+ return {errors,warnings,sources,r,nextOK};
+}
 /** Input capture is atomic responsibility of caller. Snapshot age is a
  * conservative review gate, not evidence that the remote terminal is live. */
-export function preparaPorto73({S,obs,navi=[],snapshot,now,env,cfg,magazzino,fasce,scenariRischio,posizioni=[],selezioni=[],statoFasce=[]}){
-  if(!S||!Array.isArray(S.trips)||!Array.isArray(S.sospesi??[])||!Array.isArray(obs)||!Array.isArray(navi)||!Array.isArray(posizioni)||!Array.isArray(selezioni)||!env?.loc||!cfg)throw Error('Snapshot porto non utilizzabile');
+export function preparaPorto73({S,obs,navi=[],snapshot,now,env,cfg,magazzino,fasce,scenariRischio,posizioni=[],selezioni=[],statoFasce=[],regimeCompleto=false,ritiriPorto=[]}){
+  if(!S||!Array.isArray(S.trips)||!Array.isArray(S.sospesi??[])||!Array.isArray(obs)||!Array.isArray(navi)||!Array.isArray(posizioni)||!Array.isArray(selezioni)||!Array.isArray(ritiriPorto)||!env?.loc||!cfg)throw Error('Snapshot porto non utilizzabile');
   const ora=oraItalia73(now),at=Date.parse(snapshot?.osservatoIl??'');
   const captureOK=['simulazione','locale'].includes(snapshot?.tipo)&&snapshot.completo===true&&txt(snapshot.revisione)&&finiteTs(at,now)&&now-at<=300000;
-  const config0={attivo:true,modalita:'simulazione',importoFasciaCents:1500,fasce,scenariRischio,attestazioni:[],statoFasce,verificato:true,fonte:'Configurazione esplicita per anteprima',rilevatoIl:Number.isFinite(at)?new Date(at).toISOString():new Date(now).toISOString()};
+  const config0={attivo:true,modalita:'simulazione',importoFasciaCents:1500,regimeCompleto,fasce,scenariRischio,attestazioni:[],statoFasce,verificato:true,fonte:'Configurazione esplicita per anteprima',rilevatoIl:Number.isFinite(at)?new Date(at).toISOString():new Date(now).toISOString()};
   const cf=configuraPorto73(config0);
   const trips=S.trips.map(copy),all=[...S.trips,...(S.sospesi??[])],active=trips.filter(t=>live(t)&&candidatoPorto73(t)),diagnostica=[],attestazioni=[],esclusioni=[];
   // Current local record list as the existing app reads it; do not merge
@@ -104,6 +128,20 @@ export function preparaPorto73({S,obs,navi=[],snapshot,now,env,cfg,magazzino,fas
     if(invalidBooking)add('REGISTRO_BOOKING_CORROTTO73','Registro booking con struttura non valida.');
     if(invalidPartition)add('IDENTITA_VIAGGI_NON_UNIVOCA73','Archivio viaggi con ID mancanti o duplicati.');
     const ps=pc.ok.get(t.id);for(const q of pc.issues.get(t.id)??[])errors.push(q);
+    if(regimeCompleto&&new Date(t.data+'T00:00:00Z').getUTCDay()===6)warnings.push(no('EXTRA_SABATO_PORTO_DA_VERIFICARE73','Quota base €15/€30; eventuale trattamento sabato non confermato.'));
+    if(ritiroLP73(t)){
+      const q=verificaRitiroSnapshot73({t,all,S,obs,ritiriPorto,at,ora,cf,env,cfg,magazzino,ps,regimeCompleto});
+      errors.push(...q.errors);warnings.push(...q.warnings);Object.assign(sources,q.sources);
+      if(errors.length){
+        esclusioni.push({id:t.id,code:errors[0].codice,reason:errors.map(e=>e.testo).join(' ')});
+        if(q.nextOK)esclusioni.push({id:t.porto73.viaggioSuccessivo,code:'RITIRO_PRECEDENTE_NON_VERIFICATO73',reason:'Il container del viaggio non ha un ritiro precedente convalidato.'});
+      }else{
+        const x=t.porto73,r=q.r;
+        attestazioni.push({viaggio:t.id,container:t.container,ciclo:x.ciclo,terminal:t.ritiro,destinazione:t.destinazione,data:t.data,fascia:ps.s.fascia,posizione:ps.s.posizione,tipoMovimento:x.tipo,pienoVuoto:x.pienoVuoto,ritiroAutorizzato:true,rifAutorizzazione:x.rifAutorizzazione,osservazioneContainer:r.osservazioneContainer,apertura:x.apertura,cutoff:x.cutoff,servizioMin:x.servizioMin,viaggioSuccessivo:x.viaggioSuccessivo??null,uidSuccessivo:x.uidSuccessivo??null,verificato:true,fonte:r.fonte,rilevatoIl:new Date(at).toISOString(),terminalLoc:copy(env.loc[t.ritiro]),fonti:copy(sources)});
+      }
+      diagnostica.push({id:t.id,uid:t.uid,container:t.container??null,tipoMovimento:tipoLP73(t),stato:errors.length?'da_verificare':'verificato_nello_snapshot',fascia:ps?.s.fascia??null,posizione:ps?.s.posizione??null,errors,warnings,fonti:sources});
+      continue;
+    }
     if(t.servizio!=='Lavorato Porto'||t.mag64?.tipo!=='porto'||t.tipo!=='diretto'||t.recupero!==true||t.operazione!=='carico'||t.dh||t.merged||t.via?.length||t.deposito68||!t.mag64?.ciclo||!txt(magazzino)||t.ritiro!==magazzino||t.mag64.magazzino!==magazzino||t.ritiro===t.destinazione||t.destinazione!==t.riconsegna||!env.loc[magazzino]||!['porto','terminal','terminal_esterno'].includes(env.loc[t.destinazione]?.tipo)||!validateIso6346(t.container).ok)add('SERVIZIO_PORTO_NON_COERENTE73','Il viaggio non è un pieno export diretto dal piazzale al terminal con container valido.');
     const cs=osservazione(obs,'container',t.container,at),c=containers.find(v=>v.numero===t.container),m=c?.mag;
     if(cs.errore||!c||JSON.stringify(c)!==JSON.stringify(cs.dati))add(cs.errore??'CONTAINER_NON_VERIFICATO73','Ultima permanenza del container non verificabile.');
@@ -139,9 +177,9 @@ export function preparaPorto73({S,obs,navi=[],snapshot,now,env,cfg,magazzino,fas
       const n=trips.find(x=>x.id===t.id),idx=trips.indexOf(n);trips[idx]=copy(enriched);
       attestazioni.push({viaggio:t.id,container:t.container,ciclo:m.ciclo,magazzino:t.ritiro,terminal:t.destinazione,booking:t.booking,data:t.data,fascia:ps.s.fascia,posizione:ps.s.posizione,presente:true,depositoCompletato:true,accettazione:'accettato',fonteAccettazione:m.acc.fonte,apertura:enriched.accettazione.apertura,cutoff:enriched.accettazione.cutoff,verificato:true,fonte:'Snapshot locale: '+cs.obs+' / '+br.obs,rilevatoIl:new Date(at).toISOString(),terminalLoc:copy(env.loc[t.destinazione]),fonti:copy(sources)});
     }
-    diagnostica.push({id:t.id,uid:t.uid,container:t.container??null,stato:errors.length?'da_verificare':'verificato_nello_snapshot',fascia:ps?.s.fascia??null,posizione:ps?.s.posizione??null,errors,warnings,fonti:sources});
+    diagnostica.push({id:t.id,uid:t.uid,container:t.container??null,tipoMovimento:tipoLP73(t),stato:errors.length?'da_verificare':'verificato_nello_snapshot',fascia:ps?.s.fascia??null,posizione:ps?.s.posizione??null,errors,warnings,fonti:sources});
   }
-  return {ok:captureOK&&!invalidPartition&&!invalidBooking,bozza:true,solaLettura:true,oggi:ora.oggi,revisione:snapshot?.revisione??null,trips,economiaPorto:{...config0,attestazioni},esclusioniOperative:esclusioni,diagnostica};
+  return {ok:captureOK&&!invalidPartition&&!invalidBooking,bozza:true,solaLettura:true,oggi:ora.oggi,revisione:snapshot?.revisione??null,trips,economiaPorto:{...config0,attestazioni},esclusioniOperative:[...new Map(esclusioni.map(e=>[e.id,e])).values()],diagnostica};
 }
 /** A single read-only command: collect, validate and calculate a preview.
  * Caller still owns operational exclusions, locks and verified economics.

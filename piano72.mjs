@@ -10,7 +10,7 @@ import { calcolaEconomia72, creaValutatoreEconomia72, navetteDaPiano72, fabbisog
 import { vincoloExtra62 } from './preferenza62.mjs';
 import { configuraRischio63, valutaRischio63, miglioraRischio63 } from './rischio63.mjs';
 import { creaOrdinatore64, confrontaRischio64 } from './rischio64.mjs';
-import { configuraPorto73,candidatoPorto73,esclusioniPorto73,analizzaPorto73,guardiaPorto73 } from './porto73.mjs';
+import { configuraPorto73,candidatoPorto73,esclusioniPorto73,analizzaPorto73,guardiaPorto73,ritiroLP73,dipendenzeRitiroPorto73 } from './porto73.mjs';
 const cmp=(a,b)=>a<b?-1:a>b?1:0;
 const order=(a,b)=>a.start-b.start||String(a.id).localeCompare(String(b.id))||cmp(a.id,b.id);
 const prior={alta:0,normale:1,bassa:2};
@@ -102,8 +102,9 @@ function migliore(c,b,gate,completa){
 }
 
 export function piano72(input){
-  const {trips,drivers,env,cfg,oggi,confermati={},economia={},statoNumero={},tempoMs=5000,maxTentativi=250,maxVuotoAggiuntivoMin=0,maxTempoRiparazioneMs=5000}=input;
+  const {trips,drivers,env:envOriginale,cfg,oggi,confermati={},economia={},statoNumero={},tempoMs=5000,maxTentativi=250,maxVuotoAggiuntivoMin=0,maxTempoRiparazioneMs=5000}=input;
   const now=()=>performance.now(),inizio=now(),profiloRischio63=configuraRischio63(input.scenariRischio63);
+  const portoConfig=configuraPorto73(economia.porto73),env=portoConfig?.regimeCompleto?{...envOriginale,porto73Attivo:true}:envOriginale;
   if(!validDate(oggi)||!Number.isFinite(tempoMs)||tempoMs<0||!Number.isSafeInteger(maxTentativi)||maxTentativi<0||!Number.isFinite(maxVuotoAggiuntivoMin)||maxVuotoAggiuntivoMin<0||!Number.isFinite(maxTempoRiparazioneMs)||maxTempoRiparazioneMs<0)throw Error('Parametri ricerca non validi');
   ids(trips,'viaggi');const D=ids(drivers,'autisti');
   const nonRiprogrammati=trips.filter(t=>fuori(t)||validDate(t.data)&&t.data<oggi).map(t=>({id:t.id,stato:t.esec??'passato',autista:t.autista??null}));
@@ -112,9 +113,9 @@ export function piano72(input){
   const viaggiEseguiti= [...trips.filter(t=>['completato','in_viaggio','sganciato','pronto_agganciare','da_riconsegnare'].includes(t.esec)),...(input.viaggiEseguiti??[])];
   // Eventi ripetuti vengono deduplicati nel modulo storico; evitare di
   // importare o ripianificare viaggi effettivi dal modulo di produzione.
-  const opts={...input,viaggiEseguiti,statoNumero};
+  const opts={...input,env,viaggiEseguiti,statoNumero};
   const available=drivers.map(d=>({id:d.id,giorni:giornateUtili72(d,date,opts)})).filter(d=>d.giorni.utiliPotenziali>0);
-  const operativi=ids(input.esclusioniOperative??[],'esclusioni operative'),portoConfig=configuraPorto73(economia.porto73);
+  const operativi=ids(input.esclusioniOperative??[],'esclusioni operative');
   if(portoConfig)for(const e of esclusioniPorto73(T,portoConfig))if(!operativi.has(e.id))operativi.set(e.id,e);
 
   const locks=new Map(),fixedTime=new Map();
@@ -127,15 +128,15 @@ export function piano72(input){
   // Un legame verificato attesta l'associazione cliente, non autorizza né
   // congela un autista. Le eventuali dipendenze operative sono distinte.
   const legame=(gs,n)=>{const a=gs.find(g=>g.trips.some(t=>t.id===n.sgancio)),b=gs.find(g=>g.trips.some(t=>t.id===n.aggancio)),s=a?.ev.per.find(p=>p.id===n.sgancio),h=b?.ev.per.find(p=>p.id===n.aggancio);const fisica=!!(s&&h&&a.driver.id===b.driver.id&&attesaRotazione72(a.ev,by.get(n.sgancio),by.get(n.aggancio))!=null);const coerente=!!(s&&h&&s.end<=h.start&&h.begin<=h.start&&Math.floor(h.end/1440)===Math.floor(h.start/1440)&&Math.floor(s.end/1440)===Math.floor(h.start/1440)&&(!a||!b||a.driver.id!==b.driver.id||fisica));return {a:a?.driver.id,b:b?.driver.id,coerente,fisica};};
-  const dipendenzeOK=gs=>note.every(n=>{if(n.dipendenzaOperativa!==true)return true;const l=legame(gs,n);return !l.b||l.coerente;});
+  const dipendenzeOK=gs=>note.every(n=>{if(n.dipendenzaOperativa!==true)return true;const l=legame(gs,n);return !l.b||l.coerente;})&&dipendenzeRitiroPorto73(gs,portoConfig,T);
   let originale;
-  try{const baseArgs={...input,...(portoConfig?{esclusioniOperative:[...operativi.values()]}:{}),trips:T,confermati:locks,tuttiViaggi:[...new Map(viaggiEseguiti.map(t=>[t.id,t])).values()]};originale=input.pianoBase??(input.baseSnapshotPuro===true&&!input.ammessoOperativo?creaBase72({...baseArgs,snapshotPuro:true}).piano:creaBase71(baseArgs));}catch(e){return fail('BASE71_NON_DISPONIBILE',String(e.message));}
+  try{const baseArgs={...input,env,...(portoConfig?{esclusioniOperative:[...operativi.values()]}:{}),trips:T,confermati:locks,tuttiViaggi:[...new Map(viaggiEseguiti.map(t=>[t.id,t])).values()]};originale=input.pianoBase??(input.baseSnapshotPuro===true&&!input.ammessoOperativo?creaBase72({...baseArgs,snapshotPuro:true}).piano:creaBase71(baseArgs));}catch(e){return fail('BASE71_NON_DISPONIBILE',String(e.message));}
   // La partizione del piano legacy deve corrispondere alle richieste. Nessuna
   // correzione silenziosa di input stantio o conti doppi.
   let baseOwner=new Map(),baseUn=new Map();
   try{
     const B=ids(originale.byDriver.map(g=>g.driver),'autisti base');if([...B.keys()].some(id=>!D.has(id)))return fail('BASE_INCOERENTE','Autista estraneo');
-    for(const g of originale.byDriver)for(const t of g.trips){const raw=by.get(t.id);if(!raw||baseOwner.has(t.id))return fail('BASE_INCOERENTE','Richiesta mancante o duplicata: '+t.id);baseOwner.set(t.id,g.driver.id);if(locks.has(t.id)){if(firma(raw)!==firma(normalizeTrip(t))||raw.cliente!==t.cliente||Boolean(raw.dh)!==Boolean(t.dh)||Boolean(raw.recupero)!==Boolean(t.recupero))return fail('VIAGGIO_BLOCCATO_MODIFICATO',t.id);const p=g.ev?.per?.find(p=>p.id===t.id);if(locks.get(t.id)!==g.driver.id||!Number.isFinite(p?.begin)||!Number.isFinite(p?.end))return fail('ORARIO_BLOCCATO_NON_VERIFICABILE',t.id);fixedTime.set(t.id,{begin:p.begin,end:p.end});}}
+    for(const g of originale.byDriver)for(const t of g.trips){const raw=by.get(t.id);if(!raw||baseOwner.has(t.id))return fail('BASE_INCOERENTE','Richiesta mancante o duplicata: '+t.id);baseOwner.set(t.id,g.driver.id);if(locks.has(t.id)){if(firma(raw)!==firma(normalizeTrip(t))||raw.cliente!==t.cliente||Boolean(raw.dh)!==Boolean(t.dh)||Boolean(raw.recupero)!==Boolean(t.recupero)||portoConfig?.regimeCompleto&&(ritiroLP73(raw)||ritiroLP73(t))&&JSON.stringify(raw.porto73)!==JSON.stringify(t.porto73))return fail('VIAGGIO_BLOCCATO_MODIFICATO',t.id);const p=g.ev?.per?.find(p=>p.id===t.id);if(locks.get(t.id)!==g.driver.id||!Number.isFinite(p?.begin)||!Number.isFinite(p?.end))return fail('ORARIO_BLOCCATO_NON_VERIFICABILE',t.id);fixedTime.set(t.id,{begin:p.begin,end:p.end});}}
     baseUn=ids(originale.unassigned??[],'non assegnati base');if([...baseUn].some(([id])=>!by.has(id)||baseOwner.has(id))||baseOwner.size+baseUn.size!==T.length)return fail('BASE_INCOERENTE','Partizione non esatta');
     if([...locks].some(([id])=>!fixedTime.has(id)))return fail('BLOCCO_NON_ASSEGNATO');
   }catch(e){return fail('BASE_INCOERENTE',String(e.message));}
@@ -182,7 +183,7 @@ export function piano72(input){
       repaired=true;const repairStart=now();const repairCheck=()=>{if(now()-repairStart>=maxTempoRiparazioneMs)throw budgetError;};const reasons=new Map(),groups=new Map();owner=new Map();
       // Prima costruire un insieme di sequenze valide con tutti i blocchi
       // realmente approvati: questa preparazione è necessaria anche a budget 0.
-      for(const d of drivers){const raw=T.filter(t=>baseOwner.get(t.id)===d.id&&(!portoConfig||!candidatoPorto73(t)||locks.has(t.id))).sort(order),locked=raw.filter(t=>locks.has(t.id));const g=seq(d,raw)??seq(d,locked);if(!g)return fail('BASE_CON_BLOCCHI_NON_CONVALIDABILI');groups.set(d.id,g);for(const t of g.trips)owner.set(t.id,d.id);}
+      for(const d of drivers){const raw=T.filter(t=>baseOwner.get(t.id)===d.id&&(!portoConfig||!candidatoPorto73(t)||locks.has(t.id))&&(!portoConfig?.regimeCompleto||locks.has(t.id)||!T.some(x=>ritiroLP73(x)&&x.porto73.viaggioSuccessivo===t.id))).sort(order),locked=raw.filter(t=>locks.has(t.id));const g=seq(d,raw)??seq(d,locked);if(!g)return fail('BASE_CON_BLOCCHI_NON_CONVALIDABILI');groups.set(d.id,g);for(const t of g.trips)owner.set(t.id,d.id);}
       if([...locks].some(([id,d])=>owner.get(id)!==d))return fail('BASE_CON_BLOCCHI_NON_CONVALIDABILI');
       const commit=(changes)=>{for(const g of changes){groups.set(g.driver.id,g);for(const t of g.trips)owner.set(t.id,g.driver.id);}};
       const withGroups=changes=>{const m=new Map(groups);for(const g of changes)m.set(g.driver.id,g);return [...m.values()];};

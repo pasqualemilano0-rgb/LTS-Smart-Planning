@@ -16,7 +16,7 @@ const escluso=t=>t.esec==='annullato'||t.annullato===true||t.eliminato===true;
 const iniziato=t=>!!t.esec&&!['da_ritirare','pronto','attesa_disp','da_verificare','programmato'].includes(t.esec);
 const congelato=(t,locks)=>iniziato(t)||t.approvato===true||lookup(locks,t.id)!=null;
 const servizio=t=>t.servizioTariffario??(t.dh?'drop_hook':t.recupero&&t.tipo==='diretto'?'aggancio':t.tipo==='sgancio'&&!t.recupero?'sgancio':t.tipo==='diretto'?'diretto':null);
-const sede=t=>t.sedeTariffaria??(t.mag64||t.deposito68?null:t.recupero?t.ritiro:t.destinazione);
+const sede=t=>t.sedeTariffaria??(t.mag64||t.deposito68||t.porto73?null:t.recupero?t.ritiro:t.destinazione);
 const issue=(r,c)=>{if(!r.avvisi.includes(c))r.avvisi.push(c);};
 const nonverificato=(motivo,ids=[])=>({stato:'da_verificare',motivo,ids});
 
@@ -40,7 +40,7 @@ export function regolaEconomica72(regole,{cliente,sede:site,servizio:svc,data}){
 }
 const chiave=(t,svc=servizio(t),data=t.data)=>({cliente:t.cliente,sede:sede(t),servizio:svc,data});
 const valoreReg=(r,k)=>r.stato==='ok'?cents(r.regola[k]):null;
-const quotaPorto=r=>Object.hasOwn(r,'portoCents')?r.portoCents:0;
+const quotaPorto=r=>Object.hasOwn(r,'portoCents')?sum([r.portoCents,Object.hasOwn(r,'portoSabatoCents')?r.portoSabatoCents:0]):0;
 const totRiga=r=>r.congelato?r.registratoCents:sum([r.trasfertaCents,r.extraCents,r.navettaCents,quotaPorto(r)]);
 
 /** Eventi di navetta dal motore, compresi quelli non accreditati per ripetizione.
@@ -110,6 +110,7 @@ function calcolaEconomiaInterna72({trips,assegnazioni={},confermati={},tariffe=[
       r.portoCents=legacy?null:v?.cents??null;r.extraCents=legacy||extra?null:0;
       r.porto73=v?{...v,cents:r.portoCents,stato:r.portoCents==null?'da_verificare':v.stato}:null;
       if(r.portoCents==null||r.extraCents==null)issue(r,'COMPENSO_PORTO_DA_VERIFICARE73');
+      if(v?.extraSabatoPortoDaVerificare){r.portoSabatoCents=null;issue(r,'EXTRA_SABATO_PORTO_DA_VERIFICARE73');}
     }else{
       const tariffa=risolviTariffa(chiave(t));
       r.trasfertaCents=valoreReg(tariffa,'trasfertaCents');r.extraCents=valoreReg(tariffa,'extraCents');r.lordoTrasfertaCents=r.trasfertaCents;
