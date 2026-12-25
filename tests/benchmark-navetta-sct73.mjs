@@ -7,6 +7,7 @@ import {fixtureNavettaSct73 as fixture} from '../prototipi/navetta-sct73/fixture
 const hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
 const profilo=process.argv[3]??'fixture';assert.ok(['fixture','dichiarato','stress25'].includes(profilo));const profiloPiazzale=process.argv[4]??'fixture';assert.ok(['fixture','dichiarato','attesa10'].includes(profiloPiazzale));
 const calendarioPiazzale=process.argv[5]??'fixture';assert.ok(['fixture','dichiarato'].includes(calendarioPiazzale));
+const quotaMattinaSct=process.argv[6]??'fixture';assert.ok(['fixture','confermata'].includes(quotaMattinaSct));
 const N=400,rows=[],tot={candidati:0,gateCompatibili:0,prima:0,dopo:0,recuperate:0,fisse:0,flessibili:0,assenti:0,quotaPrima:0,quotaDopo:0,quotaIgnotePrima:0,quotaIgnoteDopo:0,feriali:0,sabati:0,ferialiCompatibili:0,sabatiCompatibili:0},motivi={};
 let esempio=null;
 for(let i=0;i<N;i++){
@@ -17,7 +18,7 @@ for(let i=0;i<N;i++){
   const stima=profilo==='fixture'?null:stimaPercorrenzaNavettaSct73({data,corridoio:'napoli_salerno',profilo}),andata=stima?.andataMin??andataFixture,ritorno=stima?.ritornoMin??ritornoFixture;
   const piazzale=profiloPiazzale==='fixture'?null:stimaPiazzaleNavetta73({data,citta:'Napoli',profilo:profiloPiazzale}),preparazione=piazzale?.preparazioneMin??preparazioneFixture,consegna=piazzale?.consegnaMin??consegnaFixture;
   const options=flessibile?[hm(fascia==='M'?360:720),hm(fascia==='M'?390:735),hm(fascia==='M'?405:750)]:[];
-  const x=fixture({data,partenza,andata:andataFixture,ritorno:ritornoFixture,profiloPercorrenza:profilo,profiloPiazzale,calendarioPiazzale,autista,id,fascia,flessibile,alternative:options,assente,impegni,cutoff,preparazione:preparazioneFixture,consegna:consegnaFixture});
+  const x=fixture({data,partenza,andata:andataFixture,ritorno:ritornoFixture,profiloPercorrenza:profilo,profiloPiazzale,calendarioPiazzale,quotaMattinaSct,autista,id,fascia,flessibile,alternative:options,assente,impegni,cutoff,preparazione:preparazioneFixture,consegna:consegnaFixture});
   if(r()<.10){x.disponibilita[0].stato='parziale';x.disponibilita[0].finestre=[['10:00','18:00']];}
   if(r()<.05)x.richiesta.ritiro.stato='attesa';
   const base=stimaVisitaSct73({data,ingresso:hm(start+preparazione+andata),consegna:'scarico_pieno',ritiro:'ritiro_vuoto',stessaVisita:true});
@@ -39,5 +40,5 @@ for(let i=0;i<N;i++){
  tot[sabato?'sabati':'feriali']++;tot[sabato?'sabatiCompatibili':'ferialiCompatibili']+=d.dopo;
 }
 assert.equal(tot.candidati,10000);assert.equal(tot.recuperate,tot.dopo-tot.prima);
-const summary={tipo:'simulazione sintetica',...(profilo==='fixture'?{}:{profilo}),...(profiloPiazzale==='fixture'?{}:{profiloPiazzale}),...(calendarioPiazzale==='fixture'?{}:{calendarioPiazzale}),giornate:N,autisti:25,tot,motivi,esempio,rows};fs.writeFileSync(process.argv[2]??'/tmp/navetta-sct73.json',JSON.stringify(summary,null,2));
+const summary={tipo:'simulazione sintetica',...(profilo==='fixture'?{}:{profilo}),...(profiloPiazzale==='fixture'?{}:{profiloPiazzale}),...(calendarioPiazzale==='fixture'?{}:{calendarioPiazzale}),...(quotaMattinaSct==='fixture'?{}:{quotaMattinaSct}),giornate:N,autisti:25,tot,motivi,esempio,rows};fs.writeFileSync(process.argv[2]??'/tmp/navetta-sct73.json',JSON.stringify(summary,null,2));
 console.log(JSON.stringify({tot,motivi,esempio},null,2));

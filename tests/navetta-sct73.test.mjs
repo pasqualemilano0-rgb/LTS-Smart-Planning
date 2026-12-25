@@ -103,3 +103,17 @@ test('calendario specifico, non retroattivo, festivi e domenica ignoti; chiusura
  const z=fc();z.env.loc.P.orari={'*':[[450,1080]]};assert.equal(v(z).motivo,'ORARIO_PIAZZALE73');
  const w=fc({data:'2027-01-16',partenza:'07:51',cutoff:'13:00'});w.env.loc.P.straordinarie=[{data:w.richiesta.data,intervalli:[[0,1440]]}];assert.equal(v(w).motivo,'CALENDARIO_PIAZZALE_FUORI_ORARIO73');
 });
+test('conferma operatore: navetta 07:00–12:10 vale una sola fascia mattina €15',()=>{
+ const x=fc({quotaMattinaSct:'confermata'}),r=v(x);assert.equal(r.stato,'compatibile_stima');assert.equal(r.fine,'12:10');assert.equal(r.compensoCents,1500);assert.equal(r.fascia,'M');assert.match(r.quotaFonte,/conferma operatore/);assert.equal(r.assegna,false);
+ const sat=fc({quotaMattinaSct:'confermata',data:'2027-01-16',cutoff:'13:00'}),rs=v(sat);assert.equal(rs.compensoCents,1500);assert.equal(rs.extraSabatoDaVerificare,true);
+ const p=fc({id:'V2',partenza:'12:10',fascia:'P',quotaMattinaSct:'confermata'});assert.equal(quote([{richiesta:x.richiesta,esito:r},{richiesta:p.richiesta,esito:v(p)}]).compensoCents,3000);
+ const ov=fc({id:'V3',partenza:'12:00',fascia:'P',quotaMattinaSct:'confermata'});assert.equal(quote([{richiesta:x.richiesta,esito:r},{richiesta:ov.richiesta,esito:v(ov)}]).ok,false);
+});
+test('nessuna tolleranza universale, nessuna quota per stress, vincoli e fasce restano vincolanti',()=>{
+ for(const o of [{partenza:'07:01'},{profiloPercorrenza:'stress25'},{profiloPiazzale:'attesa10'},{fascia:'P'},{calendarioPiazzale:'fixture'}]){
+  const r=v(fc({...o,quotaMattinaSct:'confermata'}));assert.equal(r.compensoCents,null);assert.equal(r.quotaFonte,undefined);
+ }
+ const a=fc({quotaMattinaSct:'confermata'});a.richiesta.ritiro.stato='attesa';assert.equal(v(a).compensoCents,null);
+ const b=fc({quotaMattinaSct:'confermata',assente:true});assert.equal(v(b).compensoCents,null);
+ const c=fc({quotaMattinaSct:'confermata'});c.fasce={...c.fasce,M:{da:'08:00',a:'12:00'}};assert.equal(v(c).compensoCents,null);
+});

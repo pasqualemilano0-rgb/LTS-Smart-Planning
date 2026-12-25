@@ -88,9 +88,13 @@ export function valutaNavettaSct73({richiesta:r,driver,env,calendario,cfg=DEFAUL
  let h;try{h=controllaSequenza72(driver,{ok:true,duties:[{start:base+partenza,end:base+fine}],seg},{cfg,disponibilita,storico});}catch{return unknown('ORE_DA_VERIFICARE73',info);}
  if(!h.fattibile)return fail(h.blocchi[0]?.codice??'ORE_NON_COMPATIBILI73',info);
  const f=fasce?.[r.fascia],da=time(f?.da),to=time(f?.a);
- const quota=['M','P'].includes(r.fascia)&&da!=null&&to!=null&&da<to&&partenza>=da&&fine<=to;
- // Crossing noon does not itself earn 30 euros. A whole-day allowance needs an explicit verified daily declaration.
- return {stato:'compatibile_stima',motivo:null,assegna:false,compensoCents:quota?1500:null,fascia:quota?r.fascia:null,quotaDaVerificare:!quota,extraSabatoDaVerificare:new Date(r.data+'T00:00:00Z').getUTCDay()===6,oreDaVerificare:true,avvisi:h.avvisi.map(x=>x.codice),...info};
+ const quotaOrdinaria=['M','P'].includes(r.fascia)&&da!=null&&to!=null&&da<to&&partenza>=da&&fine<=to;
+ // Operator explicitly confirmed the 07:00–12:10 morning shuttle as €15.
+ // Scope is that exact compatible nominal, mapped Naples–SCT itinerary:
+ // no universal ten-minute grace, retroactive changes or automatic second band.
+ const quotaMattinaConfermata=r.quotaMattinaSct==='confermata'&&r.fascia==='M'&&da!=null&&to!=null&&da<to&&da<=420&&to===720&&partenza===420&&fine===730&&orario?.da==='07:00'&&profilo==='dichiarato'&&profiloPiazzale==='dichiarato'&&a.operazione==='scarico_pieno'&&b.operazione==='ritiro_vuoto';
+ const quota=quotaOrdinaria||quotaMattinaConfermata;
+ return {stato:'compatibile_stima',motivo:null,assegna:false,compensoCents:quota?1500:null,fascia:quota?r.fascia:null,quotaDaVerificare:!quota,...(quotaMattinaConfermata?{quotaFonte:'conferma operatore 2026-12-25, navetta 07:00–12:10'}:{}),extraSabatoDaVerificare:new Date(r.data+'T00:00:00Z').getUTCDay()===6,oreDaVerificare:true,avvisi:h.avvisi.map(x=>x.codice),...info};
 }
 /** Only explicit alternatives. Never move a fixed appointment. No writes. */
 export function scegliNavettaSct73(input){
