@@ -3,10 +3,12 @@
 import {dayIndex,dayToDate,parseTime,normalizeTrip} from './engine.js';
 import {FONTI_ACC} from './magazzino64.mjs';
 import {configuraRischio63} from './rischio63.mjs';
+import {isOpen} from './terminals.js';
 const key=(...v)=>JSON.stringify(v),txt=v=>typeof v==='string'&&v.trim().length>0;
 const date=v=>dayIndex(v)!=null&&dayToDate(dayIndex(v))===v;
 const meta=v=>v?.verificato===true&&txt(v.fonte)&&txt(v.rilevatoIl)&&Number.isFinite(Date.parse(v.rilevatoIl));
 const cmp=(a,b)=>a<b?-1:a>b?1:0;
+const safeOpen=(l,m)=>{try{return isOpen(l,m);}catch{return {ok:false,noData:true};}};
 const get=(o,id)=>o instanceof Map?o.get(id):Object.hasOwn(o??{},id)?o[id]:undefined;
 const frozen=(t,locks)=>t.approvato===true||get(locks,t.id)!=null||!!t.esec&&!['da_ritirare','pronto','attesa_disp','da_verificare','programmato'].includes(t.esec);
 const analisiGenerate=new WeakSet();
@@ -77,12 +79,20 @@ export function analizzaPorto73(piano,c,oggi,confermati={},soloStruttura=false){
       // and any final-leg service, before final terminal exit service.
       const verificaCutoff=arrival+p.dwell+Math.max(0,t.ritardoFine??0);
       if(!Number.isSafeInteger(p.begin)||!Number.isSafeInteger(p.end)||p.begin<d+f.da||p.end>d+f.a||p.end<=p.begin||!Number.isSafeInteger(arrival)||!Number.isSafeInteger(verificaCutoff)||verificaCutoff>cutoff||verificaCutoff>p.end){fail(t.id,'PORTO_FASCIA_O_CUTOFF73');continue;}
+      // Phase 2 snapshot supplies exact terminal hours. Recheck the whole
+      // terminal interval for each candidate, not just the first arrival;
+      // even a minute across a closure remains a real restriction.
+      if(e.terminalLoc){
+        if(e.terminalLoc.id!==t.destinazione||p.end-arrival>1440){fail(t.id,'ORARIO_TERMINAL_NON_VERIFICATO73');continue;}
+        let aperto=true;for(let m=arrival;m<=p.end;m++){const o=safeOpen(e.terminalLoc,m);if(o.noData||!o.ok){aperto=false;break;}}
+        if(!aperto){fail(t.id,'ORARIO_TERMINAL_NON_VERIFICATO73');continue;}
+      }
       const sk=key(t.data,e.fascia,e.terminal,e.posizione),slot=slots.get(sk)??{chiave:sk,data:t.data,fascia:e.fascia,terminal:e.terminal,posizione:e.posizione,autista:g.driver.id,viaggi:[]};
       if(slot.autista!==g.driver.id)fail(t.id,'POSIZIONE_DIVISA_TRA_AUTISTI73');
       slot.viaggi.push(t.id);slots.set(sk,slot);
       const band=day.fasce.get(e.fascia)??{slot:sk,viaggi:[]};if(band.slot!==sk)fail(t.id,'DUE_POSIZIONI_STESSA_FASCIA73');
       band.viaggi.push({id:t.id,inizio:p.begin,congelato:frozen(t,confermati)});day.fasce.set(e.fascia,band);
-      lavori.set(t.id,{g,t,p,day,fascia:e.fascia,arrival:verificaCutoff,cutoff,fineFascia:d+f.a});
+      lavori.set(t.id,{g,t,p,day,fascia:e.fascia,arrival:verificaCutoff,arrivoTerminale:arrival,terminalLoc:e.terminalLoc??null,cutoff,fineFascia:d+f.a});
     }
   }
   for(const day of gg.values()){
@@ -121,8 +131,10 @@ function stressPorto73(piano,c,lavori){
       for(const p of g.ev.per){
         const l=lavori.get(p.id);if(!l)return null;
         const a=map.get(p.begin),b=map.get(p.end);if(!Number.isFinite(a)||!Number.isFinite(b))return null;
-        let porto=0,fascia=0;
-        if(l.fascia){const arr=map.get(l.arrival);if(!Number.isFinite(arr))return null;porto=Math.max(0,arr-l.cutoff);fascia=Math.max(0,b-l.fineFascia);}
+        let porto=0,fascia=0,terminal=0;
+        if(l.fascia){const arr=map.get(l.arrival);if(!Number.isFinite(arr))return null;porto=Math.max(0,arr-l.cutoff);fascia=Math.max(0,b-l.fineFascia);
+          if(l.terminalLoc){const ta=map.get(l.arrivoTerminale);if(!Number.isFinite(ta)||b-ta>1440||b<ta)return null;for(let m=ta;m<=b;m++){const o=safeOpen(l.terminalLoc,m);if(o.noData)return null;if(!o.ok)terminal++;}}
+        }
         else {
           // For ordinary work a verified cutoff is compared conservatively
           // to completion (possibly including exit service). This is an
@@ -130,7 +142,7 @@ function stressPorto73(piano,c,lavori){
           const z=normalizeTrip(l.t).acc?.z;if(Number.isSafeInteger(z))porto=Math.max(0,b-z);
           if(l.day.fasce.has('P'))fascia=Math.max(0,b-(dayIndex(l.t.data)*1440+c.fasce.M.a));
         }
-        righe.push({id:p.id,ritiro:Math.max(0,a-p.start-piano.cfg.tolerance),cutoff:porto,fascia});
+        righe.push({id:p.id,ritiro:Math.max(0,a-p.start-piano.cfg.tolerance),cutoff:porto,fascia,...(l.terminalLoc?{terminal}: {})});
       }
     }
     out.push({id:s.id,righe:righe.sort((a,b)=>cmp(a.id,b.id))});
@@ -152,7 +164,7 @@ export function guardiaPorto73(a,b){
   for(let i=0;i<a.rischio.length;i++){
     const x=a.rischio[i],y=b.rischio[i];if(x.id!==y.id)return 'PORTO_STRESS_NON_VERIFICABILE73';
     const old=new Map(y.righe.map(r=>[r.id,r]));
-    if(x.righe.some(r=>['ritiro','cutoff','fascia'].some(k=>r[k]>(old.get(r.id)?.[k]??0))))return 'PORTO_RISCHIO_PEGGIORATO73';
+    if(x.righe.some(r=>['ritiro','cutoff','fascia','terminal'].some(k=>(r[k]??0)>(old.get(r.id)?.[k]??0))))return 'PORTO_RISCHIO_PEGGIORATO73';
   }
   return null;
 }

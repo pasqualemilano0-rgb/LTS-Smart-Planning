@@ -120,3 +120,10 @@ test('entry point Suggerisci V7.1 → riparazione e proposta V7.2 con fasce, sen
  const t=[LP('a','07:00'),LP('b','09:00'),LP('c','13:00'),LP('d','15:00'),V('v','07:00')],arg=args(t,{}, {maxTentativi:40});
  delete arg.pianoBase;const r=piano72(arg);valid(r,t);assert.equal(r.piano.kpi.assigned,5);assert.equal(r.assegnazioni.a,r.assegnazioni.b);assert.equal(r.assegnazioni.c,r.assegnazioni.d);assert.equal(total(r),5000);
 });
+test('Fase 2: chiusura del terminal supera ingresso nominale e stress per singola consegna',()=>{
+ const t=[LP('x','07:00')],e=proof(t[0],{terminalLoc:{...env.loc.N,chiusure:[{data,da:458,a:470}]}}),c=configuraPorto73(PC(t,{attestazioni:[e]}));
+ const q=analizzaPorto73(base(t,{x:'D1'},D(1)),c,oggi);assert.equal(q.ok,true,JSON.stringify(q.errori));assert.ok(q.rischio[0].righe[0].terminal>0);
+ const worse=structuredClone(q);worse.rischio[0].righe[0].terminal+=1;assert.equal(guardiaPorto73(worse,q),'PORTO_RISCHIO_PEGGIORATO73');
+ const z=configuraPorto73(PC(t,{attestazioni:[proof(t[0],{terminalLoc:{...env.loc.N,chiusure:[{data,da:440,a:445}]}})]}));
+ assert.equal(analizzaPorto73(base(t,{x:'D1'},D(1)),z,oggi).ok,false);
+});
