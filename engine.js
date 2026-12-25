@@ -121,7 +121,7 @@ const closedWhy = (env, cfg, id, time) => {
 };
 const portSvc = (env, cfg, id, time, dir, op) => {
   const stima=env.tempiTerminal73?.stima(id,op,time);
-  if(stima?.stato==='media_dichiarata'&&Number.isSafeInteger(stima.minuti)&&stima.minuti>=0)return stima.minuti;
+  if(['media_dichiarata','intervallo_dichiarato'].includes(stima?.stato)&&Number.isSafeInteger(stima.minuti)&&stima.minuti>=0)return stima.minuti;
   const l = env.loc[id], p = l?.porto; if (!p) return 0;
   const base = l.ingresso != null || l.uscita != null ? (l.ingresso || 0) + (l.uscita || 0) : cfg.portService, x = env.term?.(id, time, base, dir);
   return base + (x != null ? x : cfg.portCongestion?.[p] || 0);
@@ -206,7 +206,7 @@ export function evaluate(driver, trips, env, cfg) {
         if(!R.ritiroPorto){
           const stimato=env.tempiTerminal73?.stima(last,rr?.riconsegna?.op,time);
           serve(portSvc(env, cfg, last, time, dirOf(t),rr?.riconsegna?.op), last);
-          if(stimato?.stato==='media_dichiarata'&&t.acc?.z!=null&&time>t.acc.z)return stop(t,'ACCETTAZIONE_CUTOFF','permanenza stimata oltre cut-off ('+hm(t.acc.z)+')');
+          if(['media_dichiarata','intervallo_dichiarato'].includes(stimato?.stato)&&t.acc?.z!=null&&time>t.acc.z)return stop(t,'ACCETTAZIONE_CUTOFF','permanenza stimata oltre cut-off ('+hm(t.acc.z)+')');
         }
         gate(last,rr?.riconsegna?.op,arrivoFinale??time,time);
       }

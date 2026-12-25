@@ -7,23 +7,34 @@ import {roles} from './flow.js';
 export const TEMPI_DICHIARATI73=Object.freeze({
  fonte:'dichiarazione operatore',data:'2026-12-25',misura:'permanenza_attesa_compresa',
  conateco:Object.freeze({consegna_pieno:30,ritiro_pieno:60}),
+ tfg:Object.freeze({consegna_pieno:30}),
+ 'conateco-dryport':Object.freeze({scarico_pieno:30}),
+ 'tfg-dryport':Object.freeze({consegna_pieno:30,ritiro_vuoto:60}),
+ depositi_vuoti:Object.freeze({terminali:Object.freeze(['intercarrier','miele','trasco','nct']),min:15,max:20,nominale:20}),
  sct:Object.freeze({consegna_e_ritiro_stessa_visita:180,consegna_sola:null,ritiro_solo:null}),
  osservazioniMisurate:0
 });
 const giorno=dayIndex(TEMPI_DICHIARATI73.data);
 const valido=data=>dayIndex(data)!=null&&dayToDate(dayIndex(data))===data&&dayIndex(data)>=giorno;
-export function stimaPermanenza73({terminal,operazione,data}={}){
+export function stimaPermanenza73({terminal,operazione,data,profilo='esteso',scenarioDepositi='prudenziale'}={}){
  if(!valido(data))return {minuti:null,stato:'data_non_calibrabile'};
- const m=terminal==='conateco'?TEMPI_DICHIARATI73.conateco[operazione]:terminal==='sct'&&operazione==='consegna_e_ritiro_stessa_visita'?180:null;
- return Number.isSafeInteger(m)?{minuti:m,stato:'media_dichiarata',attesaInclusa:true,fonte:TEMPI_DICHIARATI73.fonte,dal:TEMPI_DICHIARATI73.data}:{minuti:null,stato:'da_verificare'};
+ if(!['esteso','fase10'].includes(profilo)||!['prudenziale','favorevole'].includes(scenarioDepositi))throw Error('Profilo tempi non valido');
+ const deposito=profilo==='esteso'&&TEMPI_DICHIARATI73.depositi_vuoti.terminali.includes(terminal)&&['ritiro_vuoto','riconsegna_vuoto','scarico_vuoto'].includes(operazione);
+ const op=terminal==='conateco-dryport'&&operazione==='consegna_pieno'?'scarico_pieno':operazione;
+ let m=null;
+ if(terminal==='conateco')m=TEMPI_DICHIARATI73.conateco[op];
+ else if(terminal==='sct'&&op==='consegna_e_ritiro_stessa_visita')m=180;
+ else if(profilo==='esteso'&&['tfg','conateco-dryport','tfg-dryport'].includes(terminal))m=TEMPI_DICHIARATI73[terminal][op];
+ else if(deposito)m=scenarioDepositi==='favorevole'?15:20;
+ return Number.isSafeInteger(m)?{minuti:m,stato:deposito?'intervallo_dichiarato':'media_dichiarata',attesaInclusa:true,fonte:TEMPI_DICHIARATI73.fonte,dal:TEMPI_DICHIARATI73.data,...(deposito?{intervalloMin:Object.freeze([15,20]),scenario:scenarioDepositi,operazioneDaAutorizzare:true}:{})}:{minuti:null,stato:'da_verificare'};
 }
 /** Apply only to exact local IDs already validated by calendar binding.
  * SCT single operations deliberately remain uncalibrated; no inferred split.
  * No global change to portService or existing congestion model. */
-export function conTempiTerminal73(env,calendario){
- if(!env?.calendarioTerminal73||!Array.isArray(calendario?.associazioni))throw Error('Calendario esplicito richiesto prima dei tempi dichiarati');
+export function conTempiTerminal73(env,calendario,{profilo='esteso',scenarioDepositi='prudenziale'}={}){
+ if(!env?.calendarioTerminal73||!Array.isArray(calendario?.associazioni)||!['esteso','fase10'].includes(profilo)||!['prudenziale','favorevole'].includes(scenarioDepositi))throw Error('Calendario esplicito richiesto prima dei tempi dichiarati');
  const map=new Map(calendario.associazioni.map(a=>[a.id,a.calendario]));
- const stima=(id,op,at)=>stimaPermanenza73({terminal:map.get(id),operazione:op,data:Number.isSafeInteger(at)?dayToDate(Math.floor(at/1440)):null});
+ const stima=(id,op,at)=>stimaPermanenza73({terminal:map.get(id),operazione:op,data:Number.isSafeInteger(at)?dayToDate(Math.floor(at/1440)):null,profilo,scenarioDepositi});
  return {...env,tempiTerminal73:Object.freeze({stima,terminal:id=>map.get(id)??null})};
 }
 const hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');

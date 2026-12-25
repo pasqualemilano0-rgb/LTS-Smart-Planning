@@ -14,7 +14,7 @@ test('medie dichiarate con attesa inclusa, non storiche, zero osservazioni misur
  assert.equal(TEMPI_DICHIARATI73.osservazioniMisurate,0);
  assert.equal(stimaPermanenza73({terminal:'conateco',operazione:'consegna_pieno',data:date}).minuti,30);
  assert.equal(stimaPermanenza73({terminal:'conateco',operazione:'ritiro_pieno',data:date}).minuti,60);
- for(const [terminal,operazione] of [['sct','ritiro_pieno'],['sct','scarico_pieno'],['conateco-dryport','scarico_pieno'],['conateco','ritiro_vuoto'],['TFG','consegna_pieno']])assert.equal(stimaPermanenza73({terminal,operazione,data:date}).minuti,null);
+ for(const [terminal,operazione] of [['sct','ritiro_pieno'],['sct','scarico_pieno'],['conateco-dryport','scarico_pieno'],['conateco','ritiro_vuoto'],['TFG','consegna_pieno']])assert.equal(stimaPermanenza73({terminal,operazione,data:date,profilo:'fase10'}).minuti,null);
  assert.equal(stimaPermanenza73({terminal:'conateco',operazione:'ritiro_pieno',data:'2026-11-02'}).minuti,null);
 });
 test('motore: ritiro pieno CONATECO =60, consegna pieno =30, niente somma del base o congestione',()=>{
