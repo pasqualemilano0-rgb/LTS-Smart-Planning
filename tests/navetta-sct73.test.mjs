@@ -58,3 +58,16 @@ test('integrata: proposta separata dal piano e dalle quote esistenti, solo snaps
  const empty=fixtureIntegrata73('fisso');empty.fonte.S.drivers[1].indisponibile=[];empty.fonte.S.trips=[];empty.fonte.obs=[];empty.fonte.ritiriPorto=[];empty.fonte.posizioni=[];empty.fonte.selezioni=[];empty.input.attese73=null;r.autista='D2';r.partenza='07:00';
  const c=propostaIntegrata73({...empty,tempiDichiarati:true,navetteSct:[r]});assert.ok(c.ok,c.motivo);assert.equal(c.tempiDichiarati.navetteSct.righe[0].esito.stato,'compatibile_stima');assert.equal(c.tempiDichiarati.navetteSct.quote.compensoCents,1500);assert.equal(c.riepilogoFasi.compensoCents,0);assert.equal(c.riepilogoFasi.assegnati,0);
 });
+import {stimaPercorrenzaNavettaSct73,PERCORRENZA_NAPOLI_SALERNO73} from '../navettaSct73.mjs';
+test('60 min Napoli–Salerno e 60 ritorno solo per corridoio dichiarato; 180 gate + 20 piazzale = 320 min',()=>{
+ const d=f({profiloPercorrenza:'dichiarato',andata:12,ritorno:300}),before=JSON.stringify(d),r=v(d);
+ assert.ok(r.stato==='compatibile_stima',r.motivo);assert.equal(r.ingresso,'07:10');assert.equal(r.uscita,'10:10');assert.equal(r.fine,'11:20');assert.equal(r.guidaMin,120);assert.equal(r.impegnoMin,320);assert.equal(r.compensoCents,1500);assert.equal(r.percorrenza.fonte,'dichiarazione operatore');assert.equal(r.percorrenza.stimaDaVerificarePercorsoPuntuale,true);assert.equal(JSON.stringify(d),before);
+ assert.equal(PERCORRENZA_NAPOLI_SALERNO73.osservazioniMisurate,0);assert.equal(stimaPercorrenzaNavettaSct73({data:'2026-11-18',corridoio:'napoli_salerno'}),null);
+ const wrong=f({profiloPercorrenza:'dichiarato'});wrong.env.loc.P.citta='Caserta';assert.equal(v(wrong).motivo,'CORRIDOIO_DA_VERIFICARE73');
+ const unknown=f({profiloPercorrenza:'dichiarato'});delete unknown.richiesta.corridoio;assert.equal(v(unknown).motivo,'CORRIDOIO_DA_VERIFICARE73');
+});
+test('stress separato +25%, nessuna nuova fascia presunta; sabato ingresso entro 10:00',()=>{
+ const r=v(f({profiloPercorrenza:'stress25'}));assert.equal(r.guidaMin,150);assert.equal(r.impegnoMin,350);assert.equal(r.fine,'11:50');assert.equal(r.percorrenza.fonte,'stress sintetico +25%');
+ const sat=v(f({data:'2027-01-16',partenza:'08:50',cutoff:'13:00',profiloPercorrenza:'dichiarato'}));assert.equal(sat.stato,'compatibile_stima');assert.equal(sat.uscita,'13:00');assert.equal(sat.compensoCents,null);
+ const late=v(f({data:'2027-01-16',partenza:'08:51',cutoff:'13:00',profiloPercorrenza:'dichiarato'}));assert.equal(late.motivo,'ORARIO_SCT73');
+});

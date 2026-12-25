@@ -16,6 +16,16 @@ const unknown=(motivo,extra={})=>({stato:'da_verificare',motivo,assegna:false,co
 const validMov=(m,ops)=>m&&txt(m.id)&&txt(m.container)&&ops.includes(m.operazione)&&txt(m.compagnia)&&txt(m.formato)&&txt(m.riferimento)&&m.verificato===true&&m.fonte==='fixture sintetica'&&time(m.apertura)!=null&&time(m.cutoff)!=null&&time(m.apertura)<=time(m.cutoff);
 const interval=(loc,a,b)=>{for(let m=a;m<=b;m++){const v=isOpen(loc,m);if(v.noData||!v.ok)return false;}return true;};
 const overlap=(a,b,x,y)=>a<y&&x<b;
+/** Only the operator's declared city-to-city corridor average, not a
+ * verified door-to-door truck route or a measured percentile. No historical
+ * November replay. A separate +25% stress is purely synthetic. */
+export const PERCORRENZA_NAPOLI_SALERNO73=Object.freeze({fonte:'dichiarazione operatore',dal:'2026-12-25',andataMin:60,ritornoMin:60,osservazioniMisurate:0});
+export function stimaPercorrenzaNavettaSct73({data,corridoio,profilo='dichiarato'}={}){
+ const d=dayIndex(data);if(d==null||dayToDate(d)!==data||data<PERCORRENZA_NAPOLI_SALERNO73.dal||corridoio!=='napoli_salerno'||!['dichiarato','stress25'].includes(profilo))return null;
+ const n=profilo==='stress25'?75:60;
+ return {andataMin:n,ritornoMin:n,profilo,fonte:profilo==='stress25'?'stress sintetico +25%':'dichiarazione operatore',stimaDaVerificarePercorsoPuntuale:true};
+}
+
 export function valutaNavettaSct73({richiesta:r,driver,env,calendario,cfg=DEFAULTS,disponibilita=[],storico=[],impegni=[],fasce}={}){
  if(r?.modalita!=='simulazione')return unknown('SOLO_SIMULAZIONE73');
  const day=dayIndex(r.data),partenza=time(r.partenza),a=r.consegna,b=r.ritiro;
@@ -26,7 +36,10 @@ export function valutaNavettaSct73({richiesta:r,driver,env,calendario,cfg=DEFAUL
  let e;try{e=conCalendarioTerminal73(env,calendario);}catch{return unknown('IDENTITA_SCT73');}
  const terminal=env.loc[r.terminal],yard=env.loc[r.piazzale];
  for(const m of [a,b]){const carrier=env.carr?.[m.compagnia],op=m.operazione;if(terminal.compagnie?.length&&!terminal.compagnie.includes(m.compagnia)||terminal.formati?.length&&!terminal.formati.includes(m.formato)||terminal.operazioni?.length&&!terminal.operazioni.includes(op)||yard.formati?.length&&!yard.formati.includes(m.formato)||carrier?.formati?.length&&!carrier.formati.includes(m.formato)||op.startsWith('ritiro')&&carrier?.ritiro?.length&&!carrier.ritiro.includes(r.terminal)||op.startsWith('scarico')&&carrier?.riconsegna?.length&&!carrier.riconsegna.includes(r.terminal))return fail('COMPATIBILITA_TERMINAL73');}
- const andata=env.tt?.[r.piazzale]?.[r.terminal],ritorno=env.tt?.[r.terminal]?.[r.piazzale],prep=r.preparazioneMin,scar=r.consegnaPiazzaleMin;
+ const profilo=r.profiloPercorrenza??'fixture';
+ const percorso=profilo==='fixture'?null:stimaPercorrenzaNavettaSct73({data:r.data,corridoio:r.corridoio,profilo});
+ if(profilo!=='fixture'&&(!percorso||yard.citta!=='Napoli'))return unknown('CORRIDOIO_DA_VERIFICARE73');
+ const andata=percorso?.andataMin??env.tt?.[r.piazzale]?.[r.terminal],ritorno=percorso?.ritornoMin??env.tt?.[r.terminal]?.[r.piazzale],prep=r.preparazioneMin,scar=r.consegnaPiazzaleMin;
  if(![andata,ritorno,prep,scar].every(dur)||r.fontePercorsi!=='fixture sintetica')return unknown('PERCORSI_O_PIAZZALE73');
  // No implicit driving rest: wait-inclusive terminal dwell counts as work.
  if(andata+ritorno>cfg.breakAfter)return fail('GUIDA_CONTINUA73');
@@ -34,7 +47,7 @@ export function valutaNavettaSct73({richiesta:r,driver,env,calendario,cfg=DEFAUL
  if(fine>1440)return fail('OLTRE_GIORNATA73');
  const stima=stimaVisitaSct73({data:r.data,ingresso:hm(ingresso),consegna:a.operazione,ritiro:b.operazione,stessaVisita:true});
  const timeline=[{tipo:'preparazione',da:hm(partenza),a:hm(partenza+prep),minuti:prep},{tipo:'andata',da:hm(partenza+prep),a:hm(ingresso),minuti:andata},{tipo:'visita_sct',da:hm(ingresso),a:hm(uscita),minuti:180},{tipo:'ritorno',da:hm(uscita),a:hm(uscita+ritorno),minuti:ritorno},{tipo:'consegna_piazzale',da:hm(uscita+ritorno),a:hm(fine),minuti:scar}];
- const info={timeline,partenza:hm(partenza),ingresso:hm(ingresso),uscita:hm(uscita),fine:hm(fine),minutiSct:180,intermedio:null,attesaInclusa:true,guidaMin:andata+ritorno,impegnoMin:fine-partenza};
+ const info={timeline,partenza:hm(partenza),ingresso:hm(ingresso),uscita:hm(uscita),fine:hm(fine),minutiSct:180,intermedio:null,attesaInclusa:true,guidaMin:andata+ritorno,impegnoMin:fine-partenza,...(percorso?{percorrenza:percorso}:{})};
  if(stima.stato!=='compatibile_orario_ordinario')return (stima.stato==='fuori_orario'?fail:unknown)('ORARIO_SCT73',info);
  // Whole gate interval covered by both windows: conservative since individual completion times are unknown.
  if([a,b].some(m=>ingresso<time(m.apertura)||uscita>time(m.cutoff)))return fail('FINESTRA_MOVIMENTI73',info);
