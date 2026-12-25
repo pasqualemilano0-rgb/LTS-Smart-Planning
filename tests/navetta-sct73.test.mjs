@@ -71,3 +71,16 @@ test('stress separato +25%, nessuna nuova fascia presunta; sabato ingresso entro
  const sat=v(f({data:'2027-01-16',partenza:'08:50',cutoff:'13:00',profiloPercorrenza:'dichiarato'}));assert.equal(sat.stato,'compatibile_stima');assert.equal(sat.uscita,'13:00');assert.equal(sat.compensoCents,null);
  const late=v(f({data:'2027-01-16',partenza:'08:51',cutoff:'13:00',profiloPercorrenza:'dichiarato'}));assert.equal(late.motivo,'ORARIO_SCT73');
 });
+import {TEMPI_PIAZZALE73,stimaPiazzaleNavetta73} from '../navettaSct73.mjs';
+test('piazzale dichiarato: carico 5 e scarico 5, 5h10 totali senza altre attese non dichiarate',()=>{
+ const x=f({profiloPercorrenza:'dichiarato',profiloPiazzale:'dichiarato',preparazione:20,consegna:20}),before=JSON.stringify(x),r=v(x);
+ assert.equal(r.stato,'compatibile_stima');assert.equal(r.ingresso,'07:05');assert.equal(r.uscita,'10:05');assert.equal(r.fine,'11:10');assert.equal(r.impegnoMin,310);assert.equal(r.guidaMin,120);assert.equal(r.compensoCents,1500);assert.equal(r.piazzale.attesaConfermata,false);assert.equal(r.piazzale.attesaAggiuntivaIpotesiMin,0);assert.equal(r.timeline[0].minuti,5);assert.equal(r.timeline.at(-1).minuti,5);assert.equal(JSON.stringify(x),before);
+ assert.equal(TEMPI_PIAZZALE73.osservazioniMisurate,0);assert.equal(stimaPiazzaleNavetta73({data:'2026-11-18',citta:'Napoli'}),null);
+ const wrong=f({profiloPiazzale:'dichiarato'});wrong.env.loc.P.citta='Caserta';assert.equal(v(wrong).motivo,'PIAZZALE_DA_VERIFICARE73');
+});
+test('attesa piazzale ipotetica separata e stress guida; sabato 08:55 ingresso 10:00',()=>{
+ const r=v(f({profiloPercorrenza:'stress25',profiloPiazzale:'attesa10'}));assert.equal(r.guidaMin,150);assert.equal(r.impegnoMin,360);assert.equal(r.fine,'12:00');assert.equal(r.piazzale.caricoMin,5);assert.equal(r.piazzale.scaricoMin,5);assert.equal(r.piazzale.attesaAggiuntivaIpotesiMin,10);assert.equal(r.piazzale.attesaConfermata,false);
+ const sat=v(f({data:'2027-01-16',partenza:'08:55',cutoff:'13:00',profiloPercorrenza:'dichiarato',profiloPiazzale:'dichiarato'}));assert.equal(sat.stato,'compatibile_stima');assert.equal(sat.uscita,'13:00');assert.equal(sat.compensoCents,null);
+ const late=v(f({data:'2027-01-16',partenza:'08:56',cutoff:'13:00',profiloPercorrenza:'dichiarato',profiloPiazzale:'dichiarato'}));assert.equal(late.motivo,'ORARIO_SCT73');
+ const early=f({profiloPiazzale:'dichiarato'});early.env.loc.P.chiusure=[{data:'2027-01-13',da:360,a:363}];assert.equal(v(early).motivo,'ORARIO_PIAZZALE73');
+});
