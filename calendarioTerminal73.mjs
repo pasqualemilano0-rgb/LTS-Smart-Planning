@@ -10,7 +10,7 @@ export const FONTE_CALENDARIO73=Object.freeze({tipo:'dichiarazione operatore',da
 export const CALENDARIO_TERMINAL73=Object.freeze([
  rec('conateco','CONATECO','porto','06:30-20:00','07:00-12:00',['consegna_pieno','ritiro_pieno']),
  rec('tfg','TFG','porto','07:00-12:00','07:00-12:00',['consegna_pieno']),
- rec('conateco-dryport','CONATECO DRYPORT','dryport','08:00-18:00',null,[]),
+ rec('conateco-dryport','CONATECO DRYPORT','dryport','08:00-18:00',null,['scarico_pieno']),
  rec('tfg-dryport','TFG DRYPORT','dryport','07:00-18:00','08:00-12:00',['consegna_pieno','ritiro_vuoto']),
  rec('intercarrier','Intercarrier','terminal_vuoti','08:00-17:00',null,[]),
  rec('miele','Miele','terminal_vuoti','08:00-17:00',null,[],'MSC'),
