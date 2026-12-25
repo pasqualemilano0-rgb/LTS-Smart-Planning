@@ -119,7 +119,9 @@ const closedWhy = (env, cfg, id, time) => {
   const w = cfg.portHours[p]; if (!w) return null;
   const tod = ((time % 1440) + 1440) % 1440; return tod >= w[0] && tod <= w[1] ? null : 'fuori dall’apertura del porto (' + hm(time) + ')';
 };
-const portSvc = (env, cfg, id, time, dir) => {
+const portSvc = (env, cfg, id, time, dir, op) => {
+  const stima=env.tempiTerminal73?.stima(id,op,time);
+  if(stima?.stato==='media_dichiarata'&&Number.isSafeInteger(stima.minuti)&&stima.minuti>=0)return stima.minuti;
   const l = env.loc[id], p = l?.porto; if (!p) return 0;
   const base = l.ingresso != null || l.uscita != null ? (l.ingresso || 0) + (l.uscita || 0) : cfg.portService, x = env.term?.(id, time, base, dir);
   return base + (x != null ? x : cfg.portCongestion?.[p] || 0);
@@ -173,11 +175,11 @@ export function evaluate(driver, trips, env, cfg) {
       if (time > S + cfg.tolerance) return stop(t, 'APPUNTAMENTO', 'appuntamento non rispettato dopo pausa obbligatoria');
       if (time < S) { const brk = S - time >= cfg.breakMin; seg.push({ k: brk ? 'pausa' : 'attesa', from: time, to: S }); wait += S - time; if (brk) sinceBreak = 0; time = S; }
       const begin = time;
-      const cal=env.calendarioTerminal73,rr=cal?roles(t):null;
+      const cal=env.calendarioTerminal73,rr=cal||env.tempiTerminal73?roles(t):null;
       const gate=(id,op,a,b)=>{if(cal){const x=cal.check(id,op,a,b,t);if(x)throw stop(t,x.code,x.reason);}};
       { const cw = closedWhy(env, cfg, t.ritiro, time); if (cw) return stop(t, 'PORTO_CHIUSO', 'ritiro: ' + cw); }
       if(R.ritiroPorto&&time<R.ritiroPorto.a)return stop(t,'RITIRO_PORTO_NON_APERTO73','Ritiro prima della finestra autorizzata');
-      serve(portSvc(env, cfg, t.ritiro, time, dirOf(t)), t.ritiro);
+      serve(portSvc(env, cfg, t.ritiro, time, dirOf(t),R.ritiroPorto?'ritiro_'+R.ritiroPorto.pv:rr?.ritiro?.op), t.ritiro);
       gate(t.ritiro,R.ritiroPorto?'ritiro_'+R.ritiroPorto.pv:rr?.ritiro?.op,begin,time);
       if(R.ritiroPorto){
         if(time>R.ritiroPorto.z)return stop(t,'RITIRO_PORTO_CUTOFF73','Ritiro oltre la finestra autorizzata');
@@ -201,7 +203,11 @@ export function evaluate(driver, trips, env, cfg) {
       }
       if (t.tipo === 'diretto') {
         { const cw = closedWhy(env, cfg, last, time); if (cw) return stop(t, 'PORTO_CHIUSO', 'riconsegna: ' + cw); }
-        if(!R.ritiroPorto)serve(portSvc(env, cfg, last, time, dirOf(t)), last);
+        if(!R.ritiroPorto){
+          const stimato=env.tempiTerminal73?.stima(last,rr?.riconsegna?.op,time);
+          serve(portSvc(env, cfg, last, time, dirOf(t),rr?.riconsegna?.op), last);
+          if(stimato?.stato==='media_dichiarata'&&t.acc?.z!=null&&time>t.acc.z)return stop(t,'ACCETTAZIONE_CUTOFF','permanenza stimata oltre cut-off ('+hm(t.acc.z)+')');
+        }
         gate(last,rr?.riconsegna?.op,arrivoFinale??time,time);
       }
       duty.end = time; duty.n++;
