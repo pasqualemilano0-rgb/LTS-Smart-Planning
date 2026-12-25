@@ -104,11 +104,11 @@ function verificaRitiroSnapshot73({t,all,S,obs,ritiriPorto,at,ora,cf,env,cfg,mag
 }
 /** Input capture is atomic responsibility of caller. Snapshot age is a
  * conservative review gate, not evidence that the remote terminal is live. */
-export function preparaPorto73({S,obs,navi=[],snapshot,now,env,cfg,magazzino,fasce,scenariRischio,posizioni=[],selezioni=[],statoFasce=[],regimeCompleto=false,ritiriPorto=[]}){
+export function preparaPorto73({S,obs,navi=[],snapshot,now,env,cfg,magazzino,fasce,scenariRischio,posizioni=[],selezioni=[],statoFasce=[],regimeCompleto=false,navettaInclusaFascia=false,ritiriPorto=[]}){
   if(!S||!Array.isArray(S.trips)||!Array.isArray(S.sospesi??[])||!Array.isArray(obs)||!Array.isArray(navi)||!Array.isArray(posizioni)||!Array.isArray(selezioni)||!Array.isArray(ritiriPorto)||!env?.loc||!cfg)throw Error('Snapshot porto non utilizzabile');
   const ora=oraItalia73(now),at=Date.parse(snapshot?.osservatoIl??'');
   const captureOK=['simulazione','locale'].includes(snapshot?.tipo)&&snapshot.completo===true&&txt(snapshot.revisione)&&finiteTs(at,now)&&now-at<=300000;
-  const config0={attivo:true,modalita:'simulazione',importoFasciaCents:1500,regimeCompleto,fasce,scenariRischio,attestazioni:[],statoFasce,verificato:true,fonte:'Configurazione esplicita per anteprima',rilevatoIl:Number.isFinite(at)?new Date(at).toISOString():new Date(now).toISOString()};
+  const config0={attivo:true,modalita:'simulazione',importoFasciaCents:1500,regimeCompleto,navettaInclusaFascia,fasce,scenariRischio,attestazioni:[],statoFasce,verificato:true,fonte:'Configurazione esplicita per anteprima',rilevatoIl:Number.isFinite(at)?new Date(at).toISOString():new Date(now).toISOString()};
   const cf=configuraPorto73(config0);
   const trips=S.trips.map(copy),all=[...S.trips,...(S.sospesi??[])],active=trips.filter(t=>live(t)&&candidatoPorto73(t)),diagnostica=[],attestazioni=[],esclusioni=[];
   // Current local record list as the existing app reads it; do not merge

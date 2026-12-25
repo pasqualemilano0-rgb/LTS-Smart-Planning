@@ -10,6 +10,7 @@ import { calcolaEconomia72, creaValutatoreEconomia72, navetteDaPiano72, fabbisog
 import { vincoloExtra62 } from './preferenza62.mjs';
 import { configuraRischio63, valutaRischio63, miglioraRischio63 } from './rischio63.mjs';
 import { creaOrdinatore64, confrontaRischio64 } from './rischio64.mjs';
+import { configuraCapacita73,candidatiCapacita73,ordinaCapacita73,guardiaCapacita73 } from './capacita73.mjs';
 import { configuraPosizionamenti73, candidatiPosizionamento73, metriVuoto73, rischioPosizionamenti73, saldoUguale73 } from './posizionamenti73.mjs';
 import { configuraPorto73,candidatoPorto73,esclusioniPorto73,analizzaPorto73,guardiaPorto73,ritiroLP73,dipendenzeRitiroPorto73 } from './porto73.mjs';
 const cmp=(a,b)=>a<b?-1:a>b?1:0;
@@ -103,9 +104,10 @@ function migliore(c,b,gate,completa){
 }
 
 export function piano72(input){
-  const {trips,drivers,env:envOriginale,cfg,oggi,confermati={},economia={},statoNumero={},tempoMs=5000,maxTentativi=250,maxVuotoAggiuntivoMin=0,maxTempoRiparazioneMs=5000}=input;
+  const {trips,drivers,env:envOriginale,cfg:cfgOriginale,oggi,confermati={},economia={},statoNumero={},tempoMs=5000,maxTentativi=250,maxVuotoAggiuntivoMin=0,maxTempoRiparazioneMs=5000}=input;
   const now=()=>performance.now(),inizio=now(),profiloRischio63=configuraRischio63(input.scenariRischio63);
   const posConfig=configuraPosizionamenti73(input.posizionamenti73),portoConfig=configuraPorto73(economia.porto73),env=portoConfig?.regimeCompleto?{...envOriginale,porto73Attivo:true}:envOriginale;
+  const cfg=portoConfig?.navettaInclusaFascia?{...cfgOriginale,navettaValue:0}:cfgOriginale,capConfig=configuraCapacita73(input.capacita73,posConfig,portoConfig);
   if(!validDate(oggi)||!Number.isFinite(tempoMs)||tempoMs<0||!Number.isSafeInteger(maxTentativi)||maxTentativi<0||!Number.isFinite(maxVuotoAggiuntivoMin)||maxVuotoAggiuntivoMin<0||!Number.isFinite(maxTempoRiparazioneMs)||maxTempoRiparazioneMs<0)throw Error('Parametri ricerca non validi');
   ids(trips,'viaggi');const D=ids(drivers,'autisti');
   const nonRiprogrammati=trips.filter(t=>fuori(t)||validDate(t.data)&&t.data<oggi).map(t=>({id:t.id,stato:t.esec??'passato',autista:t.autista??null}));
@@ -114,7 +116,7 @@ export function piano72(input){
   const viaggiEseguiti= [...trips.filter(t=>['completato','in_viaggio','sganciato','pronto_agganciare','da_riconsegnare'].includes(t.esec)),...(input.viaggiEseguiti??[])];
   // Eventi ripetuti vengono deduplicati nel modulo storico; evitare di
   // importare o ripianificare viaggi effettivi dal modulo di produzione.
-  const opts={...input,env,viaggiEseguiti,statoNumero};
+  const opts={...input,env,cfg,viaggiEseguiti,statoNumero};
   const available=drivers.map(d=>({id:d.id,giorni:giornateUtili72(d,date,opts)})).filter(d=>d.giorni.utiliPotenziali>0);
   const operativi=ids(input.esclusioniOperative??[],'esclusioni operative');
   if(portoConfig)for(const e of esclusioniPorto73(T,portoConfig))if(!operativi.has(e.id))operativi.set(e.id,e);
@@ -131,7 +133,7 @@ export function piano72(input){
   const legame=(gs,n)=>{const a=gs.find(g=>g.trips.some(t=>t.id===n.sgancio)),b=gs.find(g=>g.trips.some(t=>t.id===n.aggancio)),s=a?.ev.per.find(p=>p.id===n.sgancio),h=b?.ev.per.find(p=>p.id===n.aggancio);const fisica=!!(s&&h&&a.driver.id===b.driver.id&&attesaRotazione72(a.ev,by.get(n.sgancio),by.get(n.aggancio))!=null);const coerente=!!(s&&h&&s.end<=h.start&&h.begin<=h.start&&Math.floor(h.end/1440)===Math.floor(h.start/1440)&&Math.floor(s.end/1440)===Math.floor(h.start/1440)&&(!a||!b||a.driver.id!==b.driver.id||fisica));return {a:a?.driver.id,b:b?.driver.id,coerente,fisica};};
   const dipendenzeOK=gs=>note.every(n=>{if(n.dipendenzaOperativa!==true)return true;const l=legame(gs,n);return !l.b||l.coerente;})&&dipendenzeRitiroPorto73(gs,portoConfig,T);
   let originale;
-  try{const baseArgs={...input,env,...(portoConfig?{esclusioniOperative:[...operativi.values()]}:{}),trips:T,confermati:locks,tuttiViaggi:[...new Map(viaggiEseguiti.map(t=>[t.id,t])).values()]};originale=input.pianoBase??(input.baseSnapshotPuro===true&&!input.ammessoOperativo?creaBase72({...baseArgs,snapshotPuro:true}).piano:creaBase71(baseArgs));}catch(e){return fail('BASE71_NON_DISPONIBILE',String(e.message));}
+  try{const baseArgs={...input,env,cfg,...(portoConfig?{esclusioniOperative:[...operativi.values()]}:{}),trips:T,confermati:locks,tuttiViaggi:[...new Map(viaggiEseguiti.map(t=>[t.id,t])).values()]};originale=input.pianoBase??(input.baseSnapshotPuro===true&&!input.ammessoOperativo?creaBase72({...baseArgs,snapshotPuro:true}).piano:creaBase71(baseArgs));}catch(e){return fail('BASE71_NON_DISPONIBILE',String(e.message));}
   // La partizione del piano legacy deve corrispondere alle richieste. Nessuna
   // correzione silenziosa di input stantio o conti doppi.
   let baseOwner=new Map(),baseUn=new Map();
@@ -300,6 +302,7 @@ export function piano72(input){
     if(ok){const eff=alla(d,t.data,input.sost);ok=giornataDisponibile(d,t.data,opts).stato!=='non_disponibile'&&(!eff.formati?.length||eff.formati.includes(t.formato))&&(!eff.compagnie?.length||eff.compagnie.includes(t.compagnia))&&(!sganciaAggancia(t)||!haSemirimorchio(eff));}
     eleggibilita.set(k,ok);return ok;
   }
+  const capDiag={tentati:0,recuperati:0,scarti:{},primaMetri:null,dopoMetri:null};
   const posDiag={primaMetri:null,dopoMetri:null,tentati:0,mosse:0};
   let mosseVuoto=0,mosseRischio63=0;const scartiExtra={},scartiPorto73={};let mossePorto73=0;
   const rischioCache63=new WeakMap();
@@ -309,7 +312,7 @@ export function piano72(input){
   const selettivo64=input.strategiaRischio64===true;
   const scarta64=(solo,k)=>{if(solo&&input.diagnosticaRischio64===true)diag64.scarti[k]=(diag64.scarti[k]??0)+1;return false;};
 
-  function tenta(next,required=null,soloVuoto=false,soloRischio=false,soloPos=false){
+  function tenta(next,required=null,soloVuoto=false,soloRischio=false,soloPos=false,soloCap=false){
     check();
     // Una proposta non deve far sparire viaggi già assegnati.
     if([...bestOwner.keys()].some(id=>!next.has(id)))return scarta64(soloRischio,'partizione');
@@ -322,9 +325,16 @@ export function piano72(input){
     if([...protectedPairs()].some(k=>!pairs.has(k))||best.rotazioni.some(r=>r.legameEconomico&&r.coerente&&!links.has(chiave(r)))||required&&!pairs.has(required)){scarti.coppia++;return scarta64(soloRischio,'rotazione');}
     const bloccoPorto=portoConfig?guardiaPorto73(c.porto73,best.porto73):null;
     if(bloccoPorto){scarti.preferenza++;scartiPorto73[bloccoPorto]=(scartiPorto73[bloccoPorto]??0)+1;return scarta64(soloRischio,'porto73');}
-    const bloccoExtra=(input.proteggiExtra62===true||soloRischio||soloPos)?vincoloExtra62(c,best):null;
+    const bloccoExtra=(input.proteggiExtra62===true||soloRischio||soloPos||soloCap)?vincoloExtra62(c,best):null;
     if(bloccoExtra){scarti.preferenza++;scartiExtra[bloccoExtra]=(scartiExtra[bloccoExtra]??0)+1;return scarta64(soloRischio,'extra');}
     const gate=gatePreferenza(c,best,base,maxVuotoAggiuntivoMin,available);
+    if(soloCap){
+      const shape=q=>({groups:q.piano.byDriver,righe:q.economia.righe,rischio:q.porto73.rischio});
+      const fail=guardiaCapacita73(shape(c),shape(best),capConfig);
+      if(fail){capDiag.scarti[fail]=(capDiag.scarti[fail]??0)+1;return false;}
+      if(!gate||gate.logistico&&c.economia.programmatoNotoCents<best.economia.programmatoNotoCents)return false;
+      best=c;bestOwner=next;moves++;capDiag.recuperati++;return true;
+    }
     if(soloRischio){
       if(!gate||gate.logistico){
         const x=c.metriche,y=best.metriche,z=base.metriche;
@@ -360,7 +370,8 @@ export function piano72(input){
   }
   // Every phase has a reserved budget. The old first exhaustive rotation
   // loop spent all attempts before the fair distribution pass could run.
-  const capPrima=posConfig&&portoConfig?.regimeCompleto?Math.max(0,maxTentativi-Math.max(1,Math.floor(maxTentativi*.15))):maxTentativi;
+  const capFinale=capConfig?Math.max(0,maxTentativi-Math.max(1,Math.floor(maxTentativi*.2))):maxTentativi;
+  const capPrima=posConfig&&portoConfig?.regimeCompleto?Math.max(0,capFinale-Math.max(1,Math.floor(capFinale*.15))):capFinale;
   const limite=f=>Math.min(capPrima,Math.max(1,Math.floor(capPrima*f)));
   const within=n=>tentativi<n&&tentativi<maxTentativi;
   const saldo=()=>bilancio(best,available).per;
@@ -579,7 +590,7 @@ export function piano72(input){
     for(const c of ordered){if(!within(limite(.65)))break;tryPair(c,limite(.65),true);}
     // Give residual operational capacity its own budget; prefer verified
     // availability/low known daily balance, not arbitrary driver ID.
-    for(const u of [...best.piano.unassigned].sort((a,b)=>(prior[by.get(a.id)?.priorita]??1)-(prior[by.get(b.id)?.priorita]??1)||order(by.get(a.id),by.get(b.id)))){
+    if(!capConfig)for(const u of [...best.piano.unassigned].sort((a,b)=>(prior[by.get(a.id)?.priorita]??1)-(prior[by.get(b.id)?.priorita]??1)||order(by.get(a.id),by.get(b.id)))){
       if(!within(limite(.75)))break;if(operativi.has(u.id)||bestOwner.has(u.id))continue;for(const d of orderDrivers([u.id]).slice(0,12)){if(!within(limite(.75)))break;check();const next=new Map(bestOwner);next.set(u.id,d);if(tenta(next))break;}
     }
     if(portoConfig&&within(limite(.87)))miglioraPorto73(Math.min(limite(.87),tentativi+30));
@@ -592,21 +603,35 @@ export function piano72(input){
     if(within(limite(.96)))riequilibra(limite(.96));
     if(within(capPrima))riduciVuoto(capPrima);
     if(profiloRischio63){if(input.diagnosticaRischio64===true)diag64.budgetPrima=maxTentativi-tentativi;primaRischio63=rischioDi63(best);if(within(capPrima))riduciRischio63(capPrima);}
-    if(posConfig&&portoConfig?.regimeCompleto&&within(maxTentativi))miglioraPosizionamenti73(maxTentativi);
+    if(posConfig&&portoConfig?.regimeCompleto&&within(capFinale))miglioraPosizionamenti73(capFinale);
+    if(posConfig)posDiag.dopoMetri=metriVuoto73(best.piano.byDriver,posConfig);
+    if(capConfig&&within(maxTentativi)){
+      capDiag.primaMetri=metriVuoto73(best.piano.byDriver,posConfig);
+      const pending=best.piano.unassigned.filter(u=>!operativi.has(u.id)&&!bestOwner.has(u.id)).map(u=>by.get(u.id));
+      for(const {t} of ordinaCapacita73({trips:pending,groups:best.piano.byDriver,righe:best.economia.righe,config:capConfig,ammesso:(d,t)=>eleggibile(t.id,d.id),priorita:t=>prior[t.priorita]??1,check})){
+      if(!within(maxTentativi)||capDiag.tentati>=50)break;
+      for(const q of candidatiCapacita73({trip:t,groups:best.piano.byDriver,righe:best.economia.righe,config:capConfig,ammesso:d=>eleggibile(t.id,d.id)})){
+        if(!within(maxTentativi)||capDiag.tentati>=50)break;
+        check();const next=new Map(bestOwner);next.set(t.id,q.autista);capDiag.tentati++;
+        if(tenta(next,null,false,false,false,true))break;
+      }
+      }
+    }
     if(tentativi>=maxTentativi)scaduto=true;
-  }catch(e){if(e===budgetError)scaduto=true;else{errore=String(e.message);best=base;bestOwner=new Map(owner);alternative=null;moves=0;mosseVuoto=0;mosseRischio63=0;mossePorto73=0;posDiag.mosse=0;posDiag.primaMetri=null;}}
+  }catch(e){if(e===budgetError)scaduto=true;else{errore=String(e.message);best=base;bestOwner=new Map(owner);alternative=null;moves=0;mosseVuoto=0;mosseRischio63=0;mossePorto73=0;posDiag.mosse=0;posDiag.primaMetri=null;capDiag.recuperati=0;capDiag.primaMetri=null;posDiag.dopoMetri=null;}}
   // Verifica indipendente della partizione e delle assegnazioni prima di
   // riconsegnare la proposta. Una anomalia torna solo alla base convalidata.
   const ricercaMs=now()-searchStart,verificaStart=now();
   try{
     const final=valutaPiano(bestOwner,reasons);if(!final||final.kpi.assigned+final.kpi.unassigned!==T.length)throw Error('Partizione finale non valida');
     const checked=descrivi(final,bestOwner);if(JSON.stringify(checked.metriche)!==JSON.stringify(best.metriche)||JSON.stringify(checked.rotazioni)!==JSON.stringify(best.rotazioni)||JSON.stringify(checked.economia)!==JSON.stringify(best.economia)||portoConfig&&JSON.stringify(checked.porto73)!==JSON.stringify(best.porto73))throw Error('Convalida non ripetibile');if(mosseRischio63&&JSON.stringify(valutaRischio63(checked.piano,profiloRischio63))!==JSON.stringify(rischioDi63(best)))throw Error('Stress finale non ripetibile');best=checked;
-  }catch(e){errore=String(e.message);alternative=null;moves=0;mosseVuoto=0;mosseRischio63=0;mossePorto73=0;primaRischio63=null;posDiag.mosse=0;posDiag.primaMetri=null;
+  }catch(e){errore=String(e.message);alternative=null;moves=0;mosseVuoto=0;mosseRischio63=0;mossePorto73=0;primaRischio63=null;posDiag.mosse=0;posDiag.primaMetri=null;capDiag.recuperati=0;capDiag.primaMetri=null;posDiag.dopoMetri=null;
     try{const fallback=valutaPiano(owner,reasons);if(!fallback)throw Error('Base non riconvalidabile');const checked=descrivi(fallback,owner);if(JSON.stringify(checked.metriche)!==JSON.stringify(base.metriche)||JSON.stringify(checked.rotazioni)!==JSON.stringify(base.rotazioni)||JSON.stringify(checked.economia)!==JSON.stringify(base.economia)||portoConfig&&JSON.stringify(checked.porto73)!==JSON.stringify(base.porto73))throw Error('Base cambiata durante la verifica');best=checked;}catch(f){return fail('NESSUNA_BASE_RICONVALIDABILE',String(f.message));}
   }
-  if(posConfig){posDiag.dopoMetri=metriVuoto73(best.piano.byDriver,posConfig);if(posDiag.primaMetri==null)posDiag.primaMetri=posDiag.dopoMetri;}
+  if(posConfig){if(posDiag.dopoMetri==null)posDiag.dopoMetri=metriVuoto73(best.piano.byDriver,posConfig);if(posDiag.primaMetri==null)posDiag.primaMetri=posDiag.dopoMetri;}
+  if(capConfig){capDiag.dopoMetri=metriVuoto73(best.piano.byDriver,posConfig);if(capDiag.primaMetri==null)capDiag.primaMetri=capDiag.dopoMetri;}
   const rischioFinale63=profiloRischio63?valutaRischio63(best.piano,profiloRischio63):null;
   // An optional trade-off is never allowed to invalidate the checked plan.
   try{if(alternative)alternative=completaDescrizione(alternative);}catch{alternative=null;}
-  return {ok:true,stato:moves?'proposta':'fallback',motivo:errore?'ERRORE_RICERCA':scaduto?'LIMITE_RICERCA':moves?'MIGLIORAMENTO_CONVALIDATO':'NESSUN_MIGLIORAMENTO_SICURO',errore,bozza:true,daVerificare:true,baseRiparata:repaired,riparazioneEsaurita,nonRiprogrammati,base,...best,alternativaDaValutare:alternative,scartiRicerca:scarti,...(portoConfig?{mossePorto73,scartiPorto73}:{}),...(Object.keys(scartiExtra).length?{scartiExtra}:{}),mosseVuoto,...(posConfig?{posizionamenti73:posDiag}:{}),...(profiloRischio63?{rischio63:rischioFinale63,primaRischio63,mosseRischio63,...(input.diagnosticaRischio64===true?{diagnostica64:diag64}: {})}:{}),massimoAbbinabile,candidatiInAttesa,tentativi,valutazioniEffettive,riusoSequenze,moves,tempoPreparazioneMs:baseMs,tempoRicercaMs:ricercaMs,tempoVerificaFinaleMs:now()-verificaStart,tempoEsaurito:scaduto};
+  return {ok:true,stato:moves?'proposta':'fallback',motivo:errore?'ERRORE_RICERCA':scaduto?'LIMITE_RICERCA':moves?'MIGLIORAMENTO_CONVALIDATO':'NESSUN_MIGLIORAMENTO_SICURO',errore,bozza:true,daVerificare:true,baseRiparata:repaired,riparazioneEsaurita,nonRiprogrammati,base,...best,alternativaDaValutare:alternative,scartiRicerca:scarti,...(portoConfig?{mossePorto73,scartiPorto73}:{}),...(Object.keys(scartiExtra).length?{scartiExtra}:{}),mosseVuoto,...(posConfig?{posizionamenti73:posDiag}:{}),...(capConfig?{capacita73:capDiag}:{}),...(profiloRischio63?{rischio63:rischioFinale63,primaRischio63,mosseRischio63,...(input.diagnosticaRischio64===true?{diagnostica64:diag64}: {})}:{}),massimoAbbinabile,candidatiInAttesa,tentativi,valutazioniEffettive,riusoSequenze,moves,tempoPreparazioneMs:baseMs,tempoRicercaMs:ricercaMs,tempoVerificaFinaleMs:now()-verificaStart,tempoEsaurito:scaduto};
 }

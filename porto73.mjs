@@ -42,9 +42,10 @@ export function configuraPorto73(v){
     if(!txt(s?.autista)||!date(s.data)||!Object.hasOwn(fasce,s.fascia))throw Error('Stato fascia non valido');
     const k=key(s.autista,s.data,s.fascia),g=stati.get(k)??[];g.push({...s});stati.set(k,g);
   }
+  if(v.navettaInclusaFascia===true&&v.regimeCompleto!==true)throw Error('Navetta in fascia richiede il regime completo');
   const stress=configuraRischio63(v.scenariRischio);
   if(!stress)throw Error('Serve un profilo di stress esplicito');
-  return {fasce,prove,stati,stress,importoFasciaCents:1500,regimeCompleto:v.regimeCompleto===true};
+  return {fasce,prove,stati,stress,importoFasciaCents:1500,regimeCompleto:v.regimeCompleto===true,navettaInclusaFascia:v.navettaInclusaFascia===true};
 }
 function ritiroProva(t,e,c){
   const x=t.porto73;
@@ -131,7 +132,7 @@ export function analizzaPorto73(piano,c,oggi,confermati={},soloStruttura=false){
   const giornate=[...gg.values()].filter(g=>g.fasce.size).map(g=>({autista:g.autista,data:g.data,fasce:[...g.fasce.keys()].sort(),viaggi:g.ordinari.map(t=>t.id).sort(),modo:g.fasce.size===2?'giornata_intera':g.ordinari.length?'mista':'mezza_giornata'})).sort((a,b)=>cmp(key(a.autista,a.data),key(b.autista,b.data)));
   const ss=[...slots.values()].map(s=>({...s,viaggi:s.viaggi.sort()})).sort((a,b)=>cmp(a.chiave,b.chiave));
   const rischio=errori.length||soloStruttura?null:stressPorto73(piano,c,lavori);
-  const result=deepFreeze({ok:errori.length===0,errori,...(c.regimeCompleto?{regimeCompleto:true,vuotoMin:(piano.byDriver??[]).reduce((n,g)=>n+(g.ev?.empty??0),0)}:{}),voci:voci.sort((a,b)=>cmp(a.id,b.id)),giornate,posizioni:ss,miste:giornate.filter(g=>g.modo==='mista').length,rischio});analisiGenerate.add(result);return result;
+  const result=deepFreeze({ok:errori.length===0,errori,...(c.navettaInclusaFascia?{navettaInclusaFascia:true}:{}),...(c.regimeCompleto?{regimeCompleto:true,vuotoMin:(piano.byDriver??[]).reduce((n,g)=>n+(g.ev?.empty??0),0)}:{}),voci:voci.sort((a,b)=>cmp(a.id,b.id)),giornate,posizioni:ss,miste:giornate.filter(g=>g.modo==='mista').length,rischio});analisiGenerate.add(result);return result;
 }
 /** Proiezione conservativa a segmenti: non usa date di creazione, non
  * consuma riposi giornalieri/pausa minima, non è un replay osservato.

@@ -3,14 +3,14 @@
  * Zero/10 EUR navetta used only as explicit synthetic sensitivity, never
  * assumed operational tariff. Saturdays frozen, unconfirmed extras retained. */
 import fs from 'node:fs';
+import {pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
 import {DEFAULTS,makeEnv,evaluate,normalizeTrip,validateTrip,rng,dayIndex} from '../engine.js';
 import {conCalendarioTerminal73,CALENDARIO_TERMINAL73} from '../calendarioTerminal73.mjs';
 import {analizzaPorto73,configuraPorto73,guardiaPorto73} from '../porto73.mjs';
 import {verify} from './verify.mjs';
 import {configuraPosizionamenti73,candidatiPosizionamento73,metriVuoto73,rischioPosizionamenti73,saldoUguale73} from '../posizionamenti73.mjs';
-const N=Number(process.argv[2]??400),out=process.argv[3]??'/tmp/posizionamenti73-mese.json';
-const offset=Number(process.argv[4]??0);assert.ok(Number.isInteger(N)&&N>0&&N<=1000&&Number.isInteger(offset)&&offset>=0&&offset+N<=1000);
+
 const M='MAG',meta={verificato:true,fonte:'fixture sintetica',rilevatoIl:'2026-10-31T12:00:00Z'};
 const pos={MAG:[0,0],CT:[7,1],TF:[8,2],TD:[12,3],CD:[15,5],SC:[54,4],IC:[10,5],MI:[12,7],TR:[17,6],NC:[20,8],C1:[16,10],C2:[24,18],C3:[35,17]};
 const map={CT:'conateco',TF:'tfg',TD:'tfg-dryport',CD:'conateco-dryport',SC:'sct',IC:'intercarrier',MI:'miele',TR:'trasco',NC:'nct'};
@@ -91,6 +91,10 @@ function riepilogo(byDriver,drivers,lookup,env,cfg,config,navetta){
  for(const j of all)if(!seen.has(j.id)){const d=drivers[0],t=normalizeTrip(j.t),p=validateTrip(t,env),r=p.length?{ok:false,code:p[0][0]}:evaluate(d,[t],env,cfg);const k=r.ok?'CAPACITA_O_FASCIA':r.code;codes[k]=(codes[k]??0)+1;}
  return {assigned:seen.size,ordinary,lp:seen.size-ordinary,mixed:lp.miste,totalCents:total,weekCents:total-sat,satCents:sat,emptyKm:dist,emptyMin:empty,waitMin:wait,extraOrdinaryDays:extra.size,unknownSaturdayPortDays:daysPortoSabato.size,shifted,monthlyRemoved:byDriver.reduce((s,g)=>s+g.removed,0),minCents:Math.min(...money.values()),codes,preview,terminalCounts,crossKm:pairsMetrics(byDriver,env).cross,navette:byDriver.reduce((n,g)=>n+g.ev.navs.filter(n=>n.credited).length,0)};
 }
+export {M,meta,pos,map,L,ids,km,week,sats,dow,hour,bands,order,job,bandFault,pickDay,replayMonth,dist,matrix,rowsEconomia,dia,pairsMetrics,optimFleet,riepilogo};
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+const N=Number(process.argv[2]??400),out=process.argv[3]??'/tmp/posizionamenti73-mese.json';
+const offset=Number(process.argv[4]??0);assert.ok(Number.isInteger(N)&&N>0&&N<=1000&&Number.isInteger(offset)&&offset>=0&&offset+N<=1000);
 const results=[];
 for(let i=offset;i<offset+N;i++){
  const seed=82000+i,rnd=rng(seed),tip=i%4,days=[...week,sats[i%2],sats[2+i%2]].sort(),drivers=Array.from({length:25},(_,j)=>({id:'D'+(j+1),nome:'Sintetico',base:M,formati:['40'],compagnie:['MSC']}));
@@ -105,3 +109,5 @@ for(let i=offset;i<offset+N;i++){
 }
 const sum=(a,k)=>results.reduce((n,r)=>n+r[a][k],0),metrics=['assigned','ordinary','lp','mixed','totalCents','weekCents','satCents','emptyKm','emptyMin','waitMin','extraOrdinaryDays','unknownSaturdayPortDays','shifted','monthlyRemoved','minCents','crossKm','navette'];
 const result={months:N,drivers:25,days:23,demand:results.reduce((n,r)=>n+r.demand,0),...Object.fromEntries(['base','optimized'].map(a=>[a,Object.fromEntries(metrics.map(k=>[k,sum(a,k)]))]))};console.log(JSON.stringify(result,null,2));
+
+}

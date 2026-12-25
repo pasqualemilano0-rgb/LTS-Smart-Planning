@@ -155,9 +155,13 @@ function calcolaEconomiaInterna72({trips,assegnazioni={},confermati={},tariffe=[
   // Una sola potenziale navetta per autista/giorno, in ordine di partenza.
   // Una navetta certa già remunerata non viene pagata di nuovo. Se lo stato
   // dello storico è ignoto oggi/passato o ci sono viaggi congelati, non stimare.
+  // Regime confermato 25/12: il trasferimento fisico piazzale-terminal
+  // e ritorno è lavorato porto. Il riposizionamento vuoto del motore
+  // NON è un servizio pagabile, né crea una fascia. Solo voci LP attestate.
+  const inclusa=porto73?.navettaInclusaFascia===true;
   const groups=new Map();
-  if(!Array.isArray(navette)){for(const r of rows.values())if(!r.congelato){r.navetteGiorni.push({data:r.data,cents:null});issue(r,'NAVETTE_NON_VERIFICATE');}}
-  for(const n of Array.isArray(navette)?navette:[]){
+  if(!inclusa&&!Array.isArray(navette)){for(const r of rows.values())if(!r.congelato){r.navetteGiorni.push({data:r.data,cents:null});issue(r,'NAVETTE_NON_VERIFICATE');}}
+  for(const n of !inclusa&&Array.isArray(navette)?navette:[]){
     const r=rows.get(n.viaggio);if(!r)continue;
     if(n.autista!==r.autista||!dataValida(n.data)||!Number.isSafeInteger(n.minuto)||dayToDate(Math.floor(n.minuto/1440))!==n.data)throw new Error('Evento navetta incoerente');
     const key=JSON.stringify([n.autista,n.data]);if(!groups.has(key))groups.set(key,[]);const g=groups.get(key);
