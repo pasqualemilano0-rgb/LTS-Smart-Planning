@@ -88,3 +88,11 @@ test('stessa fascia, terminal diversi in sequenza: la quota resta una sola',()=>
 test('passaggio al successivo viaggio non deve peggiorare neppure sotto stress',()=>{
  const f=source([P(1,'ritiro_vuoto_viaggio','07:00')],[V(1)]);f.S.drivers=D(1);const r=plan(f);assert.equal(r.ok,true);assert.ok(r.proposta.porto73.rischio[0].righe.find(x=>x.id==='V1').passaggio===0);
 });
+
+import {conCalendarioTerminal73} from '../calendarioTerminal73.mjs';
+test('snapshot: orari dichiarati CT/TFG/SCT, ritiro non dichiarato resta escluso, sabato SCT fino 13',()=>{
+ const loc=LOC.map(l=>l.id==='CT'?{...l,nome:'CONATECO',orari:{'*':[[0,1440]]}}:l.id==='TFG'?{...l,nome:'TFG',orari:{'*':[[0,1440]]}}:l).concat([{id:'SCT',nome:'SCT',tipo:'terminal',porto:'SA'}]);const tt=Object.fromEntries(loc.map(a=>[a.id,Object.fromEntries(loc.map(b=>[b.id,a.id===b.id?0:15]))]));
+ const e=conCalendarioTerminal73(makeEnv(loc,tt,{dwell:t=>({min:t.mag64?10:60})}),{associazioni:[{id:'CT',calendario:'conateco'},{id:'TFG',calendario:'tfg'},{id:'SCT',calendario:'sct'}],magazzini:['MAG']});
+ const f=source([P(1,'ritiro_pieno_magazzino','07:00'),P(2,'ritiro_pieno_magazzino','08:00',{terminal:'TFG'}),P(3,'ritiro_vuoto_magazzino','12:05',{terminal:'SCT',data:'2027-01-16'})],[],{env:e});
+ const r=plan(f);assert.equal(r.ok,true,r.motivo+':'+r.proposta?.dettaglio);assert.equal(r.proposta.piano.kpi.assigned,2);assert.ok(r.proposta.piano.unassigned.some(x=>x.id==='P2'));assert.equal(r.diagnostica.find(x=>x.id==='P2').stato,'da_verificare');assert.equal(r.proposta.economia.righe.find(x=>x.id==='P3').portoCents,1500);assert.equal(r.proposta.economia.righe.find(x=>x.id==='P3').portoSabatoCents,null);
+});

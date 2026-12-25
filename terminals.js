@@ -17,6 +17,9 @@ export function festivi(y) {
   const o = Object.fromEntries(fx.map(([m, d, n]) => [iso(Date.UTC(y, m - 1, d) / 86400000), n]));
   const e = easterDay(y); o[iso(e)] = 'Pasqua'; o[iso(e + 1)] = 'Lunedì dell’Angelo'; return o;
 }
+// Cache privata, limitata: festivi() resta una funzione con risultato nuovo.
+const holidayCache=new Map();
+const holidayAt=(day,date)=>{const year=new Date(day*86400000).getUTCFullYear();if(!holidayCache.has(year)){if(holidayCache.size>=8)holidayCache.delete(holidayCache.keys().next().value);holidayCache.set(year,festivi(year));}return holidayCache.get(year)[date];};
 /** Apertura: null se la struttura non ha orari (non verificabile). Patroni locali e ponti: solo inseriti a mano in `chiusure`. */
 export function isOpen(loc, abs) {
   const o = loc?.orari; if (!o && !loc?.chiusure?.length && !loc?.straordinarie?.length) return { ok: true, noData: true };
@@ -26,7 +29,7 @@ export function isOpen(loc, abs) {
     if (tod >= (c.da ?? 0) && tod < (c.a ?? 1440)) return { ok: false, why: 'chiusura intermedia ' + hhmm(c.da ?? 0) + '-' + hhmm(c.a ?? 1440) + (c.motivo ? ' (' + c.motivo + ')' : '') };
   }
   const ex = (loc.straordinarie || []).find(s => s.data === date);
-  const fest = festivi(new Date(day * 86400000).getUTCFullYear())[date];
+  const fest = holidayAt(day,date);
   let iv, tag = '';
   if (ex) { iv = ex.intervalli; tag = 'apertura straordinaria '; }
   else if (!o) return { ok: true, noData: true };
