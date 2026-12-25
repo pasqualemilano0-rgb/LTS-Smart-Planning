@@ -5,17 +5,17 @@
 import {pt, festivi} from './terminals.js';
 const weekdays = ['0','1','2','3','4'];
 const schedule = (feriale,sabato) => Object.freeze(Object.fromEntries([...weekdays.map(d=>[d,feriale]),...(sabato?[['5',sabato]]:[])]));
-const rec=(id,nome,tipo,feriale,sabato,operazioni,compagnia=null,porto=null)=>Object.freeze({id,nome,tipo,orari:schedule(feriale,sabato),operazioni:Object.freeze(operazioni),compagnia,porto});
+const rec=(id,nome,tipo,feriale,sabato,operazioni,compagnia=null,porto=null,operazioniDal=null)=>Object.freeze({id,nome,tipo,orari:schedule(feriale,sabato),operazioni:Object.freeze(operazioni),compagnia,porto,operazioniDal});
 export const FONTE_CALENDARIO73=Object.freeze({tipo:'dichiarazione operatore',data:'2026-12-25',fuso:'Europe/Rome',validita:'orario ordinario; festivi e variazioni da verificare'});
 export const CALENDARIO_TERMINAL73=Object.freeze([
  rec('conateco','CONATECO','porto','06:30-20:00','07:00-12:00',['consegna_pieno','ritiro_pieno'],null,'NA'),
  rec('tfg','TFG','porto','07:00-12:00','07:00-12:00',['consegna_pieno'],null,'NA'),
  rec('conateco-dryport','CONATECO DRYPORT','dryport','08:00-18:00',null,['scarico_pieno']),
  rec('tfg-dryport','TFG DRYPORT','dryport','07:00-18:00','08:00-12:00',['consegna_pieno','ritiro_vuoto']),
- rec('intercarrier','Intercarrier','terminal_vuoti','08:00-17:00',null,[]),
- rec('miele','Miele','terminal_vuoti','08:00-17:00',null,[],'MSC'),
- rec('trasco','Trasco','terminal_vuoti','08:00-17:00',null,[],'MSC'),
- rec('nct','NCT','terminal_vuoti','08:00-17:00',null,[]),
+ rec('intercarrier','Intercarrier','terminal_vuoti','08:00-17:00',null,['ritiro_vuoto','riconsegna_vuoto'],null,null,'2026-12-25'),
+ rec('miele','Miele','terminal_vuoti','08:00-17:00',null,['ritiro_vuoto','riconsegna_vuoto'],'MSC',null,'2026-12-25'),
+ rec('trasco','Trasco','terminal_vuoti','08:00-17:00',null,['ritiro_vuoto','riconsegna_vuoto'],'MSC',null,'2026-12-25'),
+ rec('nct','NCT','terminal_vuoti','08:00-17:00',null,['ritiro_vuoto','riconsegna_vuoto'],null,null,'2026-12-25'),
  rec('sct','SCT','porto','07:00-18:00','07:00-13:00',['ritiro_pieno','ritiro_vuoto','scarico_pieno','scarico_vuoto'],null,'SA'),
 ]);
 // Explicit catalog key, never inferred from generic port or fuzzy name.
@@ -28,6 +28,7 @@ export function verificaCalendarioTerminal73({id,operazione,data,ingresso,uscita
  if(festivi(date.getUTCFullYear())[data])return {stato:'da_verificare',motivo:'FESTIVITA_NON_CONFERMATA',orario};
  const [da,fine]=orario.split('-').map(pt);
  if(a<da||b>fine)return {stato:'fuori_orario',motivo:'USCITA_O_INGRESSO_FUORI_ORARIO',orario};
+ if(t.operazioniDal&&data<t.operazioniDal)return {stato:'da_verificare',motivo:'OPERAZIONE_NON_CONFERMATA_STORICA',orario};
  if(!t.operazioni.includes(operazione))return {stato:'da_verificare',motivo:'OPERAZIONE_NON_INDICATA',orario};
  return {stato:'compatibile_orario_ordinario',orario};
 }
@@ -50,7 +51,7 @@ export function conCalendarioTerminal73(env,{associazioni=[],magazzini=[]}={}){
  // alla struttura, non scarico della merce presso il cliente. La corrispondenza
  // vale solo dove l'operatore ha dichiarato quello specifico movimento.
  const operation=(id,op)=>{const c=map.get(id);return op==='consegna_pieno'&&c?.operazioni.includes('scarico_pieno')?'scarico_pieno':op==='riconsegna_vuoto'&&c?.operazioni.includes('scarico_vuoto')?'scarico_vuoto':op;};
- const role=(loc,op,t)=>{const c=map.get(loc?.id);return !!c&&c.tipo==='dryport'&&loc.tipo==='terminal_esterno'&&op==='consegna_pieno'&&c.operazioni.includes(operation(loc.id,op,t));};
+ const role=(loc,op,t)=>{const c=map.get(loc?.id);return !!c&&c.operazioni.includes(operation(loc.id,op,t))&&(c.tipo==='dryport'&&loc.tipo==='terminal_esterno'&&op==='consegna_pieno'||c.tipo==='terminal_vuoti'&&loc.tipo==='deposito'&&op==='ritiro_vuoto'&&typeof t?.data==='string'&&t.data>=c.operazioniDal);};
  const check=(id,op,a,b,t)=>{
   const l=env.loc[id];if(!structure(l)||mags.has(id))return null;
   const c=map.get(id);if(!c)return {code:'CALENDARIO_IDENTITA_DA_VERIFICARE73',reason:'Struttura non associata al calendario: '+l.nome};

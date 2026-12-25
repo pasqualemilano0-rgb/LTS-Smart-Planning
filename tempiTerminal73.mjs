@@ -26,7 +26,7 @@ export function stimaPermanenza73({terminal,operazione,data,profilo='esteso',sce
  else if(terminal==='sct'&&op==='consegna_e_ritiro_stessa_visita')m=180;
  else if(profilo==='esteso'&&['tfg','conateco-dryport','tfg-dryport'].includes(terminal))m=TEMPI_DICHIARATI73[terminal][op];
  else if(deposito)m=scenarioDepositi==='favorevole'?15:20;
- return Number.isSafeInteger(m)?{minuti:m,stato:deposito?'intervallo_dichiarato':'media_dichiarata',attesaInclusa:true,fonte:TEMPI_DICHIARATI73.fonte,dal:TEMPI_DICHIARATI73.data,...(deposito?{intervalloMin:Object.freeze([15,20]),scenario:scenarioDepositi,operazioneDaAutorizzare:true}:{})}:{minuti:null,stato:'da_verificare'};
+ return Number.isSafeInteger(m)?{minuti:m,stato:deposito?'intervallo_dichiarato':'media_dichiarata',attesaInclusa:true,fonte:TEMPI_DICHIARATI73.fonte,dal:TEMPI_DICHIARATI73.data,...(deposito?{intervalloMin:Object.freeze([15,20]),scenario:scenarioDepositi,direzioneConfermata:true,autorizzazioneSingoloMovimentoDaVerificare:true}:{})}:{minuti:null,stato:'da_verificare'};
 }
 /** Apply only to exact local IDs already validated by calendar binding.
  * SCT single operations deliberately remain uncalibrated; no inferred split.

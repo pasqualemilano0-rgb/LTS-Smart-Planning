@@ -18,26 +18,24 @@ const ids=Object.keys(pos),km=Object.fromEntries(ids.map(a=>[a,Object.fromEntrie
 const calendario={associazioni:Object.entries(map).map(([id,calendario])=>({id,calendario})),magazzini:[m]};
 const fasce={M:{da:'06:00',a:'12:00'},P:{da:'12:00',a:'18:00'}},meta={verificato:true,fonte:'fixture sintetica',rilevatoIl:'2027-01-12T08:00:00Z'},hm=x=>String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0'),sort=(a,b)=>a.start-b.start||a.id.localeCompare(b.id);
 const dayType=i=>i%23>=21?'sabato':'feriale';
-/** Synthetic-only counterfactual. Default calendar remains unchanged.
- * The fixture has no manual closures/extra hours; only the explicit unknown
- * operation on a weekday within the original calendar can be lifted.
- * Never use this helper on operational input. */
-function conDepositiIpotetici(env){
+/** Historical fixture only: replay the pre-confirmation constraint.
+ * The current catalog is always the authority for a confirmed scenario.
+ * No check is ever relaxed by this fixture. */
+function conDepositiNonConfermati(env){
  const cal=env.calendarioTerminal73;
  return {...env,calendarioTerminal73:{...cal,check:(id,op,a,b,t)=>{
-  const failure=cal.check(id,op,a,b,t),l=env.loc[id];
-  if(!dep.includes(id)||!['ritiro_vuoto','riconsegna_vuoto'].includes(op)||failure?.code!=='CALENDARIO_DA_VERIFICARE73'||!failure.reason.includes('OPERAZIONE_NON_INDICATA'))return failure;
-  if(l.chiusure?.length||l.straordinarie?.length||l.ultimoIngresso)return failure;
-  return null; // Only the explicit unknown-direction guard in this fixture.
+  const failure=cal.check(id,op,a,b,t);
+  if(failure||!dep.includes(id)||!['ritiro_vuoto','riconsegna_vuoto'].includes(op))return failure;
+  return {code:'CALENDARIO_DA_VERIFICARE73',reason:env.loc[id].nome+': OPERAZIONE_NON_INDICATA (fase 10.1)'};
  }}};
 }
-export function generaGiornoTempi73(i,ipotesiDepositi=false){
+export function generaGiornoTempi73(i,depositiConfermati=true){
  const seed=90000+i,r=rng(seed),tip=i%4,sab=dayType(i)==='sabato',data=sab?'2027-01-16':'2027-01-13',oggi='2027-01-12';
  const pick=a=>a[Math.floor(r()*a.length)],trips=[],prove=[],drivers=Array.from({length:25},(_,j)=>({id:'D'+String(j+1).padStart(2,'0'),nome:'Autista sintetico',base:m,formati:['40'],compagnie:['MSC'],semirimorchio:false,indisponibile:r()<.08?[data]:[]}));
  const tempo=tip===3?1.18:1,tt=Object.fromEntries(ids.map(a=>[a,Object.fromEntries(ids.map(b=>[b,a===b?0:Math.ceil((8+km[a][b]*1.15)*tempo*(.88+.24*r()))]))]));
  const cfg={...DEFAULTS,portService:30,portHours:{NA:null,SA:null},navettaValue:0,portCongestion:{NA:0,SA:0}};
  const env0={...makeEnv(L,tt,{dwell:t=>({min:t.mag64?.tipo==='porto'?5:t.cliente==='C3'?240:tip===3?75:45})}),porto73Attivo:true};
- const strict=conCalendarioTerminal73(env0,calendario),env=ipotesiDepositi?conDepositiIpotetici(strict):strict,n=[36,46,54,46][tip]+Math.floor(r()*7);
+ const strict=conCalendarioTerminal73(env0,calendario),env=depositiConfermati?strict:conDepositiNonConfermati(strict),n=[36,46,54,46][tip]+Math.floor(r()*7);
  for(let j=0;j<n;j++){
   const id='V'+i+'-'+j,band=r()<.53?'M':'P',ora=hm((band==='M'?420:720)+Math.floor(r()*9)*30),kind=pick(['export','export','import','drop','drop','pieno','vuoto','vuoto']),client=pick(['C1','C2','C3']),ciclo='C-'+id,container='TEST-'+id,cutoff=data+'T'+(band==='M'?'11:55':'18:00'),apertura=data+'T06:00';
   const base={id,uid:'U'+id,cliente:client,tipo:'diretto',operazione:'carico',ritiro:'TD',destinazione:client,riconsegna:'CT',data,ora,compagnia:'MSC',formato:'40',valore:[20,25,30][Number(client.slice(-1))-1]};
@@ -58,7 +56,7 @@ export function generaGiornoTempi73(i,ipotesiDepositi=false){
  const tariffe=['C1','C2','C3'].map((c,j)=>({id:c,cliente:c,sede:c,servizio:'diretto',trasfertaCents:[2000,2500,3000][j],extraCents:0,...meta}));
  const ingressiSct=Array.from({length:2+Math.floor(r()*3)},()=>hm(420+Math.floor(r()*23)*30));
  const sct=ingressiSct.map(ingresso=>stimaVisitaSct73({data,ingresso,consegna:'scarico_pieno',ritiro:'ritiro_vuoto',stessaVisita:true}));
- return {seed,tip,sab,data,oggi,ipotesiDepositi,trips:trips.sort(sort),drivers,env,cfg,porto,tariffe,sct};
+ return {seed,tip,sab,data,oggi,depositiConfermati,trips:trips.sort(sort),drivers,env,cfg,porto,tariffe,sct};
 }
 function saldo(ts){
  const bands=new Set(ts.filter(candidatoPorto73).map(t=>t.data+'|'+(t.ora<'12:00'?'M':'P')));
@@ -93,15 +91,15 @@ function run(x,profilo,scenarioDepositi){
  const cop=coperturaTempi73(p.piano,env),unknown=cop.filter(c=>c.daVerificare).length;
  return {p,env,metrics:{assigned:seen.size,ordinary:ordinary.length,lp:seen.size-ordinary.length,mixed:p.porto73.miste,cents:pay,emptyKm:gs.flatMap(g=>g.ev.seg).filter(s=>s.k==='guida-vuoto').reduce((n,s)=>n+km[s.a][s.b],0),emptyMin:p.metriche.vuotoMin,waitMin:p.metriche.attesaMin,engaged:gs.reduce((n,g)=>n+g.ev.engaged,0),delays:p.metriche.ritardi,available:x.drivers.filter(d=>!d.indisponibile.includes(x.data)).length,unknownGate:unknown,knownGate:cop.length-unknown,unknownSatLP:x.sab?p.porto73.giornate.filter(g=>g.modo!=='nessuna').length:0,depGate:cop.filter(c=>dep.map(d=>map[d]).includes(c.terminal)).length}};
 }
-export function confrontoGiornoTempi73(i,ipotesiDepositi=false){
- const x=generaGiornoTempi73(i,ipotesiDepositi),a=run(x,'fase10','prudenziale'),b=run(x,'esteso','prudenziale'),c=run(x,'esteso','favorevole');
+export function confrontoGiornoTempi73(i,depositiConfermati=true){
+ const x=generaGiornoTempi73(i,depositiConfermati),a=run(x,'fase10','prudenziale'),b=run(x,'esteso','prudenziale'),c=run(x,'esteso','favorevole');
  let invalidGroups=0,affected=0;for(const g of a.p.piano.byDriver){const ev=evaluate(g.driver,g.trips,b.env,x.cfg);if(!ev.ok||!analizzaPorto73({cfg:x.cfg,byDriver:[{driver:g.driver,trips:g.trips,ev}]},configuraPorto73(x.porto),x.oggi,{},true).ok){invalidGroups++;affected+=g.trips.length;}}
  const sct={richieste:x.sct.length,compatibili:x.sct.filter(s=>s.stato==='compatibile_orario_ordinario').length};
  const example=b.p.piano.byDriver.find(g=>g.trips.length>=2&&g.trips.some(candidatoPorto73)&&g.trips.some(t=>!candidatoPorto73(t)));
  const preview=example?{data:x.data,autista:example.driver.id,cents:saldo(example.trips),rows:example.trips.map(t=>{const p=example.ev.per.find(v=>v.id===t.id),base=dayIndex(t.data)*1440;return {id:t.id,cliente:t.cliente,from:b.env.loc[t.ritiro].nome,to:b.env.loc[t.riconsegna].nome,lp:candidatoPorto73(t),inizio:hm(p.begin-base),fine:hm(p.end-base),cents:b.p.economia.righe.find(r=>r.id===t.id)?.portoCents??t.valore*100};})}:null;
- return {seed:x.seed,tip:x.tip,sab:x.sab,ipotesiDepositi:x.ipotesiDepositi,demand:x.trips.length,baseline:a.metrics,prudente:b.metrics,favorevole:c.metrics,invalidGroups,affected,sct,preview};
+ return {seed:x.seed,tip:x.tip,sab:x.sab,depositiConfermati:x.depositiConfermati,demand:x.trips.length,baseline:a.metrics,prudente:b.metrics,favorevole:c.metrics,invalidGroups,affected,sct,preview};
 }
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
- const N=Number(process.argv[2]??400),out=process.argv[3]??'/tmp/tempi73-giorni.json',offset=Number(process.argv[4]??0),ipotesi=process.argv[5]==='--ipotesi-depositi',rows=[];assert.ok(Number.isInteger(N)&&N>0&&N<=400&&Number.isInteger(offset)&&offset>=0&&offset+N<=400);
- for(let i=offset;i<offset+N;i++){rows.push(confrontoGiornoTempi73(i,ipotesi));if((i-offset+1)%5===0||i-offset+1===N){fs.writeFileSync(out,JSON.stringify(rows));console.log('completed',i-offset+1,'/',N);}}
+ const N=Number(process.argv[2]??400),out=process.argv[3]??'/tmp/tempi73-giorni.json',offset=Number(process.argv[4]??0),confermati=process.argv[5]!=='--storico-depositi',rows=[];assert.ok(Number.isInteger(N)&&N>0&&N<=400&&Number.isInteger(offset)&&offset>=0&&offset+N<=400);
+ for(let i=offset;i<offset+N;i++){rows.push(confrontoGiornoTempi73(i,confermati));if((i-offset+1)%5===0||i-offset+1===N){fs.writeFileSync(out,JSON.stringify(rows));console.log('completed',i-offset+1,'/',N);}}
 }
