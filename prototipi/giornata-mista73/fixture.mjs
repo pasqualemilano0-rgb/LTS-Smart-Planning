@@ -13,3 +13,9 @@ export function fixtureGiornataMista73({ordine='navetta_cliente',data='2027-01-1
  const riposo=pausa?{verificato:true,fonte:'fixture sintetica',riferimento:'PAUSA-'+id,autista,data,sito:'P',liberoDaCompiti:true,da:pausaDa??(mattina?'12:10':'11:15'),a:pausaA??(mattina?'12:55':'12:00')}:null;
  return {navetta:n.richiesta,viaggio,provaCliente,ordine,pausa:riposo,driver:n.driver,env:makeEnv(L,tt),calendario,cfg:{...DEFAULTS},disponibilita:n.disponibilita,storico:[],impegni:[],fasce:n.fasce};
 }
+// Explicit synthetic declarations, NOT inferred availability or real appointments.
+export function opzioniRobusteFixture73(x,{appuntamenti=false,pause=false}={}){
+ if(!x.pausa)return [];
+ const m=x.ordine==='navetta_cliente',slots=appuntamenti?(m?['13:45','14:00','14:15']:['07:15','07:30']):[x.viaggio.ora],breaks=pause?(m?[['12:40','13:25'],['12:45','13:30']]:[['11:15','12:00'],['11:00','11:45']]):[[x.pausa.da,x.pausa.a]];
+ return [...new Set([x.viaggio.ora,...slots])].flatMap(ora=>breaks.map(([da,a],i)=>({fonte:'fixture sintetica',verificato:true,riferimento:'OP-'+x.viaggio.id+'-'+ora+'-'+i,viaggio:x.viaggio.id,uid:x.viaggio.uid,autista:x.driver.id,data:x.viaggio.data,sede:x.viaggio.destinazione,ordine:x.ordine,ora,da,a,appuntamentoAlternativoConfermato:appuntamenti,pausaAlternativaConfermata:pause,liberoDaCompiti:true,sito:x.navetta.piazzale})));
+}

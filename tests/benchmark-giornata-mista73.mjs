@@ -1,9 +1,10 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import {rng,parseTime} from '../engine.js';
-import {fixtureGiornataMista73 as fixture} from '../prototipi/giornata-mista73/fixture.mjs';
+import {fixtureGiornataMista73 as fixture,opzioniRobusteFixture73 as options} from '../prototipi/giornata-mista73/fixture.mjs';
 import {valutaGiornataMista73 as v} from '../giornataMista73.mjs';
-const N=400,rows=[],tot={candidati:0,assenti:0,fissi:0,flessibili:0,iniziali:0,finali:0,recuperati:0,navettaPrima:0,clientePrima:0,quoteNote:0,quoteIgnote:0,compensiNotiCents:0,guidaMin:0,impegnoMin:0,vuotoMin:0,stressCompatibili:0,stressConfermati:0,sabati:0},motivi={},motiviStress={};
+import {revisioneRobustaMista73 as robust} from '../robustaMista73.mjs';
+const N=400,rows=[],tot={candidati:0,assenti:0,fissi:0,flessibili:0,iniziali:0,finali:0,recuperati:0,navettaPrima:0,clientePrima:0,quoteNote:0,quoteIgnote:0,compensiNotiCents:0,guidaMin:0,impegnoMin:0,vuotoMin:0,stressCompatibili:0,stressConfermati:0,robusti:0,robustiRecuperati:0,stressQuotaIgnote:0,sabati:0},motivi={},motiviStress={};
 const compat=r=>r.stato==='compatibile_stima';
 for(let i=0;i<N;i++){
  const seed=94000+i,r=rng(seed),sabato=i%23>=21,data=sabato?'2027-01-16':'2027-01-13',row=Object.fromEntries(Object.keys(tot).map(k=>[k,0]));row.seed=seed;row.sabati=sabato?1:0;
@@ -27,7 +28,14 @@ for(let i=0;i<N;i++){
    row.finali++;row[used==='navetta_cliente'?'navettaPrima':'clientePrima']++;row.guidaMin+=b.guidaMin;row.impegnoMin+=b.impegnoMin;row.vuotoMin+=b.vuotoMin;
    if(b.compensoCents==null)row.quoteIgnote++;else{row.quoteNote++;row.compensiNotiCents+=b.compensoCents;}
   }else motivi[b.motivo]=(motivi[b.motivo]??0)+1;
-  const s=v(create(used,true));assert.equal(s.assegna,false);if(compat(s)){row.stressCompatibili++;if(compat(b))row.stressConfermati++;}else motiviStress[s.motivo]=(motiviStress[s.motivo]??0)+1;
+  const s=v(create(used,true));
+  if(compat(b)){
+   const q=create(used),auth=options(q,{appuntamenti:(seed+j)%3===0,pause:(seed+j)%4!==0});
+   const original=JSON.stringify(q),z=robust(q,auth);
+   assert.equal(JSON.stringify(q),original);assert.equal(z.nominale.compensoCents,b.compensoCents);
+   assert.ok(!compat(s)||z.robusta);assert.equal(z.assegna,false);
+   if(z.robusta){row.robusti++;if(z.alternativa)row.robustiRecuperati++;if(z.stress.compensoCents==null)row.stressQuotaIgnote++;}
+  }assert.equal(s.assegna,false);if(compat(s)){row.stressCompatibili++;if(compat(b))row.stressConfermati++;}else motiviStress[s.motivo]=(motiviStress[s.motivo]??0)+1;
  }
  assert.equal(row.finali-row.iniziali,row.recuperati);rows.push(row);for(const k of Object.keys(tot))tot[k]+=row[k];
 }
