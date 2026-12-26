@@ -43,3 +43,20 @@ export function riesaminaAlternative73(x,offerte=[]){
  }
  return {prima,dopo,scelta,tentativi,assegna:false,misurato:false};
 }
+
+/** F13.2: include equal-rank robust alternatives for shared capacity.
+ * Never combine alternatives, or move an appointment without explicit evidence. */
+export function opzioniFlotta73(x,offerte=[]){
+ const prima=confrontaOperativo73(x),options=[];
+ if(prima.corretto.motivo==='ASSENZA')return options;
+ if(prima.robusta)options.push({x,z:prima,offerta:null});
+ const ids=new Set();
+ for(const o of Array.isArray(offerte)?offerte:[]){
+  if(!scope(o,x)||ids.has(o.riferimento))continue;
+  ids.add(o.riferimento);
+  const y=variant(x,o);if(!y)continue;
+  const z=confrontaOperativo73(y);
+  if(z.robusta&&economics(prima.corretto,z.corretto)&&economics(prima.stress,z.stress))options.push({x:y,z,offerta:o.riferimento});
+ }
+ return options;
+}
