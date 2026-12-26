@@ -19,3 +19,7 @@ export function opzioniRobusteFixture73(x,{appuntamenti=false,pause=false}={}){
  const m=x.ordine==='navetta_cliente',slots=appuntamenti?(m?['13:45','14:00','14:15']:['07:15','07:30']):[x.viaggio.ora],breaks=pause?(m?[['12:40','13:25'],['12:45','13:30']]:[['11:15','12:00'],['11:00','11:45']]):[[x.pausa.da,x.pausa.a]];
  return [...new Set([x.viaggio.ora,...slots])].flatMap(ora=>breaks.map(([da,a],i)=>({fonte:'fixture sintetica',verificato:true,riferimento:'OP-'+x.viaggio.id+'-'+ora+'-'+i,viaggio:x.viaggio.id,uid:x.viaggio.uid,autista:x.driver.id,data:x.viaggio.data,sede:x.viaggio.destinazione,ordine:x.ordine,ora,da,a,appuntamentoAlternativoConfermato:appuntamenti,pausaAlternativaConfermata:pause,liberoDaCompiti:true,sito:x.navetta.piazzale})));
 }
+export function dichiarazioneOrdineFixture73(x,y,offerta,opzioni=[]){
+ if(!offerta||!x.pausa||!y.pausa)return null;
+ return {fonte:'fixture sintetica',verificato:true,riferimento:'ORD-'+x.viaggio.id+'-'+y.ordine,viaggio:x.viaggio.id,uid:x.viaggio.uid,navetta:x.navetta.id,autista:x.driver.id,data:x.viaggio.data,sede:x.viaggio.destinazione,piazzale:x.navetta.piazzale,ordine:y.ordine,ordineConfermato:true,appuntamentoConfermato:true,pausaConfermata:true,partenzaConfermata:true,liberoDaCompiti:true,partenza:y.navetta.partenza,fascia:y.navetta.fascia,ora:y.viaggio.ora,da:y.pausa.da,a:y.pausa.a,opzioni};
+}

@@ -10,6 +10,7 @@ import {conTempiTerminal73,TEMPI_DICHIARATI73,stimaVisitaSct73,coperturaTempi73}
 import {scegliNavettaSct73,quoteNavetteSct73} from './navettaSct73.mjs';
 import {dayIndex} from './engine.js';
 import {valutaGiornataMista73} from './giornataMista73.mjs';
+import {confrontoMista73} from './confrontoMista73.mjs';
 const no=(motivo,calibrazione=null)=>({ok:false,stato:'no_go',motivo,bozza:true,solaLettura:true,proposta:null,calibrazione});
 export function propostaIntegrata73({fonte,input={},calendario,osservazioni=null,tempiDichiarati=false,visiteSct=[],navetteSct=[],giornateMisteSct=[]}={}){
  let calibrazione=null;
@@ -72,7 +73,11 @@ export function propostaIntegrata73({fonte,input={},calendario,osservazioni=null
     if(!raw||trips.length!==1||trips[0].id!==raw.id||trips[0].uid!==raw.uid||trips[0].ora!==raw.ora||g.ev.duties?.filter(d=>d.start<begin+1440&&d.end>begin).length!==1)return reject('MISTA_PIANO_CLIENTE_NON_UNIVOCO73');
     if(g.trips.some(t=>t.data!==n.data))return reject('MISTA_TURNO_MULTIGIORNO_DA_VERIFICARE73');
     if(g.ev.per.find(v=>v.id===raw.id)?.dwell!==m.provaCliente?.servizioMin)return reject('MISTA_SERVIZIO_CLIENTE_VARIATO73');
-    return valutaGiornataMista73({navetta:n,viaggio:raw,provaCliente:m.provaCliente,ordine:m.ordine,pausa:m.pausa,driver:g.driver,env:fonte.env,calendario,cfg:fonte.cfg,fasce:fonte.fasce,disponibilita:input.disponibilita??[],storico:input.storico??[],impegni:m.impegni??[]});
+    const x={navetta:n,viaggio:raw,provaCliente:m.provaCliente,ordine:m.ordine,pausa:m.pausa,driver:g.driver,env:fonte.env,calendario,cfg:fonte.cfg,fasce:fonte.fasce,disponibilita:input.disponibilita??[],storico:input.storico??[],impegni:m.impegni??[]};
+    const nominale=valutaGiornataMista73(x);
+    // Review indicator only; never replace the exact planned trip.
+    if(m.revisioneRobusta===true)return {...nominale,robustezza:confrontoMista73(x,m.opzioniRobuste??[],m.alternativaOrdine??null)};
+    return nominale;
    });
    tempi.giornateMisteSct={stato:'simulazione_separata_non_assegnabile',righe:rows,includeNelPiano:false};
   }
