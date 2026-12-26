@@ -1,0 +1,6 @@
+export const NOW_PILOTA=Date.parse('2026-12-25T18:00:00Z');
+export function demoCampo73(){
+ const data='2026-11-16',autistiAttesi=Array.from({length:25},(_,i)=>'DEMO-'+String(i+1).padStart(2,'0'));
+ const turni=autistiAttesi.map((autista,i)=>({data,autista,disponibilita:i>=23?'assente':i===22?'parziale':'intera',riferimento:'EVIDENZA-FIXTURE',pianoId:i>=23?'':'PIANO-DEMO',pianoIl:i>=23?'':'2026-11-15T17:00:00+01:00',inizioTurno:i>=23?'':'2026-11-16T07:00:00+01:00',previsti:i>=23?null:2,completatiPrevisti:i>=23?null:i%5===0?1:2,aggiuntivi:i>=23?null:i%5===0?1:0,appuntamentiValutabili:i>=23?null:2,puntuali:i>=23?null:i%3===0?1:2,kmVuotoPrevisti:i>=23?null:40,kmVuotoEffettivi:i>=23?null:35+i%8,compensoPrevistoCents:i>=23?null:3500,compensoEffettivoCents:i>=23?null:3000+i%5*250,verificaVincoli:i>=23?'da_verificare':'controllo_documentato',portoMattina:i>=23?'ignota':'si',portoPomeriggio:i>=23?'ignota':'no',portoCents:i>=23?null:1500,trasferteCents:i>=23?null:1500+i%5*250,extraCents:i>=23?null:0}));
+ return {tipoDati:'sintetici',giornate:[{data,autistiAttesi,riferimentoOrganico:'ORGANICO-FIXTURE',richiesteTotali:50,richiesteAssegnate:46,riferimentoRichieste:'RICHIESTE-FIXTURE'}],turni,now:NOW_PILOTA};
+}
