@@ -5,7 +5,8 @@ import {fixtureGiornataMista73 as fixture,opzioniRobusteFixture73 as options,dic
 import {valutaGiornataMista73 as v} from '../giornataMista73.mjs';
 import {revisioneRobustaMista73 as robust} from '../robustaMista73.mjs';
 import {confrontoMista73 as compare} from "../confrontoMista73.mjs";
-const N=400,rows=[],tot={candidati:0,assenti:0,fissi:0,flessibili:0,iniziali:0,finali:0,recuperati:0,navettaPrima:0,clientePrima:0,quoteNote:0,quoteIgnote:0,compensiNotiCents:0,guidaMin:0,impegnoMin:0,vuotoMin:0,stressCompatibili:0,stressConfermati:0,robusti:0,robustiRecuperati:0,stressQuotaIgnote:0,robusti112:0,recuperatiOrdine112:0,soloNominali112:0,stressQuotaIgnote112:0,sabati:0},motivi={},motiviStress={},motiviResidui111={},motiviResidui112={},alternative112={};
+import {revisioneAnticipoMista73 as advance} from "../anticipoMista73.mjs";
+const N=400,rows=[],tot={candidati:0,assenti:0,fissi:0,flessibili:0,iniziali:0,finali:0,recuperati:0,navettaPrima:0,clientePrima:0,quoteNote:0,quoteIgnote:0,compensiNotiCents:0,guidaMin:0,impegnoMin:0,vuotoMin:0,stressCompatibili:0,stressConfermati:0,robusti:0,robustiRecuperati:0,stressQuotaIgnote:0,robusti112:0,recuperatiOrdine112:0,soloNominali112:0,stressQuotaIgnote112:0,robusti113:0,soloNominali113:0,diagnosi113:0,anticipoMassimoZero113:0,anticipoImpossibile113:0,intervalloVuoto113:0,pausaSlitta113:0,sabati:0},motivi={},motiviStress={},motiviResidui111={},motiviResidui112={},alternative112={},slittamentoPausa113={},datiNecessari113={};
 const compat=r=>r.stato==='compatibile_stima';
 for(let i=0;i<N;i++){
  const seed=94000+i,r=rng(seed),sabato=i%23>=21,data=sabato?'2027-01-16':'2027-01-13',row=Object.fromEntries(Object.keys(tot).map(k=>[k,0]));row.seed=seed;row.sabati=sabato?1:0;
@@ -43,10 +44,19 @@ for(let i=0;i<N;i++){
    if(k.alternativaOrdine){assert.ok(flex);row.recuperatiOrdine112++;}
    if(k.priorita==='robusta'){row.robusti112++;if(k.revisione.stress.compensoCents==null)row.stressQuotaIgnote112++;}else{row.soloNominali112++;const m=k.motivoStress??'NON_IDENTIFICATO';motiviResidui112[m]=(motiviResidui112[m]??0)+1;}
    if(!z.robusta)alternative112[k.esitoAlt]=(alternative112[k.esitoAlt]??0)+1;
+   const a113=advance(q,auth,alt,[]);
+   assert.equal(a113.priorita,k.priorita);assert.equal(a113.baseNominale.compensoCents,b.compensoCents);
+   if(a113.priorita==='robusta')row.robusti113++;else{
+     row.soloNominali113++;const d=a113.diagnosiAnticipo;
+     if(d){row.diagnosi113++;if(d.anticipoMassimoTeoricoMin===0)row.anticipoMassimoZero113++;if(d.anticipoImpossibileAperturaOFascia)row.anticipoImpossibile113++;if(d.intervalloNecessarioVuoto)row.intervalloVuoto113++;
+     if(d.slittamentoPausaMin>0)row.pausaSlitta113++;if(d.motivo==='PAUSA_NON_COMPATIBILE73'){const m=d.slittamentoPausaMin;slittamentoPausa113[m]=(slittamentoPausa113[m]??0)+1;}
+     datiNecessari113[d.motivo]=(datiNecessari113[d.motivo]??0)+1;}
+   }
+
 
   }assert.equal(s.assegna,false);if(compat(s)){row.stressCompatibili++;if(compat(b))row.stressConfermati++;}else motiviStress[s.motivo]=(motiviStress[s.motivo]??0)+1;
  }
  assert.equal(row.finali-row.iniziali,row.recuperati);rows.push(row);for(const k of Object.keys(tot))tot[k]+=row[k];
 }
 assert.equal(tot.candidati,10000);assert.equal(tot.finali-tot.iniziali,tot.recuperati);assert.equal(tot.quoteNote+tot.quoteIgnote,tot.finali);
-const result={tipo:'simulazione sintetica',giornate:N,autisti:25,tot,motivi,motiviStress,motiviResidui111,motiviResidui112,alternative112,rows};fs.writeFileSync(process.argv[2]??'/tmp/mista73.json',JSON.stringify(result,null,2));console.log(JSON.stringify({tot,motivi,motiviStress,motiviResidui111,motiviResidui112,alternative112},null,2));
+const result={tipo:'simulazione sintetica',giornate:N,autisti:25,tot,motivi,motiviStress,motiviResidui111,motiviResidui112,alternative112,slittamentoPausa113,datiNecessari113,rows};fs.writeFileSync(process.argv[2]??'/tmp/mista73.json',JSON.stringify(result,null,2));console.log(JSON.stringify({tot,motivi,motiviStress,motiviResidui111,motiviResidui112,alternative112,slittamentoPausa113,datiNecessari113},null,2));
