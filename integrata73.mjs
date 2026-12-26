@@ -10,7 +10,7 @@ import {conTempiTerminal73,TEMPI_DICHIARATI73,stimaVisitaSct73,coperturaTempi73}
 import {scegliNavettaSct73,quoteNavetteSct73} from './navettaSct73.mjs';
 import {dayIndex} from './engine.js';
 import {valutaGiornataMista73} from './giornataMista73.mjs';
-import {revisioneAnticipoMista73} from './anticipoMista73.mjs';
+import {revisionePausaFlessibileMista73} from './pausaFlessibileMista73.mjs';
 const no=(motivo,calibrazione=null)=>({ok:false,stato:'no_go',motivo,bozza:true,solaLettura:true,proposta:null,calibrazione});
 export function propostaIntegrata73({fonte,input={},calendario,osservazioni=null,tempiDichiarati=false,visiteSct=[],navetteSct=[],giornateMisteSct=[]}={}){
  let calibrazione=null;
@@ -76,7 +76,7 @@ export function propostaIntegrata73({fonte,input={},calendario,osservazioni=null
     const x={navetta:n,viaggio:raw,provaCliente:m.provaCliente,ordine:m.ordine,pausa:m.pausa,driver:g.driver,env:fonte.env,calendario,cfg:fonte.cfg,fasce:fonte.fasce,disponibilita:input.disponibilita??[],storico:input.storico??[],impegni:m.impegni??[]};
     const nominale=valutaGiornataMista73(x);
     // Review indicator only; never replace the exact planned trip.
-    if(m.revisioneRobusta===true)return {...nominale,robustezza:revisioneAnticipoMista73(x,m.opzioniRobuste??[],m.alternativaOrdine??null,m.partenzeAnticipate??[])};
+    if(m.revisioneRobusta===true)return {...nominale,robustezza:revisionePausaFlessibileMista73(x,m.opzioniRobuste??[],m.alternativaOrdine??null,m.partenzeAnticipate??[],m.libertaPausaStress??null)};
     return nominale;
    });
    tempi.giornateMisteSct={stato:'simulazione_separata_non_assegnabile',righe:rows,includeNelPiano:false};

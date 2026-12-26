@@ -1,12 +1,13 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import {rng,parseTime} from '../engine.js';
-import {fixtureGiornataMista73 as fixture,opzioniRobusteFixture73 as options,dichiarazioneOrdineFixture73 as ordineFixture} from '../prototipi/giornata-mista73/fixture.mjs';
+import {fixtureGiornataMista73 as fixture,opzioniRobusteFixture73 as options,dichiarazioneOrdineFixture73 as ordineFixture,dichiarazioneLibertaPausaFixture73 as libera} from '../prototipi/giornata-mista73/fixture.mjs';
 import {valutaGiornataMista73 as v} from '../giornataMista73.mjs';
 import {revisioneRobustaMista73 as robust} from '../robustaMista73.mjs';
 import {confrontoMista73 as compare} from "../confrontoMista73.mjs";
 import {revisioneAnticipoMista73 as advance} from "../anticipoMista73.mjs";
-const N=400,rows=[],tot={candidati:0,assenti:0,fissi:0,flessibili:0,iniziali:0,finali:0,recuperati:0,navettaPrima:0,clientePrima:0,quoteNote:0,quoteIgnote:0,compensiNotiCents:0,guidaMin:0,impegnoMin:0,vuotoMin:0,stressCompatibili:0,stressConfermati:0,robusti:0,robustiRecuperati:0,stressQuotaIgnote:0,robusti112:0,recuperatiOrdine112:0,soloNominali112:0,stressQuotaIgnote112:0,robusti113:0,soloNominali113:0,diagnosi113:0,anticipoMassimoZero113:0,anticipoImpossibile113:0,intervalloVuoto113:0,pausaSlitta113:0,sabati:0},motivi={},motiviStress={},motiviResidui111={},motiviResidui112={},alternative112={},slittamentoPausa113={},datiNecessari113={};
+import {revisionePausaFlessibileMista73 as flexible} from "../pausaFlessibileMista73.mjs";
+const N=400,rows=[],tot={candidati:0,assenti:0,fissi:0,flessibili:0,iniziali:0,finali:0,recuperati:0,navettaPrima:0,clientePrima:0,quoteNote:0,quoteIgnote:0,compensiNotiCents:0,guidaMin:0,impegnoMin:0,vuotoMin:0,stressCompatibili:0,stressConfermati:0,robusti:0,robustiRecuperati:0,stressQuotaIgnote:0,robusti112:0,recuperatiOrdine112:0,soloNominali112:0,stressQuotaIgnote112:0,robusti113:0,soloNominali113:0,diagnosi113:0,anticipoMassimoZero113:0,anticipoImpossibile113:0,intervalloVuoto113:0,pausaSlitta113:0,robusti114:0,pausaRecuperati114:0,soloNominali114:0,stressQuotaIgnote114:0,attestazioni114:0,sabati:0},motivi={},motiviStress={},motiviResidui111={},motiviResidui112={},alternative112={},slittamentoPausa113={},datiNecessari113={},esitiPausa114={},slittamentoPausa114={};
 const compat=r=>r.stato==='compatibile_stima';
 for(let i=0;i<N;i++){
  const seed=94000+i,r=rng(seed),sabato=i%23>=21,data=sabato?'2027-01-16':'2027-01-13',row=Object.fromEntries(Object.keys(tot).map(k=>[k,0]));row.seed=seed;row.sabati=sabato?1:0;
@@ -52,6 +53,17 @@ for(let i=0;i<N;i++){
      if(d.slittamentoPausaMin>0)row.pausaSlitta113++;if(d.motivo==='PAUSA_NON_COMPATIBILE73'){const m=d.slittamentoPausaMin;slittamentoPausa113[m]=(slittamentoPausa113[m]??0)+1;}
      datiNecessari113[d.motivo]=(datiNecessari113[d.motivo]??0)+1;}
    }
+   // Sensitivity scenario: explicit conditional yard freedom is added to the
+   // same nominal candidate as a synthetic declaration only, not inferred.
+   const proof=libera(q,{offerta:a113.priorita==='solo_nominale'&&a113.motivoStress==='PAUSA_NON_COMPATIBILE73'});
+   if(proof)row.attestazioni114++;
+   const w=flexible(q,auth,alt,[],proof);
+   assert.equal(w.baseNominale.compensoCents,b.compensoCents);assert.equal(JSON.stringify(w.baseNominale),JSON.stringify(b));assert.equal(w.assegna,false);
+   if(w.priorita==='robusta'){row.robusti114++;if(w.revisione.stress.compensoCents==null)row.stressQuotaIgnote114++;}
+   else row.soloNominali114++;
+   if(w.esitoPausa==='robusta'){row.pausaRecuperati114++;assert.ok(proof);assert.equal(w.revisione.stress.viaggio,q.viaggio.id);const s=parseTime(w.pausaFlessibile.stress.da)-parseTime(w.pausaFlessibile.nominale.da);slittamentoPausa114[s]=(slittamentoPausa114[s]??0)+1;}
+   if(a113.priorita==='solo_nominale')esitiPausa114[w.esitoPausa]=(esitiPausa114[w.esitoPausa]??0)+1;
+
 
 
   }assert.equal(s.assegna,false);if(compat(s)){row.stressCompatibili++;if(compat(b))row.stressConfermati++;}else motiviStress[s.motivo]=(motiviStress[s.motivo]??0)+1;
@@ -59,4 +71,4 @@ for(let i=0;i<N;i++){
  assert.equal(row.finali-row.iniziali,row.recuperati);rows.push(row);for(const k of Object.keys(tot))tot[k]+=row[k];
 }
 assert.equal(tot.candidati,10000);assert.equal(tot.finali-tot.iniziali,tot.recuperati);assert.equal(tot.quoteNote+tot.quoteIgnote,tot.finali);
-const result={tipo:'simulazione sintetica',giornate:N,autisti:25,tot,motivi,motiviStress,motiviResidui111,motiviResidui112,alternative112,slittamentoPausa113,datiNecessari113,rows};fs.writeFileSync(process.argv[2]??'/tmp/mista73.json',JSON.stringify(result,null,2));console.log(JSON.stringify({tot,motivi,motiviStress,motiviResidui111,motiviResidui112,alternative112,slittamentoPausa113,datiNecessari113},null,2));
+const result={tipo:'simulazione sintetica',giornate:N,autisti:25,tot,motivi,motiviStress,motiviResidui111,motiviResidui112,alternative112,slittamentoPausa113,datiNecessari113,esitiPausa114,slittamentoPausa114,rows};fs.writeFileSync(process.argv[2]??'/tmp/mista73.json',JSON.stringify(result,null,2));console.log(JSON.stringify({tot,motivi,motiviStress,motiviResidui111,motiviResidui112,alternative112,slittamentoPausa113,datiNecessari113,esitiPausa114,slittamentoPausa114},null,2));

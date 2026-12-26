@@ -23,3 +23,7 @@ export function dichiarazioneOrdineFixture73(x,y,offerta,opzioni=[]){
  if(!offerta||!x.pausa||!y.pausa)return null;
  return {fonte:'fixture sintetica',verificato:true,riferimento:'ORD-'+x.viaggio.id+'-'+y.ordine,viaggio:x.viaggio.id,uid:x.viaggio.uid,navetta:x.navetta.id,autista:x.driver.id,data:x.viaggio.data,sede:x.viaggio.destinazione,piazzale:x.navetta.piazzale,ordine:y.ordine,ordineConfermato:true,appuntamentoConfermato:true,pausaConfermata:true,partenzaConfermata:true,liberoDaCompiti:true,partenza:y.navetta.partenza,fascia:y.navetta.fascia,ora:y.viaggio.ora,da:y.pausa.da,a:y.pausa.a,opzioni};
 }
+export function dichiarazioneLibertaPausaFixture73(x,{da='10:00',a='14:00',offerta=true}={}){
+ if(!offerta||!x.pausa)return null;
+ return {fonte:'fixture sintetica',verificato:true,riferimento:'LIBERA-'+x.viaggio.id,profilo:'stress25',flessibile:true,soloGapPiazzale:true,liberoDaCompiti:true,noGuida:true,noCaricoScarico:true,noAttesaServizio:true,noObblighi:true,viaggio:x.viaggio.id,uid:x.viaggio.uid,navetta:x.navetta.id,autista:x.driver.id,data:x.viaggio.data,sede:x.viaggio.destinazione,piazzale:x.navetta.piazzale,ordine:x.ordine,appuntamento:x.viaggio.ora,partenza:x.navetta.partenza,da,a};
+}
