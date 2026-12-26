@@ -10,6 +10,7 @@ import {conTempiTerminal73,TEMPI_DICHIARATI73,stimaVisitaSct73,coperturaTempi73}
 import {scegliNavettaSct73,quoteNavetteSct73} from './navettaSct73.mjs';
 import {dayIndex} from './engine.js';
 import {valutaGiornataMista73} from './giornataMista73.mjs';
+import {riesaminaProfiloCliente73} from './profiloCliente73.mjs';
 import {revisionePausaFlessibileMista73} from './pausaFlessibileMista73.mjs';
 const no=(motivo,calibrazione=null)=>({ok:false,stato:'no_go',motivo,bozza:true,solaLettura:true,proposta:null,calibrazione});
 export function propostaIntegrata73({fonte,input={},calendario,osservazioni=null,tempiDichiarati=false,visiteSct=[],navetteSct=[],giornateMisteSct=[]}={}){
@@ -75,9 +76,13 @@ export function propostaIntegrata73({fonte,input={},calendario,osservazioni=null
     if(g.ev.per.find(v=>v.id===raw.id)?.dwell!==m.provaCliente?.servizioMin)return reject('MISTA_SERVIZIO_CLIENTE_VARIATO73');
     const x={navetta:n,viaggio:raw,provaCliente:m.provaCliente,ordine:m.ordine,pausa:m.pausa,driver:g.driver,env:fonte.env,calendario,cfg:fonte.cfg,fasce:fonte.fasce,disponibilita:input.disponibilita??[],storico:input.storico??[],impegni:m.impegni??[]};
     const nominale=valutaGiornataMista73(x);
+    const profilo=m.profiloCliente!=null?{profiloCliente:riesaminaProfiloCliente73(x,m.profiloCliente)}:{};
     // Review indicator only; never replace the exact planned trip.
-    if(m.revisioneRobusta===true)return {...nominale,robustezza:revisionePausaFlessibileMista73(x,m.opzioniRobuste??[],m.alternativaOrdine??null,m.partenzeAnticipate??[],m.libertaPausaStress??null)};
-    return nominale;
+    if(m.revisioneRobusta===true){
+     if(profilo.profiloCliente)return {...nominale,...profilo,robustezza:{priorita:profilo.profiloCliente.stato==='incompatibile_limite'?'non_compatibile_profilo':'da_verificare_profilo',motivo:profilo.profiloCliente.motivo,assegna:false,includeNelPiano:false}};
+     return {...nominale,robustezza:revisionePausaFlessibileMista73(x,m.opzioniRobuste??[],m.alternativaOrdine??null,m.partenzeAnticipate??[],m.libertaPausaStress??null)};
+    }
+    return {...nominale,...profilo};
    });
    tempi.giornateMisteSct={stato:'simulazione_separata_non_assegnabile',righe:rows,includeNelPiano:false};
   }

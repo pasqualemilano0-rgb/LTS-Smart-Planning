@@ -48,7 +48,11 @@ test('integrata: review only the exact existing synthetic customer trip, no muta
  assert.equal(r.tempiDichiarati.giornateMisteSct.righe[0].compensoCents,3500);
  assert.equal(r.riepilogoFasi.compensoCents,a.riepilogoFasi.compensoCents);
  const advisory=propostaIntegrata73({...b,tempiDichiarati:true,giornateMisteSct:[{...m,revisioneRobusta:true}]});
- const ar=advisory.tempiDichiarati.giornateMisteSct.righe[0];assert.equal(ar.stato,'compatibile_stima');assert.equal(ar.robustezza.priorita,'solo_nominale');assert.equal(ar.robustezza.assegna,false);assert.equal(ar.robustezza.esitoPausa,'liberta_da_verificare');assert.equal(ar.robustezza.diagnosiAnticipo.anticipoMassimoTeoricoMin,0);assert.equal(ar.robustezza.diagnosiAnticipo.stressNavettaFine,'12:40');assert.equal(ar.compensoCents,3500);assert.deepEqual(advisory.proposta.metriche,a.proposta.metriche);
+ const ar=advisory.tempiDichiarati.giornateMisteSct.righe[0];assert.equal(ar.stato,'compatibile_stima');assert.equal(ar.robustezza.priorita,'solo_nominale');assert.equal(ar.robustezza.assegna,false);assert.equal(ar.robustezza.esitoPausa,'liberta_da_verificare');assert.equal(ar.robustezza.diagnosiAnticipo.anticipoMassimoTeoricoMin,0);assert.equal(ar.robustezza.diagnosiAnticipo.stressNavettaFine,'12:40');
+ const pc={modalita:'simulazione',fonte:'fixture sintetica',verificato:true,riferimento:'P12',cliente:x.viaggio.cliente,sede:x.viaggio.destinazione,servizio:x.viaggio.tipo,operazione:x.viaggio.operazione,durata:{tipo:'minimo_dichiarato',minuti:240,fonte:'fixture sintetica'}};
+ const pr=propostaIntegrata73({...b,tempiDichiarati:true,giornateMisteSct:[{...m,revisioneRobusta:true,profiloCliente:pc}]});
+ const rr=pr.tempiDichiarati.giornateMisteSct.righe[0];assert.equal(rr.stato,'compatibile_stima');assert.equal(rr.profiloCliente.stato,'incompatibile_limite');assert.equal(rr.robustezza.priorita,'non_compatibile_profilo');assert.equal(rr.robustezza.assegna,false);assert.deepEqual(pr.proposta.metriche,a.proposta.metriche);
+assert.equal(ar.compensoCents,3500);assert.deepEqual(advisory.proposta.metriche,a.proposta.metriche);
 
  const d=propostaIntegrata73({...b,tempiDichiarati:true,giornateMisteSct:[m,m]});assert.notEqual(d.tempiDichiarati.giornateMisteSct.righe[1].stato,'compatibile_stima');
  b.fonte.snapshot.tipo='locale';assert.equal(propostaIntegrata73({...b,tempiDichiarati:true,giornateMisteSct:[m]}).motivo,'MISTA_SCT_SOLO_SIMULAZIONE73');
