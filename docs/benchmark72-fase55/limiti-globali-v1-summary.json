@@ -1,0 +1,14 @@
+{
+  "cases": 48,
+  "isolated": 151,
+  "lower": 59,
+  "upperOperational": 200,
+  "knownCases": 37,
+  "isolatedKnown": 115,
+  "lowerKnown": 40,
+  "upperKnownPay": 149,
+  "operationalBelow85": 0,
+  "knownPayBelow85": 0,
+  "optimalOperationalCases": 6,
+  "optimalKnownPayCases": 5
+}
