@@ -26,8 +26,11 @@ export function configuraProfiloCliente73(d){
  const known=Object.hasOwn(DICHIARAZIONI_CLIENTI73,d.cliente)?DICHIARAZIONI_CLIENTI73[d.cliente]:null;
  if(known&&(known.servizio!==d.servizio||known.operazione!==d.operazione))return no('SERVIZIO_O_OPERAZIONE_NON_COPERTA73');
  const pair=d.operazione==='coppia'&&d.servizio==='sgancio_aggancio';
- if(pair&&(!txt(d.sedeSgancio)||!txt(d.sedeAggancio)||d.sedeSgancio===d.sedeAggancio||!txt(d.ambitoCoppia)))return no('SEDI_COPPIA_DA_VERIFICARE73');
- if(!pair&&(d.sedeSgancio!=null||d.sedeAggancio!=null||d.ambitoCoppia!=null))return no('SEDI_COPPIA_NON_APPLICABILI73');
+ if(pair&&(!txt(d.sedeSgancio)||!txt(d.sedeAggancio)||!txt(d.ambitoCoppia)))return no('SEDI_COPPIA_DA_VERIFICARE73');
+ // A same-site pair requires a positive, exact declaration. Keep the existing
+ // two-site profile contract when no geometry was specified in an older fixture.
+ if(pair){const same=d.sedeSgancio===d.sedeAggancio;if(same?d.geometriaCoppia!=='stessa_sede':d.geometriaCoppia!=null&&d.geometriaCoppia!=='sedi_distinte')return no('GEOMETRIA_COPPIA_DA_VERIFICARE73');}
+ if(!pair&&(d.sedeSgancio!=null||d.sedeAggancio!=null||d.ambitoCoppia!=null||d.geometriaCoppia!=null))return no('SEDI_COPPIA_NON_APPLICABILI73');
  // Operator evidence is immutable; custom fixture parameters can only use
  // a separate explicitly configured synthetic profile.
  const durata=known?{tipo:known.tipo,minuti:known.minuti,attesaCompresa:known.attesaCompresa,fonte:known.operazione==='coppia'?'dichiarazione operatore 26/12/2026':'dichiarazione operatore'}:d.durata==null?null:{...d.durata};
@@ -35,8 +38,8 @@ export function configuraProfiloCliente73(d){
  let finestra=null;
  if(d.finestra!=null){const f=d.finestra;if(pair||f.fonte!=='fixture sintetica'||f.verificato!==true||!txt(f.riferimento)||!/^\d{4}-\d{2}-\d{2}$/.test(f.data??'')||time(f.da)==null||time(f.a)==null||time(f.a)<=time(f.da))return no('FINESTRA_DA_VERIFICARE73');finestra={...f};}
  let accordo=null;
- if(d.accordo!=null){const a=d.accordo;if(!pair||a.fonte!=='fixture sintetica'||a.verificato!==true||a.numeroTrasferte!==1||!txt(a.riferimento)||a.cliente!==d.cliente||a.sede!==d.sede||a.sedeSgancio!==d.sedeSgancio||a.sedeAggancio!==d.sedeAggancio||a.ambitoCoppia!==d.ambitoCoppia)return no('ACCORDO_DA_VERIFICARE73');accordo={...a};}
- return {stato:'profilo_simulato',assegna:false,includeNelPiano:false,compensoCents:null,profilo:{modalita:d.modalita,fonte:d.fonte,verificato:true,riferimento:d.riferimento,cliente:d.cliente,sede:d.sede,servizio:d.servizio,operazione:d.operazione,sedeSgancio:d.sedeSgancio??null,sedeAggancio:d.sedeAggancio??null,ambitoCoppia:d.ambitoCoppia??null,durata,finestra,accordo,misurato:false}};
+ if(d.accordo!=null){const a=d.accordo;if(!pair||a.fonte!=='fixture sintetica'||a.verificato!==true||a.numeroTrasferte!==1||!txt(a.riferimento)||a.cliente!==d.cliente||a.sede!==d.sede||a.sedeSgancio!==d.sedeSgancio||a.sedeAggancio!==d.sedeAggancio||a.ambitoCoppia!==d.ambitoCoppia||d.geometriaCoppia!=null&&a.geometriaCoppia!==d.geometriaCoppia)return no('ACCORDO_DA_VERIFICARE73');accordo={...a};}
+ return {stato:'profilo_simulato',assegna:false,includeNelPiano:false,compensoCents:null,profilo:{modalita:d.modalita,fonte:d.fonte,verificato:true,riferimento:d.riferimento,cliente:d.cliente,sede:d.sede,servizio:d.servizio,operazione:d.operazione,sedeSgancio:d.sedeSgancio??null,sedeAggancio:d.sedeAggancio??null,ambitoCoppia:d.ambitoCoppia??null,...(d.geometriaCoppia!=null?{geometriaCoppia:d.geometriaCoppia}:{}),durata,finestra,accordo,misurato:false}};
 }
 const match=(p,t)=>p.cliente===t.cliente&&p.sede===t.destinazione&&p.servizio===t.tipo&&p.operazione===t.operazione;
 /** Lower bound may disprove an end deadline but can never certify a robust
@@ -68,7 +71,7 @@ export function riesaminaProfiloCliente73(x,config){
 /** A pair mean is not a forecast of either operation and doesn't infer a rate. */
 export function riesaminaCoppiaCliente73(config,richiesta){
  const q=configuraProfiloCliente73(config);if(q.stato!=='profilo_simulato')return q;const p=q.profilo;
- if(richiesta?.modalita!=='simulazione'||richiesta.cliente!==p.cliente||richiesta.sede!==p.sede||richiesta.servizio!==p.servizio||richiesta.operazione!=='coppia'||p.operazione!=='coppia'||richiesta.sedeSgancio!==p.sedeSgancio||richiesta.sedeAggancio!==p.sedeAggancio||richiesta.ambitoCoppia!==p.ambitoCoppia||!txt(richiesta.idCoppia))return no('COPPIA_NON_CORRISPONDENTE73');
+ if(richiesta?.modalita!=='simulazione'||richiesta.cliente!==p.cliente||richiesta.sede!==p.sede||richiesta.servizio!==p.servizio||richiesta.operazione!=='coppia'||p.operazione!=='coppia'||richiesta.sedeSgancio!==p.sedeSgancio||richiesta.sedeAggancio!==p.sedeAggancio||richiesta.ambitoCoppia!==p.ambitoCoppia||p.geometriaCoppia!=null&&richiesta.geometriaCoppia!==p.geometriaCoppia||!txt(richiesta.idCoppia))return no('COPPIA_NON_CORRISPONDENTE73');
  return {...no('MEDIA_NON_CERTIFICA_ORARI73'),profilo:p,durataCombinataMediaMin:p.durata?.tipo==='media_combinata_dichiarata'?p.durata.minuti:null,sgancioMin:null,aggancioMin:null,percorrenzaMin:null,numeroTrasferte:p.accordo?.numeroTrasferte??null,appuntamento:null,robusta:false};
 }
 /** Explicit identity link around existing event validator. Declarations never
@@ -87,7 +90,7 @@ export function misuraCoppiaCliente73(config,eventi,{now=Date.now()}={}){
  const q=configuraProfiloCliente73(config);if(q.stato!=='profilo_simulato')return q;const p=q.profilo;
  if(p.operazione!=='coppia'||!Array.isArray(eventi)||eventi.length!==2)return no('COPPIA_OSSERVAZIONI_DA_VERIFICARE73');
  const [a,b]=eventi;const tipo=a?.tipoDati;
- const valid=(e,op,sede)=>e?.cliente===p.cliente&&e.sede===sede&&e.operazione===op&&e.servizio===p.servizio&&e.ambitoCoppia===p.ambitoCoppia&&e.verificato===true&&txt(e.idCoppia)&&txt(e.idEvento)&&txt(e.riferimento)&&e.tipoDati===tipo&&['osservati','sintetici'].includes(tipo)&&e.fonte===(tipo==='sintetici'?'fixture sintetica':'operatore');
+ const valid=(e,op,sede)=>e?.cliente===p.cliente&&e.sede===sede&&e.operazione===op&&e.servizio===p.servizio&&e.ambitoCoppia===p.ambitoCoppia&&(p.geometriaCoppia==null||e.geometriaCoppia===p.geometriaCoppia)&&e.verificato===true&&txt(e.idCoppia)&&txt(e.idEvento)&&txt(e.riferimento)&&e.tipoDati===tipo&&['osservati','sintetici'].includes(tipo)&&e.fonte===(tipo==='sintetici'?'fixture sintetica':'operatore');
  if(!valid(a,'sgancio',p.sedeSgancio)||!valid(b,'aggancio',p.sedeAggancio)||a.idCoppia!==b.idCoppia||a.idEvento===b.idEvento)return no('COPPIA_OSSERVAZIONI_DA_VERIFICARE73');
  const stamps=[a.arrivo,a.uscita,b.arrivo,b.uscita].map(istante65),rilevati=[a.rilevatoIl,b.rilevatoIl].map(istante65);
  if(!Number.isFinite(now)||[...stamps,...rilevati].some(x=>x==null||x>now)||stamps[1]<=stamps[0]||stamps[2]<stamps[1]||stamps[3]<=stamps[2]||stamps[1]>rilevati[0]||stamps[3]>rilevati[1])return no('COPPIA_ORARI_DA_VERIFICARE73');
