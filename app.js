@@ -11,11 +11,11 @@ import { dimenticaAtomico, potaOrfane, chiaviViaggio } from './appr53.mjs';
 import { createClient, LTS_ENDPOINTS, retryAfterMs } from './lts-client.mjs'; import { creaIntegrazioneD1 } from './d1/integrazione.mjs'; import { creaCondiviso } from './condiviso69.mjs'; import { creaAccesso71 } from './direct71.mjs'; import { creaCassa, creaContinuita } from './continuita661.mjs';
 import { readCloud, cloudImport } from './cloud51.mjs'; import { cloudCoverage } from './memory-bridge.mjs';
 import { createSync, createPeriodic, stateSig, previewFresh, suspendReason } from './sync49.mjs'; import { createLogisticMemory, memoriaHtml } from './memoria67.mjs';
-import { tripValue, navettaCandidate, portsInfo } from './lts-adapter.mjs'; import { searchCustomers } from './customer-search.mjs';
+import { tripValue, portsInfo } from './lts-adapter.mjs'; import { searchCustomers } from './customer-search.mjs';
 import { applyCalibration } from './calibration.js';
 import { buildDriver, parts, profilo, ripristina, vincoliSemirimorchio, completaPiano, violazioni, collegaStorico, haSemirimorchio } from './autisti.js';
 import { REFERENCE_PORT, seedPorts, portsOf, portPredicate, hoursOf, setHours, sideKinds, portFilterActive, sectionOf, buildStructure, usageOf, purgeDeleted, hoursText, restoreHomonyms } from './ports.js';
-import { analizzaPiano, registraEsito as prdRegistra, fattoreAppreso } from './predittivo53.mjs';
+import { analizzaPiano, registraEsito as prdRegistra, fattoreAppreso, storicoWorkflow53 } from './predittivo53.mjs';
 import { nuovoAggancio, inAttesa as aggAttesa, statoAgg, segnaArrivo, confermaAggancio, nessunPronto, disponibili as aggDisp, alternative as aggAlt, bilancio as aggBil, vistaMotore, registraAgg, statAgg, dimenticaAgg, chiaveAgg } from './aggancio53.mjs';
 import { proposte as proposteMd, abbina, ordinaConApprendimento, registraCombo, statCombo, chiaveCombo, dimenticaCombo, pernottoEuro } from './multiday53.mjs';
 import { valida as validaSost, effettivi, parziali, riferimenti, nomeAut, dismessi } from './sostituzioni53.mjs';
@@ -39,7 +39,7 @@ const LABEL48 = { riuso_autorizzato: 'Riutilizzo container', riuso_non_autorizza
 import { recoveryRoles, siteMismatch, reconcile, verifiche, isoToIt, itToIso, parseHm, MODES, modeOf, stepsOf, isDirty, check as v47check, newSite, structNames } from './v47.js';
 import { dayEarn, planDays, editTrip, atomically, tryMove, shiftTime, snapMin, dayWindow, prefill, driversFree, archiveGroups } from './v40.js';
 import { esc, nico, k46, chip6, tb6, eur0, navBtn, navBox, secDi, passi6, menu6, creaViste, recuperoLts } from './desk53.js';
-import { realState, applyMemory, blockers as blocchi, trattaOf, key as rkey, STRUCT } from './real.js';
+import { realState, applyMemory, blockers as blocchi, trattaOf, coppiePercorrenze, cfgEconomiaOperativa, portoDaVerificare, key as rkey, STRUCT } from './real.js';
 
 const $ = s => document.querySelector(s);
 const num = v => (v === '' || v == null ? null : +v);
@@ -67,11 +67,11 @@ const aggAppreso = t => { const s = statAgg(aggCat().find(e => e.k === chiaveAgg
 const prdCat = () => MEM.catalog('profilo', 'did').filter(e => e.prd && !e.eliminato);
 const savePrd = e => MEM.setCatalog('profilo', 'did', { ...e, id: e.k, did: e.k, prd: true }, 'reale');
 const fattoreUI = () => (S.learn ? fattoreAppreso(prdCat().find(e => e.k === 'PRD:tempi|*')) : 1);
-/** Durata reale confermata (avvio e conclusione registrati dall'utente) contro la durata prevista dal piano per lo stesso viaggio. */
+/** Durata descrittiva tra stati workflow: non equivale a guida o servizio misurati. */
 const previstoMin = t => { const b = S.plan?.byDriver.find(x => x.trips.some(y => y.id === t.id)); return b ? b.ev.seg.filter(g => g.trip === t.id && ['guida', 'guida-vuoto', 'servizio'].includes(g.k)).reduce((a, g) => a + g.to - g.from, 0) : 0; };
 const scriviDurata = async t => { if (!t.dur53) return; const n = prdRegistra(prdCat().find(e => e.k === 'PRD:tempi|*'), { id: oid(t), previsto: t.dur53.prev, reale: t.dur53.reale }); if (n) await savePrd(n); };
 /** Durata prevista e reale acquisite in modo SINCRONO (prima che il piano venga invalidato) e fissate sul viaggio; la scrittura in memoria è in coda (atomica, idempotente per id). */
-const fissaDurata = t => { const reale = t.tsIn && t.tsFine ? (t.tsFine - t.tsIn) / 60000 : 0, prev = previstoMin(t) || t.prv53 || 0; if (reale >= 10 && reale <= 1440 && prev > 0) t.dur53 = { prev: Math.round(prev), reale: +reale.toFixed(1) }; else delete t.dur53; };
+const fissaDurata = t => { const reale = t.tsIn && t.tsFine ? (t.tsFine - t.tsIn) / 60000 : 0, prev = previstoMin(t) || t.prv53 || 0; if (reale >= 10 && reale <= 1440 && prev > 0) t.dur53 = { prev: Math.round(prev), reale: +reale.toFixed(1), fonte: 'stati_workflow' }; else delete t.dur53; };
 const cmbCat = () => MEM.catalog('profilo', 'did').filter(e => e.cmb && !e.eliminato);
 const saveCmb = e => MEM.setCatalog('profilo', 'did', { ...e, id: e.k, did: e.k, cmb: true }, 'reale');
 async function imparaCombo(t) {
@@ -113,7 +113,7 @@ async function openMem() {
 }
 const origin = () => 'reale';
 const env = () => makeEnv(S.locations, S.tt, { ...(S.learn ? { dwell: MEM.dwellHook(), adj: S.etaQ === 0 ? MEM.adjHook() : MEM.etaCtx(S.etaQ ?? 0.8), term: MEM.termHook() } : {}), carr: carrierMap(CARR()) });
-const cfgEff = () => ({ ...S.cfg, portCongestion: S.learn ? { NA: S.cfg.portCongestion.NA || MEM.portCongestion('NA') || 0, SA: S.cfg.portCongestion.SA || MEM.portCongestion('SA') || 0 } : S.cfg.portCongestion });
+const cfgEff = () => ({ ...cfgEconomiaOperativa(S.cfg), portCongestion: S.learn ? { NA: S.cfg.portCongestion.NA || MEM.portCongestion('NA') || 0, SA: S.cfg.portCongestion.SA || MEM.portCongestion('SA') || 0 } : S.cfg.portCongestion });
 const inHash = () => hashInputs({ t: perPiano(S.trips), d: S.drivers, c: S.cfg, l: S.locations, m: S.tt, k: S.locks, a: S.assign });
 const status = () => !S.plan ? 'nessuna' : S.approval && S.approval.hash === inHash() ? 'approvata' : S.approval ? 'da rivedere' : 'bozza';
 const generate = (locks = S.locks) => runGen(locks);
@@ -360,7 +360,7 @@ function econ() {
   <div class="row"><button class="btn alt" id="wd">Calcola dal calendario (${wd} giorni da oggi a fine mese)</button></div>
   <p class="note">Fabbisogno giornaliero per autista = (obiettivo mensile − già maturato) / giorni rimanenti. Il già maturato si inserisce qui sotto (o dal report LTS nella modalità LTS).</p>
   ${tbl(['Autista', 'Già maturato mese €', 'Fabbisogno €/giorno', 'Piano €', 'Piano €/giorno', 'Scostamento'], S.drivers.map((d, i) => { const need = needDaily(c, d), e = p?.byDriver[i]?.ev, g = e ? e.earn / Math.max(1, p.kpi.days) : null; return `<tr><td>${esc(d.nome)}</td><td><input type="number" min="0" step="0.01" data-mtd="${i}" value="${d.mtd?.earned ?? 0}"></td><td>${need.toFixed(2)}</td><td>${e ? e.earn.toFixed(2) : '—'}</td><td>${g === null ? '—' : g.toFixed(2)}</td><td>${g === null ? '—' : `<span class="tag ${g >= need ? 'ok' : 'warn'}">${(g - need).toFixed(2)}</span>`}</td></tr>`; }))}
-  <p class="note">I valori economici provengono dalle tariffe LTS. Navetta: conteggiata una sola volta al giorno per autista, non cumulabile. Regole speciali De Matteis/Prior e permanenze prolungate ACTION/Mondo Convenienza: non reperibili nei repository letti; le permanenze si apprendono solo da registrazioni reali (vedi Anagrafica clienti).</p></section>`;
+  <p class="note">I valori economici provengono dalle tariffe LTS. Il semplice posizionamento fra porti non genera un compenso. Lavorato porto/navetta: € 15 per fascia attestata, € 30 intera giornata; fasce sperimentali ancora da verificare prima dell’approvazione. Regole speciali De Matteis/Prior e permanenze prolungate ACTION/Mondo Convenienza: non reperibili nei repository letti; le permanenze si apprendono solo da registrazioni reali (vedi Anagrafica clienti).</p></section>`;
 }
 function bindEcon() {
   $('#view').onchange = e => { const d = e.target.dataset; if (d.c) { S.cfg[d.c] = e.target.type === 'checkbox' ? e.target.checked : +e.target.value; } else if (d.mtd != null) { S.drivers[+d.mtd].mtd = { earned: +e.target.value || 0 }; } else return; invalidatePlan(); render(); };
@@ -570,14 +570,14 @@ function bindAutisti() {
 function config() {
   const c = S.cfg, F = (k, l, u = '') => `<div><label>${l}${u ? ' (' + u + ')' : ''}<input type="number" step="any" min="0" data-c="${k}" value="${c[k]}"></label></div>`;
   const W = (k, l) => `<div><label>${l}<input type="number" step="any" min="0" data-w="${k}" value="${c.weights[k]}"></label></div>`;
-  return `<section class="card"><h2>Obiettivi economici</h2><div class="grid">${F('targetDay', 'Obiettivo feriale per autista', '€')}${F('targetMonth', 'Obiettivo mensile per autista', '€')}${F('monthDays', 'Giorni lavorativi mensili', 'g')}${F('navettaValue', 'Valore navetta (1 al giorno per autista)', '€')}</div></section>
+  return `<section class="card"><h2>Obiettivi economici</h2><div class="grid">${F('targetDay', 'Obiettivo feriale per autista', '€')}${F('targetMonth', 'Obiettivo mensile per autista', '€')}${F('monthDays', 'Giorni lavorativi mensili', 'g')}</div><p class="note">Navetta legacy: ${eur(S.cfg.navettaValue ?? 0)} conservato, non applicato ai nuovi calcoli. Lavorato porto/navetta per fascia: €15 / €30, solo con attestazioni, in collaudo.</p></section>
   <section class="card"><h2>Pesi di bilanciamento</h2><div class="grid">${W('econ', 'Equilibrio economico')}${W('hours', 'Equilibrio ore di impegno')}${W('shortfall', 'Recupero obiettivo')}${W('empty', 'Riduzione guida a vuoto')}${W('wait', 'Riduzione attese')}${W('burden', 'Equità operazioni impegnative')}</div></section>
   <section class="card"><h2>Limiti di guida e riposo (minuti)</h2><div class="grid">${F('maxDrive', 'Guida giornaliera max')}${F('breakAfter', 'Guida continua max')}${F('breakMin', 'Pausa minima')}${F('maxSpan', 'Impegno giornaliero max')}${F('dailyRest', 'Riposo giornaliero')}${F('weekDrive', 'Guida settimanale max')}${F('tolerance', 'Tolleranza appuntamento')}${F('portService', 'Servizio in porto')}${F('serviceDiretto', 'Carico/scarico diretto')}${F('serviceSgancio', 'Sgancio')}</div>
   <p class="note">Valori predefiniti ispirati al Reg. (CE) 561/2006, semplificati: pausa libera = pausa; riposo settimanale e ore di lavoro non di guida non modellati. Non sostituiscono la verifica con il cronotachigrafo.</p></section>
   <section class="card"><h2>Parametri di servizio ${c.svcOk ? '<span class="tag ok">confermati</span>' : '<span class="tag bad">non confermati: blocca la conferma</span>'}</h2><p class="note">Valori di pianificazione proposti dall’app (non dati LTS): conferma o correggi prima di approvare. Gli orari dei porti si inseriscono in Anagrafiche → Terminal e porti (nessun orario presunto).</p><div class="row"><button class="btn alt" id="svc-ok">Confermo i parametri di servizio</button></div></section>
-  <section class="card"><h2>Percorrenze tra luoghi (minuti, inserite a mano)</h2><p class="note">Nessuna distanza stimata: cella mancante = percorrenza non definita, i viaggi interessati risultano non assegnabili e la conferma è bloccata.</p>
-  <div class="grid"><div><label>Da<input id="tt-a" list="tt-dl" autocomplete="off"></label></div><div><label>A<input id="tt-b" list="tt-dl" autocomplete="off"></label></div><div><label>Minuti<input id="tt-m" type="number" min="0"></label></div></div><datalist id="tt-dl">${S.locations.map(l => `<option value="${esc(l.nome)}">`).join('')}</datalist><div id="tt-err" class="err"></div><div class="row"><button class="btn" id="tt-add">Salva percorrenza</button></div>
-  ${tbl(['Da', 'A', 'Minuti', ''], Object.entries(S.tt).flatMap(([a, o]) => Object.entries(o).filter(([b]) => a < b).map(([b, v]) => `<tr><td>${esc(locName(a))}</td><td>${esc(locName(b))}</td><td>${v}</td><td><button class="btn alt sm" data-ttd="${esc(a)}|${esc(b)}">✕</button></td></tr>`)).slice(0, 300), 'Nessuna percorrenza definita.')}</section>
+  <section class="card"><h2>Percorrenze tra luoghi (minuti, inserite a mano)</h2><p class="note">Indica entrambi i sensi oppure conferma che sono uguali. I valori già salvati simmetrici restano invariati. Nessuna percorrenza inventata.</p>
+  <div class="grid"><div><label>Da<input id="tt-a" list="tt-dl" autocomplete="off"></label></div><div><label>A<input id="tt-b" list="tt-dl" autocomplete="off"></label></div><div><label>Minuti andata<input id="tt-m" type="number" min="0"></label></div><div><label>Minuti ritorno<input id="tt-back" type="number" min="0" disabled></label></div><label class="ck"><input type="checkbox" id="tt-same" checked> Uguale nei due sensi</label></div><datalist id="tt-dl">${S.locations.map(l => `<option value="${esc(l.nome)}">`).join('')}</datalist><div id="tt-err" class="err"></div><div class="row"><button class="btn" id="tt-add">Salva percorrenza</button></div>
+  <ul class="slist">${coppiePercorrenze(S.tt).map(({da:a,verso:b,andata,ritorno})=>`<li><span><b>${esc(locName(a))} ↔ ${esc(locName(b))}</b><br>Andata min: ${andata??'n.d.'} · Ritorno min: ${ritorno??'n.d.'}</span><button class="btn alt sm" data-ttd="${esc(a)}|${esc(b)}" aria-label="Rimuovi coppia ${esc(locName(a))} e ${esc(locName(b))}">Rimuovi</button></li>`).slice(0,300).join('')||'<li>Nessuna percorrenza definita.</li>'}</ul></section>
   `;
 }
 function bindConfig() {
@@ -589,15 +589,16 @@ function bindConfig() {
     invalidatePlan();
   };
   $('#svc-ok').onclick = () => { S.cfg.svcOk = true; invalidatePlan(); flash = 'Parametri di servizio confermati.'; render(); };
-  const byName = n => S.locations.find(l => rkey(l.nome) === rkey(n));
+  const byName = n => {const a=S.locations.filter(l=>rkey(l.nome)===rkey(n));return a.length===1?a[0]:null;};
+  $('#tt-same').onchange=e=>{$('#tt-back').disabled=e.target.checked;};
   $('#tt-add').onclick = async () => {
-    const a = byName($('#tt-a').value), b = byName($('#tt-b').value), m = num($('#tt-m').value);
-    if (!a || !b || a.id === b.id || m == null || m < 0) return $('#tt-err').textContent = 'Scegli due luoghi diversi dall’elenco e inserisci i minuti.';
-    (S.tt[a.id] ||= {})[b.id] = m; (S.tt[b.id] ||= {})[a.id] = m; await ttSave(a.id, b.id, m); invalidatePlan(); render();
+    const a = byName($('#tt-a').value), b = byName($('#tt-b').value), m = num($('#tt-m').value), r=$('#tt-same').checked?m:num($('#tt-back').value);
+    if (!a || !b || a.id === b.id || m == null || m < 0 || r==null || r<0) return $('#tt-err').textContent = 'Scegli due luoghi non ambigui e inserisci entrambe le durate (o conferma simmetria).';
+    try{await ttSave(a.id,b.id,m,r);(S.tt[a.id]||={})[b.id]=m;(S.tt[b.id]||={})[a.id]=r;invalidatePlan();render();}catch(e){$('#tt-err').textContent='Salvataggio non riuscito: '+e.message;}
   };
-  document.querySelectorAll('[data-ttd]').forEach(x => x.onclick = async () => { const [a, b] = x.dataset.ttd.split('|'); delete S.tt[a]?.[b]; delete S.tt[b]?.[a]; await ttSave(a, b, -1); invalidatePlan(); render(); });
+  document.querySelectorAll('[data-ttd]').forEach(x => x.onclick = async () => { const [a,b]=x.dataset.ttd.split('|');if(!confirm('Rimuovere le percorrenze in entrambi i sensi?'))return;try{await ttSave(a,b,-1);delete S.tt[a]?.[b];delete S.tt[b]?.[a];invalidatePlan();render();}catch(e){$('#tt-err').textContent='Rimozione non riuscita: '+e.message;} });
 }
-async function ttSave(a, b, m) { const lts = [a, b].some(i => S.locations.find(l => l.id === i)?.fonte === 'lts'); if (lts) { const P = (S.priv ||= { loc: {}, tt: {}, prof: {} }).tt, k = [a, b].sort().join('|'); if (m < 0) delete P[k]; else P[k] = m; } else await MEM.setCatalog('tratta', 'tid', trattaOf(S, a, b, m), 'reale'); }
+async function ttSave(a,b,m,r=m){const lts=[a,b].some(i=>S.locations.find(l=>l.id===i)?.fonte==='lts');if(lts){const P=(S.priv||={loc:{},tt:{},prof:{}}).tt,[x,y]=[a,b].sort(),k=[x,y].join('|');if(m<0)delete P[k];else P[k]=m===r?m:{ab:a===x?m:r,ba:a===x?r:m};}else await MEM.setCatalog('tratta','tid',trattaOf(S,a,b,m,r),'reale');}
 
 const PORT_URLS = { conateco: 'conateco.json', sct: 'sct.json', tfg: 'tfg_schedule.json' };
 const PORTI_BASE = 'https://pasqualemilano0-rgb.github.io/LTS-Registro-Viaggi/porti/data/';
@@ -661,8 +662,8 @@ function lts() {
   ${cloudMode ? '' : syncCard(c) + memoriaHtml(MEM67.summary(), esc, MEM?.obs?.filter(o => o.origine === 'reale').length ?? 0)}
   ${ltsPrev ? ltsPreview() : ''}
   ${L ? `<section class="card"><h2>Dati recuperati</h2><div class="tw"><table><thead><tr><th>Dato</th><th>Esito</th><th>Fonte</th></tr></thead><tbody>${rows}</tbody></table></div>
-  <p class="note"><b>Non presenti in LTS</b> (da inserire a mano, mai stimati): percorrenze tra luoghi, formato container e compagnia per viaggio, orari dei viaggi, formati/compagnie dei mezzi, orari dei terminal, disponibilità autisti, tempi di attesa, navetta (valore candidato: SABATO TRASFERTA = ${navettaCandidate(L.idx) ?? 'n/d'} €, da confermare).</p>
-  <div class="row"><button class="btn alt" id="l-nav"${navettaCandidate(L.idx) == null ? ' disabled' : ''}>Usa SABATO TRASFERTA come valore navetta</button></div></section>` : ''}`;
+  <p class="note"><b>Non presenti in LTS</b> (da inserire a mano, mai stimati): percorrenze, formato container e compagnia, orari viaggi e terminal, compatibilità mezzi, disponibilità autisti, attese e fasce di lavorato porto. SABATO TRASFERTA è un extra distinto e non diventa il valore di una navetta.</p></section>` : ''}`;
+
 }
 function cloudCard(c) {
   const info = cloudSnapshot?.info;
@@ -898,7 +899,6 @@ function bindLts() {
     msg(per.active ? 'Sincronizzazione automatica ogni 15 minuti.' : 'Sincronizzazione automatica disattivata.');
     render();
   };
-  const nv = $('#l-nav'); if (nv) nv.onclick = () => { S.cfg.navettaValue = navettaCandidate(S.live.idx); S.cfg.navettaLts = true; invalidatePlan(); render(); };
 }
 async function ltsExtra(c) {
   const signal = c.signal;
@@ -1111,7 +1111,7 @@ function tripStat(b, x, t) {
   const c = S.plan.cfg, w = [];
   if (x.start + c.tolerance - x.arr < c.riskSlack) w.push('margine ridotto sull’appuntamento (' + (x.start + c.tolerance - x.arr) + ' min)');
   if (t.valore === null) w.push('tariffa mancante: compenso non stimato');
-  if (b.ev.navs.some(n => n.trip === x.id && !n.credited)) w.push('navetta ripetuta nel giorno: non conteggiata');
+  if(b.ev.navs.some(n=>n.trip===x.id))w.push('Posizionamento tra porti: non prova una fascia di lavorato porto; nessun accredito automatico nei nuovi piani.');
   for (const id of [t.ritiro, t.tipo === 'diretto' ? t.riconsegna : null]) { const l = S.locations.find(y => y.id === id); if (l?.orari && !isOpen(l, id === t.ritiro ? x.begin : x.end - 20).ok) w.push(l.nome + ' vicino alla chiusura'); }
   return { s: w.length ? 'warn' : 'ok', w };
 }
@@ -1239,6 +1239,7 @@ function runGen(locks = S.locks) {
 function extraBlock() {
   const P = S.plan, out = [], T = TRL();
   if (!P) { S.extraBlock = []; return; }
+  const lp=portoDaVerificare(PT());if(lp.length)out.push(lp.length+' movimenti lavorato porto: confermare le fasce in collaudo V7.3 (€15/€30), no doppio conteggio.');
   const pres = []; for (const b of P.byDriver) for (const x of b.ev.per) { const t = tripOf(x.id), c = byNum()[t?.container]; if (c && presumed(c, x.begin)) pres.push(t.id); }
   if (pres.length) out.push(pres.length + ' viaggi basati su disponibilità container presunta (' + pres.slice(0, 5).join(', ') + '): conferma la disponibilità.');
   const noCut = S.trips.filter(t => t.booking && !NAVI()[t.booking]?.cutoff); if (noCut.length) out.push(noCut.length + ' viaggi con booking senza cut-off confermato: conformità all’accettazione non verificabile.');
@@ -1651,12 +1652,12 @@ function md53() {
   return `<section class="card" id="md53"><h2>Multi-giorno e pernotto</h2><p class="note">Analizza viaggi su giornate consecutive: IMPORT→EXPORT della stessa compagnia, Street Turn solo se autorizzato (mai presunto), rientro alla base, pernotto o prosecuzione. Costi stimati con parametri modificabili; compenso pernotto da LTS Registro Viaggi (${pe == null ? 'non disponibile: pernotto non stimabile' : pe.toFixed(2) + ' €'}). Sono proposte: la conferma finale resta all’amministratore.</p>
   <div class="row"><button class="btn" id="md-run"${S.trips.some(t => t.esec !== 'completato') ? '' : ' disabled'}>Analizza multi-giorno</button></div>
   ${P ? (rows ? tbl(['Coppia', 'Compagnia', 'Giorni', 'Scelta', 'Risparmio €', 'Km', 'Pernotto €', 'Note', ''], [rows]) : '<p class="note">Nessuna combinazione trovata.</p>') : ''}
-  ${stc.length ? tbl(['Appreso da operazioni reali', 'Casi', 'Risparmio mediano €', 'Totale €', 'Affidabilità'], stc.map(x => `<tr><td>${esc(x.e.azienda)} · ${esc(x.e.tipo)}</td><td>${x.s.n}</td><td>${x.s.mediana}</td><td>${x.s.totale}</td><td>${esc(x.s.affidabilita)}</td></tr>`)) : ''}</section>`;
+  ${stc.length ? tbl(['Coppie completate', 'Casi', 'Stima mediana €', 'Somma stime €', 'Misurazione del risparmio'], stc.map(x => `<tr><td>${esc(x.e.azienda)} · ${esc(x.e.tipo)}</td><td>${x.s.n}</td><td>${x.s.mediana}</td><td>${x.s.totale}</td><td>${esc(x.s.affidabilita)}</td></tr>`)) : ''}</section>`;
 }
 function pd53() {
-  const P = S.pdProp, f = o => o?.fattibile ? `${o.km} km · ${o.costo} € · ${o.notti} notti · improduttivo ${o.improduttivoMin} min` : '<span class="note">non fattibile: ' + esc((o?.motivi ?? [])[0] ?? '') + '</span>';
+  const storico=storicoWorkflow53(prdCat().find(e => e.k === 'PRD:tempi|*')); const P = S.pdProp, f = o => o?.fattibile ? `${o.km} km · ${o.costo} € · ${o.notti} notti · improduttivo ${o.improduttivoMin} min` : '<span class="note">non fattibile: ' + esc((o?.motivi ?? [])[0] ?? '') + '</span>';
   const rows = (P ?? []).map((p, i) => `<tr><td>${esc(p.nome ?? p.autista)}</td><td>${esc(p.orizzonte?.da ?? '')} → ${esc(p.orizzonte?.a ?? '')} (${p.orizzonte?.giorniCalendario ?? ''} g)</td><td>${f(p.confronto.rientro)}</td><td>${f(p.confronto.pernottoAnticipato)}</td><td>${f(p.confronto.pernottoSuccessivo)}</td><td><b>${esc(p.consiglio)}</b>${p.risparmio ? ' · −' + p.risparmio + ' €' : ''}</td><td>${p.stato === 'da-verificare' ? '<span class="tag warn">da verificare</span> ' + esc(p.daVerificare.join('; ')) : '<span class="tag ok">ok</span>'}</td><td>${p.scelta?.sequenza?.[0] && p.consiglio === 'pernotto-anticipato' ? `<button class="btn" data-pd="${i}">Accetta</button>` : ''}</td></tr>`).join('');
-  return `<section class="card" id="pd53"><h2>Orizzonte mobile e pernotto predittivo</h2><p class="note">Analizza almeno 7 giorni per autista e confronta rientro, pernotto anticipato e pernotto successivo (guida, pause, riposi, orari dei terminal, luogo di riposo). Le attese non contano come riposo. Se mancano le ore residue o il compenso pernotto LTS la programmazione è “da verificare”. Proposte soggette alla conferma dell’amministratore.</p>
+  return `<section class="card" id="pd53"><h2>Orizzonte mobile e pernotto predittivo</h2><p class="note">Analizza almeno 7 giorni per autista e confronta rientro, pernotto anticipato e pernotto successivo (guida, pause, riposi, orari dei terminal, luogo di riposo). Le attese non contano come riposo. Se mancano le ore residue o il compenso pernotto LTS la programmazione è “da verificare”. Proposte soggette alla conferma dell’amministratore.</p><p class="note">Storico workflow: ${storico.n} intervalli, rapporto descrittivo ${storico.rapportoMedianoDescrittivo ?? 'n.d.'}. Non correggono le percorrenze: attese e servizio non sono guida misurata. Le rilevazioni omogenee vanno revisionate separatamente.</p>
   <div class="row"><button class="btn" id="pd-run"${S.plan ? '' : ' disabled'}>Analizza orizzonte</button></div>${P ? (rows ? tbl(['Autista', 'Orizzonte', 'Rientro', 'Pernotto anticipato', 'Pernotto successivo', 'Consiglio', 'Stato', ''], [rows]) : '<p class="note">Nessun viaggio nell’orizzonte.</p>') : ''}</section>`;
 }
 function settm53() {

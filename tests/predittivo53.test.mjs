@@ -47,8 +47,8 @@ test('tempi più lunghi del previsto (fattore appreso) cambiano la fattibilità'
   const a = run({ fattore: 1 }), b = run({ fattore: 1.35 }); assert.ok(b.scelta == null || b.scelta.km > a.scelta.km || b.sequenzeFattibili < a.sequenzeFattibili);
 });
 import { registraEsito, fattoreAppreso } from '../predittivo53.mjs';
-test('apprendimento esiti: idempotente, soglia n≥3, limiti del fattore', () => {
+test('storico esiti idempotente; rapporti legacy e workflow non calibrano', () => {
   let e = null; for (const [i, q] of [1.2, 1.1, 1.3].entries()) { if (i === 2) assert.equal(fattoreAppreso(e), 1, 'sotto soglia'); e = registraEsito(e, { id: 'x' + i, previsto: 100, reale: 100 * q, autista: 'D1' }); }
-  assert.equal(registraEsito(e, { id: 'x0', previsto: 100, reale: 500 }).es.length, 3); assert.equal(fattoreAppreso(e), 1.2);
-  assert.equal(fattoreAppreso({ es: [{ q: 3 }, { q: 3 }, { q: 3 }] }), 1.4); assert.equal(fattoreAppreso({ es: [{ q: .1 }, { q: .1 }, { q: .1 }] }), 0.8); assert.equal(registraEsito(null, { id: 'a', previsto: 0, reale: 5 }), null);
+  assert.equal(registraEsito(e, { id: 'x0', previsto: 100, reale: 500 }).es.length, 3); assert.equal(fattoreAppreso(e), 1);
+  assert.equal(fattoreAppreso({ es: [{ q: 3 }, { q: 3 }, { q: 3 }] }), 1); assert.equal(fattoreAppreso({ es: [{ q: .1 }, { q: .1 }, { q: .1 }] }), 1); assert.equal(registraEsito(null, { id: 'a', previsto: 0, reale: 5 }), null);
 });

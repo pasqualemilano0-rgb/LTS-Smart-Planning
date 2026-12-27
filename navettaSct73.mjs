@@ -6,7 +6,7 @@ import {dayIndex,dayToDate,parseTime,DEFAULTS} from './engine.js';
 import {conCalendarioTerminal73} from './calendarioTerminal73.mjs';
 import {stimaVisitaSct73} from './tempiTerminal73.mjs';
 import {controllaSequenza72} from './disponibilita72.mjs';
-import {isOpen,festivi} from './terminals.js';
+import {isOpen,festivi,ORARI_PIAZZALE73,orarioPiazzaleDichiarato} from './terminals.js';
 const txt=x=>typeof x==='string'&&x.trim().length>0;
 const time=x=>typeof x==='string'&&/^\d{2}:\d{2}$/.test(x)?parseTime(x):null;
 const hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
@@ -37,12 +37,10 @@ export function stimaPiazzaleNavetta73({data,citta,profilo='dichiarato'}={}){
 
 /** Ordinary hours for the specifically mapped Naples yard; not for other depots.
  * Sunday, holidays, exceptions and any earlier historical dates are unconfirmed. */
-export const ORARI_PIAZZALE73=Object.freeze({fonte:'dichiarazione operatore',dal:'2026-12-25',feriali:Object.freeze([420,1080]),sabato:Object.freeze([420,780])});
+export {ORARI_PIAZZALE73};
 export function stimaOrarioPiazzale73({data}={}){
- const d=dayIndex(data);if(d==null||dayToDate(d)!==data||data<ORARI_PIAZZALE73.dal||festivi(Number(data.slice(0,4)))[data])return null;
- const dow=new Date(data+'T00:00:00Z').getUTCDay();if(dow===0)return null;
- const [da,a]=dow===6?ORARI_PIAZZALE73.sabato:ORARI_PIAZZALE73.feriali;
- return {da:hm(da),a:hm(a),fonte:ORARI_PIAZZALE73.fonte,ordinario:true};
+ const iv=orarioPiazzaleDichiarato(data);if(!iv)return null;
+ const [da,a]=iv;return {da:hm(da),a:hm(a),fonte:ORARI_PIAZZALE73.fonte,ordinario:true};
 }
 
 export function valutaNavettaSct73({richiesta:r,driver,env,calendario,cfg=DEFAULTS,disponibilita=[],storico=[],impegni=[],fasce}={}){

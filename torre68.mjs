@@ -33,7 +33,7 @@ export function creaTorre(X) {
   function avvisi() {
     const out = []; for (const x of M().filter(x => x.livello === 'bad' || !x.tieneP90).slice(0, 12)) out.push([x.livello === 'bad' ? 'bad' : 'warn', 'Tempi e margini', x.id + (x.livello === 'bad' ? ': margine esaurito' : ': la sequenza non regge con tempi prudenti (' + x.motivoP90 + ')'), 'margini']);
     for (const b of R()) { const c = contatori(b, S); if (c.eccesso) out.push(['bad', 'Booking', `${b.numero}: ${c.eccesso} unità oltre le autorizzate`, 'booking']); }
-    const p = P(), man = p.voci.length - p.pronti; if (man && !p.chiuso) out.push([p.minutiAlleDiciotto <= 60 ? 'bad' : 'warn', 'Piazzale', `${man} container da preparare per il ${gg(p.data)} entro le 18:00`, 'piazzale']); return out;
+    const p = P(), man = p.voci.length - p.pronti; if(man&&p.orario.stato==='aperto')out.push([p.minutiAllaChiusura<=60?'bad':'warn','Piazzale',`${man} container da preparare per il ${gg(p.data)} entro le ${hm(p.orario.chiusura)}`,'piazzale']);else if(man&&p.orario.stato==='da_verificare')out.push(['warn','Piazzale',`${man} container da preparare: orario da verificare`,'piazzale']); return out;
   }
   const arg = () => { const d = X.dati(); return { ...d, assign: S.assign ?? {}, eco: S.drivers.length ? E().righe : [] }; };
   function calcola() { st.ris = ricalcolaMirato({ ...arg(), evento: st.evento, scelte: st.scelte }); st.imp = X.impronta(); st.oss = X.mem().obs.length; }
