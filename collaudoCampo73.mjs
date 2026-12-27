@@ -1,6 +1,7 @@
 /** Fase 14: pilot a giorni effettivi. Nessun accesso al Registro, assegnazione
  * o certificazione legale. Confronti appaiati, denominatori espliciti. */
 import {alias65,data65,istante65,dataIt65} from './qualita65.mjs';
+import {basePortoFasce} from './real.js';
 export const GIORNATE_PILOTA73=14;
 export const CAMPI_GIORNO73=Object.freeze(['data','autistiAttesi','riferimentoOrganico','richiesteTotali','richiesteAssegnate','riferimentoRichieste']);
 export const CAMPI_TURNO73=Object.freeze(['data','autista','disponibilita','riferimento','pianoId','pianoIl','inizioTurno','previsti','completatiPrevisti','aggiuntivi','appuntamentiValutabili','puntuali','kmVuotoPrevisti','kmVuotoEffettivi','compensoPrevistoCents','compensoEffettivoCents','verificaVincoli','portoMattina','portoPomeriggio','portoCents','trasferteCents','extraCents']);
@@ -36,7 +37,7 @@ function paired(rows,a,b){const valid=rows.filter(r=>r[a]!==null&&r[b]!==null);r
 function ratio(rows,num,den){const z=rows.filter(r=>r[num]!==null&&r[den]!==null),d=sum(z,den),n=sum(z,num);return {n:z.length,attesi:rows.length,numeratore:z.length?n:null,denominatore:z.length?d:null,percentuale:d?round(n/d*100):null};}
 // The tariff refers to bands, not movement count. Saturday extras stay explicit.
 function mix(t){
- const atteso=[t.portoMattina,t.portoPomeriggio].includes('ignota')?null:1500*[t.portoMattina,t.portoPomeriggio].filter(x=>x==='si').length;
+ const atteso=basePortoFasce(t.portoMattina,t.portoPomeriggio);
  const baseConfrontabile=atteso!==null&&t.portoCents!==null;
  const totaleConfrontabile=['portoCents','trasferteCents','extraCents','compensoEffettivoCents'].every(k=>t[k]!==null);
  return {autista:t.autista,data:t.data,portoAttesoCents:atteso,portoRegistratoCents:t.portoCents,trasferteCents:t.trasferteCents,extraCents:t.extraCents,totaleRegistratoCents:t.compensoEffettivoCents,baseConfrontabile,totaleConfrontabile,baseDifforme:baseConfrontabile&&atteso!==t.portoCents,totaleDifforme:totaleConfrontabile&&t.portoCents+t.trasferteCents+t.extraCents!==t.compensoEffettivoCents};
@@ -60,5 +61,5 @@ export function collaudoCampo73({tipoDati, giornate=[],turni=[],now=Date.now()})
  });
  const available=accepted.filter(t=>['intera','parziale'].includes(t.disponibilita)),gains=available.filter(t=>t.compensoEffettivoCents!==null);
  const autisti=[...new Set(available.map(t=>t.autista))].sort().map(id=>{const a=available.filter(r=>r.autista===id),g=a.filter(r=>r.compensoEffettivoCents!==null);return {autista:id,giorniDisponibili:a.length,giorniConCompenso:g.length,giorniParziali:a.filter(r=>r.disponibilita==='parziale').length,totaleRegistratoCents:g.length?sum(g,'compensoEffettivoCents'):null,mediaCents:g.length?round(sum(g,'compensoEffettivoCents')/g.length):null};});
- return {tipoDati,attese:GIORNATE_PILOTA73,giornate:byDate,complete:byDate.filter(d=>d.completo).length,turniAccettati:accepted.length,warnings,autisti,dettagliCompensi:available.map(mix),confronti:{completamento:ratio(available,'completatiPrevisti','previsti'),puntualita:ratio(available,'puntuali','appuntamentiValutabili'),kmVuoto:paired(available,'kmVuotoPrevisti','kmVuotoEffettivi'),compensi:paired(available,'compensoPrevistoCents','compensoEffettivoCents'),compensoRegistratoCents:gains.length?sum(gains,'compensoEffettivoCents'):null},stato:tipoDati==='sintetici'?'SOLO_SIMULAZIONE':byDate.length===14&&byDate.every(d=>d.completo)&&!warnings.length?'PILOTA_DA_REVISIONARE':'RACCOLTA_INCOMPLETA',autorizzaRilascio:false,certificaVincoli:false,aggiornaMotore:false};
+ return {tipoDati,ambito:'organico_dichiarato_non_certifica_flotta',flottaCompletaVerificata:false,attese:GIORNATE_PILOTA73,giornate:byDate,complete:byDate.filter(d=>d.completo).length,turniAccettati:accepted.length,warnings,autisti,dettagliCompensi:available.map(mix),confronti:{completamento:ratio(available,'completatiPrevisti','previsti'),puntualita:ratio(available,'puntuali','appuntamentiValutabili'),kmVuoto:paired(available,'kmVuotoPrevisti','kmVuotoEffettivi'),compensi:paired(available,'compensoPrevistoCents','compensoEffettivoCents'),compensoRegistratoCents:gains.length?sum(gains,'compensoEffettivoCents'):null},stato:tipoDati==='sintetici'?'SOLO_SIMULAZIONE':byDate.length===14&&byDate.every(d=>d.completo)&&!warnings.length?'PILOTA_DA_REVISIONARE':'RACCOLTA_INCOMPLETA',autorizzaRilascio:false,certificaVincoli:false,aggiornaMotore:false};
 }

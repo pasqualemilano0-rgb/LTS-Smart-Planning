@@ -4,6 +4,7 @@ import {dayIndex,dayToDate,parseTime,normalizeTrip} from './engine.js';
 import {FONTI_ACC} from './magazzino64.mjs';
 import {configuraRischio63} from './rischio63.mjs';
 import {isOpen} from './terminals.js';
+import {PORTO_FASCIA_CENTS,candidatoLavoratoPorto} from './real.js';
 const key=(...v)=>JSON.stringify(v),txt=v=>typeof v==='string'&&v.trim().length>0;
 const date=v=>dayIndex(v)!=null&&dayToDate(dayIndex(v))===v;
 const meta=v=>v?.verificato===true&&txt(v.fonte)&&txt(v.rilevatoIl)&&Number.isFinite(Date.parse(v.rilevatoIl));
@@ -14,7 +15,7 @@ const frozen=(t,locks)=>t.approvato===true||get(locks,t.id)!=null||!!t.esec&&!['
 const analisiGenerate=new WeakSet();
 const deepFreeze=o=>{if(o&&typeof o==='object'&&!Object.isFrozen(o)){Object.freeze(o);for(const v of Object.values(o))deepFreeze(v);}return o;};
 export const analisiPortoGenerata73=o=>!!o&&analisiGenerate.has(o);
-export const candidatoPorto73=t=>t?.mag64?.tipo==='porto'||t?.servizio==='Lavorato Porto'||!!t?.porto73;
+export const candidatoPorto73=candidatoLavoratoPorto;
 export const ritiroLP73=t=>!!t?.porto73;
 export const cicloLP73=t=>ritiroLP73(t)?t.porto73.ciclo:t.mag64?.ciclo;
 export const terminalLP73=t=>ritiroLP73(t)?t.ritiro:t.destinazione;
@@ -24,7 +25,7 @@ const struttura=t=>t.mag64?.tipo==='porto'&&t.servizio==='Lavorato Porto'&&t.tip
 const minute=v=>v==='24:00'?1440:parseTime(v);
 export function configuraPorto73(v){
   if(v==null||v.attivo===false)return null;
-  if(v.attivo!==true||v.modalita!=='simulazione'||!meta(v)||v.importoFasciaCents!==1500)throw Error('Configurazione lavorato porto sperimentale non valida');
+  if(v.attivo!==true||v.modalita!=='simulazione'||!meta(v)||v.importoFasciaCents!==PORTO_FASCIA_CENTS)throw Error('Configurazione lavorato porto sperimentale non valida');
   const fasce={};
   for(const id of ['M','P']){
     const b=v.fasce?.[id],da=minute(b?.da),a=minute(b?.a);
@@ -45,7 +46,7 @@ export function configuraPorto73(v){
   if(v.navettaInclusaFascia===true&&v.regimeCompleto!==true)throw Error('Navetta in fascia richiede il regime completo');
   const stress=configuraRischio63(v.scenariRischio);
   if(!stress)throw Error('Serve un profilo di stress esplicito');
-  return {fasce,prove,stati,stress,importoFasciaCents:1500,regimeCompleto:v.regimeCompleto===true,navettaInclusaFascia:v.navettaInclusaFascia===true};
+  return {fasce,prove,stati,stress,importoFasciaCents:PORTO_FASCIA_CENTS,regimeCompleto:v.regimeCompleto===true,navettaInclusaFascia:v.navettaInclusaFascia===true};
 }
 function ritiroProva(t,e,c){
   const x=t.porto73;
