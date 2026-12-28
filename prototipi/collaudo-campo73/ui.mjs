@@ -1,9 +1,22 @@
 import {collaudoCampo73} from '../../collaudoCampo73.mjs';
 import {stampLocale73} from '../../osservazioni73.mjs';
-import {demoCampo73} from './fixture.mjs';
+import {demoCampo73,demoEvidenze73} from './fixture.mjs';
+import {leggiEvidenzeCampo73,raccordoCampo73} from '../../raccordoCampo73.mjs';
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cash=v=>v===null?'—':(v/100).toLocaleString('it-IT',{style:'currency',currency:'EUR'}),num=v=>v==null?'—':v.toLocaleString('it-IT'),pct=v=>v==null?'—':num(v)+'%';
-let current={tipoDati:'osservati',giornate:[],turni:[]},demo=false;
+let current={tipoDati:'osservati',giornate:[],turni:[]},demo=false,evidenze=[],duplicateF8=0,importSeq=0;
+function renderEvidenze(){
+ const r=raccordoCampo73(current,demo?demoEvidenze73():evidenze),rows=r.giorni.filter(g=>g.eventi),tot=rows.reduce((n,g)=>n+g.eventi,0),usable=rows.reduce((n,g)=>n+g.utilizzabili,0);
+ $('f8import').disabled=demo;$('f8clear').disabled=demo||!evidenze.length;
+ $('f8summary').textContent=(demo?'Esempio sintetico · ':'')+tot+' eventi nel campione · '+usable+' completi e verificati dichiarati · '+r.giorni.filter(g=>g.disponibilita!=='assente'&&!g.eventi).length+' autista-giorni non dichiarati assenti, senza eventi associati';
+ $('f8excluded').textContent='Esclusi: '+r.esclusi.fuoriCampione+' fuori campione, '+r.esclusi.assente+' con assenza dichiarata, '+r.esclusi.multigiorno+' multigiorno; '+(demo?0:duplicateF8)+' duplicati identici rimossi.';
+ const m=n=>n==null?'—':num(Math.round(n*100)/100)+' min';
+ $('f8rows').innerHTML=rows.map(g=>'<tr><td data-label="Data / alias">'+esc(g.data)+'<br>'+esc(g.autista)+'</td><td data-label="Eventi verificati / tot.">'+g.utilizzabili+'/'+g.eventi+'</td><td data-label="Viaggi con eventi">'+g.viaggiOsservati+'</td><td data-label="Permanenza rilevata">'+m(g.permanenzaMin)+'</td><td data-label="Attesa lorda / servizio">'+m(g.attesaLordaMin)+' / '+m(g.servizioMin)+'</td><td data-label="Transito lordo">'+m(g.transitoLordoMin)+'</td><td data-label="Turno dichiarato">'+esc(g.disponibilita.replaceAll('_',' '))+(g.conCalendarioDaVerificare?'<br>Calendario da verificare':'')+'</td></tr>').join('');
+ $('f8conflicts').textContent=r.conflitti.length?'Da verificare: '+r.conflitti.slice(0,20).map(c=>c.data+' '+c.autista+' '+c.idEvento).join(' · ')+(r.conflitti.length>20?' · altri '+(r.conflitti.length-20):''):'';
+ $('f8empty').hidden=rows.length>0;
+}
+$('f8import').onchange=async e=>{const f=e.target.files[0],serial=++importSeq;if(!f)return;try{if(demo||f.size>8*1024*1024)throw Error('File non ammesso');const csv=await f.text();if(demo||serial!==importSeq)return;const parsed=leggiEvidenzeCampo73(csv,{tipoDati:'osservati'});raccordoCampo73(current,parsed.righe);evidenze=parsed.righe;duplicateF8=parsed.duplicati;renderEvidenze();$('f8status').textContent='CSV valido, consultazione locale. Conserva il CSV originale.';}catch(err){if(serial===importSeq)$('f8status').textContent='Importazione rifiutata: '+err.message;}finally{if(serial===importSeq)e.target.value='';}};
+$('f8clear').onclick=()=>{importSeq++;evidenze=[];duplicateF8=0;renderEvidenze();$('f8status').textContent='Vista liberata; file originale invariato.';};
 function read(){return collaudoCampo73(current);}
 function render(){
  const r=read(),c=r.confronti;
@@ -14,7 +27,7 @@ function render(){
  $('drivers').innerHTML=r.autisti.map(a=>'<tr><td>'+esc(a.autista)+'</td><td>'+a.giorniConCompenso+'/'+a.giorniDisponibili+'</td><td>'+a.giorniParziali+'</td><td>'+cash(a.totaleRegistratoCents)+'</td><td>'+cash(a.mediaCents)+'</td></tr>').join('');
  $('issues').textContent=r.warnings.map(x=>(x.data??'')+' '+(x.autista??'')+' '+x.motivo).join('\n')||'Nessuna anomalia di schema rilevata.';
  for(const id of ['giornoForm','turnoForm'])$(id).querySelectorAll('input,select,button').forEach(e=>e.disabled=demo);
- const days=current.giornate.map(d=>d.data);const date=$('turnoData').value;$('turnoData').replaceChildren(...days.map(d=>new Option(d,d)));if(days.includes(date))$('turnoData').value=date;updateDrivers();
+ const days=current.giornate.map(d=>d.data);const date=$('turnoData').value;$('turnoData').replaceChildren(...days.map(d=>new Option(d,d)));if(days.includes(date))$('turnoData').value=date;updateDrivers();renderEvidenze();
 }
 function updateDrivers(){const roster=current.giornate.find(d=>d.data===$('turnoData').value)?.autistiAttesi??[],old=$('autista').value;$('autista').replaceChildren(...roster.map(id=>new Option(id,id)));if(roster.includes(old))$('autista').value=old;}
 const readForm=(f,k)=>f.elements.namedItem(k).value.trim(),nullable=(f,k)=>{const s=readForm(f,k);if(s==='')return null;if(!/^\d+$/.test(s))throw Error('Numero intero necessario: '+k);return Number(s);};
@@ -28,8 +41,8 @@ $('autista').onchange=blankTurn;
 $('turnoForm').onsubmit=e=>{e.preventDefault();guarded(()=>{const f=e.target,off=readForm(f,'offset'),stamp=k=>readForm(f,k)?stampLocale73(readForm(f,k),off):'',t={data:readForm(f,'data'),autista:readForm(f,'autista'),disponibilita:readForm(f,'disponibilita'),riferimento:readForm(f,'riferimento'),pianoId:readForm(f,'pianoId'),pianoIl:stamp('pianoIl'),inizioTurno:stamp('inizioTurno'),...Object.fromEntries(['previsti','completatiPrevisti','aggiuntivi','appuntamentiValutabili','puntuali','kmVuotoPrevisti','kmVuotoEffettivi'].map(k=>[k,nullable(f,k)])),compensoPrevistoCents:euros(f,'compensoPrevistoCents'),compensoEffettivoCents:euros(f,'compensoEffettivoCents'),verificaVincoli:readForm(f,'verificaVincoli'),portoMattina:readForm(f,'portoMattina'),portoPomeriggio:readForm(f,'portoPomeriggio'),portoCents:euros(f,'portoCents'),trasferteCents:euros(f,'trasferteCents'),extraCents:euros(f,'extraCents')};const k=r=>r.data===t.data&&r.autista===t.autista;if(current.turni.some(k)&&!confirm('Sostituire il turno già registrato?'))throw Error('Correzione non confermata');apply({...current,turni:[...current.turni.filter(r=>!k(r)),t]});blankTurn();});};
 const download=(file,obj)=>{const url=URL.createObjectURL(new Blob([JSON.stringify(obj,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download=file;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 let live=current;
-$('demo').onclick=()=>{if(!demo)live=current;current=demoCampo73();demo=true;render();};
-$('live').onclick=()=>{if(demo){current=live;demo=false;}render();};
+$('demo').onclick=()=>{importSeq++;$('f8import').value='';$('f8status').textContent='';if(!demo)live=current;current=demoCampo73();demo=true;render();};
+$('live').onclick=()=>{if(demo){$('f8status').textContent='';}if(demo){current=live;demo=false;}render();};
 $('export').onclick=()=>{const {tipoDati,giornate,turni}=current;download('LTS_pilota_'+tipoDati+'.json',{tipoDati,giornate,turni});};
 $('report').onclick=()=>download('LTS_esito_'+current.tipoDati+'.json',read());
 $('import').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{if(demo)throw Error('Torna prima alla raccolta reale');if(f.size>2*1024*1024)throw Error('File troppo grande');const v=JSON.parse(await f.text());if(v.tipoDati!=='osservati'||Object.keys(v).sort().join(',')!=='giornate,tipoDati,turni')throw Error('Schema/origine non ammessi');if(current.giornate.length&&!confirm('Sostituire la raccolta locale con il file?'))throw Error('Importazione non confermata');apply(v);$('status').textContent='Raccolta ripristinata.';}catch(err){$('status').textContent='Importazione rifiutata: '+err.message;}finally{e.target.value='';}};
