@@ -54,15 +54,15 @@ for (const dev of ['desktop', 'android', 'iphone']) test(`UI porti [${dev}]: Nap
     for (const sec of ['#sec-p', '#sec-v']) assert.deepEqual(await p.$$eval(`${sec} .sform input:not([type=hidden])`, e => e.map(i => i.name)), ['nome', 'apertura', 'chiusura']);
     assert.equal(await p.locator('#adv-term').evaluate(e => e.open), false, 'avanzate chiuse');
     const li = await p.$$eval('#list-p li', e => e.map(x => x.innerText)); assert.ok(li.some(x => /CONATECO/.test(x) && /orari non indicati/.test(x)) && li.some(x => /TFG/.test(x)));
-    await p.click('#list-p [data-ed=T-CONATECO]'); assert.equal(await p.inputValue('#pf [name=apertura]'), ''); await p.fill('#pf [name=apertura]', '06:00'); await p.click('#p-save');
+    await p.locator('#list-p [data-ed=T-CONATECO]').locator('xpath=ancestor::details[1]/summary').click(); await p.click('#list-p [data-ed=T-CONATECO]'); assert.equal(await p.inputValue('#pf [name=apertura]'), ''); await p.fill('#pf [name=apertura]', '06:00'); await p.click('#p-save');
     assert.match(await p.locator('#p-err').innerText(), /sia l’apertura sia la chiusura/);
     await p.fill('#pf [name=chiusura]', '22:00'); await p.click('#p-save'); await p.waitForTimeout(250);
     assert.match(await p.locator('#list-p').innerText(), /CONATECO[\s\S]*06:00 – 22:00/); assert.match(await p.locator('#list-p li', { hasText: 'TFG' }).innerText(), /orari non indicati/);
     await p.fill('#vf [name=nome]', 'Deposito Prova'); await p.fill('#vf [name=apertura]', '07:00'); await p.fill('#vf [name=chiusura]', '17:00'); await p.click('#v-save'); await p.waitForTimeout(250);
     assert.match(await p.locator('#list-v').innerText(), /Deposito Prova[\s\S]*07:00 – 17:00/); assert.ok(!/Deposito Prova/.test(await p.locator('#list-p').innerText()));
-    await p.click('#list-v [data-ed]'); await p.fill('#vf [name=nome]', 'Deposito Nuovo'); await p.click('#v-save'); await p.waitForTimeout(250); assert.match(await p.locator('#list-v').innerText(), /Deposito Nuovo/);
-    p.once('dialog', d => d.accept()); await p.click('#list-v [data-del]'); await p.waitForTimeout(250); assert.ok(!/Deposito Nuovo/.test(await p.locator('#list-v').innerText()));
-    p.once('dialog', d => d.accept()); await p.click('#list-p [data-del=T-TFG]'); await p.waitForTimeout(250); assert.ok(!/TFG/.test(await p.locator('#list-p').innerText()));
+    await p.locator('#list-v [data-ed]').locator('xpath=ancestor::details[1]/summary').click(); await p.click('#list-v [data-ed]'); await p.fill('#vf [name=nome]', 'Deposito Nuovo'); await p.click('#v-save'); await p.waitForTimeout(250); assert.match(await p.locator('#list-v').innerText(), /Deposito Nuovo/);
+    p.once('dialog', d => d.accept()); await p.locator('#list-v [data-del]').locator('xpath=ancestor::details[1]/summary').click(); await p.click('#list-v [data-del]'); await p.waitForTimeout(250); assert.ok(!/Deposito Nuovo/.test(await p.locator('#list-v').innerText()));
+    p.once('dialog', d => d.accept()); await p.locator('#list-p [data-del=T-TFG]').locator('xpath=ancestor::details[1]/summary').click(); await p.click('#list-p [data-del=T-TFG]'); await p.waitForTimeout(250); assert.ok(!/TFG/.test(await p.locator('#list-p').innerText()));
     await p.reload(); await p.waitForSelector('#view h1'); await T.go('term'); assert.ok(!/TFG/.test(await p.locator('#list-p').innerText()), 'eliminazione persistente'); assert.match(await p.locator('#list-p').innerText(), /CONATECO/);
     await p.click('#adv-term summary'); await p.waitForSelector('#cards-term', { state: 'visible' });
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)); assert.deepEqual(T.errs, []);
@@ -91,9 +91,9 @@ for (const dev of ['desktop', 'android', 'iphone']) test(`UI regressione [${dev}
     await p.fill('#vf [name=nome]', 'Nuovo Porto'); await p.fill('#vf [name=apertura]', '08:00'); await p.fill('#vf [name=chiusura]', '12:00'); await p.click('#v-save'); await p.waitForTimeout(250);
     const chk = async () => { assert.match(await p.locator('#list-p li', { hasText: 'Nuovo Porto' }).innerText(), /06:00 – 24:00/); assert.match(await p.locator('#list-v li', { hasText: 'Nuovo Porto' }).innerText(), /08:00 – 12:00/); assert.equal(await p.locator('#list-p li', { hasText: 'TFG' }).count(), 1); assert.equal(await p.locator('#list-v li', { hasText: 'TFG' }).count(), 1); };
     await chk(); await p.reload(); await p.waitForSelector('#view h1'); await T.go('term'); await chk();
-    await p.click('#list-p li:has-text("Nuovo Porto") [data-ed]'); assert.equal(await p.inputValue('#pf [name=apertura]'), '06:00'); assert.equal(await p.inputValue('#pf [name=chiusura]'), '00:00', 'la chiusura 24:00 si rilegge nel campo');
+    await p.locator('#list-p li:has-text("Nuovo Porto") [data-ed]').locator('xpath=ancestor::details[1]/summary').click(); await p.click('#list-p li:has-text("Nuovo Porto") [data-ed]'); assert.equal(await p.inputValue('#pf [name=apertura]'), '06:00'); assert.equal(await p.inputValue('#pf [name=chiusura]'), '00:00', 'la chiusura 24:00 si rilegge nel campo');
     await p.click('#p-save'); await p.waitForTimeout(250); assert.equal(await p.locator('#p-err').innerText(), ''); assert.match(await p.locator('#list-p li', { hasText: 'Nuovo Porto' }).innerText(), /06:00 – 24:00/);
-    await p.click('#list-p li:has-text("Nuovo Porto") [data-ed]'); await p.fill('#pf [name=apertura]', '05:30'); await p.click('#p-save'); await p.waitForTimeout(250); assert.match(await p.locator('#list-p li', { hasText: 'Nuovo Porto' }).innerText(), /05:30 – 24:00/);
+    await p.locator('#list-p li:has-text("Nuovo Porto") [data-ed]').locator('xpath=ancestor::details[1]/summary').click(); await p.click('#list-p li:has-text("Nuovo Porto") [data-ed]'); await p.fill('#pf [name=apertura]', '05:30'); await p.click('#p-save'); await p.waitForTimeout(250); assert.match(await p.locator('#list-p li', { hasText: 'Nuovo Porto' }).innerText(), /05:30 – 24:00/);
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)); assert.deepEqual(T.errs, []);
   } finally { await T.close(); }
 });

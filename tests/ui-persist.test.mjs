@@ -26,7 +26,7 @@ async function inserisci(p) {
   await p.fill('#tf [name=compagnia]', 'MSC'); await p.selectOption('#tf [name=formato]', '40'); await p.fill('#tf [name=booking]', 'BK123'); await p.fill('#tf [name=sigillo]', 'SL123456');
   for (const n of ['ritiro', 'riconsegna']) { const v = await p.$$eval(`#tf [name=${n}] option`, os => os.filter(o => o.value).map(o => o.value)); await p.selectOption(`#tf [name=${n}]`, v[0]); }
   await p.click('#add'); await p.waitForTimeout(300);
-  await go(p, 'imp'); for (const [k, v] of Object.entries({ nome: 'Paolo', cognome: 'Verdi', targa: 'AB123CD' })) await p.fill(`#df [name=${k}]`, v); await p.selectOption('#df [name=semirimorchio]', 'no'); await click(p, '#d-add'); await p.waitForTimeout(250);
+  await go(p, 'aut'); for (const [k, v] of Object.entries({ nome: 'Paolo', cognome: 'Verdi', targa: 'AB123CD' })) await p.fill(`#df [name=${k}]`, v); await p.selectOption('#df [name=semirimorchio]', 'no'); await click(p, '#d-add'); await p.waitForTimeout(250);
   assert.equal((await st(p)).trips, 1); assert.ok((await st(p)).drivers >= 1);
   await p.evaluate(() => window.__lts.flush());
 }
@@ -34,7 +34,7 @@ async function verifica(p) {
   const s = await st(p); assert.equal(s.trips, 1, 'viaggio dopo ricarica'); assert.equal(s.ready, true);
   await go(p, 'viaggi'); await p.waitForTimeout(150); const t = await p.locator('main').innerText(); const m = /Mostra tutti|Tutti/.test(t); if (m) await p.evaluate(() => [...document.querySelectorAll('button,a,label')].find(x => /^(Mostra tutti|Tutti)$/i.test(x.textContent.trim()))?.click()); await p.waitForTimeout(200);
   assert.match(await p.locator('main').innerText(), /Cliente Prova/);
-  await go(p, 'imp'); assert.match(await p.locator('main').innerHTML(), /Paolo Verdi/);
+  await go(p, 'aut'); assert.match(await p.locator('main').innerHTML(), /Paolo Verdi/);
   assert.deepEqual(p.errs, []);
 }
 for (const dev of ['desktop', 'android', 'iphone']) {
@@ -66,10 +66,10 @@ test('UI persistenza: due schede, la scheda obsoleta non sovrascrive il lavoro d
   const ctx = await browser.newContext({ ...DEV.desktop, locale: 'it-IT', serviceWorkers: 'block' }); const a = await boot(ctx), b = await boot(ctx);
   await a.bringToFront(); await inserisci(a);
   await b.evaluate(() => { Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); });
-  await go(b, 'imp'); for (const [k, v] of Object.entries({ nome: 'Anna', cognome: 'Neri', targa: 'LB456EF' })) await b.fill(`#df [name=${k}]`, v); await b.selectOption('#df [name=semirimorchio]', 'no'); await click(b, '#d-add'); await b.waitForTimeout(300);
+  await go(b, 'aut'); for (const [k, v] of Object.entries({ nome: 'Anna', cognome: 'Neri', targa: 'LB456EF' })) await b.fill(`#df [name=${k}]`, v); await b.selectOption('#df [name=semirimorchio]', 'no'); await click(b, '#d-add'); await b.waitForTimeout(300);
   await b.evaluate(() => window.__lts.flush()); await b.waitForTimeout(200);
   const c = await boot(ctx); const s = await st(c); assert.equal(s.trips, 1, 'il viaggio della scheda A non va perso'); assert.ok(s.drivers >= 2);
-  await go(c, 'imp'); const h = await c.locator('main').innerHTML(); assert.match(h, /Paolo/); assert.match(h, /Anna/);
+  await go(c, 'aut'); const h = await c.locator('main').innerHTML(); assert.match(h, /Paolo/); assert.match(h, /Anna/);
   assert.deepEqual([a.errs, b.errs, c.errs], [[], [], []]); await ctx.close();
 });
 const ids = p => p.evaluate(() => window.__lts.ids());

@@ -38,7 +38,7 @@ export function passi6(C, mode, fine) {
   const nx = M.filter((_, x) => at[x] === i);
   return `<section class="card np6" id="np6"><div><h2>Prossimo passaggio</h2><p class="s6">${nx.length ? esc(nx.map(r => r.label).join(', ')) : C.errors.length ? esc(C.errors[0]) : 'Dati richiesti completi: controlla il riepilogo e salva'}</p></div><button type="button" class="btn pri" data-go="${nx[0]?.sec ?? 'riepilogo'}" data-k="${nx[0]?.k ?? ''}">Continua →</button></section>`;
 }
-export const menu6 = () => `<nav class="me6" aria-label="Tutte le sezioni">${[['clitar', 'Clienti e compagnie'], ['aut', 'Autisti'], ['terminal', 'Porti e terminal'], ['risorse', 'Risorse e container'], ['compensi', 'Compensi autisti'], ['appren', 'Apprendimento'], ['arch', 'Archivio viaggi'], ['sett', 'Impostazioni e backup'], ['lts', 'Collegamento LTS']].map(([k, n]) => `<button type="button" data-nav="${k}">${n}<i aria-hidden="true">›</i></button>`).join('')}</nav>`;
+export const menu6 = () => `<nav class="me6" aria-label="Tutte le sezioni">${[['Anagrafiche', [['clitar','Clienti e compagnie','Sedi, tariffe e compagnie'],['aut','Autisti','Disponibilità e sostituzioni']]],['Operatività', [['terminal','Porti e terminal','Orari, booking e cut-off'],['risorse','Risorse e container','Inventario, semirimorchi, recuperi']]],['Controllo', [['compensi','Compensi autisti','Equità e obiettivi'],['appren','Apprendimento','Memoria logistica e statistiche'],['arch','Archivio viaggi','Viaggi completati e tempi reali']]],['Sistema', [['sett','Impostazioni e backup','Configurazione, normativa e dati'],['lts','Collegamento LTS','Accesso autorizzato in sola lettura']]]].map(([heading,items])=>`<section class="me73-group"><h2>${heading}</h2>${items.map(([k,n,desc])=>`<button type="button" data-nav="${k}"><span>${n}<small>${desc}</small></span><i aria-hidden="true">›</i></button>`).join('')}</section>`).join('')}</nav>`;
 
 /** Recupero dei dati LTS prima che siano disponibili: { k: 'corso' | 'errore', t, d } oppure null (dati presenti, o app non collegata). Solo testi di stato, mai dati. */
 export function recuperoLts({ live, stato, client, avviando, occupato, tentato, esito, offline, modifica }) {
@@ -59,8 +59,8 @@ export function creaViste(X) {
     abbin: [['abbin', 'Suggerimenti'], ['opt', 'Ottimizzatore'], ['cal', 'Calendario'], ['mappa', 'Mappa'], ['genera', 'Imprevisti']],
     clitar: [['clitar', 'Clienti'], ['clienti', 'Stabilimenti'], ['clitar#adv-cli', 'Tariffe'], ['comp', 'Compagnie'], ['intel', 'Customer Intelligence']],
     terminal: [['terminal', 'Terminal'], ['porti', 'Porti'], ['terminal#fin6', 'Accettazione nave'], ['terminal#adv-term', 'Orari e chiusure', 'Orari']],
-    risorse: [['risorse', 'Semirimorchi'], ['risorse#dh6', 'Drop &amp; Hook'], ['cont', 'Container'], ['inv', 'Inventario'], ['recup', 'Recuperi']],
-    sett: [['sett', 'Collegamento LTS'], ['d1', 'Archivio D1'], ['bk', 'Backup'], ['imp', 'Impostazioni'], ['norm', 'Normativa']]
+    risorse: [['risorse', 'Semirimorchi'], ['risorse#dh6', 'Drop &amp; Hook'], ['cont', 'Container'], ['inv', 'Inventario'], ['recup', 'Recuperi'], ['truck', 'Truck Intelligence']],
+    sett: [['sett', 'Impostazioni'], ['lts', 'Collegamento LTS'], ['d1', 'Archivio D1'], ['bk', 'Backup'], ['imp', 'Impostazioni'], ['norm', 'Normativa']]
   };
   const pills = (L, on = X.tab) => `<nav class="pl6" aria-label="Viste della sezione">${L.map(([k, n, m]) => { const [v, j] = k.split('#'), o = k === on; return `<button type="button" data-nav="${v}"${j ? ` data-jump="${j}"` : ''}${o ? ' class="on" aria-current="page"' : ''}>${dm(n, m)}</button>`; }).join('')}</nav>`;
   const giorno6 = () => (dashDay() === today() ? 'di oggi' : esc(fdate(dashDay())));
@@ -94,10 +94,10 @@ export function creaViste(X) {
     appren: () => ['Apprendimento', 'Osservazioni confermate, durate e strutture per compagnia', pri('data-nav="memv"', 'Memoria logistica')],
     appr: () => ['Apprendimento e strategie', 'Regole apprese dalle operazioni confermate'], memv: () => ['Memoria logistica', 'Osservazioni reali salvate su questo dispositivo'], stat: () => ['Statistiche', 'Tempi, affidabilità e misure registrate'], ind: () => ['Indicatori avanzati', 'Stato dell’applicazione e del piano'],
     arch: () => ['Archivio viaggi', 'Viaggi completati e registrazioni reali', pri('data-nav="reg"', 'Registra arrivo e partenza'), '', 'Archivio'],
-    reg: () => ['Arrivo e partenza', 'Registrazione dei tempi reali'], truck: () => ['Truck Intelligence', 'Mezzi, restrizioni e costi'],
-    sett: () => ['Archivio e collegamento LTS', 'Memoria logistica, sincronizzazione, backup e controllo locale', pri('data-nav="arch"', 'Apri archivio'), PILLS.sett, 'Impostazioni', 'Backup, sincronizzazione e controllo'],
-    d1: () => ['Archivio D1', 'Sincronizzazione cloud facoltativa', '', PILLS.sett], bk: () => ['Backup e ripristino', 'Integrità, versioni e conservazione dei dati', '', PILLS.sett], imp: () => ['Autisti e impostazioni', 'Configurazione tecnica', '', PILLS.sett, 'Impostazioni'], norm: () => ['Monitoraggio normativo', 'Regole applicate e controlli non verificabili', '', PILLS.sett, 'Normativa'],
-    lts: () => ['Collegamento LTS', 'Accesso in sola lettura ai dati autorizzati', '', PILLS.sett.map((x, i) => (i ? x : ['lts', x[1]]))],
+    reg: () => ['Arrivo e partenza', 'Registrazione dei tempi reali'], truck: () => ['Truck Intelligence', 'Mezzi, restrizioni e costi', '', PILLS.risorse],
+    sett: () => ['Impostazioni', 'Sistema, collegamenti autorizzati e conservazione dati', '', null, 'Impostazioni', 'Sistema e dati locali'],
+    d1: () => ['Archivio D1', 'Sincronizzazione cloud facoltativa', '', PILLS.sett], bk: () => ['Backup e ripristino', 'Integrità, versioni e conservazione dei dati', '', PILLS.sett], imp: () => ['Configurazione tecnica', 'Parametri di pianificazione e percorrenze', '', PILLS.sett, 'Configurazione'], norm: () => ['Monitoraggio normativo', 'Regole applicate e controlli non verificabili', '', PILLS.sett, 'Normativa'],
+    lts: () => ['Collegamento LTS', 'Accesso in sola lettura ai dati autorizzati', '', PILLS.sett],
     menu: () => ['Menu', 'Tutte le sezioni']
   };
   const head6 = () => { if (!HEAD[X.tab] || (X.tab === 'lts' && !X.client?.authenticated)) return ''; const [t, s, a = '', p, mt, ms] = HEAD[X.tab](); return `<header class="hd6"><div><h1>${dm(t, mt)}</h1><p>${dm(s, ms)}</p></div><img src="icons/lts-logo.png" alt="" width="1000" height="394"></header>${a ? `<div class="ha6">${a}</div>` : ''}${p ? pills(p) : ''}`; };
@@ -175,11 +175,10 @@ export function creaViste(X) {
     const on = X.ltsState === 'connesso', sv = SES.st.saved;
     return `${flashMsg()}<div class="qd6"><section class="card"><h2>Collegamento Registro Viaggi</h2><p class="s6">Accesso in sola lettura ai dati autorizzati</p>${chip6(on ? 'ok' : 'gy', 'LTS ' + esc(X.ltsState))}<p>Clienti · Tariffe · Compagnie · Porti</p><button class="btn pri" data-nav="lts">${on ? 'Apri collegamento LTS' : 'Collega LTS'}</button></section>
     <section class="card"><h2>Archivio D1</h2><p class="s6">${D1.configurato() ? 'Sincronizzazione facoltativa' : 'Sincronizzazione non attiva'}</p>${D1.configurato() ? chip6('gy', 'Configurato') : chip6('wa', 'D1 OFF')}<p>Dati conservati sul dispositivo</p><button class="btn alt" data-nav="d1">Verifica stato</button></section>
-    <section class="card"><h2>Apprendimento e memoria</h2><p class="s6">Osservazioni, durate e strategie</p><p class="lk"><button class="lnk" data-nav="stat">Statistiche</button> · <button class="lnk" data-nav="ind">Indicatori avanzati</button></p><p>Archivio viaggi e arrivo/partenza</p><button class="btn alt" data-nav="memv">Apri memoria logistica</button></section>
-    <section class="card"><h2>Backup e ripristino</h2><p class="s6">Controllo integrità e conservazione dati</p>${sv ? chip6('ok', 'Ultimo salvataggio: ' + esc(sv.slice(0, 16).replace('T', ' '))) : chip6('wa', 'Ultimo salvataggio: da verificare')}<p>Ripristino solo dopo conferma</p><button class="btn alt" data-nav="bk">Gestisci backup</button></section></div>
-    ${navBox('Dati e collegamenti', [['bk', 'Backup e ripristino'], ['d1', 'Archivio D1'], ['lts', 'Collegamento LTS'], ['imp', 'Configurazione tecnica']])}
-    ${navBox('Diagnostica e controlli', [['norm', 'Monitoraggio normativo'], ['reg', 'Arrivo e partenza'], ['stat', 'Statistiche'], ['ind', 'Indicatori avanzati']])}
-    ${navBox('Container e mezzi', [['cont', 'Container'], ['inv', 'Inventario e Magazzino'], ['recup', 'Recupero e scadenze'], ['risorse', 'Semirimorchi e Drop & Hook'], ['truck', 'Truck Intelligence']])}`;
+    <section class="card"><h2>Backup e ripristino</h2><p class="s6">Controllo integrità e conservazione dati</p>${sv ? chip6('ok', 'Ultimo salvataggio: ' + esc(sv.slice(0, 16).replace('T', ' '))) : chip6('wa', 'Ultimo salvataggio: da verificare')}<p>Ripristino solo dopo conferma</p><button class="btn alt" data-nav="bk">Gestisci backup</button></section>
+    <section class="card"><h2>Configurazione tecnica</h2><p class="s6">Parametri del piano, percorrenze e obiettivi</p><p>Modifiche specifiche al dispositivo e al profilo.</p><button class="btn alt" data-nav="imp">Apri configurazione</button></section>
+    <section class="card"><h2>Monitoraggio normativo</h2><p class="s6">Regole e controlli consultivi</p><p>Verifiche da completare con dati effettivi.</p><button class="btn alt" data-nav="norm">Apri normativa</button></section></div>
+    <p class="note">Le funzioni operative sono nelle rispettive sezioni: Risorse, Apprendimento e Archivio. Nessuna funzione o dato viene eliminato.</p>`;
   }
   function compensi53() {
     const c = cfgEff(), T = targets(c), eco = economia({ drivers: S.drivers, trips: doneTrips(), cfg: c, oggi: today() }), p = S.plan;

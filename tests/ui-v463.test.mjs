@@ -58,10 +58,10 @@ test('UI V4.6.3: logout invia la chiusura al server con il token e pulisce subit
   const t = await rig({ logoutDelay: 1200 });
   try {
     await t.full('1'); await t.preview(); await t.page.click('#l-apply'); await t.page.waitForTimeout(300);
-    await t.go('imp'); assert.match(await t.text(), /Autista Alfa/); await t.go('lts');
+    await t.go('aut'); assert.match(await t.text(), /Autista Alfa/); await t.go('lts');
     await t.page.click('#l-out'); await t.page.waitForTimeout(200);
     let s = await t.text(); assert.doesNotMatch(s, /Autista Alfa|Cliente Alfa/); assert.match(s, /non connesso/);
-    await t.go('imp'); assert.doesNotMatch(await t.text(), /Autista Alfa/); await t.go('lts');
+    await t.go('aut'); assert.doesNotMatch(await t.text(), /Autista Alfa/); await t.go('lts');
     const out = t.log.find(x => x.action === 'logout'); assert.ok(out, 'richiesta di logout inviata'); assert.equal(out.auth, 't12');
     await t.page.waitForTimeout(1400); assert.match(await t.text(), /chiusa anche su LTS/);
     assert.equal(await t.page.locator('#l-sync').isDisabled(), true); assert.deepEqual(t.errs, []);
@@ -77,12 +77,12 @@ test('UI V4.6.3: logout non confermato dal server: dati comunque rimossi e avvis
 test('UI V4.6.3: nuovo accesso con altro account non mostra i dati precedenti e chiude la vecchia sessione', skip, async () => {
   const t = await rig({ loginDelay: 800 });
   try {
-    await t.full('1'); await t.preview(); await t.page.click('#l-apply'); await t.page.waitForTimeout(300); await t.go('imp'); assert.match(await t.text(), /Autista Alfa/);
+    await t.full('1'); await t.preview(); await t.page.click('#l-apply'); await t.page.waitForTimeout(300); await t.go('aut'); assert.match(await t.text(), /Autista Alfa/);
     await t.login('2'); await t.page.waitForTimeout(200);
-    await t.go('imp'); assert.doesNotMatch(await t.text(), /Autista Alfa/); await t.go('lts'); assert.doesNotMatch(await t.text(), /Cliente Alfa|Dati recuperati/);
+    await t.go('aut'); assert.doesNotMatch(await t.text(), /Autista Alfa/); await t.go('lts'); assert.doesNotMatch(await t.text(), /Cliente Alfa|Dati recuperati/);
     assert.ok(t.log.some(x => x.action === 'logout' && x.auth === 't12'), 'vecchia sessione chiusa sul server');
     await t.otp('123456'); await t.page.waitForFunction(() => window.__lts?.st().ready); await t.page.waitForTimeout(500); await t.full('2'); await t.preview(); await t.page.click('#l-apply'); await t.page.waitForTimeout(300); // V6.1.4: il cambio di account apre un archivio separato (ricaricamento) e l'accesso va ripetuto
-    await t.go('imp'); const s = await t.text(); assert.match(s, /Autista Beta/); assert.doesNotMatch(s, /Autista Alfa/);
+    await t.go('aut'); const s = await t.text(); assert.match(s, /Autista Beta/); assert.doesNotMatch(s, /Autista Alfa/);
   } finally { await t.close(); }
 });
 test('UI V4.6.3: autenticazione fallita (password o codice errati) non lascia dati precedenti', skip, async () => {
@@ -90,15 +90,15 @@ test('UI V4.6.3: autenticazione fallita (password o codice errati) non lascia da
   try {
     await t.full('1'); await t.preview(); await t.page.click('#l-apply'); await t.page.waitForTimeout(300);
     await t.login('9'); await t.page.waitForTimeout(500);
-    await t.go('imp'); assert.doesNotMatch(await t.text(), /Autista Alfa/); await t.go('lts'); let s = await t.text(); assert.doesNotMatch(s, /Cliente Alfa|Dati recuperati/); assert.match(s, /non autorizzato|non connesso/);
+    await t.go('aut'); assert.doesNotMatch(await t.text(), /Autista Alfa/); await t.go('lts'); let s = await t.text(); assert.doesNotMatch(s, /Cliente Alfa|Dati recuperati/); assert.match(s, /non autorizzato|non connesso/);
     await t.login('1'); await t.otp('000000');
-    assert.match(await t.text(), /non autorizzato/); assert.equal(await t.page.locator('#l-sync').isDisabled(), true); await t.go('imp'); assert.doesNotMatch(await t.text(), /Autista Alfa/);
+    assert.match(await t.text(), /non autorizzato/); assert.equal(await t.page.locator('#l-sync').isDisabled(), true); await t.go('aut'); assert.doesNotMatch(await t.text(), /Autista Alfa/);
   } finally { await t.close(); }
 });
 test('UI V4.6.3: extra discordanti non verificabili bloccano l’importazione; con revisione più recente no', skip, async () => {
   const bad = [{ serviceKey: 'adr', cents: 100, revision: 2 }, { serviceKey: 'adr', cents: 200, revision: 2 }];
   let t = await rig({ extras: bad });
-  try { await t.full('1'); await t.preview(); const s = await t.text(); assert.match(s, /EXTRA_CONFLITTO_BLOCCANTE/); assert.match(s, /Importazione bloccata/); assert.equal(await t.page.locator('#l-apply').count(), 0); await t.go('imp'); assert.doesNotMatch(await t.text(), /Autista Alfa/); } finally { await t.close(); }
+  try { await t.full('1'); await t.preview(); const s = await t.text(); assert.match(s, /EXTRA_CONFLITTO_BLOCCANTE/); assert.match(s, /Importazione bloccata/); assert.equal(await t.page.locator('#l-apply').count(), 0); await t.go('aut'); assert.doesNotMatch(await t.text(), /Autista Alfa/); } finally { await t.close(); }
   t = await rig({ extras: [{ serviceKey: 'adr', cents: 100, revision: 1 }, { serviceKey: 'adr', cents: 200, revision: 3 }] });
   try { await t.full('1'); await t.preview(); const s = await t.text(); assert.match(s, /EXTRA_CONFLITTO —/); assert.equal(await t.page.locator('#l-apply').count(), 1); } finally { await t.close(); }
 });
