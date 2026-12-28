@@ -93,3 +93,51 @@ export function editTrip(c, id, f) {
   }, q => (ids.length > 1 && !q.byDriver.some(b => b.trips.some(t => t.id === id)) ? 'l’abbinamento non è più valido' : null));
   return r.ok ? { ok: true } : { ok: false, reason: r.fresh ? (r.fresh.reason || r.fresh.code) + ' (' + r.fresh.id + ')' : r.bad };
 }
+
+/** F18: read-only dispatch queue for a selected appointment date.
+ * Plan rows and merged original IDs are reconciled, never treated as new work.
+ * Unknown/contradictory data remains visible, never assigned automatically. */
+export function codaPlancia18({trips=[],derived={},plan=null,data}){
+ const open=trips.filter(t=>t&&t.esec!=='completato'), raw=new Map(), looked=new Map(), counts=new Map();
+ for(const t of open){if(!t.id)continue;counts.set(t.id,(counts.get(t.id)||0)+1);raw.set(t.id,t);looked.set(t.id,t);}
+ for(const t of Object.values(derived||{}))if(t?.id)looked.set(t.id,t);
+ const refs=t=>[...new Set([t?.id,...(Array.isArray(t?.merged)?t.merged:[])].filter(Boolean))];
+ const assigned=new Map(),assignedStarts=new Map(),blocked=new Set(),coda=[],vis=new Set(),anomalie=[];
+ const mark=(m,id)=>m.set(id,(m.get(id)||0)+1);
+ const validDate=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d+'T00:00:00Z'))&&new Date(d+'T00:00:00Z').toISOString().slice(0,10)===d;
+ for(const t of open)if(!validDate(t.data))anomalie.push('Richiesta senza data valida: '+(t.id??'n.d.'));
+ if(plan){
+  for(const b of plan.byDriver||[])for(const t of b.trips||[]){
+   const per=(b.ev?.per||[]).filter(x=>x.id===t.id);
+   if(per.length!==1){anomalie.push('Piano senza intervallo univoco: '+t.id);continue;}
+   for(const id of refs(t)){mark(assigned,id);if(Number.isFinite(per[0].begin)){const stamp=new Date(Math.floor(per[0].begin/1440)*86400000);if(Number.isFinite(stamp.getTime()))assignedStarts.set(id,stamp.toISOString().slice(0,10));}}
+  }
+  for(const u of plan.unassigned||[]){
+   const t=looked.get(u?.id);
+   if(!t){if(u?.id)blocked.add(u.id);anomalie.push('Viaggio non assegnato senza richiesta identificabile: '+(u?.id??'n.d.'));continue;}
+   const members=refs(t);members.forEach(id=>blocked.add(id));
+   if(vis.has(u.id)){anomalie.push('Non assegnato duplicato: '+u.id);continue;}vis.add(u.id);
+   if(!validDate(t.data)){anomalie.push('Non assegnato senza data valida: '+u.id);continue;}
+   if(t.data!==data)continue;
+   if(t.esec==='completato'||members.some(id=>assigned.has(id)||counts.get(id)>1)){
+    anomalie.push('Riferimento in conflitto con il piano: '+u.id);coda.push({id:u.id,tipo:'incoerente',trip:t,modifica:false,originale:raw.has(u.id)});continue;
+   }
+   coda.push({id:u.id,tipo:'non_assegnato',trip:t,code:u.code,reason:u.reason,modifica:true,originale:raw.has(u.id)});
+  }
+ }
+ for(const t of open){
+  if(t.data!==data)continue;
+  if(!t.id||counts.get(t.id)>1){if(!vis.has(t.id)){vis.add(t.id);coda.push({id:t.id,tipo:'incoerente',trip:t,modifica:false,originale:false});anomalie.push('Richiesta senza identificativo univoco: '+(t.id??'n.d.'));}continue;}
+  if((assigned.get(t.id)||0)>1){anomalie.push('Riferimento assegnato più volte: '+t.id);if(!vis.has(t.id))coda.push({id:t.id,tipo:'incoerente',trip:t,modifica:false,originale:true});continue;}
+  if(assigned.has(t.id)||blocked.has(t.id)||vis.has(t.id))continue;
+  coda.push({id:t.id,tipo:plan?'fuori_piano':'da_programmare',trip:t,modifica:false,originale:true});
+ }
+ coda.sort((a,b)=>String(a.trip?.ora||'99:99').localeCompare(String(b.trip?.ora||'99:99'))||String(a.id).localeCompare(String(b.id)));
+ return {data,coda,anomalie:[...new Set(anomalie)],inizioAltraData:open.filter(t=>t.data===data&&counts.get(t.id)===1&&assigned.get(t.id)===1&&assignedStarts.has(t.id)&&assignedStarts.get(t.id)!==data&&!blocked.has(t.id)).length,richieste:open.filter(t=>t.data===data).length,haPiano:!!plan};
+}
+/** Clipped planned segments (not tachograph activity). Null for unavailable data. */
+export function minutiPlancia18(seg,d0,k){
+ if(!Array.isArray(seg)||!Number.isFinite(d0))return null;
+ const L=seg.filter(s=>typeof s?.k==='string'&&k(s.k));if(L.some(s=>!Number.isFinite(s.from)||!Number.isFinite(s.to)||s.to<s.from))return null;
+ const slices=L.map(s=>[Math.max(s.from,d0),Math.min(s.to,d0+1440)]).filter(([a,b])=>a<b).sort((a,b)=>a[0]-b[0]);if(slices.some((s,i)=>i>0&&s[0]<slices[i-1][1]))return null;return slices.reduce((n,[a,b])=>n+b-a,0);
+}
