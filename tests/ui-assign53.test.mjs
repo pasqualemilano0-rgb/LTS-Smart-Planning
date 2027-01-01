@@ -47,7 +47,7 @@ for (const dev of ['desktop', 'android', 'iphone']) test(`UI V5.3 [${dev}]: sugg
     assert.equal(await p.locator('#as-auto').isChecked(), true);
     await flow(T, { dir: 'scarico', cliente: 'Cliente Due', fill: true }); await p.click('#add'); await p.waitForTimeout(300); await T.go('turni'); assert.doesNotMatch(await T.text(), /Nessuna programmazione/, 'ricalcolo automatico dopo l’aggiunta di un viaggio');
     await p.click('#as-auto'); await p.waitForTimeout(150); assert.equal(await p.locator('#as-auto').isChecked(), false);
-    assert.match(await p.locator('#aprT').innerText(), /Approva/); assert.equal(await p.locator('#aprT').isDisabled(), false, 'conferma finale all’amministratore');
+    assert.match(await p.locator('#aprT').innerText(), /Approva/); assert.equal(await p.locator('#aprT').isDisabled(), true, 'la fixture non ha semirimorchi/tariffe verificati: la conferma non è disponibile'); assert.match(await p.locator('.al.bad').innerText(), /Approvazione bloccata/); assert.equal(await p.evaluate(()=>window.__lts.t.S.approval), null);
     await T.go('econ'); for (const n of ['targetDay', 'targetSaturday', 'targetMonth']) assert.ok(await p.locator(`[data-c=${n}]`).count()); assert.equal(await p.inputValue('[data-c=targetDay]'), '38.57'); assert.equal(await p.inputValue('[data-c=targetSaturday]'), '65.73'); assert.equal(await p.inputValue('[data-c=targetMonth]'), '980');
     await p.fill('[data-c=targetMonth]', '1000'); await p.dispatchEvent('[data-c=targetMonth]', 'change'); await p.waitForTimeout(250); assert.equal(await p.inputValue('[data-c=targetMonth]'), '1000');
     await T.go('turni'); assert.match(await p.locator('#as53').innerText(), /1000\.00|1000 €/);
