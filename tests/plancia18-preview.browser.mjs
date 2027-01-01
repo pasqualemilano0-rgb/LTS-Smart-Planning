@@ -37,6 +37,12 @@ try{for(const [name,viewport] of [['PC',{width:1440,height:1000}],['Android',{wi
  await p.evaluate(async()=>{const {t,flush}=window.__lts;t.S.trips.find(t=>t.id==='F18-V2').valore=35;t.invalidatePlan();await flush();window.__ltsGo('turni')});
  await p.locator('#genT').click();await p.waitForFunction(()=>window.__lts.t.S.plan);
  await ck(p.locator('.p18-equita').innerText().then(s=>s.includes('Stime note: 2')&&s.includes('Divario')&&s.includes('15,00')),'equity complete estimate pair');
+ // Resolve every actual blocker with synthetic local data; final confirmation remains operator-only.
+ await p.evaluate(async()=>{const {t,flush,mem}=window.__lts;t.S.trips.find(t=>t.id==='F18-V3').formato='40';for(const loc of t.S.locations.filter(l=>['DEP18','NA'].includes(l.id)))Object.assign(loc,{compagnie:['MSC'],formati:['40'],operazioni:['ritiro_vuoto','consegna_pieno','ritiro_pieno','riconsegna_vuoto'],senzaRestrizioni:true});for(const vi of t.S.trips){const booking='QA-'+vi.id;vi.booking=booking;await mem().setCatalog('nave','cid',{id:booking,booking,nave:'Nave fixture',compagnia:'MSC',apertura:'2027-01-03T00:00',cutoff:'2027-01-06T20:00',stato:'confermato'},'reale')}for(const id of ['QA-TRL-1','QA-TRL-2'])await mem().setCatalog('risorsa','cid',{id,kind:'semirimorchio',formati:['40'],indisponibile:[]},'reale');t.invalidatePlan();await flush();window.__ltsGo('turni')});
+ await p.locator('#genT').click();await p.waitForFunction(()=>window.__lts.t.S.plan);
+ await ck(p.locator('#aprT').isEnabled(),'valid plan button must be enabled: '+await p.locator('.al.bad').allTextContents());
+ const ready=await stable();p.once('dialog',d=>d.dismiss());await p.locator('#aprT').click();await ck(stable().then(s=>s===ready),'cancel confirmation preserves state');
+ p.once('dialog',d=>d.accept());await p.locator('#aprT').click();await ck(p.evaluate(()=>!!window.__lts.t.S.approval),'explicit confirmation');await ck(p.locator('#aprT').isDisabled(),'already approved disabled');
  await ck(errors.length===0,'no page errors '+errors.join(';'));await ck(external.length===0);
  }finally{await b.close()}
 }}finally{srv.close()}

@@ -48,8 +48,8 @@ test('V4.0: shell, quattro sezioni, menu Altro, Lucide, file in cache offline', 
   assert.match(css, /aria-current=page/); assert.match(css, /prefers-color-scheme:dark/); assert.match(css, /pointer:coarse/); assert.match(css, /--ex:#1d5fd1/); assert.match(css, /--im:#0f7a4f/);
 });
 test('V4.0: sicurezza e regole preservate (approvazione bloccata, nessun demo, nessuna scrittura LTS, nessun segreto)', () => {
-  const app = R('app.js'), all = app + R('index.html') + R('v40.js') + R('icons.js');
-  assert.match(app, /const approva = \(\) => \{ if \(blockers\(S\)\.length\)/); assert.match(app, /\$\('#aprT'\)|aprT/); assert.match(app, /Approvazione bloccata/);
+  const app = R('app.js'), desk = R('desk53.js'), all = app + desk + R('index.html') + R('v40.js') + R('icons.js');
+  assert.match(app, /const approva = \(\) => \{ if \(blockers\(S\)\.length\)/); assert.match(app, /\$\('#aprT'\)|aprT/); assert.match(desk, /Approvazione bloccata/); assert.match(desk, /statusValue==='approvata'\|\|bl.length/);
   assert.doesNotMatch(all, /modalità demo|id="demo"/i); assert.doesNotMatch(app, /localStorage\.setItem/);
   assert.doesNotMatch(all, /service_role|eyJhbGci|sk-[A-Za-z0-9]{20}/); assert.match(R('index.html'), /script-src 'self'/);
   assert.match(app, /applyMove/); assert.match(app, /tryMove\(/);
