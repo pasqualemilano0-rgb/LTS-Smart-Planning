@@ -131,7 +131,11 @@ grant execute on function public.sp71_snapshot(bigint, text) to authenticated;
 grant execute on function sp71.ambiti() to sp71_reader;
 grant execute on function sp71.aggiorna() to sp71_operatore;
 grant create on schema sp71 to sp69_worker;
+-- PostgreSQL non-superuser richiede CREATE nel namespace al nuovo proprietario.
+-- Ruolo NOLOGIN: privilegio temporaneo esclusivamente nella transazione di installazione.
+grant create on schema public to sp71_reader;
 alter function public.sp71_snapshot(bigint, text) owner to sp71_reader;
+revoke create on schema public from sp71_reader;
 alter function sp71.aggiorna() owner to sp69_worker;
 revoke create on schema sp71 from sp69_worker;
 revoke sp69_worker, sp71_reader from current_user;
