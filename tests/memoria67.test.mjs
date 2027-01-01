@@ -200,3 +200,14 @@ test('V6.9 contratto Registro: autisti rimossi (status removed) revocati anche c
   m.sync(res.snap.arch, { completa: true, elenco: res.elenco });
   assert.deepEqual(calls.sort(), [U(1), U(2)], 'archivio rimosso mai letto'); assert.deepEqual([m.summary().autisti, m.summary().autistiInattivi, m.size], [1, 1, 2]);
 });
+
+
+test('Multipresa V2: 3–20 prese, tariffa somma/unica, importi mancanti e sedi aggiuntive, correzioni',()=>{
+ const m=createLogisticMemory(), a={...trip('a','2026-12-01',{sc:'Secondo',scity:'Nola',f:1500,f2:2000}),extraPickups:[{id:'p3',client:'Terzo',city:'Salerno',fareCents:2500}]};
+ const b={...trip('b','2026-12-02',{sc:'Secondo',scity:'Nola',f:1500,f2:2000,sum:false}),extraPickups:[{id:'p3',client:'Terzo',city:'Salerno',fareCents:2500}]};
+ const c={...trip('c','2026-12-03',{sc:'Secondo',scity:'Nola',f:1500,f2:2000}),extraPickups:Array.from({length:18},(_,i)=>({id:'p'+i,client:'Cliente '+i,city:'Città '+i,fareCents:100}))};
+ const d={...trip('d','2026-12-04',{sc:'Secondo',scity:'Nola',f:1500,f2:2000}),extraPickups:[{id:'p3',client:'Quarto',city:'Caserta',fareCents:null}]};
+ m.ingest(U(1),arc([a,b,c,d],1));let s=m.summary();assert.equal(s.viaggi,4);assert.equal(s.importoRegistrato,6000+1500+5300+3500);assert.equal(s.importiMancanti,1);assert.equal(s.localita,22);assert.ok(s.sedi.some(([k])=>k==='TERZO — SALERNO'));assert.ok(s.coppie.some(([k])=>k.includes('TERZO — SALERNO')));
+ const a2=structuredClone(a);a2.extraPickups[0].fareCents=3000;assert.equal(m.ingest(U(1),arc([a2,b,c,d],2)).aggiornati,1);assert.equal(m.summary().importoRegistrato,s.importoRegistrato+500);
+ for(const malformed of [null,[{id:'p',client:'Terzo',city:'',fareCents:2}],Array.from({length:19},(_,i)=>({id:String(i),client:'Z',city:'Y',fareCents:0})),[{id:'p',client:'X',city:'Y',fareCents:1},{id:'p',client:'X',city:'Y',fareCents:2}]]){const bad={...a2,extraPickups:malformed};assert.equal(m.ingest(U(1),arc([bad],3)).esito,'incompleto');assert.equal(m.size,4);}
+});
