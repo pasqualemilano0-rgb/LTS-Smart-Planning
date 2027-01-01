@@ -1,11 +1,14 @@
-/** Preliminary transcription of DM MIT 282 (11/12/2026), art. 2,
- * as reproduced by two territorial government decrees. National G.U.
- * publication still to verify at 26/12/2026. No automatic authorizations. */
+/** Calendario generale, art. 2 e allegato A del decreto MIT 11/12/2026.
+ * Verificato contro la G.U. n. 303 del 31/12/2026. Orari locali Europe/Rome.
+ * Non costituisce autorizzazione alla circolazione. */
 export const FONTI_DIVIETI_2027=Object.freeze({
- decreto:'DM MIT 282 del 11/12/2026',riscontro:'2026-12-26',stato:'anticipato_da_prefetture_GU_da_verificare',
+ decreto:'DM MIT 282 del 11/12/2026',riscontro:'2027-01-01',stato:'GU_nazionale_verificata',
+ pubblicazione:'2026-12-31',gazzettaNumero:303,codiceRedazionale:'26A06751',entrataInVigore:'2026-12-31',fuso:'Europe/Rome',
+ gazzetta:'https://www.gazzettaufficiale.it/gazzetta/serie_generale/caricaDettaglio/homePost?dataPubblicazioneGazzetta=2026-12-31&numeroGazzetta=303',
+ allegatoA:'https://www.gazzettaufficiale.it/do/gazzetta/downloadPdf?dataPubblicazioneGazzetta=20261231&edizione=0&estensione=pdf&home=true&numeroGazzetta=303&numeroSupplemento=0&progressivo=0&tipoSerie=SG&tipoSupplemento=GU#page=64',
  mantova:'https://prefettura.interno.gov.it/sites/default/files/53/2026-12/decretocircolazionemezzipesanti2027_firmato_0.pdf',
  brescia:'https://prefettura.interno.gov.it/sites/default/files/6/2026-12/decreto-prefettizio-permessi-circolazione-in-deroga-anno-2027.pdf',
- nota:'7 agosto 08–22 concorde nelle due fonti; estrazione testuale Massa Carrara discordante (08–16), verificare testo nazionale prima di rilascio.'
+ nota:'Allegato A: 81/81 date e fasce coincidenti, 973 ore; 7 agosto confermato 08–22. Verificare eventuali modifiche successive, regimi speciali e condizioni del viaggio.'
 });
 const special=[
  ['01-01',9,22],['01-06',9,22],['03-26',14,22],['03-27',9,16],['03-29',9,22],['03-30',9,14],
@@ -19,12 +22,12 @@ const entries=special.map(([data,da,a])=>({data:'2027-'+data,da:da*60,a:a*60}));
 for(let t=Date.UTC(2027,0,1);t<Date.UTC(2028,0,1);t+=86400000){const d=new Date(t);if(d.getUTCDay()===0)entries.push({data:d.toISOString().slice(0,10),da:(d.getUTCMonth()>=5&&d.getUTCMonth()<=8?7:9)*60,a:1320});}
 export const DIVIETI_2027=Object.freeze(entries.sort((a,b)=>a.data.localeCompare(b.data)).map(Object.freeze));
 /** Generic general-barred interval check, not a road permit. Unknown route,
- * mass, date, national publication or special regime requires verification.
+ * mass (maximum authorised mass), date or special regime requires verification.
  * No global port/empty exemption, no ADR or exceptional transport modelling. */
 export function verificaDivieto2027({data,da,a,massaKg,extraurbana,regime='ordinario'}={}){
  const valid=typeof data==='string'&&/^2027-\d{2}-\d{2}$/.test(data)&&Number.isFinite(Date.parse(data+'T00:00:00Z'))&&new Date(data+'T00:00:00Z').toISOString().slice(0,10)===data;
  if(!valid||!Number.isSafeInteger(da)||!Number.isSafeInteger(a)||da<0||da>=a||a>1440||!Number.isFinite(massaKg)||massaKg<=0||typeof extraurbana!=='boolean'||regime!=='ordinario')return {stato:'da_verificare',autorizza:false};
  const hit=DIVIETI_2027.find(d=>d.data===data&&da<d.a&&d.da<a);
- if(hit&&massaKg>7500&&extraurbana)return {stato:'divieto_stimato',finestra:hit,autorizza:false,fonte:FONTI_DIVIETI_2027.stato};
- return {stato:'nessuna_intersezione_calendario_preliminare',autorizza:false,fonte:FONTI_DIVIETI_2027.stato};
+ if(hit&&massaKg>7500&&extraurbana)return {stato:'divieto_calendario_generale',finestra:hit,autorizza:false,fonte:FONTI_DIVIETI_2027.stato};
+ return {stato:'nessuna_intersezione_calendario_generale',autorizza:false,fonte:FONTI_DIVIETI_2027.stato};
 }
