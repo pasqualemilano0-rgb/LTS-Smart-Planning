@@ -7,10 +7,25 @@ const norm = v => String(v ?? '').normalize('NFC').trim().replace(/\s+/gu, ' ').
 const cents = v => v === null || v === undefined ? null : Number.isSafeInteger(v) && v >= 0 ? v : NaN;
 const bump = (m, k, d) => { const v = (m.get(k) ?? 0) + d; if (v) m.set(k, v); else m.delete(k); };
 
+/** Multipresa V2: i campi legacy restano invariati; un elenco aggiuntivo non valido blocca l'intero archivio. */
+const extraPrese = t => t?.extraPickups ?? [];
+function multipresaValida(t) {
+  if (!t || !Object.hasOwn(t, 'extraPickups')) return true;
+  const a = t.extraPickups; if (!Array.isArray(a) || a.length > 18) return false;
+  if (a.length && (!norm(t.secondClient) || !norm(t.secondCity) || (Object.hasOwn(t, 'sumPickupFares') && typeof t.sumPickupFares !== 'boolean'))) return false;
+  const ids = new Set();
+  for (const p of a) {
+    if (!p || typeof p !== 'object' || Array.isArray(p) || typeof p.id !== 'string' || !p.id.trim() || p.id.trim().length > 128 || ids.has(p.id.trim()) ||
+      typeof p.client !== 'string' || !norm(p.client) || norm(p.client).length > 500 || typeof p.city !== 'string' || !norm(p.city) || norm(p.city).length > 500 ||
+      Number.isNaN(cents(p.fareCents)) || (p.fareCents != null && p.fareCents > 99999999)) return false;
+    ids.add(p.id.trim());
+  }
+  return true;
+}
 /** Importi come il Registro (calculateTripAmounts): snapshot registrati, null ≠ 0, SABATO TRASFERTA una volta per autista e giorno. */
 function importo(t, conSabato) {
   const second = !!t.secondCity && t.sumPickupFares !== false;
-  const parti = [t.fareCents, ...(second ? [t.secondFareCents] : []), ...t.services.filter(s => s !== SAT || conSabato).map(s => t.extraCents?.[s])];
+  const parti = [t.fareCents, ...(second ? [t.secondFareCents, ...extraPrese(t).map(p => p.fareCents)] : []), ...t.services.filter(s => s !== SAT || conSabato).map(s => t.extraCents?.[s])];
   return { tot: parti.reduce((a, c) => a + (c ?? 0), 0), manca: parti.some(c => c == null), noto: parti.some(c => c != null) };
 }
 function valido(t) {
@@ -30,7 +45,7 @@ function proietta(trips) {
   }
   return { scartati, eventi: ok.map(t => {
     const { tot, manca, noto } = importo(t, !t.services.includes(SAT) || owner.get(t.date) === t);
-    const p = { id: t.id, d: t.date, c: norm(t.client), l: norm(t.city), c2: t.secondCity ? norm(t.secondClient) : '', l2: t.secondCity ? norm(t.secondCity) : '', s: t.services.slice().sort(), tot, manca, noto };
+    const p = { id: t.id, d: t.date, c: norm(t.client), l: norm(t.city), c2: t.secondCity ? norm(t.secondClient) : '', l2: t.secondCity ? norm(t.secondCity) : '', s: t.services.slice().sort(), tot, manca, noto, ...(extraPrese(t).length ? { more: extraPrese(t).map(x => [norm(x.client), norm(x.city)]) } : {}) };
     return [p, JSON.stringify(p)];
   }) };
 }
@@ -48,8 +63,9 @@ export function createLogisticMemory({ now = () => Date.now() } = {}) {
   function contributo(drvId, p, k) {
     const dd = drvId + '|' + p.d, mm = drvId + '|' + p.d.slice(0, 7);
     bump(A.giorno, p.d, k); bump(A.mese, p.d.slice(0, 7), k); bump(A.sett, settimana(p.d), k); bump(A.wd, new Date(p.d + 'T00:00:00Z').getUTCDay(), k);
-    for (const [c, l] of [[p.c, p.l], ...(p.l2 ? [[p.c2, p.l2]] : [])]) { bump(A.sede, c + ' — ' + l, k); bump(A.loc, l, k); }
-    if (p.l2) bump(A.coppia, p.c + ' — ' + p.l + ' → ' + p.c2 + ' — ' + p.l2, k);
+    const prese = [[p.c, p.l], ...(p.l2 ? [[p.c2, p.l2]] : []), ...(p.more ?? [])];
+    for (const [c, l] of prese) { bump(A.sede, c + ' — ' + l, k); bump(A.loc, l, k); }
+    if (prese.length > 1) bump(A.coppia, prese.map(([c,l]) => c + ' — ' + l).join(' → '), k);
     for (const s of p.s) bump(A.servizi, s, k);
     bump(A.dd, dd, k); bump(A.mm, mm, k); bump(A.ddCent, dd, k * p.tot); bump(A.mmCent, mm, k * p.tot);
     A.cent += k * p.tot; if (p.manca) { A.mancanti += k; bump(A.ddManca, dd, k); bump(A.mmManca, mm, k); } if (!p.noto) A.senzaImporto += k;
@@ -61,7 +77,7 @@ export function createLogisticMemory({ now = () => Date.now() } = {}) {
       const rev = Number.isSafeInteger(archive?.revision) ? archive.revision : null, letto = archive?.letto ?? null, trips = archive?.state?.trips, prev = drv.get(drvId);
       const out = { nuovi: 0, aggiornati: 0, revocati: 0, scartati: 0, esito: 'applicato' }, no = e => { out.esito = e; tot.ignorati++; return out; };
       if (prev) prev.on = on;
-      if (!Array.isArray(trips)) return no('incompleto');
+      if (!Array.isArray(trips) || trips.some(t => !multipresaValida(t))) return no('incompleto');
       if (prev && prev.rev !== null && (rev === null || rev < prev.rev)) return no(rev === null ? 'revisione incoerente' : 'revisione precedente');
       if (prev && rev === prev.rev && (letto === null || letto === prev.letto)) { out.esito = 'invariato'; return out; }
       const { scartati, eventi } = proietta(trips), chiavi = new Set(), imp = impronta(eventi.map(e => e[1]));
