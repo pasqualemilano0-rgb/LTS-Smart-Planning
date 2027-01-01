@@ -14,7 +14,7 @@ const man0 = JSON.parse(readFileSync(ROOT + 'manifest.json', 'utf8'));
 const INVALIDI = { 'id diverso': JSON.stringify({ ...man0, id: '/altra-app' }), 'id assente': JSON.stringify({ ...man0, id: undefined }), 'start_url diverso': JSON.stringify({ ...man0, start_url: '/x' }), 'scope diverso': JSON.stringify({ ...man0, scope: '/x/' }), 'icone vuote': JSON.stringify({ ...man0, icons: [] }), 'oggetto minimo': '{"name":"x"}', 'content-type errato': 'tipo' };
 let browser = null, srv = null, url = '', skip = false, sw = SRC.corrente, modo = 'ok', rev = 0;
 if (!pw) skip = 'playwright assente'; else {
-  try { browser = await pw.chromium.launch({ timeout: 15000 }); } catch { skip = 'Chromium assente'; }
+  try { browser = await pw.chromium.launch({ timeout: 15000, ...(process.env.LTS_QA_CHROMIUM_PATH ? { executablePath: process.env.LTS_QA_CHROMIUM_PATH, args: ['--no-sandbox'] } : {}) }); } catch { skip = 'Chromium assente'; }
   if (!skip) { srv = http.createServer((q, r) => { const u = q.url.split('?')[0];
     if (u.endsWith('/sw.js')) { r.writeHead(200, { 'content-type': 'text/javascript', 'cache-control': 'no-store' }); return r.end(sw + `\n// rev ${rev}`); }
     if (u.endsWith('/manifest.json') && modo !== 'ok') { if (modo === 'tipo') { r.writeHead(200, { 'content-type': 'text/html' }); return r.end(readFileSync(ROOT + 'manifest.json')); } r.writeHead(200, { 'content-type': 'application/manifest+json' }); return r.end(modo); }
