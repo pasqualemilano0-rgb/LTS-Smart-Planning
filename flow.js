@@ -23,7 +23,7 @@ export function roleProblems(env, t) {
   const out = [], R = roles(t);
   for (const s of Object.keys(SLOT)) {
     const r = R[s], l = env.loc?.[t[s]]; if (!r || !l || !l.tipo || !KINDS[l.tipo]) continue;
-    if (!r.k.includes(l.tipo)) out.push(['STRUTTURA_RUOLO', l.nome + ' è «' + KINDS[l.tipo] + '»: non ammesso per ' + r.lab]);
+    if (!r.k.includes(l.tipo)&&!env.calendarioTerminal73?.role(l,r.op,t)) out.push(['STRUTTURA_RUOLO', l.nome + ' è «' + KINDS[l.tipo] + '»: non ammesso per ' + r.lab]);
     if (l.tipo !== 'cliente') {
       if (r.op && l.operazioni?.length && !l.operazioni.includes(r.op)) out.push(['STRUTTURA_OPERAZIONE', l.nome + ': operazione «' + OPS[r.op] + '» non consentita']);
       if (l.formati?.length && !l.formati.includes(t.formato)) out.push(['STRUTTURA_FORMATO', l.nome + ' non gestisce il formato ' + t.formato]);

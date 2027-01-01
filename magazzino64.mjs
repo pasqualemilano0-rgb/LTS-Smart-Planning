@@ -2,7 +2,7 @@
 import { validateIso6346, normContainer, addEvent, setStato, recoveryTrip, risk, tsOf, inMagazzino } from './containers.js';
 import { reuseEval, dirOf } from './flow.js';
 import { travel, normalizeTrip, validateTrip, compat, evaluate, hm, DEFAULTS } from './engine.js';
-import { isOpen, isStruct } from './terminals.js';
+import { isOpen, isStruct, orarioPiazzaleDichiarato } from './terminals.js';
 import { tomba } from './lavoro.js';
 import { routeCost } from './truck.js';
 
@@ -173,16 +173,30 @@ export function filtraImportati(S, prima, list) {
 }
 
 /* ——— V6.8 PIAZZALE: pieni, preparazione entro la chiusura, viste per ruolo. Movimenti solo confermati: un piano non sposta nulla. ——— */
-export const FINE_PIAZZALE = 1080, RUOLI68 = { programmatore: null, operatore: ['ingresso', 'vuoto', 'scarico', 'pronto', 'aTerra', 'uscita', 'annullaUscita'], autista: [] };
+export const RUOLI68 = { programmatore: null, operatore: ['ingresso', 'vuoto', 'scarico', 'pronto', 'aTerra', 'uscita', 'annullaUscita'], autista: [] };
 const locale = now => Math.floor(now / 6e4) - new Date(now).getTimezoneOffset(), giorno = m => new Date(m * 6e4).toISOString().slice(0, 10), firmaPr = t => [t.uid, t.data, t.ora, t.ritiro, t.destinazione, t.riconsegna, t.container].join('|');
+/** Il piazzale unico configurato dall'operatore, non altri depositi.
+ * Orari ordinari dichiarati; chiusure/straordinarie specifiche non si
+ * deducono. L'istante segue lo stesso fuso locale del planner esistente. */
+export function statoOrarioPiazzale(S, now, magazzino) {
+  const local=locale(now),data=giorno(local),tod=local%1440,loc=S.locations?.find(l=>l.id===magazzino);
+  const iv=loc?orarioPiazzaleDichiarato(data):null;
+  // A special site calendar must be reviewed rather than overwritten.
+  const dow=String(new Date(data+'T00:00:00Z').getUTCDay()),dichiarato=loc?.orari?.[dow]??loc?.orari?.['*'];
+  const speciale=loc?.chiusure?.some(c=>c.data===data)||loc?.straordinarie?.some(c=>c.data===data)||(iv&&dichiarato&&JSON.stringify(dichiarato)!==JSON.stringify([iv]));
+  if(!iv||speciale)return {data,stato:'da_verificare',chiuso:null,apertura:null,chiusura:null,minutiAllaChiusura:null};
+  const [apertura,chiusura]=iv,stato=tod<apertura?'prima_apertura':tod>=chiusura?'chiuso':'aperto';
+  return {data,stato,chiuso:stato!=='aperto',apertura,chiusura,minutiAllaChiusura:stato==='aperto'?chiusura-tod:stato==='chiuso'?0:null};
+}
 /** «Pronto su rimorchio» vale solo per lo stesso viaggio, invariato, con il container ancora presente. */
 export function statoPronto(c, S) { const t = inMagazzino(c) ? prenotato(c, S) : null, ok = !!(t && c.mag.pronto && c.mag.pronto.firma === firmaPr(t)); return { ok, t, ts: ok ? c.mag.pronto.ts : null, testo: ok ? 'Pronto su rimorchio' : 'Da preparare' }; }
 Object.assign(OPS, {
   /** Pieno import da scaricare qui invece che consegnare. */
   scarico(c, S, a, { now }) { presente(c); if (c.mag.fase === 'scarico') return null; if (c.mag.fase !== 'pieno' || c.direzione !== 'import') no('Solo un pieno import può andare in scarico.'); libero(c, S); return { c: tocca({ ...c, stato: 'in_scarico' }, { fase: 'scarico' }, 'spostato in scarico', '', now), msg: c.numero + ' in scarico.' }; },
-  pronto(c, S, a, { now }) {
+  pronto(c, S, a, { now, magazzino }) {
     presente(c); if (c.mag.fase === 'scarico') no('Il container è ancora in scarico.'); const p = statoPronto(c, S); if (p.ok) return null; const t = p.t ?? no(`${c.numero} non ha un viaggio assegnato: nulla da preparare.`); iniziato(t);
-    if (locale(now) % 1440 >= FINE_PIAZZALE && !a.conferma) no(`Il piazzale chiude alle ${hm(FINE_PIAZZALE)}. ${c.numero} è già fisicamente sul rimorchio?`, { conferma: true });
+    const o=statoOrarioPiazzale(S,now,t.mag64?.magazzino===magazzino?magazzino:null);
+    if(o.stato!=='aperto'&&!a.conferma)no(`Piazzale: ${o.stato==='da_verificare'?'orario da verificare':o.stato==='prima_apertura'?'apre alle '+hm(o.apertura):'chiude alle '+hm(o.chiusura)}. ${c.numero} è già fisicamente sul rimorchio?`,{conferma:true});
     return { c: tocca(c, { pronto: { ts: now, viaggio: t.id, firma: firmaPr(t) } }, 'pronto su rimorchio', t.id, now), msg: `${c.numero} pronto su rimorchio per ${t.id}.` };
   },
   aTerra(c, S, a, { now }) { presente(c); if (!c.mag.pronto) return null; return { c: tocca(c, { pronto: null }, 'tolto dal rimorchio', '', now), msg: c.numero + ' a terra: da preparare.' }; },
@@ -214,7 +228,8 @@ export function valutaPorto(c, a, S, x) {
 export function preparazione(list, S, { now, magazzino, assign = {}, nome = x => x }) {
   const ora = locale(now), oggi = giorno(ora), lim = giorno(ora + 3 * 1440), V = S.trips.filter(t => t.mag64 && !t.esec && t.ritiro === t.mag64.magazzino && t.data > oggi && t.data <= lim), data = V.map(t => t.data).sort()[0] ?? null, by = Object.fromEntries(list.map(c => [c.numero, c]));
   const voci = data ? V.filter(t => t.data === data).sort((a, b) => a.ora.localeCompare(b.ora)).map(t => { const c = by[t.container], p = c && statoPronto(c, S); return { id: t.id, uid: t.uid, ora: t.ora, numero: t.container, autista: assign[t.id] ? nome(assign[t.id]) : null, destinazione: t.destinazione, tipo: t.mag64.tipo, pronto: !!p?.ok, presente: !!c && inMagazzino(c) && c.mag.ciclo === t.mag64.ciclo }; }) : [];
-  return { data, voci, pronti: voci.filter(v => v.pronto).length, minutiAlleDiciotto: Math.max(0, FINE_PIAZZALE - (ora % 1440)), chiuso: ora % 1440 >= FINE_PIAZZALE };
+  const orario=statoOrarioPiazzale(S,now,V.some(t=>t.mag64.magazzino!==magazzino)?null:magazzino);
+  return {data,voci,pronti:voci.filter(v=>v.pronto).length,orario,chiuso:orario.chiuso,minutiAllaChiusura:orario.minutiAllaChiusura,minutiAlleDiciotto:orario.minutiAllaChiusura};
 }
 /** Risposta all'autista che cerca il container per numero, anche a piazzale chiuso. */
 export function cercaNumero(list, S, numero) { const v = validateIso6346(numero), c = v.ok && list.find(q => q.numero === v.numero); if (!v.ok) return { ok: false, testo: 'Numero non valido' }; if (!c || !inMagazzino(c)) return { ok: false, testo: 'Non presente al piazzale' }; const p = statoPronto(c, S); return { ok: p.ok, numero: c.numero, viaggio: p.t?.id ?? null, testo: p.t ? p.testo : 'Nessun viaggio assegnato' }; }

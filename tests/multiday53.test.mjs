@@ -42,9 +42,9 @@ test('proposte: solo IMPORT→EXPORT stessa compagnia; senza autista assegnato n
   const T = [imp(), exp(), exp({ id: 'E2', compagnia: 'MAERSK' })], P = proposte(T, { assign: { I1: 'D1', E1: 'D1', E2: 'D1' }, drivers: [drv], env, cfg, byNum: cont(), extras: { pernotto: 3500 } });
   assert.deepEqual(P.map(p => [p.b, p.streetTurn.ammesso]), [['E1', true]], 'compagnia diversa: nessun accoppiamento; continuità solo ultimo→primo viaggio del giorno dopo'); const N = proposte(T, { assign: {}, drivers: [drv], env, cfg, byNum: cont() }); assert.ok(N.every(p => !p.fattibile));
 });
-test('apprendimento: idempotente, soglia n≥3, non rende fattibile ciò che non lo è', () => {
+test('combinazioni completate: stima non misurata, idempotenza, nessun bonus empirico', () => {
   let e = null; for (const [i, r] of [10, 12, 8].entries()) e = registraCombo(e, { azienda: 'msc', tipo: 'street-turn', id: 'x' + i, risparmio: r }); assert.equal(registraCombo(e, { azienda: 'msc', tipo: 'street-turn', id: 'x0', risparmio: 99 }).es.length, 3);
-  assert.deepEqual([statCombo(e).n, statCombo(e).mediana, statCombo(e).stato], [3, 10, 'confermato']); assert.equal(statCombo(null).stato, 'mancante'); assert.equal(registraCombo(null, { azienda: 'a', tipo: 'boh', id: '1', risparmio: 1 }), null);
+  assert.deepEqual([statCombo(e).n, statCombo(e).mediana, statCombo(e).stato], [3, 10, 'stime_non_misurate']); assert.equal(statCombo(null).stato, 'mancante'); assert.equal(registraCombo(null, { azienda: 'a', tipo: 'boh', id: '1', risparmio: 1 }), null);
   const A = { a: 1, compagnia: 'MSC', fattibile: true, risparmio: 5, scelta: { schema: 'street-turn', opzione: 'prosecuzione' } }, B = { a: 2, compagnia: 'MSC', fattibile: false, risparmio: 999, scelta: null }, C = { a: 3, compagnia: 'MSC', fattibile: true, risparmio: 6, scelta: { schema: 'standard', opzione: 'rientro-base' } };
-  assert.deepEqual(ordinaConApprendimento([B, C, A], [e]).map(x => x.a), [1, 3, 2]); assert.equal(chiaveCombo('msc', 'pernotto'), 'CMB:MSC|pernotto');
+  assert.deepEqual(ordinaConApprendimento([B, C, A], [e]).map(x => x.a), [3, 1, 2]); assert.equal(chiaveCombo('msc', 'pernotto'), 'CMB:MSC|pernotto');
 });

@@ -95,9 +95,9 @@ test('UI V4.7: aggancio senza container sganciati non propone nulla e tema scuro
     } finally { await T.close(); }
   }
 });
-test('UI V4.7: menu PC a 11 voci sempre visibili (7 + 4), su telefono barra a 4 voci e pagina Menu a 9', { skip }, async () => {
+test('UI V4.7: menu PC a 12 voci (7 + 5), su telefono barra a 4 voci e pagina Menu a 9', { skip }, async () => {
   const T = await open('desktop'); try {
-    const p = T.page; assert.equal(await p.locator('#tabs > button').count(), 7); assert.equal(await p.locator('#tabs button:visible').count(), 11); assert.equal(await p.locator('#tabs details.alt button:visible').count(), 4); assert.equal(await p.locator('#tabs h6').count(), 0);
+    const p = T.page; assert.equal(await p.locator('#tabs > button').count(), 7); assert.equal(await p.locator('#tabs button:visible').count(), 12); assert.equal(await p.locator('#tabs details.alt button:visible').count(), 5); assert.equal(await p.locator('#tabs h6').count(), 0);
     for (const t of await p.$$eval('#tabs button', b => b.map(x => x.dataset.t).filter(x => x !== 'menu'))) { await p.locator(`#tabs [data-t=${t}]`).click(); assert.equal(await p.getAttribute('body', 'data-tab'), t); assert.equal(await p.locator('#tabs [aria-current=page]:visible').count(), 1, t); }
   } finally { await T.close(); }
   const M = await open('iphone'); try {

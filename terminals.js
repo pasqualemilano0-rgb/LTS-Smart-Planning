@@ -17,6 +17,17 @@ export function festivi(y) {
   const o = Object.fromEntries(fx.map(([m, d, n]) => [iso(Date.UTC(y, m - 1, d) / 86400000), n]));
   const e = easterDay(y); o[iso(e)] = 'Pasqua'; o[iso(e + 1)] = 'Lunedì dell’Angelo'; return o;
 }
+/** Orario ordinario del piazzale unico dichiarato dall'operatore il 25/12.
+ * Le festività, domeniche e date antecedenti non sono presunte. */
+export const ORARI_PIAZZALE73=Object.freeze({fonte:'dichiarazione operatore',dal:'2026-12-25',feriali:Object.freeze([420,1080]),sabato:Object.freeze([420,780])});
+export function orarioPiazzaleDichiarato(data){
+ if(typeof data!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(data)||!Number.isFinite(Date.parse(data+'T00:00:00Z'))||new Date(data+'T00:00:00Z').toISOString().slice(0,10)!==data||data<ORARI_PIAZZALE73.dal||festivi(+data.slice(0,4))[data]||data.slice(5)==='10-04'&&+data.slice(0,4)>=2026)return null;
+ const dow=new Date(data+'T00:00:00Z').getUTCDay();if(dow===0)return null;
+ return dow===6?ORARI_PIAZZALE73.sabato:ORARI_PIAZZALE73.feriali;
+}
+// Cache privata, limitata: festivi() resta una funzione con risultato nuovo.
+const holidayCache=new Map();
+const holidayAt=(day,date)=>{const year=new Date(day*86400000).getUTCFullYear();if(!holidayCache.has(year)){if(holidayCache.size>=8)holidayCache.delete(holidayCache.keys().next().value);holidayCache.set(year,festivi(year));}return holidayCache.get(year)[date];};
 /** Apertura: null se la struttura non ha orari (non verificabile). Patroni locali e ponti: solo inseriti a mano in `chiusure`. */
 export function isOpen(loc, abs) {
   const o = loc?.orari; if (!o && !loc?.chiusure?.length && !loc?.straordinarie?.length) return { ok: true, noData: true };
@@ -26,7 +37,7 @@ export function isOpen(loc, abs) {
     if (tod >= (c.da ?? 0) && tod < (c.a ?? 1440)) return { ok: false, why: 'chiusura intermedia ' + hhmm(c.da ?? 0) + '-' + hhmm(c.a ?? 1440) + (c.motivo ? ' (' + c.motivo + ')' : '') };
   }
   const ex = (loc.straordinarie || []).find(s => s.data === date);
-  const fest = festivi(new Date(day * 86400000).getUTCFullYear())[date];
+  const fest = holidayAt(day,date);
   let iv, tag = '';
   if (ex) { iv = ex.intervalli; tag = 'apertura straordinaria '; }
   else if (!o) return { ok: true, noData: true };

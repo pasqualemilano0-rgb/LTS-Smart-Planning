@@ -58,7 +58,7 @@ test('V4.0: motore logistico V3.6 invariato (file del motore non modificati)', a
   const { execSync } = await import('node:child_process');
   let d, m; const V64 = 'containers.js flow.js terminals.js', X = { cwd: new URL('..', import.meta.url), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] };
   try { m = execSync('git diff -U0 d87aedd2907c9a25ff737b1236ff83a338ba9730 b4c021dd88b707fef125e31c497376c6110b14c4 -- ' + V64, X); d = execSync('git diff --name-only d87aedd2907c9a25ff737b1236ff83a338ba9730 -- engine.js optimizer.js v36.js legal.js memory.js eta.js truck.js trips.js carriers.js vessels.js resources.js real.js', { cwd: new URL('..', import.meta.url), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return; }
-  assert.deepEqual(d.split('\n').filter(f => !['engine.js', 'memory.js', 'optimizer.js'].includes(f)), []); // V6.8: solo questi tre, con equivalenza dimostrata in motore68.test.mjs
+  assert.deepEqual(d.split('\n').filter(f => !['engine.js', 'memory.js', 'optimizer.js', 'real.js'].includes(f)), []); // V6.8: questi tre, equivalenza in motore68.test.mjs; F15: real.js solo adapter direzionale e guardia tariffaria, test affidabilita15
   // Fino alla V6.6 — V6.4 (docs/V6.4-SMART-CONTAINER-POOL.md): in questi tre file sono ammesse solo le righe del flusso magazzino, attive con `mag`/`mag64`.
   assert.deepEqual(m.split('\n').filter(r => /^\+(?!\+\+)/.test(r) && !/mag|vuoto_disponibile/i.test(r)), []); assert.equal(m.split('\n').filter(r => /^-(?!--)/.test(r)).length, 13);
 });

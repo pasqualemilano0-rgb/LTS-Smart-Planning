@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="it" data-theme="light">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'none'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#0a2a5c"><title>LTS Smart Planning · Porto a fasce (anteprima)</title>
+<link rel="stylesheet" href="./stile.css">
+</head>
+<body>
+<a class="skip" href="#main">Vai alla programmazione</a>
+<header><div class="brand"><span class="logo">LTS</span><div><strong>SMART PLANNING</strong><small>Programmazione · Lavorato porto</small></div></div><span class="pill">V7.3 · BOZZA</span></header>
+<div class="banner" role="status"><b>ANTEPRIMA INTERATTIVA</b><span> Dati e orari sintetici · sola lettura · cloud OFF</span></div>
+<main id="main">
+ <div class="pagehead"><div><p class="eyebrow">PROGRAMMAZIONE GIORNALIERA</p><h1>Lavorato porto a fasce</h1><p class="muted">Ritiri vuoti/pieni e consegne dei pieni. €15 mattina + €15 pomeriggio, una quota per autista e fascia.</p></div><div class="datebox">📅 <b>13 gennaio 2027</b><small>Giornata simulata</small></div></div>
+ <section class="panel controls" aria-label="Scenario dimostrativo">
+  <div class="select"><label for="scenario">Scenario di prova</label><select id="scenario"><option value="normale">Ritiri + consegne + viaggi</option><option value="intera">Base giornata intera</option><option value="altri">Ritiro pieno per viaggio + vuoto a magazzino</option><option value="revoca">Autorizzazione ritiro revocata</option><option value="cutoff">Cut-off consegna anticipato</option><option value="capienza">Capienza posizione ridotta</option><option value="stale">Snapshot non aggiornato</option><option value="sabato">Sabato: terminal distinti (orari ipotetici)</option></select></div>
+  <button id="generate" class="primary" type="button">Ricalcola anteprima</button>
+ </section>
+ <div id="state" class="statusline" role="status" aria-live="polite"></div>
+ <section id="metrics" class="metrics" aria-label="Riepilogo"></section>
+ <div class="nav" role="group" aria-label="Vista della programmazione">
+  <button type="button" class="viewbtn" data-view="smart" aria-pressed="true">Proposta intelligente</button>
+  <button type="button" class="viewbtn" data-view="base" aria-pressed="false">Base convalidata</button>
+  <button type="button" class="viewbtn" data-view="review" aria-pressed="false">Da verificare <span id="badge" class="count">0</span></button>
+ </div>
+ <section id="content" class="panel result" aria-live="polite"></section>
+ <p class="footer">Schermata dimostrativa del motore e dell’adattatore V7.3. Nessun comando di salvataggio, conferma, eliminazione o pubblicazione. Gli importi sono proposte, non pagamenti effettuati.</p>
+</main>
+<script type="module" src="./ui.mjs"></script>
+</body></html>

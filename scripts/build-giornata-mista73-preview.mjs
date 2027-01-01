@@ -1,0 +1,4 @@
+import fs from 'node:fs/promises';import {execFileSync} from 'node:child_process';import path from 'node:path';import {fileURLToPath} from 'node:url';
+const [esbuild,input,output]=process.argv.slice(2),data=JSON.parse(await fs.readFile(input,'utf8'));if(data.giornate!==400||data.autisti!==25||data.tot.candidati!==10000)throw Error('Campione non completo');
+const dir=path.join(path.dirname(path.dirname(fileURLToPath(import.meta.url))),'prototipi/giornata-mista73'),js=execFileSync(esbuild,[path.join(dir,'ui.mjs'),'--bundle','--platform=browser','--format=iife','--target=chrome110','--minify'],{encoding:'utf8'}).replace(/<\/script/gi,'<\\/script'),css=await fs.readFile(path.join(dir,'style.css'),'utf8'),html=await fs.readFile(path.join(dir,'index.html'),'utf8');
+await fs.writeFile(output,html.replace('/*CSS*/',()=>css).replace('/*DATA*/',()=>JSON.stringify({tot:data.tot}).replace(/</g,'\\u003c')).replace('/*JS*/',()=>js));

@@ -1,3 +1,4 @@
+import { valoriTrattaPrivata } from './real.js';
 /** Integrazione LTS V4.6: validazione risposte, id stabili, anteprima, applicazione senza perdite, pulizia al logout. Solo dati ricevuti: nessun valore stimato. */
 import { normKey } from './lts-adapter.mjs';
 import { pulisciCatalogo, chiaveSede, chiaveCliente, LIMITE, inCatalogo, sediTariffa } from './clienti65.mjs';
@@ -189,7 +190,7 @@ export function apply(S, data, obs = []) {
   if (data.catalogo && !data.partial) propagaRimozioni(S, data, obs);
   else for (const l of S.locations) if (S.priv.rimosse?.includes(l.id)) { l.rimossa = true; delete l.nonVerificata; }
   for (const l of S.locations) if (l.fonte === 'lts' && S.priv.loc[l.id]) Object.assign(l, S.priv.loc[l.id]);
-  for (const [k, m] of Object.entries(S.priv.tt)) { const [a, b] = k.split('|'); if (S.locations.some(l => l.id === a) && S.locations.some(l => l.id === b)) { (S.tt[a] ||= {})[b] = m; (S.tt[b] ||= {})[a] = m; } }
+  for (const [k, m] of Object.entries(S.priv.tt)) { const [a,b]=k.split('|'),v=valoriTrattaPrivata(m); if(v&&S.locations.some(l=>l.id===a)&&S.locations.some(l=>l.id===b)){(S.tt[a]||={})[b]=v.ab;(S.tt[b]||={})[a]=v.ba;} }
   for (const d of S.drivers) if (d.ref && S.priv.prof[d.id]) { const q = S.priv.prof[d.id]; d.formati = q.formati; d.compagnie = q.compagnie; if (!q.base || S.locations.some(l => l.id === q.base)) d.base = q.base; }
   S.live = { idx: data.idx, history: data.history, ports: data.ports, importedAt: data.importedAt, partial: data.partial, catalogo: S.live?.catalogo ?? null };
   verifica(S, data);

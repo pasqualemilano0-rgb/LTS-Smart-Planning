@@ -114,7 +114,9 @@ test('V4.6: motore V3.6 e risorse grafiche fuori dal collegamento invariati', as
   let d; try { d = execSync('git diff --name-only d87aedd2907c9a25ff737b1236ff83a338ba9730 1769b8b -- engine.js optimizer.js flow.js v36.js legal.js memory.js containers.js eta.js truck.js trips.js terminals.js carriers.js vessels.js resources.js real.js', { cwd: new URL('..', import.meta.url), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return; }
   assert.equal(d, '');
   let c; try { c = execSync('git diff --name-only 1769b8b -- engine.js optimizer.js flow.js v36.js legal.js memory.js containers.js eta.js truck.js trips.js terminals.js carriers.js vessels.js resources.js real.js v4.css v40.js icons.js index.html', { cwd: new URL('..', import.meta.url), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return; }
-  assert.ok(!/^(v36|legal|eta|truck|trips|carriers|vessels|resources|real)\.js$/m.test(c) && !/css/.test(c));
+  assert.ok(!/^(v36|legal|eta|truck|trips|carriers|vessels|resources)\.js$/m.test(c) && !/css/.test(c));
+  // Fase 15: real.js esteso solo per coppie direzionali e guardia tariffaria;
+  // regressioni specifiche in affidabilita15.test.mjs. Vincolo storico V4.6 sopra invariato.
   // V6.8: engine, memory e optimizer estesi con equivalenza dimostrata in motore68.test.mjs.
   // V6.4: containers, flow e terminals ammettono solo le righe del flusso magazzino (stesso vincolo di v40.test.mjs).
   const m = execSync('git diff -U0 1769b8b b4c021dd88b707fef125e31c497376c6110b14c4 -- containers.js flow.js terminals.js', { cwd: new URL('..', import.meta.url), encoding: 'utf8' }).split('\n'); assert.deepEqual(m.filter(r => /^\+(?!\+\+)/.test(r) && !/mag|vuoto_disponibile/i.test(r)), []); assert.equal(m.filter(r => /^-(?!--)/.test(r)).length, 13);
@@ -263,4 +265,12 @@ test('V4.6.4-2: senza Chromium la suite grafica si salta subito, senza restare b
   const { spawnSync } = await import('node:child_process');
   const t0 = Date.now(), r = spawnSync(process.execPath, ['--test', '--test-reporter=tap', new URL('./ui-v463.test.mjs', import.meta.url).pathname], { env: { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => k !== 'NODE_TEST_CONTEXT')), PLAYWRIGHT_BROWSERS_PATH: '/nonexistent' }, encoding: 'utf8', timeout: 60000 });
   assert.equal(r.status, 0, r.stdout.slice(-300)); assert.match(r.stdout, /# fail 0/); assert.match(r.stdout, /# skipped 8/); assert.ok(Date.now() - t0 < 30000);
+});
+test('F15: coppia direzionale privata LTS restaurata dopo refresh, uscita rimuove i soli dati LTS',()=>{
+ const S=fresh(),data=collect({tariffs:tar,drivers:drv,states});apply(S,data);
+ const k=S.locations.find(l=>l.cliente==='Acme').id,[a,b]=['NA',k].sort();
+ S.priv.tt[[a,b].join('|')]={ab:a==='NA'?60:90,ba:a==='NA'?90:60};
+ apply(S,data);assert.equal(S.tt.NA[k],60);assert.equal(S.tt[k].NA,90);
+ wipe(S);assert.ok(!S.tt.NA?.[k]);assert.ok(!S.tt[k]);assert.ok(!S.locations.some(l=>l.id===k));
+ apply(S,data);assert.equal(S.tt.NA[k],60);assert.equal(S.tt[k].NA,90);
 });

@@ -72,13 +72,20 @@ export function analizzaPiano({ plan, drivers, env, cfg, extras, costi, da, fatt
   return plan.byDriver.map(b => analizzaAutista({ driver: D[b.driver.id] ?? b.driver, trips: b.trips, env, cfg, extras, costi, da, fattore })).filter(x => !x.vuoto);
 }
 
-/* ——— apprendimento dagli esiti effettivi: rapporto tempo reale / previsto ——— */
+/* ——— storico descrittivo: intervalli del workflow, NON guida effettiva ——— */
 const med = v => { const s = [...v].sort((a, b) => a - b), n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; };
 export function registraEsito(e, { id, previsto, reale, autista = '*' }) {
   if (!id || !(previsto > 0) || !(reale > 0)) return null;
   const cur = e && !e.eliminato ? e : { k: 'PRD:tempi|' + autista, autista, es: [] };
   if (cur.es.some(x => x.id === id)) return cur;
-  return { ...cur, es: [...cur.es, { id, q: +(reale / previsto).toFixed(4) }].slice(-120) };
+  return { ...cur, es: [...cur.es, { id, q: +(reale / previsto).toFixed(4), fonte: 'stati_workflow', previstoMin: previsto, intervalloWorkflowMin: reale }].slice(-120) };
 }
-/** Fattore correttivo dei tempi: mediana dei rapporti reale/previsto, solo con ≥ 3 esiti, limitato a [0.8, 1.4]; altrimenti 1 (nessuna correzione). */
-export const fattoreAppreso = e => e?.es?.length >= 3 ? Math.min(1.4, Math.max(0.8, +med(e.es.map(x => x.q)).toFixed(3))) : 1;
+/** Le durate del workflow possono includere attese e pause, a differenza dei
+ * segmenti previsti. Anche i rapporti legacy privi di fonte restano consultabili
+ * ma non possono moltiplicare tutte le percorrenze. F13.5 conserva dati
+ * omogenei separati e richiede revisione; nessuna promozione automatica. */
+export function storicoWorkflow53(e) {
+  const values = (e?.es ?? []).map(x => x.q).filter(x => Number.isFinite(x) && x > 0);
+  return { n: values.length, rapportoMedianoDescrittivo: values.length ? +med(values).toFixed(3) : null, fonte: 'workflow_o_legacy_non_misurato', calibra: false };
+}
+export const fattoreAppreso = _e => 1;

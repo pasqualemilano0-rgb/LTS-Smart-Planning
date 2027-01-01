@@ -1,0 +1,996 @@
+{
+  "summary": {
+    "n": 24,
+    "oldMean": 848.3691485416667,
+    "newMean": 709.9028475833334,
+    "oldP95": 4071.2358319999994,
+    "newP95": 3220.3084259999996,
+    "oldEndP95": 4898.377459999997,
+    "newEndP95": 4047.450053999997,
+    "phaseOld": {
+      "preparazione": 166.45345179166762,
+      "economia": 0.18966649999959392,
+      "piano": 324.53509633333397,
+      "riequilibrio": 116.43740312499922,
+      "miglioramento": 201.74856266666666,
+      "completamento": 0.012999708333344037
+    },
+    "phaseNew": {
+      "preparazione": 180.0977585416662,
+      "economia": 0.2186277083340542,
+      "piano": 325.17405858333353,
+      "riequilibrio": 75.5940172083328,
+      "miglioramento": 128.74802849999938,
+      "completamento": 0.023789166667593047
+    },
+    "hits": 12594,
+    "calls": 27446,
+    "piano72": {
+      "preparationMean": 51.023429666666054,
+      "searchMean": 317.6763397083329,
+      "finalMean": 19.021088291667308
+    }
+  },
+  "rows": [
+    {
+      "network": 73900,
+      "i": 0,
+      "j": 2,
+      "seed": 74565246,
+      "strato": "ordinario",
+      "trips": 39,
+      "drivers": 25,
+      "hash": "3ebc3b0c535530d1514e065c65805df39a81b04bbd38bf1d5fea48fc3635b629",
+      "oldMs": 356.264274,
+      "newMs": 127.124102,
+      "uncachedMs": 111.60300000000007,
+      "oldPhases": {
+        "preparazione": 29.26547999999991,
+        "economia": 0.18207700000004934,
+        "piano": 66.45924500000001,
+        "riequilibrio": 1.6936619999999039,
+        "miglioramento": 13.970661999999948,
+        "completamento": 0.011027000000012777
+      },
+      "newPhases": {
+        "preparazione": 32.31571900000006,
+        "economia": 0.3459379999999328,
+        "piano": 75.73997799999995,
+        "riequilibrio": 3.097533999999996,
+        "miglioramento": 15.225135000000023,
+        "completamento": 0.019267000000013468
+      },
+      "cache": {
+        "calls": 248,
+        "hits": 7,
+        "misses": 241,
+        "entries": 241
+      },
+      "piano72Ms": 593.307507,
+      "prep72": 36.98011199999996,
+      "search72": 548.4635860000001,
+      "final72": 5.988987999999836,
+      "proposte": 0
+    },
+    {
+      "network": 73900,
+      "i": 0,
+      "j": 7,
+      "seed": 74565431,
+      "strato": "rotazioni",
+      "trips": 37,
+      "drivers": 25,
+      "hash": "3c05f88706e50c268f537a6f70e5071a6c75f8288e41a64cee5037890fd06fb8",
+      "oldMs": 260.7558289999997,
+      "newMs": 297.76843899999994,
+      "uncachedMs": 300.08651599999985,
+      "oldPhases": {
+        "preparazione": 125.9342200000001,
+        "economia": 0.14993300000014642,
+        "piano": 83.97371500000008,
+        "riequilibrio": 0.32350700000006327,
+        "miglioramento": 89.67546000000038,
+        "completamento": 0.010131000000001222
+      },
+      "newPhases": {
+        "preparazione": 163.82440600000018,
+        "economia": 0.16901499999994485,
+        "piano": 76.86379299999999,
+        "riequilibrio": 0.5076469999999063,
+        "miglioramento": 56.36747700000001,
+        "completamento": 0.009535000000141736
+      },
+      "cache": {
+        "calls": 381,
+        "hits": 173,
+        "misses": 208,
+        "entries": 208
+      },
+      "piano72Ms": 327.2124570000001,
+      "prep72": 24.11643200000026,
+      "search72": 290.51387699999987,
+      "final72": 12.527255999999852,
+      "proposte": 6
+    },
+    {
+      "network": 73900,
+      "i": 0,
+      "j": 10,
+      "seed": 74565542,
+      "strato": "scarichi_lunghi",
+      "trips": 37,
+      "drivers": 25,
+      "hash": "067da0c403dcaa062bf8b2fea990896227600fcb772ea9830fba4254080a9fb5",
+      "oldMs": 370.97964600000023,
+      "newMs": 329.9248230000003,
+      "uncachedMs": 167.8932850000001,
+      "oldPhases": {
+        "preparazione": 38.901584000000184,
+        "economia": 0.2002149999998437,
+        "piano": 100.70735999999988,
+        "riequilibrio": 1.935490999999729,
+        "miglioramento": 26.11392500000011,
+        "completamento": 0.014196999999967375
+      },
+      "newPhases": {
+        "preparazione": 135.292817,
+        "economia": 0.5746949999997923,
+        "piano": 162.356949,
+        "riequilibrio": 3.5434329999998226,
+        "miglioramento": 28.110063999999966,
+        "completamento": 0.024297999999816966
+      },
+      "cache": {
+        "calls": 460,
+        "hits": 0,
+        "misses": 460,
+        "entries": 460
+      },
+      "piano72Ms": 417.9425679999995,
+      "prep72": 11.536553999999796,
+      "search72": 391.179302,
+      "final72": 15.21100099999967,
+      "proposte": 1
+    },
+    {
+      "network": 73900,
+      "i": 0,
+      "j": 13,
+      "seed": 74565653,
+      "strato": "imprevisti",
+      "trips": 41,
+      "drivers": 25,
+      "hash": "5d33b4f25c7b86c06a0d6bafdfe4c947d7c0d50362e29102963aeaa4e6d8fc9e",
+      "oldMs": 241.30867200000012,
+      "newMs": 233.49079600000005,
+      "uncachedMs": 226.59020899999996,
+      "oldPhases": {
+        "preparazione": 57.77314699999988,
+        "economia": 0.22397199999977602,
+        "piano": 80.08315399999992,
+        "riequilibrio": 1.2578770000000077,
+        "miglioramento": 87.2209240000002,
+        "completamento": 0.00836299999991752
+      },
+      "newPhases": {
+        "preparazione": 59.686115999999856,
+        "economia": 0.2834389999998166,
+        "piano": 92.53327900000022,
+        "riequilibrio": 1.9513059999999314,
+        "miglioramento": 79.00376299999971,
+        "completamento": 0.009142999999312451
+      },
+      "cache": {
+        "calls": 592,
+        "hits": 242,
+        "misses": 350,
+        "entries": 350
+      },
+      "piano72Ms": 137.1246369999999,
+      "prep72": 20.436915000000226,
+      "search72": 104.27965999999924,
+      "final72": 12.394293999999718,
+      "proposte": 0
+    },
+    {
+      "network": 73900,
+      "i": 0,
+      "j": 16,
+      "seed": 74565764,
+      "strato": "sabato",
+      "trips": 184,
+      "drivers": 25,
+      "hash": "0282ae7bada6d32b2144109d478a2a35b0d95ca2bf1895c93002ca4295bf3c17",
+      "oldMs": 4071.2358319999994,
+      "newMs": 3220.3084259999996,
+      "uncachedMs": 3917.350135999999,
+      "oldPhases": {
+        "preparazione": 784.6501640000006,
+        "economia": 0.20190499999989697,
+        "piano": 1435.6470969999991,
+        "riequilibrio": 275.7495710000003,
+        "miglioramento": 1420.994756,
+        "completamento": 0.023962000001120032
+      },
+      "newPhases": {
+        "preparazione": 815.1851220000008,
+        "economia": 0.22164100000009057,
+        "piano": 1421.8930770000006,
+        "riequilibrio": 260.24525300000096,
+        "miglioramento": 722.6616389999999,
+        "completamento": 0.02231000000028871
+      },
+      "cache": {
+        "calls": 5109,
+        "hits": 3043,
+        "misses": 2066,
+        "entries": 2066
+      },
+      "piano72Ms": 827.1416279999976,
+      "prep72": 165.24909300000036,
+      "search72": 534.6861779999999,
+      "final72": 127.18840999999884,
+      "proposte": 3
+    },
+    {
+      "network": 73900,
+      "i": 0,
+      "j": 19,
+      "seed": 74565875,
+      "strato": "porti",
+      "trips": 38,
+      "drivers": 25,
+      "hash": "99601e8ad63e5a5543422dd8d20e968efa4fd1d5c55e4f7cf259d90b69fb41ba",
+      "oldMs": 243.80991300000096,
+      "newMs": 276.2726879999973,
+      "uncachedMs": 293.588584000001,
+      "oldPhases": {
+        "preparazione": 94.96600299999773,
+        "economia": 0.1836089999997057,
+        "piano": 102.19442100000015,
+        "riequilibrio": 76.41762899999958,
+        "miglioramento": 19.793101999999635,
+        "completamento": 0.019910999999410706
+      },
+      "newPhases": {
+        "preparazione": 94.0243330000012,
+        "economia": 0.1760569999969448,
+        "piano": 88.9462769999991,
+        "riequilibrio": 68.68211399999927,
+        "miglioramento": 24.382888000000094,
+        "completamento": 0.024808000001939945
+      },
+      "cache": {
+        "calls": 194,
+        "hits": 26,
+        "misses": 168,
+        "entries": 168
+      },
+      "piano72Ms": 293.8450150000026,
+      "prep72": 21.281307000001107,
+      "search72": 256.49271999999837,
+      "final72": 16.054450999999972,
+      "proposte": 0
+    },
+    {
+      "network": 73901,
+      "i": 1,
+      "j": 2,
+      "seed": 74566255,
+      "strato": "ordinario",
+      "trips": 39,
+      "drivers": 25,
+      "hash": "5e752874c639f7b3835707f787803933c06054a33bbb0ea1158ccab0c7570ff8",
+      "oldMs": 305.4349089999996,
+      "newMs": 372.24299899999824,
+      "uncachedMs": 313.69425299999784,
+      "oldPhases": {
+        "preparazione": 63.276379999999335,
+        "economia": 0.22017800000321586,
+        "piano": 124.21014099999957,
+        "riequilibrio": 2.0353460000005725,
+        "miglioramento": 123.93018500000107,
+        "completamento": 0.004938999998557847
+      },
+      "newPhases": {
+        "preparazione": 145.08199800000148,
+        "economia": 0.17382899999938672,
+        "piano": 126.69421700000021,
+        "riequilibrio": 3.360106000000087,
+        "miglioramento": 96.86503200000152,
+        "completamento": 0.05206299999917974
+      },
+      "cache": {
+        "calls": 771,
+        "hits": 333,
+        "misses": 438,
+        "entries": 438
+      },
+      "piano72Ms": 341.1594769999974,
+      "prep72": 25.97239400000035,
+      "search72": 299.0836769999987,
+      "final72": 16.086702000000514,
+      "proposte": 1
+    },
+    {
+      "network": 73901,
+      "i": 1,
+      "j": 7,
+      "seed": 74566440,
+      "strato": "rotazioni",
+      "trips": 31,
+      "drivers": 25,
+      "hash": "994a1da00424a9fbaed12ae01601bae5e98c69e617109b077cd824b537542842",
+      "oldMs": 256.88982800000304,
+      "newMs": 181.21116500000062,
+      "uncachedMs": 196.6523240000024,
+      "oldPhases": {
+        "preparazione": 118.29239700000107,
+        "economia": 0.1234309999999823,
+        "piano": 66.38217999999688,
+        "riequilibrio": 2.09130599999844,
+        "miglioramento": 9.744786999999633,
+        "completamento": 0.0058519999984127935
+      },
+      "newPhases": {
+        "preparazione": 107.20629999999801,
+        "economia": 0.14181600000301842,
+        "piano": 65.06099600000016,
+        "riequilibrio": 0.7735460000003513,
+        "miglioramento": 8.001790000002075,
+        "completamento": 0.012817999999242602
+      },
+      "cache": {
+        "calls": 135,
+        "hits": 2,
+        "misses": 133,
+        "entries": 133
+      },
+      "piano72Ms": 362.674884,
+      "prep72": 14.723933999997826,
+      "search72": 334.40585799999826,
+      "final72": 13.527287999997498,
+      "proposte": 3
+    },
+    {
+      "network": 73901,
+      "i": 1,
+      "j": 10,
+      "seed": 74566551,
+      "strato": "porti",
+      "trips": 43,
+      "drivers": 25,
+      "hash": "e5f19d8ae867c0d4fccca4b600e7d4d4abde0c0818f3acecd3812c68cff7d7ec",
+      "oldMs": 139.71092099999805,
+      "newMs": 168.29827900000237,
+      "uncachedMs": 141.58211200000005,
+      "oldPhases": {
+        "preparazione": 49.8736659999995,
+        "economia": 0.12750099999902886,
+        "piano": 70.39468699999998,
+        "riequilibrio": 1.5150419999990845,
+        "miglioramento": 19.644211000002542,
+        "completamento": 0.01224000000001979
+      },
+      "newPhases": {
+        "preparazione": 57.46377699999721,
+        "economia": 0.18423899999834248,
+        "piano": 91.08048000000053,
+        "riequilibrio": 3.6846439999972063,
+        "miglioramento": 15.860591000000568,
+        "completamento": 0.010944999998173444
+      },
+      "cache": {
+        "calls": 211,
+        "hits": 5,
+        "misses": 206,
+        "entries": 206
+      },
+      "piano72Ms": 341.10501400000066,
+      "prep72": 24.220475999998598,
+      "search72": 308.24248799999987,
+      "final72": 8.623646000000008,
+      "proposte": 3
+    },
+    {
+      "network": 73901,
+      "i": 1,
+      "j": 13,
+      "seed": 74566662,
+      "strato": "scarichi_lunghi",
+      "trips": 40,
+      "drivers": 25,
+      "hash": "6f9971122fc8ca18593a38ad4d2cf3e3e754955174585bf983da0ee96784088b",
+      "oldMs": 230.47431900000083,
+      "newMs": 215.47063699999853,
+      "uncachedMs": 237.82055499999842,
+      "oldPhases": {
+        "preparazione": 49.32857000000149,
+        "economia": 0.12947100000019418,
+        "piano": 150.6588899999988,
+        "riequilibrio": 4.314428000001499,
+        "miglioramento": 33.36765699999887,
+        "completamento": 0.007830000002286397
+      },
+      "newPhases": {
+        "preparazione": 39.82496999999785,
+        "economia": 0.14908900000227732,
+        "piano": 134.2885470000001,
+        "riequilibrio": 3.5449600000029022,
+        "miglioramento": 37.63117599999896,
+        "completamento": 0.01279900000008638
+      },
+      "cache": {
+        "calls": 478,
+        "hits": 9,
+        "misses": 469,
+        "entries": 469
+      },
+      "piano72Ms": 286.4671189999972,
+      "prep72": 24.730008999998972,
+      "search72": 254.46926099999837,
+      "final72": 7.2491120000013325,
+      "proposte": 0
+    },
+    {
+      "network": 73901,
+      "i": 1,
+      "j": 16,
+      "seed": 74566773,
+      "strato": "imprevisti",
+      "trips": 33,
+      "drivers": 25,
+      "hash": "6ced8e1bba4d13206d59e512c60e151639a9daf2609d6efc3430e7d962034cb6",
+      "oldMs": 239.92337399999815,
+      "newMs": 232.66978200000085,
+      "uncachedMs": 234.93593500000134,
+      "oldPhases": {
+        "preparazione": 32.87143900000228,
+        "economia": 0.13754300000073272,
+        "piano": 103.78742000000057,
+        "riequilibrio": 3.1860909999995783,
+        "miglioramento": 94.93599499999982,
+        "completamento": 0.004819000001589302
+      },
+      "newPhases": {
+        "preparazione": 37.31008700000166,
+        "economia": 0.13832600000023376,
+        "piano": 119.42877500000031,
+        "riequilibrio": 2.682170000000042,
+        "miglioramento": 73.09636799999862,
+        "completamento": 0.00448800000231131
+      },
+      "cache": {
+        "calls": 728,
+        "hits": 316,
+        "misses": 412,
+        "entries": 412
+      },
+      "piano72Ms": 450.9252540000016,
+      "prep72": 6.877855999999156,
+      "search72": 428.31755300000077,
+      "final72": 15.711612999999488,
+      "proposte": 0
+    },
+    {
+      "network": 73901,
+      "i": 1,
+      "j": 19,
+      "seed": 74566884,
+      "strato": "sabato",
+      "trips": 197,
+      "drivers": 25,
+      "hash": "913ec3b47f3f52804066665f1224a0c078dbcd13245c0eec6f93ac2699d13239",
+      "oldMs": 5105.300316000001,
+      "newMs": 3794.079948999999,
+      "uncachedMs": 5077.527901999998,
+      "oldPhases": {
+        "preparazione": 648.8393220000034,
+        "economia": 0.15179199999693083,
+        "piano": 1977.2625879999978,
+        "riequilibrio": 629.4818959999975,
+        "miglioramento": 1821.7390870000017,
+        "completamento": 0.032533000005059876
+      },
+      "newPhases": {
+        "preparazione": 650.2832699999999,
+        "economia": 0.2801419999996142,
+        "piano": 1794.197693000002,
+        "riequilibrio": 450.7720069999996,
+        "miglioramento": 898.3271920000007,
+        "completamento": 0.19800199999735923
+      },
+      "cache": {
+        "calls": 7386,
+        "hits": 4547,
+        "misses": 2839,
+        "entries": 2839
+      },
+      "piano72Ms": 741.1844730000012,
+      "prep72": 259.4246120000025,
+      "search72": 435.01683700000285,
+      "final72": 46.722482000004675,
+      "proposte": 5
+    },
+    {
+      "network": 73902,
+      "i": 2,
+      "j": 2,
+      "seed": 74567264,
+      "strato": "ordinario",
+      "trips": 41,
+      "drivers": 25,
+      "hash": "e21a4b2e46b1834da84a72e23ad823cefe3eadb5c21457bc52ba6a7c82c2f363",
+      "oldMs": 305.0856980000026,
+      "newMs": 238.15507200000138,
+      "uncachedMs": 258.0971470000004,
+      "oldPhases": {
+        "preparazione": 78.5164420000001,
+        "economia": 0.12420600000041304,
+        "piano": 106.9126599999945,
+        "riequilibrio": 53.48502400000143,
+        "miglioramento": 19.0334939999957,
+        "completamento": 0.011288000001513865
+      },
+      "newPhases": {
+        "preparazione": 79.90556699999433,
+        "economia": 0.2020020000054501,
+        "piano": 95.2649539999984,
+        "riequilibrio": 45.778793999998015,
+        "miglioramento": 16.97581899999932,
+        "completamento": 0.010978999998769723
+      },
+      "cache": {
+        "calls": 303,
+        "hits": 43,
+        "misses": 260,
+        "entries": 260
+      },
+      "piano72Ms": 213.389857999995,
+      "prep72": 25.003339000002597,
+      "search72": 179.33079200000066,
+      "final72": 9.03845100000035,
+      "proposte": 1
+    },
+    {
+      "network": 73902,
+      "i": 2,
+      "j": 7,
+      "seed": 74567449,
+      "strato": "rotazioni",
+      "trips": 38,
+      "drivers": 25,
+      "hash": "f74e45a23313147bee66eb3180b9e81f3f88209f7ef2e6d28b25b5982654b643",
+      "oldMs": 141.04603199999838,
+      "newMs": 174.49655099999654,
+      "uncachedMs": 135.17933500000072,
+      "oldPhases": {
+        "preparazione": 92.28334300000279,
+        "economia": 0.15433399999892572,
+        "piano": 38.36151200000313,
+        "riequilibrio": 0.2219760000007227,
+        "miglioramento": 4.137052999998559,
+        "completamento": 0.011321999998472165
+      },
+      "newPhases": {
+        "preparazione": 117.14355599999544,
+        "economia": 0.13521400000172434,
+        "piano": 50.445793999999296,
+        "riequilibrio": 0.22908499999903142,
+        "miglioramento": 6.520972999998776,
+        "completamento": 0.009573000003001653
+      },
+      "cache": {
+        "calls": 75,
+        "hits": 0,
+        "misses": 75,
+        "entries": 75
+      },
+      "piano72Ms": 217.83618999999453,
+      "prep72": 23.656956999999238,
+      "search72": 184.72247800000332,
+      "final72": 9.441295999997237,
+      "proposte": 4
+    },
+    {
+      "network": 73902,
+      "i": 2,
+      "j": 10,
+      "seed": 74567560,
+      "strato": "sabato",
+      "trips": 189,
+      "drivers": 25,
+      "hash": "2cfacf9bd15b69ea80ef88301f4e9553b51594e3143861fa698be402a581dd78",
+      "oldMs": 3056.389428000002,
+      "newMs": 2635.2004499999966,
+      "uncachedMs": 3010.388954000002,
+      "oldPhases": {
+        "preparazione": 626.2258419999998,
+        "economia": 0.17423799999960465,
+        "piano": 1262.8004780000047,
+        "riequilibrio": 758.6987420000005,
+        "miglioramento": 362.436318,
+        "completamento": 0.02777300000161631
+      },
+      "newPhases": {
+        "preparazione": 626.7004190000007,
+        "economia": 0.217558000003919,
+        "piano": 1253.777734000003,
+        "riequilibrio": 384.41234899999836,
+        "miglioramento": 370.04423599999427,
+        "completamento": 0.022679000001517124
+      },
+      "cache": {
+        "calls": 3619,
+        "hits": 1544,
+        "misses": 2075,
+        "entries": 2075
+      },
+      "piano72Ms": 618.8701159999982,
+      "prep72": 175.94367000000057,
+      "search72": 404.6871719999981,
+      "final72": 38.218486000005214,
+      "proposte": 4
+    },
+    {
+      "network": 73902,
+      "i": 2,
+      "j": 13,
+      "seed": 74567671,
+      "strato": "porti",
+      "trips": 34,
+      "drivers": 25,
+      "hash": "dc7d1e1cbd6fe484ac6388bdd6d0957a1a9862892c66702dd8e14ab14ededa65",
+      "oldMs": 133.92176599999948,
+      "newMs": 131.06175699999585,
+      "uncachedMs": 131.86772599999676,
+      "oldPhases": {
+        "preparazione": 63.57017000000633,
+        "economia": 0.18353899999783607,
+        "piano": 57.40308699999878,
+        "riequilibrio": 0.1177460000035353,
+        "miglioramento": 10.571689999997034,
+        "completamento": 0.009669000006397255
+      },
+      "newPhases": {
+        "preparazione": 59.893795999996655,
+        "economia": 0.13902600000437815,
+        "piano": 60.07236700000067,
+        "riequilibrio": 0.14238299999851733,
+        "miglioramento": 10.792439999997441,
+        "completamento": 0.007746000002953224
+      },
+      "cache": {
+        "calls": 173,
+        "hits": 0,
+        "misses": 173,
+        "entries": 173
+      },
+      "piano72Ms": 334.2170130000013,
+      "prep72": 11.399191000004066,
+      "search72": 317.70373399999517,
+      "final72": 5.095251000006101,
+      "proposte": 0
+    },
+    {
+      "network": 73902,
+      "i": 2,
+      "j": 16,
+      "seed": 74567782,
+      "strato": "scarichi_lunghi",
+      "trips": 35,
+      "drivers": 25,
+      "hash": "49f016c61367de8ec19afbf3410796b7202a9aa3b5a0cd4478c2ec189f7f58e8",
+      "oldMs": 233.70026700000017,
+      "newMs": 187.6706269999995,
+      "uncachedMs": 230.29158599999937,
+      "oldPhases": {
+        "preparazione": 58.12605800000165,
+        "economia": 0.1800269999948796,
+        "piano": 67.6803080000027,
+        "riequilibrio": 1.212837999999465,
+        "miglioramento": 103.07633999999962,
+        "completamento": 0.005288000000291504
+      },
+      "newPhases": {
+        "preparazione": 52.51324299999396,
+        "economia": 0.17318599999998696,
+        "piano": 69.16137000000163,
+        "riequilibrio": 1.0792579999979353,
+        "miglioramento": 64.72290999999677,
+        "completamento": 0.004277000000001863
+      },
+      "cache": {
+        "calls": 601,
+        "hits": 229,
+        "misses": 372,
+        "entries": 372
+      },
+      "piano72Ms": 189.18686100000195,
+      "prep72": 10.353470999994897,
+      "search72": 171.10402299999987,
+      "final72": 7.604733000000124,
+      "proposte": 0
+    },
+    {
+      "network": 73902,
+      "i": 2,
+      "j": 19,
+      "seed": 74567893,
+      "strato": "imprevisti",
+      "trips": 46,
+      "drivers": 25,
+      "hash": "ecc8973f0b444286b6e6dab51c082222b23170507a052b0c6422cfe6c4f1ace5",
+      "oldMs": 218.74402199999895,
+      "newMs": 267.28179299999465,
+      "uncachedMs": 222.43800999999803,
+      "oldPhases": {
+        "preparazione": 84.32271100000071,
+        "economia": 0.19017400000302587,
+        "piano": 111.0834790000008,
+        "riequilibrio": 1.6010440000027302,
+        "miglioramento": 25.155467000004137,
+        "completamento": 0.010779000003822148
+      },
+      "newPhases": {
+        "preparazione": 107.62060300000303,
+        "economia": 0.17160999999759952,
+        "piano": 134.5437049999964,
+        "riequilibrio": 1.8197519999957876,
+        "miglioramento": 23.09518100000423,
+        "completamento": 0.01707900000474183
+      },
+      "cache": {
+        "calls": 314,
+        "hits": 0,
+        "misses": 314,
+        "entries": 314
+      },
+      "piano72Ms": 196.57654199999524,
+      "prep72": 31.514297000001534,
+      "search72": 155.5463649999947,
+      "final72": 9.471606999999494,
+      "proposte": 1
+    },
+    {
+      "network": 73903,
+      "i": 3,
+      "j": 2,
+      "seed": 74568273,
+      "strato": "ordinario",
+      "trips": 41,
+      "drivers": 25,
+      "hash": "652784333323c48a3569aff9c9fd1c99930feb8623e0468ad5f6703065089c91",
+      "oldMs": 245.8333449999991,
+      "newMs": 318.7339770000035,
+      "uncachedMs": 251.77251499999693,
+      "oldPhases": {
+        "preparazione": 89.52455300000292,
+        "economia": 0.43181499999627704,
+        "piano": 87.4777499999982,
+        "riequilibrio": 46.20421499999793,
+        "miglioramento": 28.102911000001768,
+        "completamento": 0.013932000001659617
+      },
+      "newPhases": {
+        "preparazione": 138.16914199999883,
+        "economia": 0.22168100000271806,
+        "piano": 98.28713900000002,
+        "riequilibrio": 52.74142900000152,
+        "miglioramento": 29.26450499999919,
+        "completamento": 0.03835100000287639
+      },
+      "cache": {
+        "calls": 381,
+        "hits": 44,
+        "misses": 337,
+        "entries": 337
+      },
+      "piano72Ms": 341.8020899999974,
+      "prep72": 19.4257609999986,
+      "search72": 313.8182130000059,
+      "final72": 8.534698000003118,
+      "proposte": 3
+    },
+    {
+      "network": 73903,
+      "i": 3,
+      "j": 7,
+      "seed": 74568458,
+      "strato": "rotazioni",
+      "trips": 39,
+      "drivers": 25,
+      "hash": "c9fb7979ee71351b14f5e0116b6ea6143c335c107bde9f4c3eff70f5974feee1",
+      "oldMs": 217.30305800000497,
+      "newMs": 183.94303699999728,
+      "uncachedMs": 191.0409720000025,
+      "oldPhases": {
+        "preparazione": 116.12335699999676,
+        "economia": 0.4638570000024629,
+        "piano": 67.74145200000203,
+        "riequilibrio": 0.23262999999860767,
+        "miglioramento": 6.423990999996022,
+        "completamento": 0.014071000005060341
+      },
+      "newPhases": {
+        "preparazione": 120.12358400000085,
+        "economia": 0.35265800000343006,
+        "piano": 54.244997000001604,
+        "riequilibrio": 0.1229830000011134,
+        "miglioramento": 9.070661999998265,
+        "completamento": 0.009945999998308253
+      },
+      "cache": {
+        "calls": 68,
+        "hits": 0,
+        "misses": 68,
+        "entries": 68
+      },
+      "piano72Ms": 248.32361500000115,
+      "prep72": 8.008497000002535,
+      "search72": 231.2836529999986,
+      "final72": 9.015539999993052,
+      "proposte": 8
+    },
+    {
+      "network": 73903,
+      "i": 3,
+      "j": 10,
+      "seed": 74568569,
+      "strato": "imprevisti",
+      "trips": 38,
+      "drivers": 25,
+      "hash": "d9616f3416ad45728ac29120f868b21f9df01e8815ab96f26a1912e6f148d3c2",
+      "oldMs": 228.01516399999673,
+      "newMs": 242.19821500000398,
+      "uncachedMs": 240.1272289999979,
+      "oldPhases": {
+        "preparazione": 49.71119300000282,
+        "economia": 0.1617649999971036,
+        "piano": 73.24142100000608,
+        "riequilibrio": 41.08026999999856,
+        "miglioramento": 75.91053400000237,
+        "completamento": 0.004727999999886379
+      },
+      "newPhases": {
+        "preparazione": 40.362427000000025,
+        "economia": 0.14146099999925354,
+        "piano": 97.40942499999801,
+        "riequilibrio": 42.17645300000004,
+        "miglioramento": 62.088566999998875,
+        "completamento": 0.005104000003484543
+      },
+      "cache": {
+        "calls": 598,
+        "hits": 284,
+        "misses": 314,
+        "entries": 314
+      },
+      "piano72Ms": 455.79226200000267,
+      "prep72": 16.234502999999677,
+      "search72": 431.37399999999616,
+      "final72": 8.169228999999177,
+      "proposte": 1
+    },
+    {
+      "network": 73903,
+      "i": 3,
+      "j": 13,
+      "seed": 74568680,
+      "strato": "sabato",
+      "trips": 180,
+      "drivers": 25,
+      "hash": "f12cc982acdbbc787bb4ebfc63071b093a6f91ad31cbb750a743a41462fe0a17",
+      "oldMs": 3440.1259349999964,
+      "newMs": 2913.599881000002,
+      "uncachedMs": 3242.155165999997,
+      "oldPhases": {
+        "preparazione": 531.0826369999995,
+        "economia": 0.1752859999978682,
+        "piano": 1438.1999890000006,
+        "riequilibrio": 850.3130679999958,
+        "miglioramento": 422.3294440000027,
+        "completamento": 0.027139999998325948
+      },
+      "newPhases": {
+        "preparazione": 531.600099000003,
+        "economia": 0.18404900000314228,
+        "piano": 1523.5342900000032,
+        "riequilibrio": 441.6315079999986,
+        "miglioramento": 416.34217999999964,
+        "completamento": 0.027459999997518025
+      },
+      "cache": {
+        "calls": 4155,
+        "hits": 1696,
+        "misses": 2459,
+        "entries": 2459
+      },
+      "piano72Ms": 630.0438200000062,
+      "prep72": 244.06476000000112,
+      "search72": 346.5268189999988,
+      "final72": 39.435708000004524,
+      "proposte": 2
+    },
+    {
+      "network": 73903,
+      "i": 3,
+      "j": 16,
+      "seed": 74568791,
+      "strato": "porti",
+      "trips": 36,
+      "drivers": 25,
+      "hash": "36cf4b20133f4853a0475ba2f25653417f5cd6299b3cca2908c95c0d793e681e",
+      "oldMs": 101.60098600000492,
+      "newMs": 98.58728400000837,
+      "uncachedMs": 95.52377600000182,
+      "oldPhases": {
+        "preparazione": 40.4134250000061,
+        "economia": 0.13362300000153482,
+        "piano": 45.48922200000379,
+        "riequilibrio": 0.7301489999954356,
+        "miglioramento": 8.734767999994801,
+        "completamento": 0.009899999990011565
+      },
+      "newPhases": {
+        "preparazione": 40.26984600000287,
+        "economia": 0.3115360000010696,
+        "piano": 48.057174000001396,
+        "riequilibrio": 0.708096000002115,
+        "miglioramento": 9.218420999997761,
+        "completamento": 0.008503999997628853
+      },
+      "cache": {
+        "calls": 152,
+        "hits": 4,
+        "misses": 148,
+        "entries": 148
+      },
+      "piano72Ms": 411.15816999999515,
+      "prep72": 6.110495999993873,
+      "search72": 396.71035799999663,
+      "final72": 8.324265000002924,
+      "proposte": 0
+    },
+    {
+      "network": 73903,
+      "i": 3,
+      "j": 19,
+      "seed": 74568902,
+      "strato": "scarichi_lunghi",
+      "trips": 35,
+      "drivers": 25,
+      "hash": "8ee6b9397e3b73390f9798fee8438af8efdc7c9ee5296cd59ab8d3856f216eef",
+      "oldMs": 217.00603099999717,
+      "newMs": 197.8776130000042,
+      "uncachedMs": 197.3970510000072,
+      "oldPhases": {
+        "preparazione": 71.0107399999979,
+        "economia": 0.14750500000081956,
+        "piano": 70.69005600000673,
+        "riequilibrio": 40.5981269999902,
+        "miglioramento": 14.92274300000281,
+        "completamento": 0.010298999986844137
+      },
+      "newPhases": {
+        "preparazione": 70.54500800000096,
+        "economia": 0.15885799999523442,
+        "piano": 70.2943959999975,
+        "riequilibrio": 40.56960299999628,
+        "miglioramento": 16.283674999998766,
+        "completamento": 0.008766000013565645
+      },
+      "cache": {
+        "calls": 314,
+        "hits": 47,
+        "misses": 267,
+        "entries": 267
+      },
+      "piano72Ms": 330.4563809999963,
+      "prep72": 17.297675999987405,
+      "search72": 306.273549000005,
+      "final72": 6.871612000002642,
+      "proposte": 0
+    }
+  ]
+}

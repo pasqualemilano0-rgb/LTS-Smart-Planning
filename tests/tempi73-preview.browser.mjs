@@ -1,0 +1,12 @@
+import {createRequire} from 'node:module';import path from 'node:path';import {pathToFileURL} from 'node:url';import assert from 'node:assert/strict';
+const [html,executablePath,outDir,pwPath]=process.argv.slice(2),{chromium,devices}=createRequire(path.resolve(pwPath))('playwright');let checks=0;
+for(const [kind,config] of [['PC',{viewport:{width:1440,height:1000}}],['Android',{...devices['Pixel 7'],viewport:{width:390,height:844},deviceScaleFactor:2}]]){
+ const b=await chromium.launch({executablePath,headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--no-zygote','--single-process']});
+ try{const ctx=await b.newContext({...config,offline:true,locale:'it-IT',timezoneId:'Europe/Rome'}),page=await ctx.newPage(),errors=[],network=[];page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(/^https?:/.test(r.url()))network.push(r.url());});await page.goto(pathToFileURL(path.resolve(html)).href);
+ const verify=async(mode,date,at,min,stato,end)=>{await page.locator('#operation').selectOption(mode);await page.locator('#date').fill(date);await page.locator('#date').dispatchEvent('change');await page.locator('#entry').fill(at);await page.locator('#entry').dispatchEvent('change');assert.equal(await page.locator('#status').getAttribute('data-minuti'),String(min));checks++;assert.equal(await page.locator('#status').getAttribute('data-stato'),stato);checks++;if(end){assert.match(await page.locator('#timeline').innerText(),new RegExp(end));checks++;}else{assert.equal(await page.locator('#timeline').innerText(),'');checks++;}assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));checks++;};
+ await verify('sct_combined','2027-01-13','07:00',180,'compatibile_orario_ordinario','10:00');await page.evaluate(()=>document.activeElement?.blur());await page.screenshot({path:path.join(outDir,'LTS_V73_Fase10_'+kind+'.png'),fullPage:true});
+ await verify('ct_drop','2027-01-13','07:00',30,'compatibile_orario_ordinario','07:30');await verify('ct_pick','2027-01-13','07:00',60,'compatibile_orario_ordinario','08:00');
+ await verify('sct_combined','2027-01-16','10:01',180,'fuori_orario','13:01');await verify('sct_single','2027-01-13','07:00',null,'da_verificare',null);
+ assert.deepEqual(errors,[]);checks++;assert.deepEqual(network,[]);checks++;assert.ok(await page.evaluate(()=>localStorage.length===0&&sessionStorage.length===0));checks++;console.log(kind,'OK');await ctx.close();}finally{await b.close();}
+}
+console.log('CHECKS',checks);

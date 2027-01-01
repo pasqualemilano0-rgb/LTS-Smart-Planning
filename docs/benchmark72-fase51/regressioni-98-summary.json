@@ -1,0 +1,108 @@
+{
+  "scenari": 98,
+  "fingerprintsIdentici": 98,
+  "v70VettoriIdentici": 98,
+  "pianoSourceSha256": "7d610ce492fd83acbc9ca2f4f553fd4d0878b36ebc130b5ccc4110084fdc0481",
+  "economiaSourceSha256": "06d400e0748a14ea630a455e8b0969dc594efc74b7f4cee210caf0269e2519ac",
+  "varianti": {
+    "v70": {
+      "assegnati": 6803,
+      "riusciti": 6053,
+      "ritardi": 163,
+      "nettoProgrammatoCents": 27655722,
+      "nettoEseguitoCents": 24719630,
+      "rotazioniProposte": 110,
+      "engineErrors": 0,
+      "hard": 395,
+      "partition": 0,
+      "container": 0,
+      "legamiDaVerificare": 0,
+      "valutazioniEffettive": 0,
+      "tentativi": 0,
+      "stati": {
+        "legacy": 98
+      },
+      "riparazioneEsaurita": 0
+    },
+    "v72": {
+      "assegnati": 6767,
+      "riusciti": 6503,
+      "ritardi": 90,
+      "nettoProgrammatoCents": 27481372,
+      "nettoEseguitoCents": 26407269,
+      "rotazioniProposte": 192,
+      "engineErrors": 0,
+      "hard": 0,
+      "partition": 0,
+      "container": 0,
+      "legamiDaVerificare": 47,
+      "valutazioniEffettive": 22953,
+      "tentativi": 24500,
+      "stati": {
+        "fallback": 53,
+        "proposta": 45
+      },
+      "riparazioneEsaurita": 0
+    },
+    "v72alt": {
+      "assegnati": 6767,
+      "riusciti": 6503,
+      "ritardi": 90,
+      "nettoProgrammatoCents": 27472727,
+      "nettoEseguitoCents": 26410657,
+      "rotazioniProposte": 194,
+      "engineErrors": 0,
+      "hard": 0,
+      "partition": 0,
+      "container": 0,
+      "legamiDaVerificare": 47,
+      "valutazioniEffettive": 22938,
+      "tentativi": 24500,
+      "stati": {
+        "fallback": 54,
+        "proposta": 44
+      },
+      "riparazioneEsaurita": 0
+    },
+    "v72solo": {
+      "assegnati": 6767,
+      "riusciti": 6503,
+      "ritardi": 90,
+      "nettoProgrammatoCents": 27467272,
+      "nettoEseguitoCents": 26395324,
+      "rotazioniProposte": 191,
+      "engineErrors": 0,
+      "hard": 0,
+      "partition": 0,
+      "container": 0,
+      "legamiDaVerificare": 47,
+      "valutazioniEffettive": 10336,
+      "tentativi": 10404,
+      "stati": {
+        "fallback": 78,
+        "proposta": 20
+      },
+      "riparazioneEsaurita": 0
+    },
+    "v72soloalt": {
+      "assegnati": 6767,
+      "riusciti": 6503,
+      "ritardi": 90,
+      "nettoProgrammatoCents": 27463427,
+      "nettoEseguitoCents": 26403512,
+      "rotazioniProposte": 193,
+      "engineErrors": 0,
+      "hard": 0,
+      "partition": 0,
+      "container": 0,
+      "legamiDaVerificare": 47,
+      "valutazioniEffettive": 10336,
+      "tentativi": 10404,
+      "stati": {
+        "fallback": 79,
+        "proposta": 19
+      },
+      "riparazioneEsaurita": 0
+    }
+  }
+}

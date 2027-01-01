@@ -113,3 +113,12 @@ test('V6.9.1: fonte assente, vuota o non riconosciuta non costituisce accettazio
   }
   await s.bk('deposito', ID, { uid: 'u1' }); assert.deepEqual(consegnaAlPorto(s.t(1), s.B()[0], null, s.now), {});
 });
+test('F15: sabato alle 13 il piazzale richiede conferma fisica; nessuna modifica automatica',async()=>{
+ const s=await scheda(memCore(),'2027-01-02T12:50');s.S.trips.push(V(9,{operazione:'scarico',booking:undefined,ritiro:'NA',destinazione:'CLI',riconsegna:'DEP',data:'2027-01-04',ora:'08:00'}));await s.salva();const n=num(56);
+ await s.op('ingresso',n,{flusso:'consegna',compagnia:'MSC',formato:'40'});await s.op('consegna',n,{uid:'u9',conferma:true});
+ const prep=()=>preparazione(s.list(),s.S,{now:s.now,magazzino:'MAG'});
+ assert.equal(prep().minutiAllaChiusura,10);
+ s.now=ms('2027-01-02T13:00');assert.equal(prep().chiuso,true);const before=JSON.stringify(s.c(n));
+ await assert.rejects(s.op('pronto',n,{ruolo:'operatore'}),e=>e.conferma&&/13:00/.test(e.message));assert.equal(JSON.stringify(s.c(n)),before);
+ await s.op('pronto',n,{ruolo:'operatore',conferma:true});assert.equal(statoPronto(s.c(n),s.S).ok,true);assert.equal(s.t(9).esec,undefined);
+});

@@ -2,7 +2,7 @@ export const FORMATI = ['20', '40', '40HC', '45'];
 export const TIPI = ['diretto', 'sgancio'];
 import { RULES } from './legal.js';
 import { isOpen, carrierProblems } from './terminals.js';
-import { roleProblems, dirOf } from './flow.js';
+import { roleProblems, dirOf, roles } from './flow.js';
 export const PRIORITA = ['alta', 'normale', 'bassa'];
 export const OPERAZIONI = ['carico', 'scarico'];
 export const DEFAULTS = {
@@ -50,6 +50,26 @@ export function normalizeTrip(t) {
   const acc = t.accettazione ? { a: ts(t.accettazione.apertura), z: ts(t.accettazione.cutoff) } : null;
   return { ...t, acc, via, valore: t.valore === null || t.valore === '' || t.valore === undefined ? null : Number.isFinite(+t.valore) ? +t.valore : null, start: di == null || tm == null ? null : di * 1440 + tm };
 }
+/** Opt-in experimental terminal pickup. Never infer it from a normal
+ * import/export movement or an arbitrary service label. The actual cargo
+ * remains full/empty all the way to the explicit handoff/storage point. */
+export function ritiroPorto73(t,env){
+  const x=t?.porto73;if(!x)return null;
+  const kinds=['ritiro_vuoto_magazzino','ritiro_pieno_magazzino','ritiro_vuoto_viaggio','ritiro_pieno_viaggio'];
+  const bad=motivo=>({ok:false,motivo});
+  if(env?.porto73Attivo!==true)return bad('Movimento porto sperimentale non attivo');
+  const text=v=>typeof v==='string'&&v.trim().length>0;
+  const ts=v=>{if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v))return null;const d=dayIndex(v.slice(0,10)),m=parseTime(v.slice(11));return d==null||dayToDate(d)!==v.slice(0,10)||m==null?null:d*1440+m;};
+  const pieno=kinds.includes(x.tipo)&&x.tipo.includes('_pieno_'),viaggio=kinds.includes(x.tipo)&&x.tipo.endsWith('_viaggio');
+  const terminal=env.loc?.[t.ritiro],dest=env.loc?.[t.destinazione],a=ts(x.apertura),z=ts(x.cutoff);
+  if(!kinds.includes(x.tipo)||t.servizio!=='Lavorato Porto'||t.tipo!=='diretto'||t.recupero||t.mag64||t.deposito68||t.dh||t.merged||t.via?.length||t.accettazione||t.ritardoFine>0||t.attesaExtra>0||!text(t.container)||!text(x.ciclo)||!text(x.rifAutorizzazione)||!(['porto','terminal','terminal_esterno'].includes(terminal?.tipo)||!pieno&&terminal?.tipo==='deposito'&&env.calendarioTerminal73?.role(terminal,'ritiro_vuoto',t))||!['cliente','deposito','terminal_esterno'].includes(dest?.tipo)||t.ritiro===t.destinazione||t.destinazione!==t.riconsegna||x.destinazione!==t.destinazione||t.operazione!==(pieno?'scarico':'carico')||x.pienoVuoto!==(pieno?'pieno':'vuoto')||a==null||z==null||a>z||!Number.isSafeInteger(x.servizioMin)||x.servizioMin<0||x.servizioMin>720)return bad('Struttura o finestra ritiro porto non verificabile');
+  if(viaggio?!text(x.viaggioSuccessivo)||!text(x.uidSuccessivo)||x.viaggioSuccessivo===t.id:!!(x.viaggioSuccessivo||x.uidSuccessivo))return bad('Collegamento porto/viaggio incoerente');
+  // Pickup is not a final empty-container return. Check the actual pickup
+  // gate and equipment, not the carrier's final-return list at staging.
+  const norm=s=>String(s??'').trim().toUpperCase(),comp=norm(t.compagnia),car=env.carr?.[comp],op=pieno?'ritiro_pieno':'ritiro_vuoto';
+  if(terminal.compagnie?.length&&!terminal.compagnie.some(v=>norm(v)===comp)||terminal.formati?.length&&!terminal.formati.includes(t.formato)||terminal.operazioni?.length&&!terminal.operazioni.includes(op)||dest.formati?.length&&!dest.formati.includes(t.formato)||car?.ritiro?.length&&!car.ritiro.includes(t.ritiro)||car?.formati?.length&&!car.formati.includes(t.formato))return bad('Terminal, compagnia, formato o operazione incompatibile');
+  return {ok:true,tipo:x.tipo,pv:x.pienoVuoto,a,z,servizioMin:x.servizioMin,viaggio};
+}
 export function validateTrip(t, env) {
   const e = [];
   if (!String(t.cliente || '').trim()) e.push(['DATI', 'cliente mancante']);
@@ -64,11 +84,13 @@ export function validateTrip(t, env) {
   for (const v of t.via || []) if (!env.loc[v.sito] || v.start == null) e.push(['DATI', 'tappa intermedia non valida']);
   if (t.tipo === 'diretto' && !env.loc[t.riconsegna]) e.push(['DATI', 'riconsegna mancante per operazione diretta']);
   if (t.tipo === 'sgancio' && t.riconsegna && !env.loc[t.riconsegna]) e.push(['DATI', 'riconsegna non valida']);
-  e.push(...carrierProblems(env, t), ...roleProblems(env, t));
+  const lp=ritiroPorto73(t,env);if(lp){if(!lp.ok)e.push(['RITIRO_PORTO73',lp.motivo]);}else e.push(...carrierProblems(env, t), ...roleProblems(env, t));
   return e;
 }
 export function legs(t, env, cfg) {
   const L = [];
+  const lp=ritiroPorto73(t,env);
+  if(lp){if(!lp.ok)return {err:lp.motivo};const a=travel(env,t.ritiro,t.destinazione);if(a==null)return {err:'Percorrenza ritiro porto non definita'};return {L:[{from:t.ritiro,to:t.destinazione,min:a,svc:lp.servizioMin,src:'servizio di passaggio dichiarato',pv:lp.pv}],ritiroPorto:lp};}
   const a = travel(env, t.ritiro, t.destinazione);
   if (a == null) return { err: 'percorrenza non definita ' + t.ritiro + '→' + t.destinazione };
   const imp = t.operazione !== 'carico', pv = t.via?.length || t.merged ? [] : t.recupero ? [imp ? 'vuoto' : 'pieno'] : imp ? ['pieno', 'vuoto'] : ['vuoto', 'pieno'];
@@ -97,7 +119,9 @@ const closedWhy = (env, cfg, id, time) => {
   const w = cfg.portHours[p]; if (!w) return null;
   const tod = ((time % 1440) + 1440) % 1440; return tod >= w[0] && tod <= w[1] ? null : 'fuori dall’apertura del porto (' + hm(time) + ')';
 };
-const portSvc = (env, cfg, id, time, dir) => {
+const portSvc = (env, cfg, id, time, dir, op) => {
+  const stima=env.tempiTerminal73?.stima(id,op,time);
+  if(['media_dichiarata','intervallo_dichiarato'].includes(stima?.stato)&&Number.isSafeInteger(stima.minuti)&&stima.minuti>=0)return stima.minuti;
   const l = env.loc[id], p = l?.porto; if (!p) return 0;
   const base = l.ingresso != null || l.uscita != null ? (l.ingresso || 0) + (l.uscita || 0) : cfg.portService, x = env.term?.(id, time, base, dir);
   return base + (x != null ? x : cfg.portCongestion?.[p] || 0);
@@ -151,13 +175,26 @@ export function evaluate(driver, trips, env, cfg) {
       if (time > S + cfg.tolerance) return stop(t, 'APPUNTAMENTO', 'appuntamento non rispettato dopo pausa obbligatoria');
       if (time < S) { const brk = S - time >= cfg.breakMin; seg.push({ k: brk ? 'pausa' : 'attesa', from: time, to: S }); wait += S - time; if (brk) sinceBreak = 0; time = S; }
       const begin = time;
+      const cal=env.calendarioTerminal73,rr=cal||env.tempiTerminal73?roles(t):null;
+      const gate=(id,op,a,b)=>{if(cal){const x=cal.check(id,op,a,b,t);if(x)throw stop(t,x.code,x.reason);}};
       { const cw = closedWhy(env, cfg, t.ritiro, time); if (cw) return stop(t, 'PORTO_CHIUSO', 'ritiro: ' + cw); }
-      serve(portSvc(env, cfg, t.ritiro, time, dirOf(t)), t.ritiro);
+      if(R.ritiroPorto&&time<R.ritiroPorto.a)return stop(t,'RITIRO_PORTO_NON_APERTO73','Ritiro prima della finestra autorizzata');
+      serve(portSvc(env, cfg, t.ritiro, time, dirOf(t),R.ritiroPorto?'ritiro_'+R.ritiroPorto.pv:rr?.ritiro?.op), t.ritiro);
+      gate(t.ritiro,R.ritiroPorto?'ritiro_'+R.ritiroPorto.pv:rr?.ritiro?.op,begin,time);
+      if(R.ritiroPorto){
+        if(time>R.ritiroPorto.z)return stop(t,'RITIRO_PORTO_CUTOFF73','Ritiro oltre la finestra autorizzata');
+        for(let m=begin;m<=time;m++){const o=isOpen(env.loc[t.ritiro],m);if(o.noData||!o.ok)return stop(t,'ORARIO_RITIRO_PORTO73','Terminal chiuso o orario non verificato durante il ritiro');}
+      }
+      const fineRitiroPorto=R.ritiroPorto?time:null;
+      let arrivoFinale=null;
       for (const l of R.L) {
         if (l.min > 0) drive(l.min, 'guida-carico', l.from, l.to, undefined, l.pv);
+        const arrivoTappa=time,finale=t.tipo==='diretto'&&l.to===t.riconsegna&&(l===R.L.at(-1)||l===R.L.at(-2)&&R.L.at(-1).from===l.to&&R.L.at(-1).min===0);
+        if(finale&&arrivoFinale==null)arrivoFinale=arrivoTappa;
         if (l.at != null) { if (time > l.at + cfg.tolerance) return stop(t, 'APPUNTAMENTO', 'appuntamento intermedio non rispettato presso ' + l.to); if (time < l.at) { const brk = l.at - time >= cfg.breakMin; seg.push({ k: brk ? 'pausa' : 'attesa', from: time, to: l.at }); wait += l.at - time; if (brk) sinceBreak = 0; time = l.at; } }
-        if (!(t.tipo === 'diretto' && l === R.L[R.L.length - 1])) { const cw = isOpen(env.loc[l.to], time).ok ? null : closedWhy(env, cfg, l.to, time); if (cw) return stop(t, 'PORTO_CHIUSO', 'destinazione: ' + cw); }
+        if (R.ritiroPorto||!(t.tipo === 'diretto' && l === R.L[R.L.length - 1])) { const cw = isOpen(env.loc[l.to], time).ok ? null : closedWhy(env, cfg, l.to, time); if (cw) return stop(t, 'PORTO_CHIUSO', 'destinazione: ' + cw); }
         if (l.svc) serve(l.svc, l.to);
+        if(!finale)gate(l.to,rr?.destinazione?.op,arrivoTappa,time);
       }
       const last = R.L[R.L.length - 1].to;
       if (t.acc && (t.acc.a != null || t.acc.z != null)) {
@@ -166,7 +203,12 @@ export function evaluate(driver, trips, env, cfg) {
       }
       if (t.tipo === 'diretto') {
         { const cw = closedWhy(env, cfg, last, time); if (cw) return stop(t, 'PORTO_CHIUSO', 'riconsegna: ' + cw); }
-        serve(portSvc(env, cfg, last, time, dirOf(t)), last);
+        if(!R.ritiroPorto){
+          const stimato=env.tempiTerminal73?.stima(last,rr?.riconsegna?.op,time);
+          serve(portSvc(env, cfg, last, time, dirOf(t),rr?.riconsegna?.op), last);
+          if(['media_dichiarata','intervallo_dichiarato'].includes(stimato?.stato)&&t.acc?.z!=null&&time>t.acc.z)return stop(t,'ACCETTAZIONE_CUTOFF','permanenza stimata oltre cut-off ('+hm(t.acc.z)+')');
+        }
+        gate(last,rr?.riconsegna?.op,arrivoFinale??time,time);
       }
       duty.end = time; duty.n++;
       const span = time - duty.start;
@@ -174,7 +216,7 @@ export function evaluate(driver, trips, env, cfg) {
       if (span > cfg.maxSpan) { duty.red = true; if (countWk('red', wkOf(duty.start)) > cfg.reducedPerWeek) return stop(t, 'LIMITE_IMPEGNO', 'riposo ridotto oltre ' + cfg.reducedPerWeek + ' volte a settimana'); }
       if (nightHit(duty.start, duty.end) && duty.work > cfg.nightWork) return stop(t, 'LAVORO_NOTTURNO', 'lavoro notturno oltre ' + cfg.nightWork + ' min');
       const dur = time - begin + t0; if (dur >= cfg.heavyMin) heavy++;
-      per.push({ id: t.id, start: S, arr, begin, end: time, empty: t0, order: duty.n, paired: duty.n > 1, dwell: R.L[0].svc, dwellSrc: R.L[0].src });
+      per.push({ id: t.id, start: S, arr, begin, end: time, empty: t0, order: duty.n, paired: duty.n > 1, dwell: R.L[0].svc, dwellSrc: R.L[0].src,...(R.ritiroPorto?{fineRitiroPorto}: {}) });
       earn += (t.valore || 0) + (credited ? cfg.navettaValue : 0);
       days.add(Math.floor(S / 1440)); loc = last; now = time;
     } catch (x) { if (x && x.ok === false) return x; throw x; }

@@ -71,18 +71,26 @@ export function proposte(trips, { assign = {}, drivers = [], env, cfg, byNum = {
 
 /* ——— apprendimento dalle combinazioni realmente effettuate ——— */
 export const chiaveCombo = (azienda, tipo) => `CMB:${nz(azienda)}|${tipo}`;
-/** Registra un esito reale (viaggi completati): tipo = street-turn | pernotto | rientro-base | prosecuzione; risparmio stimato dal modello sulle operazioni reali. Idempotente per id. */
+/** Registra una combinazione completata con il suo risparmio STIMATO dal modello. Non è un risparmio misurato. Idempotente per id. */
 export function registraCombo(e, { azienda, tipo, id, risparmio, data }) {
   if (!azienda || !['street-turn', 'pernotto', 'rientro-base', 'prosecuzione', 'pernotto-anticipato', 'pernotto-successivo', 'rientro'].includes(tipo) || !id || !Number.isFinite(risparmio)) return null;
   const cur = e && !e.eliminato ? e : { k: chiaveCombo(azienda, tipo), azienda: nz(azienda), tipo, es: [] };
   if (cur.es.some(x => x.id === id)) return cur;
-  return { ...cur, es: [...cur.es, { id, r: r2(risparmio), d: data }].slice(-120) };
+  return { ...cur, es: [...cur.es, { id, r: r2(risparmio), d: data, fonte: 'stima_modello' }].slice(-120) };
 }
 /** Toglie da una combinazione appresa gli esiti che coinvolgono i viaggi indicati (annullamento/eliminazione/modifica). */
 export const dimenticaCombo = (e, ids) => e && e.es?.some(x => String(x.id).split('>').some(i => ids.includes(i))) ? { ...e, es: e.es.filter(x => !String(x.id).split('>').some(i => ids.includes(i))) } : e;
-export function statCombo(e) { if (!e?.es?.length) return { n: 0, stato: 'mancante' }; const v = e.es.map(x => x.r).sort((a, b) => a - b), n = v.length, med = n % 2 ? v[(n - 1) / 2] : (v[n / 2 - 1] + v[n / 2]) / 2; return { n, mediana: r2(med), totale: r2(v.reduce((a, b) => a + b, 0)), affidabilita: n >= 8 ? 'alta' : n >= 4 ? 'media' : n >= 3 ? 'bassa' : 'insufficiente', stato: n >= 3 ? 'confermato' : 'stimato' }; }
-/** Ordina le proposte: il risparmio appreso (mediana reale, n≥3) modula la priorità ma non rende mai fattibile ciò che non lo è. */
-export function ordinaConApprendimento(props, cat) { const m = Object.fromEntries((cat ?? []).map(e => [e.k, statCombo(e)])); return [...props].sort((x, y) => w(y) - w(x)); function w(p) { if (!p.fattibile) return -1e9; const s = m[chiaveCombo(p.compagnia, p.scelta?.opzione === 'pernotto' ? 'pernotto' : p.scelta?.schema === 'street-turn' ? 'street-turn' : p.scelta?.opzione)]; return (p.risparmio ?? 0) + (s?.n >= 3 ? s.mediana * 0.25 : 0); } }
+export function statCombo(e) {
+  const v=(e?.es??[]).map(x=>x.r).filter(Number.isFinite).sort((a,b)=>a-b),n=v.length;
+  if(!n)return {n:0,stato:'mancante',calibra:false};
+  const med=n%2?v[(n-1)/2]:(v[n/2-1]+v[n/2])/2;
+  return {n,mediana:r2(med),totale:r2(v.reduce((a,b)=>a+b,0)),affidabilita:'non misurata',stato:'stime_non_misurate',calibra:false};
+}
+/** Conserva lo storico delle combinazioni, ma non premia stime pregresse come
+ * se fossero risparmi effettivi. Ordina solo per la stima corrente, dopo i vincoli. */
+export function ordinaConApprendimento(props, _cat) {
+  return [...props].sort((a,b)=>Number(!!b.fattibile)-Number(!!a.fattibile)||(b.risparmio??0)-(a.risparmio??0));
+}
 
 /** Selezione senza conflitti: ogni viaggio compare in una sola proposta accettabile (priorità al risparmio). */
 export function abbina(props) { const usati = new Set(), out = []; for (const p of [...props].sort((x, y) => (y.risparmio ?? -1) - (x.risparmio ?? -1))) { if (!p.fattibile) { out.push(p); continue; } if (usati.has(p.a) || usati.has(p.b)) continue; usati.add(p.a); usati.add(p.b); out.push(p); } return out; }

@@ -36,7 +36,7 @@ for (const dev of ['desktop', 'android', 'iphone']) test(`UI semplice [${dev}]: 
 });
 test('UI semplice: un solo pulsante programma e suggerisce gli autisti; strumenti avanzati raccolti', { skip }, async () => {
   const { ctx, p } = await open('desktop'); try {
-    await go(p, 'imp'); for (const [k, v] of Object.entries({ nome: 'Mario', cognome: 'Rossi', targa: 'AB123CD', semirimorchio: 'no' })) await p.fill(`#df [name=${k}]`, v).catch(() => p.selectOption(`#df [name=${k}]`, v)); await click(p, '#d-add'); await p.waitForTimeout(250);
+    await go(p, 'aut'); for (const [k, v] of Object.entries({ nome: 'Mario', cognome: 'Rossi', targa: 'AB123CD', semirimorchio: 'no' })) await p.fill(`#df [name=${k}]`, v).catch(() => p.selectOption(`#df [name=${k}]`, v)); await click(p, '#d-add'); await p.waitForTimeout(250);
     await click(p, '#newbtn'); await p.waitForSelector('#tf'); await p.click('.dir.ex'); await sede(p, 'Cliente Due');
     const d = new Date(); await p.fill('#tf [name=dataIt]', `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`); await p.fill('#tf [name=ora]', '10:00'); await p.fill('#tf [name=compagnia]', 'MSC'); await p.selectOption('#tf [name=formato]', '40'); await p.fill('#tf [name=booking]', 'BK2');
     for (const k of ['ritiro', 'riconsegna']) { const v = await p.$$eval(`#tf [name=${k}] option`, os => os.filter(o => o.value).map(o => o.value)); await p.selectOption(`#tf [name=${k}]`, v[0]); }
@@ -52,7 +52,7 @@ for (const dev of ['desktop', 'android', 'iphone']) test(`UI Ultimate [${dev}]: 
   const { ctx, p } = await open(dev); try {
     assert.equal(await p.locator('#torre-home').count(), 0); assert.equal(await p.locator('.hstat .hs').count(), 5);
     assert.match(await p.locator('#mode').innerText(), /LTS .*memoria (salvata|solo sessione)/); assert.doesNotMatch(await p.locator('main').innerText(), /demo|dimostrativ|esempio/i);
-    await go(p, 'imp'); for (const [k, v] of Object.entries({ nome: 'Mario', cognome: 'Rossi', targa: 'AB123CD', semirimorchio: 'no' })) await p.fill(`#df [name=${k}]`, v).catch(() => p.selectOption(`#df [name=${k}]`, v)); await click(p, '#d-add'); await p.waitForTimeout(250);
+    await go(p, 'aut'); for (const [k, v] of Object.entries({ nome: 'Mario', cognome: 'Rossi', targa: 'AB123CD', semirimorchio: 'no' })) await p.fill(`#df [name=${k}]`, v).catch(() => p.selectOption(`#df [name=${k}]`, v)); await click(p, '#d-add'); await p.waitForTimeout(250);
     await nuovoV(p, 'Cliente Tre'); await click(p, '#genbtn'); await p.waitForTimeout(600);
     assert.equal(await p.locator('#wk53').count(), 1); const w = await p.locator('#wk53').innerText(); assert.match(w, /Mario Rossi/); assert.match(w, /Cliente Tre|non assegnati/);
     const before = await p.locator('#wk53 h2').innerText(); await p.click('[data-wk="7"]'); assert.notEqual(await p.locator('#wk53 h2').innerText(), before);

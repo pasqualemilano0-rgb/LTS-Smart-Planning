@@ -1,0 +1,10 @@
+import fs from 'node:fs';import assert from 'node:assert/strict';import {clienteFixture73 as f,coppiaFixture73 as c} from '../prototipi/profili-clienti73/fixture.mjs';import {riesaminaProfiloCliente73 as r,riesaminaCoppiaCliente73 as pair,verificaFinestraProfiloCliente73 as w} from '../profiloCliente73.mjs';
+const rows=[];
+for(const client of ['Action','Mondo Convenienza']){
+ const q=f(client,client==='Mondo Convenienza'?{ordine:'cliente_navetta',clienteOra:'07:15'}:{}),a=r(q.x,q.profilo);assert.equal(a.stato,'incompatibile_limite');
+ rows.push({cliente:client,scenario:'turno misto',stato:a.stato,motivo:a.motivo,durataDichiarataMin:a.minimoMin,rientroNonPrima:a.limiti.rientroNonPrima,trasferte:null,compensoCents:null});
+ for(const fine of ['11:59','14:00']){const q=f(client,{finestra:{da:'08:00',a:fine}}),p=q.profilo,z=w(p,{modalita:'simulazione',cliente:client,sede:p.sede,servizio:p.servizio,operazione:p.operazione,data:q.x.viaggio.data,fonte:'fixture sintetica',verificato:true,riferimento:'F',inizioServizio:'08:00'});assert.equal(z.stato,fine==='11:59'?'incompatibile_limite':'da_verificare');rows.push({cliente:client,scenario:'finestra 08:00–'+fine,stato:z.stato,motivo:z.motivo,durataDichiarataMin:z.minimoMin,rientroNonPrima:null,trasferte:null,compensoCents:null});}
+}
+for(const client of ['De Matteis','Prior'])for(const accordo of [false,true]){const q=c(client,{accordo}),z=pair(q.profilo,q.richiesta);assert.equal(z.numeroTrasferte,accordo?1:null);rows.push({cliente:client,scenario:accordo?'coppia con accordo simulato':'coppia senza accordo',stato:z.stato,motivo:z.motivo,durataDichiarataMin:z.durataCombinataMediaMin,rientroNonPrima:null,trasferte:z.numeroTrasferte,compensoCents:null});}
+const result={tipo:'scenari secondari sintetici, non flotta reale',casi:rows.length,incompatibili:rows.filter(r=>r.stato==='incompatibile_limite').length,daVerificare:rows.filter(r=>r.stato==='da_verificare').length,rows};
+fs.writeFileSync(process.argv[2],JSON.stringify(result,null,2));console.log(JSON.stringify(result,null,2));
