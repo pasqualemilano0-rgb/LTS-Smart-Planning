@@ -161,3 +161,60 @@ test('sp71: continuità V6.9 — installazione additiva, lettore sp69_snapshot i
     assert.equal(await run(), 'gia_eseguito', 'job V6.9 di nuovo indipendente da sp71 (slot già eseguito)');
   } finally { await b.db.close(); }
 });
+
+test('Direct Sync finale: multipresa, quattro ambiti coordinati e stop server senza memoria residua', opz, async () => {
+  const b=await banco();try{
+    await b.sql(file('supabase/migrations/20270101180820_sp69_multipresa_memory.sql'));
+    await b.db.query(`update lts_account_archives set payload=jsonb_set(payload,'{trips,0}',(payload->'trips'->0)||$1::jsonb) where user_id=$2`,
+      [JSON.stringify({secondClient:'Cliente K2',secondCity:'C2',secondFareCents:2000,sumPickupFares:true,extraPickups:[{id:'p3',client:'Cliente K3',city:'C3',fareCents:1500}]}),DRV]);
+    const src=async()=>b.one("select md5((select json_agg(a order by user_id)::text from lts_account_archives a)||(select json_agg(a order by user_id)::text from lts_account_access a)||(select json_agg(a order by id)::text from lts_company_tariffs a))");
+    const f0=await src();
+    await b.sql('update sp69.control set enabled=true; update sp71.controllo set manuale=true');assert.equal(await b.manuale(),'ok');
+    await b.sessione(S(1),PIAN);await b.sql(`select sp71.concedi('${PIAN}','pianificatore',array['clienti','autisti','tariffe','storico'])`);
+    const c=b.cl(PIAN,S(1));let page=await b.snap(c),rows=[...page.rows],mem=page.memory;const version=page.version;
+    while(page.next){page=await b.snap(c,version,page.next);rows.push(...page.rows)}
+    assert.deepEqual([...new Set(rows.map(i=>i.kind))].sort(),['driver','extra','site','tariff']);
+    assert.equal(mem.viaggi,1);assert.equal(mem.importoRegistrato,7000);assert.equal(mem.clienti,3);
+    assert.doesNotMatch(JSON.stringify({rows,mem}),/NOTA-PRIVATA-SEDE|MSCU1234565|NOTA-VIAGGIO|REQ-PRIVATA/);
+    // Repro prima della correzione, esclusivamente nel DB sintetico.
+    await b.sql('update sp69.control set enabled=false');assert.equal((await b.snap(c)).memory.viaggi,1);
+    // Esegui solamente il DDL della correzione nella fixture attiva, per dimostrare
+    // il comportamento del corpo della funzione. Il test successivo verifica gli
+    // script operativi completi e i vincoli di inattività.
+    const guard=file('supabase/operations/sp71-snapshot-guard-draft.sql');
+    const start=guard.indexOf('create or replace function public.sp71_snapshot'),end=guard.indexOf('\n$$;',start)+4;
+    await b.sql('grant sp71_reader to current_user with set true; grant create on schema public to sp71_reader; set role sp71_reader;');
+    await b.sql(guard.slice(start,end));
+    await b.sql('reset role; revoke create on schema public from sp71_reader; revoke sp71_reader from current_user;');
+    const stopped=await b.snap(c);assert.equal(stopped.enabled,false);assert.equal(stopped.memory,null);assert.deepEqual(stopped.rows,[]);
+    await b.sql('update sp69.control set enabled=true');assert.equal((await b.snap(c)).memory.importoRegistrato,7000);
+    assert.equal(await src(),f0);
+  }finally{await b.db.close()}
+});
+
+test('Direct Sync finale: guard/rollback da operatore non-superuser mantengono RPC chiusa, flag e ACL identici', opz, async () => {
+  const b=await banco();try{
+    await b.sql(file('supabase/operations/sp71-stop.sql'));
+    await b.sql(`create role qa_guard_operator login createrole bypassrls noinherit;
+      grant usage on schema sp69,sp71,public to qa_guard_operator;
+      grant select on sp69.control,sp69.items,sp69.events,sp69.archives,sp69.runs,sp71.controllo,sp71.accessi to qa_guard_operator;
+      grant select on lts_account_archives,lts_account_access,lts_company_tariffs,lts_company_extra_rates,lts_shared_maps_customers,lts_shared_customers_manual to qa_guard_operator;
+      grant create on schema public to qa_guard_operator with grant option;
+      grant sp71_reader to qa_guard_operator with admin true, inherit false, set false`);
+    const acl=()=>b.one(`select md5(jsonb_build_object('fn',(select proacl from pg_proc where oid='public.sp71_snapshot(bigint,text)'::regprocedure),'schema',(select nspacl from pg_namespace where nspname='public'),'membership',(select jsonb_agg(to_jsonb(m) order by grantor) from pg_auth_members m where roleid=(select oid from pg_roles where rolname='sp71_reader') and member=(select oid from pg_roles where rolname='qa_guard_operator')))::text)`);
+    const fingerprint=async()=>Promise.all(['lts_account_archives','lts_account_access','lts_company_tariffs','lts_company_extra_rates','lts_shared_maps_customers','lts_shared_customers_manual'].map(t=>b.one(`select md5(coalesce(jsonb_agg(to_jsonb(x) order by to_jsonb(x)::text)::text,'[]')) from public.${t} x`)));
+    await b.sql('set session authorization qa_guard_operator');assert.equal(await b.one('select rolsuper from pg_roles where rolname=current_user'),false);
+    const a0=await acl(), f0=await fingerprint(), body=()=>b.one("select md5(prosrc) from pg_proc where oid='public.sp71_snapshot(bigint,text)'::regprocedure");
+    assert.equal(await body(),'210ee82bd7935a7c95d1eedb8cf8b53a');
+    await b.sql(file('supabase/operations/sp71-snapshot-guard-draft.sql'));
+    assert.equal(await body(),'cba60b146d85782b59e8789b5f3cd55f');assert.equal(await acl(),a0);
+    assert.equal(await b.one("select has_function_privilege('authenticated','public.sp71_snapshot(bigint,text)','EXECUTE')"),false);
+    assert.equal(await b.one("select has_schema_privilege('sp71_reader','public','CREATE')"),false);
+    assert.equal(await b.one("select pg_has_role(current_user,'sp71_reader','SET')"),false);
+    assert.equal(await b.one("select enabled or generation<>0 from sp69.control"),false);
+    assert.equal(await b.one("select manuale or h24 from sp71.controllo"),false);
+    await b.sql(file('supabase/operations/sp71-snapshot-guard-rollback-draft.sql'));
+    assert.equal(await body(),'210ee82bd7935a7c95d1eedb8cf8b53a');assert.equal(await acl(),a0);assert.deepEqual(await fingerprint(),f0);
+    assert.equal(await b.one("select has_function_privilege('authenticated','public.sp71_snapshot(bigint,text)','EXECUTE')"),false);
+  }finally{await b.db.close()}
+});

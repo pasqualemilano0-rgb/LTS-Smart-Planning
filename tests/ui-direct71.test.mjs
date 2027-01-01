@@ -7,7 +7,7 @@ import { rig, haMiniflareUI } from './ui-d1-rig.mjs';
 /** V7.1: accesso diretto nell'app su PC, Android (Pixel 7) e iPhone 13 emulati. Supabase Auth e RPC sp71 simulati, dati sintetici; D1 spento, nessun Cron.
  *  ATTIVO71 sovrascritto solo nel test: in produzione resta false (nessuna richiesta). */
 const req = createRequire(import.meta.url); let pw = null; try { pw = req('playwright'); } catch {}
-let browser = null, skip = !pw ? 'playwright assente' : !haMiniflareUI ? 'miniflare assente' : false; if (!skip) { try { browser = await pw.chromium.launch({ timeout: 15000 }); } catch { skip = 'Chromium assente'; } }
+let browser = null, skip = !pw ? 'playwright assente' : !haMiniflareUI ? 'miniflare assente' : false; if (!skip) { try { browser = await pw.chromium.launch({ timeout: 15000, ...(process.env.LTS_QA_CHROMIUM_PATH ? { executablePath: process.env.LTS_QA_CHROMIUM_PATH, args: ['--no-sandbox'] } : {}) }); } catch { skip = 'Chromium assente'; } }
 const aperti = []; after(async () => { await browser?.close(); for (const a of aperti) await a(); });
 const HOST = new URL(LTS_ENDPOINTS.loginEndpoint).hostname, ROOT = new URL('..', import.meta.url).pathname;
 const DEV = { PC: () => ({ viewport: { width: 1366, height: 900 } }), Android: () => pw.devices['Pixel 7'], iPhone: () => ({ ...pw.devices['iPhone 13'], defaultBrowserType: undefined }) };
@@ -15,7 +15,7 @@ const UID = '00000000-0000-4000-8000-000000000071', UIDB = '00000000-0000-4000-8
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type, apikey', 'access-control-allow-methods': 'POST, OPTIONS' };
 
 function supabase() {
-  const S = { tok: new Map(), ambiti: { [UID]: ['clienti', 'autisti', 'tariffe', 'storico'], [UIDB]: ['clienti'] }, gen: 1, n: 0, log: [], giu: false };
+  const S = { tok: new Map(), ambiti: { [UID]: ['clienti', 'autisti', 'tariffe', 'storico'], [UIDB]: ['clienti'] }, gen: 1, n: 0, log: [], giu: false, enabled: true };
   const utenti = { 'pianifica@prova.test': UID, 'altro@prova.test': UIDB };
   const rows = { [UID]: [{ key: 'driver:' + UID, kind: 'driver', data: { id: UID, name: 'Autista Prova', status: 'active' } }, { key: 'extra:adr', kind: 'extra', data: { serviceKey: 'adr', cents: 1000 } },
     { key: 'site:manual:1', kind: 'site', data: { name: 'Cliente Prova', city: 'Nola' } }, { key: 'tariff:1', kind: 'tariff', data: { id: 't1', client: 'CLIENTE PROVA', city: 'NOLA', cents: 5000 } }],
@@ -34,8 +34,8 @@ function supabase() {
     if (u.pathname.endsWith('/verify')) return x && b.code === '123456' ? send(nuovo(x.uid, 'aal2')) : send({}, 422);
     if (u.pathname === '/auth/v1/logout') { S.tok.delete(t); return send({}); }
     if (!x || x.ref) return send({}, 401); const sc = S.ambiti[x.uid] ?? []; if (x.aal !== 'aal2' || !sc.length) return send({}, 403);
-    const righe = b.p_version === S.gen ? [] : rows[x.uid].filter(y => sc.includes(kind[y.kind]));
-    return send({ version: S.gen, enabled: true, lastOk: new Date().toISOString(), lastAttempt: new Date().toISOString(), anomaly: null, rows: righe, next: null, unchanged: b.p_version === S.gen, scopes: sc,
+    const righe = !S.enabled || b.p_version === S.gen ? [] : rows[x.uid].filter(y => sc.includes(kind[y.kind]));
+    return send({ version: S.gen, enabled: S.enabled, lastOk: new Date().toISOString(), lastAttempt: new Date().toISOString(), anomaly: null, rows: righe, next: null, unchanged: b.p_version === S.gen, scopes: sc,
       memory: sc.includes('storico') ? { viaggi: 42, autisti: 1, autistiInattivi: 0, viaggiInattivi: 0, giorniConDati: 5, autistaGiorni: 5, clienti: 1, localita: 1, importiMancanti: 0, senzaImporto: 0, giorniObiettivo: 0, giornateIncomplete: 0, mesiObiettivo: 0, autistaMesi: 1, mesiIncompleti: 0, minutiDedotti: 0, importoRegistrato: 1, mediaGiornoAutista: 1, dal: '2027-01-01', al: '2027-01-05', perGiornoSettimana: [1, 1, 1, 1, 1, 0, 0] } : null });
   } };
 }
@@ -152,4 +152,14 @@ T('PC: modifica Direct Sync ripristinata per UID, senza salvare due volte né tr
   await a.p.evaluate(() => document.querySelector('[data-qe]').requestSubmit()); await a.p.waitForFunction(() => window.__lts.t.S.trips.find(t => t.id === 'V1')?.note === 'NOTA-DIRECT-71');
   await a.go('d1'); await a.p.click('#a71-esci'); await a.attendi(/Uscito/); await a.ricarica(); await a.go('d1'); assert.equal(await a.p.locator('[data-qe]').count(), 0);
   const ric = a.p.waitForEvent('load'); await a.entra('altro@prova.test', null); await ric; await t.pronta(a.p); await a.go('d1'); await a.attendi(/Snapshot aggiornato/); assert.deepEqual((await a.app()).viaggi, []); assert.doesNotMatch(await a.p.evaluate(() => sessionStorage.getItem('lts-sp-bozze-v1') || ''), /NOTA-DIRECT-71/);
+});
+
+T('Android: stop autorevole con tutte le sorgenti in uso ritira cache, non cancella la bozza, rimane spento dopo ricarica', async () => {
+  const t=await banco(DEV.Android()), a=t.a; await a.entra(); await t.nuovoViaggio(1);
+  assert.deepEqual([await a.n('#a71-n-site'),await a.n('#a71-n-driver'),await a.n('#a71-n-tariff'),await a.n('#a71-storico')],['1','1','1 · 1','42']);
+  t.sb.S.enabled=false;await a.go('d1');await a.leggi(/Direct Sync non attivo/);
+  const x=await a.app();assert.deepEqual([x.live,x.sedi,x.autisti,x.viaggi],[false,[],[],['V1']]);
+  await a.ricarica();await a.go('d1');assert.equal(await a.p.locator('#a71-vuoto').count(),1);
+  const idb=await a.p.evaluate(()=>new Promise(res=>{const r=indexedDB.open('lts-sp-direct71');r.onsuccess=()=>{const q=r.result.transaction('kv').objectStore('kv').getAll();q.onsuccess=()=>res(q.result)}}));
+  assert.ok(idb.every(v=>v.bloccato&&v.dati===null));assert.deepEqual(t.errs,[]);
 });

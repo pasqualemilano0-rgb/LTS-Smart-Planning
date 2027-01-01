@@ -150,7 +150,7 @@ test('V7.1 revoca durante la paginazione: 403 sulla seconda pagina ⇒ nessun da
   const srv = server(), D = dispositivo(); let g = () => null; const t = scheda(D, conGancio(srv, (n, b) => g(n, b))); await t.entra();
   srv.S.gen = 2; g = (n, b) => { if (b.p_after) srv.S.ambiti.delete(A); return null; };
   await t.a.leggi();
-  const s = D.m.get('snap:' + A); assert.deepEqual([s.bloccato, s.dati.version, t.a.dati, t.c.autenticato, t.ss.has('k'), t.h.ritirati.at(-1)], [true, 1, null, false, false, 'accesso revocato']);
+  const s = D.m.get('snap:' + A); assert.deepEqual([s.bloccato, s.dati, t.a.dati, t.c.autenticato, t.ss.has('k'), t.h.ritirati.at(-1)], [true, null, null, false, false, 'accesso revocato']);
 });
 
 test('V7.1 errore di rete a metà paginazione con ambiti invariati: ultimo snapshot intatto, nulla di parziale', async () => {
@@ -169,10 +169,12 @@ test('V7.1 schede concorrenti dello stesso account: letture simultanee con perme
   assert.ok([...D.m.values()].every(v => !v?.dati || v.dati.buckets.tariff.length === 0 || v.dati.scopes.includes('tariffe')));
 });
 
-test('V7.1 server senza sp71 (rollback a V6.9) o Direct Sync non installato: 404 non cancella né sblocca nulla', async () => {
-  const srv = server(), D = dispositivo(); let g = () => null; const t = scheda(D, conGancio(srv, (n, b) => g(n, b))); await t.entra();
-  const prima = JSON.stringify(D.m.get('snap:' + A)); g = () => null; const orig = srv.f; srv.f = async (u, o) => (/sp71/.test(u) ? { ok: false, status: 404, json: async () => ({}) } : orig(u, o));
-  const t2 = scheda(D, { f: (u, o) => srv.f(u, o) }); await t2.entra(); assert.match(t2.a.carta(), /Servizio non disponibile \(404\)/); assert.equal(JSON.stringify(D.m.get('snap:' + A)), prima); assert.equal(t2.c.autenticato, true);
+test('V7.1 rollback a V6.9: 404 autorevole ⇒ dati ritirati e cache eliminata, non confuso con assenza rete', async () => {
+  const srv = server(), D = dispositivo(); const t = scheda(D, srv); await t.entra();
+  const orig = srv.f; srv.f = async (u, o) => (/sp71/.test(u) ? { ok: false, status: 404, json: async () => ({}) } : orig(u, o));
+  const t2 = scheda(D, { f: (u, o) => srv.f(u, o) }); await t2.entra(); await quiete();
+  assert.match(t2.a.carta(), /Funzione Direct Sync non disponibile \(404\)/);
+  assert.deepEqual([D.m.get('snap:' + A).dati, D.m.get('snap:' + A).bloccato, t.a.dati, t2.c.autenticato], [null, true, null, false]);
 });
 
 for (const muto of [false, true]) test(`V7.1 concorrenza (1): A riduce gli ambiti; B riceve i nuovi ambiti e perde la rete alla pagina successiva ⇒ B nasconde subito storico e tariffe${muto ? ' (avviso tra schede perso)' : ''}`, async () => {
@@ -197,7 +199,7 @@ for (const muto of [false, true]) test(`V7.1 concorrenza (2): A ha una risposta 
   assert.deepEqual([b.a.dati, b.c.autenticato, D.m.get('snap:' + A).bloccato], [null, false, true]);
   if (!muto) assert.deepEqual([a.a.dati, a.c.autenticato], [null, false], 'avviso: A nascosta e sessione chiusa prima ancora della risposta');
   riprendi(); await conGancioTardi; await quiete();
-  const s = D.m.get('snap:' + A); assert.deepEqual([s.bloccato, s.dati.version], [true, 1], 'la risposta tardiva non annulla il blocco né salva la generazione 2');
+  const s = D.m.get('snap:' + A); assert.deepEqual([s.bloccato, s.dati], [true, null], 'la risposta tardiva non annulla il blocco né salva la generazione 2');
   assert.deepEqual([a.a.dati, a.c.autenticato, b.a.dati], [null, false, null]); assert.ok(!a.h.applicati.some(d => d.version === 2), 'dati tardivi mai applicati');
   assert.doesNotMatch(a.a.carta() + b.a.carta(), /a71-gen|Nuovo/);
 });
@@ -276,4 +278,30 @@ test('V7.1 sessioni concorrenti: rinnovo unico per scheda; schede con credenzial
   const u = scheda(D, srv); await u.c.accedi('a@x.it', 'segreta'); assert.deepEqual([t.ss.has('k'), u.ss.has('k')], [true, false]);
   srv.S.down = true; const ru = scheda(D, srv, { ss: u.ss }), rt = scheda(D, srv, { ss: t.ss }); await ru.a.avvio(); await rt.a.avvio();
   assert.deepEqual([ru.a.dati, rt.a.dati?.buckets.site.length], [null, 11], 'solo la scheda con sessione AAL2 riprende');
+});
+
+test('Direct Sync OFF anche con un client già autenticato: nessuna rete e nessuna importazione', async () => {
+  const srv = server(), D = dispositivo(), t = scheda(D, srv); await t.entra(); const n = srv.S.log.length, prima = t.h.applicati.length;
+  const off = creaAccesso71({attivo:false,cliente:t.c,core:()=>memCore(D.m),host:t.h});
+  await off.avvio(); await off.leggi(); await off.entra();
+  assert.equal(srv.S.log.length,n); assert.equal(t.h.applicati.length,prima); assert.equal(off.dati,null);
+});
+test('Collaudo finale: tutti gli ambiti insieme, stop server esplicito, due schede e riaccesso', async () => {
+  const srv=server(), D=dispositivo();
+  srv.S.ambiti.set(A,['clienti','autisti','tariffe','storico']); srv.S.rows[A].push({key:'extra:adr',kind:'extra',data:{serviceKey:'adr',cents:1000}});
+  const a=scheda(D,srv); await a.entra(); const b=scheda(D,srv); await b.entra();
+  assert.deepEqual([a.a.dati.buckets.site.length,a.a.dati.buckets.driver.length,a.a.dati.buckets.tariff.length,a.a.dati.buckets.extra.length,a.a.dati.memoria.viaggi],[11,1,1,1,3]);
+  const orig=srv.f; let spento=true;
+  const g=scheda(D,{f:async(u,o)=>spento&&/sp71/.test(u)?{ok:true,status:200,json:async()=>({version:1,enabled:false,lastOk:'2027-01-05T08:00:00Z',rows:[],next:null,scopes:['clienti','autisti','tariffe','storico'],memory:MEMO})}:orig(u,o)});
+  await g.entra(); await quiete();
+  assert.deepEqual([D.m.get('snap:'+A).dati,D.m.get('snap:'+A).bloccato,a.c.autenticato,b.c.autenticato,g.c.autenticato],[null,true,false,false,false]);
+  assert.match(g.a.carta(),/Direct Sync non attivo/);
+  spento=false;await g.entra();assert.equal(g.a.dati.memoria.viaggi,3);
+  assert.equal(a.a.dati,null);assert.equal(b.a.dati,null);
+});
+test('Risposta senza ambiti validi e memoria legacy: comportamento fail-closed', async () => {
+  const srv=server(),D=dispositivo(),a=scheda(D,srv);await a.entra();
+  const o=scheda(D,{f:async(u,o)=>/sp71/.test(u)?{ok:true,status:200,json:async()=>({version:1,enabled:true,lastOk:'2027-01-05T08:00:00Z',rows:[],next:null,scopes:['non-valido'],memory:MEMO})}:srv.f(u,o)});
+  await o.entra();await quiete();assert.equal(o.a.dati,null);assert.equal(D.m.get('snap:'+A).dati,null);assert.equal(a.a.dati,null);
+  assert.deepEqual(filtra({memory:[{city:'C1',trips:3,days:1}],memoria:MEMO,buckets:{}},['clienti']).memory,[]);
 });

@@ -88,7 +88,7 @@ export function creaClient71({ f = (...a) => fetch(...a), origin = ORIGIN, apike
 const VISTE = { site: 'clienti', driver: 'autisti', tariff: 'tariffe', extra: 'tariffe' };
 const ambitiDi = p => (Array.isArray(p?.scopes) ? [...new Set(p.scopes.filter(x => x in AMBITI))].sort() : []);
 /** Dati non più permessi rimossi subito: righe per tipo e memoria aggregata secondo gli ambiti correnti. */
-export const filtra = (d, scopes) => ({ ...d, scopes, memoria: scopes.includes('storico') ? d.memoria : null, buckets: Object.fromEntries(Object.entries(d.buckets ?? {}).map(([k, v]) => [k, scopes.includes(VISTE[k]) ? v : []])) });
+export const filtra = (d, scopes) => ({ ...d, scopes, memoria: scopes.includes('storico') ? d.memoria : null, memory: scopes.includes('storico') ? (d.memory ?? []) : [], buckets: Object.fromEntries(Object.entries(d.buckets ?? {}).map(([k, v]) => [k, scopes.includes(VISTE[k]) ? v : []])) });
 
 /** Lettore segregato per account. `host` collega l'app: account() archivio attivo; libero() nessun accesso LTS Admin in corso (lettore V6.9 intatto);
  *  entra(uid) passa all'archivio dell'account (true | false | 'ricarica'); applica(dati) importa nell'unica sorgente dell'app; ritira(motivo) toglie i dati importati. */
@@ -113,12 +113,14 @@ export function creaAccesso71({ attivo = ATTIVO71, cliente = creaClient71(), cor
   }
   bus.ascolta(m => { allinea(m?.uid, 'ambiti cambiati', m?.rev).catch(() => {}); });
   async function leggi() {
+    if (!attivo) { msg = 'Direct Sync non attivo.'; return; }
     const uid = cliente.uid, ep = cliente.epoch; if (!uid) throw errore('Accedi prima.', 401);
     const cambiati = Object.assign(new Error('Ambiti cambiati durante la lettura: riprova.'), { ambiti: true }), superata = Object.assign(new Error('Autorizzazioni aggiornate in un’altra scheda: dati ripresi dal dispositivo.'), { superata: true });
     const riduci = sc => scrivi(uid, c => { const ok = (c?.dati?.scopes ?? []).filter(x => sc.includes(x)); return !c?.dati || c.bloccato || ok.length === c.dati.scopes.length ? null : { ...c, rev: c.rev + 1, dati: filtra(c.dati, ok) }; }).then(() => allinea(uid, 'ambiti cambiati', r0 + 1));
     let scopes = null, prev = null, r0 = 0;
     const lettore = { cloudPage: async (v, a) => {
       const p = await cliente.cloudPage(v, a), sc = ambitiDi(p);
+      if (!sc.length) throw errore('Accesso non autorizzato: nessun ambito valido.', 403);
       if (!a) { scopes = sc; await riduci(sc); if (prev && sc.join() !== (prev.scopes ?? []).join()) throw cambiati; }
       else if (sc.join() !== scopes.join()) { await riduci(sc); throw cambiati; }
       return p;
@@ -129,13 +131,22 @@ export function creaAccesso71({ attivo = ATTIVO71, cliente = creaClient71(), cor
         const c = await core().get(K(uid)); r0 = c?.rev ?? 0; prev = n === 0 && c && !c.bloccato ? c.dati : null;
         try { r = await readCloud(lettore, prev); } catch (e) { if (!e.ambiti || n >= 2 || ep !== cliente.epoch) throw e; }
       }
-      if (!r.buckets) { msg = r.info?.enabled === false ? 'Aggiornamento server non attivo: resta l’ultimo snapshot valido.' : 'Primo snapshot non ancora pubblicato.'; return; }
+      if (!r.buckets) {
+        // Una risposta AUTOREVOLE senza snapshot (disattivato/non pubblicato)
+        // non è una rete assente. Ritira anche la cache delle altre schede;
+        // mai usare dati precedenti dopo uno stop esplicito.
+        const avviso = r.info?.enabled === false ? 'Direct Sync non attivo: dati ritirati.' : 'Primo snapshot non ancora pubblicato: dati precedenti ritirati.';
+        await scrivi(uid, c => ({ uid, rev: (c?.rev ?? 0) + 1, bloccato: true, dati: null, salvato: null }));
+        if (cliente.uid === uid) cliente.chiudi();
+        if (!cliente.uid && host.account() === uid) via('accesso revocato', avviso, uid);
+        return;
+      }
       const x = await scrivi(uid, c => ((c?.rev ?? 0) !== r0 ? null : { uid, rev: r0 + 1, bloccato: false, dati: filtra(r, scopes), salvato: new Date().toISOString() }));
       if (!x) throw superata; // risposta tardiva: un'altra scheda ha ridotto, bloccato o aggiornato nel frattempo
       if (ep !== cliente.epoch || !mio()) return; // uscita, cambio account o revoca durante la lettura: salvato solo per il suo account, mai mostrato qui
       snap = x; msg = host.applica(x.dati) || 'Snapshot aggiornato.';
     } catch (e) {
-      if (e.status === 403) { await scrivi(uid, c => ({ uid, dati: null, salvato: null, ...c, rev: (c?.rev ?? 0) + 1, bloccato: true })); if (cliente.uid === uid) cliente.chiudi(); if (!cliente.uid && host.account() === uid) return via('accesso revocato', 'Accesso revocato o non autorizzato: dati di questo account non più mostrati.', uid); return; }
+      if (e.status === 403 || e.status === 404) { await scrivi(uid, c => ({ uid, dati: null, salvato: null, rev: (c?.rev ?? 0) + 1, bloccato: true })); if (cliente.uid === uid) cliente.chiudi(); if (!cliente.uid && host.account() === uid) return via('accesso revocato', e.status === 404 ? 'Funzione Direct Sync non disponibile (404): dati ritirati.' : 'Accesso revocato o non autorizzato: dati di questo account non più mostrati.', uid); return; }
       if (!cliente.autenticato) { if (host.account() === uid) return via('sessione terminata', 'Sessione terminata: accedi di nuovo. I dati restano salvati per il loro account.', uid); return; }
       if (ep !== cliente.epoch) return;
       if (e.superata) { await allinea(uid, 'aggiornamento', r0 + 1); if (cliente.autenticato) msg = e.message; return; }
@@ -144,6 +155,7 @@ export function creaAccesso71({ attivo = ATTIVO71, cliente = creaClient71(), cor
   }
   /** Accesso confermato: passa all'archivio dell'account. Ripresa dopo ricarica (passa=false): solo se l'archivio attivo è già il suo (mai rimbalzi tra schede). */
   async function entra(passa = true) {
+    if (!attivo) { msg = 'Direct Sync non attivo.'; return; }
     const uid = cliente.uid;
     if (!host.libero()) { cliente.chiudi(); return via('', 'Accesso amministratore LTS attivo in questa scheda: resta la sua sorgente.'); }
     const r = passa ? await host.entra(uid) : true; if (r === 'ricarica') return;
