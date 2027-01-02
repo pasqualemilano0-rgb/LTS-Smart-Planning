@@ -1,4 +1,5 @@
 import { cfgRealDefaults } from './engine.js';
+import {porto38,pauseDaVerificare38,pauseConfermate38} from './operativo38.mjs';
 export const STRUCT = ['porto', 'terminal', 'terminal_esterno', 'deposito'];
 export const key = s => String(s ?? '').normalize('NFC').trim().replace(/\s+/gu, ' ').toLocaleUpperCase('it-IT');
 export const PORTI = [{ id: 'NA', nome: 'Porto di Napoli', tipo: 'porto', porto: 'NA' }, { id: 'SA', nome: 'Porto di Salerno', tipo: 'porto', porto: 'SA' }];
@@ -18,7 +19,9 @@ export function blockers(st) {
   const out = [], tr = st.trips, L = Object.fromEntries(st.locations.map(l => [l.id, l]));
   if (!st.drivers.length) out.push('Nessun autista: importali da LTS o inseriscili.');
   if (p.unassigned.length) { const c = {}; p.unassigned.forEach(u => c[u.code] = (c[u.code] || 0) + 1); out.push(p.unassigned.length + ' viaggi non assegnabili (' + Object.entries(c).map(([k, v]) => k + ': ' + v).join(', ') + ').'); }
-  const nv = tr.filter(t => t.valore === null || t.valore === undefined || t.valore === ''); if (nv.length) out.push(nv.length + ' viaggi senza tariffa/compenso: inseriscila (nessuna stima).');
+  const stimati=new Set(p.cfg?.operativo38?p.byDriver.flatMap(b=>b.ev.per.filter(x=>[0,15].includes(x.porto38Euro)&&!x.porto38Incerto).map(x=>x.id)):[]);
+  const nv = tr.filter(t => (t.valore === null || t.valore === undefined || t.valore === '')&&!(porto38(t)&&stimati.has(t.id)));
+  const pause=pauseDaVerificare38(p);if(pause.length&&!pauseConfermate38(p))out.push(pause.length+' pause proposte da verificare: confermare sede e disponibilità del conducente prima di approvare.'); if (nv.length) out.push(nv.length + ' viaggi senza tariffa/compenso: inseriscila (nessuna stima).');
   const used = new Set(tr.flatMap(t => [t.ritiro, t.destinazione, t.tipo === 'diretto' ? t.riconsegna : t.riconsegna || null].filter(Boolean)));
   const no = [...used].map(i => L[i]).filter(l => l && STRUCT.includes(l.tipo) && !l.orari).map(l => l.nome); if (no.length) out.push('Orari non disponibili (apertura non verificabile): ' + no.join(', ') + '.');
   out.push(...(st.extraBlock || []));
