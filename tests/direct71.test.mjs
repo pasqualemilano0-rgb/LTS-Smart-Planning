@@ -43,13 +43,13 @@ const quiete = () => new Promise(r => setTimeout(r, 5));
 function scheda(D, srv, o = {}) {
   const ss = o.ss ?? new Map(), custodia = custodiaScheda(() => ({ getItem: () => ss.get('k') ?? null, setItem: (k, v) => ss.set('k', v), removeItem: () => ss.delete('k') }));
   const h = { applicati: [], ritirati: [], account: () => D.acc, libero: () => !D.admin, entra: async uid => { if (D.rifiuta) return false; D.acc = uid; return true; }, applica: d => { h.applicati.push(d); return ''; }, ritira: m => h.ritirati.push(m) };
-  const c = creaClient71({ f: srv.f, custodia, now: o.now }), a = creaAccesso71({ attivo: true, cliente: c, core: () => memCore(D.m), host: h, canale: D.canale });
+  const c = creaClient71({ f: srv.f, custodia, now: o.now }), a = creaAccesso71({ attivo: true, soloOnline:o.soloOnline??false, finePilota:o.finePilota,ora:o.ora, cliente: c, core: () => memCore(D.m), host: h, canale: D.canale });
   const entra = async (email = 'a@x.it') => { await c.accedi(email, 'segreta'); await c.verifica('123456'); await a.entra(); };
   return { c, a, h, ss, entra, nomi: () => a.dati?.buckets?.site?.map(x => x.name) ?? null };
 }
 
-test('V7.1 predefinito spento: nessuna richiesta, comandi disabilitati', async () => {
-  assert.equal(ATTIVO71, false); const { S, f } = server(), a = creaAccesso71({ cliente: creaClient71({ f }), core: () => memCore() });
+test('V7.1 configurazione OFF: nessuna richiesta, comandi disabilitati', async () => {
+  assert.equal(ATTIVO71, true); const { S, f } = server(), a = creaAccesso71({ attivo:false, cliente: creaClient71({ f }), core: () => memCore() });
   const html = a.carta(); assert.match(html, /Non attivo/); assert.ok((html.match(/ disabled/g) ?? []).length >= 3); await a.avvio(); await a.leggi(); assert.equal(S.log.length, 0);
 });
 
@@ -285,7 +285,7 @@ test('Direct Sync OFF anche con un client già autenticato: nessuna rete e nessu
   const srv = server(), D = dispositivo(), t = scheda(D, srv); await t.entra(); const n = srv.S.log.length, prima = t.h.applicati.length;
   const off = creaAccesso71({attivo:false,cliente:t.c,core:()=>memCore(D.m),host:t.h});
   await off.avvio(); await off.leggi(); await off.entra();
-  assert.equal(srv.S.log.length,n); assert.equal(t.h.applicati.length,prima); assert.equal(off.dati,null);
+  assert.equal(srv.S.log.length,n); assert.equal(t.h.applicati.length,prima); assert.equal(off.dati,null);assert.equal(D.m.get('snap:'+A).dati,null);assert.equal(t.ss.size,0);
 });
 test('Collaudo finale: tutti gli ambiti insieme, stop server esplicito, due schede e riaccesso', async () => {
   const srv=server(), D=dispositivo();
@@ -318,4 +318,15 @@ test('rilascio: identità restituita dopo MFA deve coincidere con quella del tok
  const saved=new Map(),c=creaClient71({f,custodia:{leggi:()=>null,salva:x=>saved.set('k',x),togli:()=>saved.delete('k')}});
  await c.accedi('a@x.it','segreta');await assert.rejects(c.verifica('123456'),/Account o MFA non coerenti/);
  assert.equal(c.autenticato,false);assert.equal(c.inAttesa,false);assert.equal(saved.size,0);assert.equal(srv.S.log.at(-1),'/auth/v1/logout?scope=local');
+});
+
+test('pilot online-only: errore rete ritira cache, dati e credenziali ma non dati locali', async()=>{
+ const srv=server(),D=dispositivo(),t=scheda(D,srv,{soloOnline:true,finePilota:new Date(Date.now()+600000).toISOString()});await t.entra();assert.ok(t.a.dati);
+ srv.S.down=true;await t.a.leggi();assert.equal(t.a.dati,null);assert.equal(t.c.autenticato,false);assert.equal(t.ss.size,0);assert.equal(D.m.get('snap:'+A).dati,null);assert.equal(D.m.get('snap:'+A).bloccato,true);
+ srv.S.down=false;await t.entra();assert.ok(t.a.dati);
+});
+test('pilot scaduto: stop locale, niente richieste, cache ritirata', async()=>{
+ const srv=server(),D=dispositivo();let time=Date.parse('2027-01-02T10:00:00Z');const t=scheda(D,srv,{soloOnline:true,finePilota:'2027-01-02T10:01:00Z',ora:()=>time});await t.entra();assert.ok(t.a.dati);
+ time+=61000;const n=srv.S.log.length;await t.a.leggi();assert.equal(srv.S.log.length,n);assert.equal(t.a.dati,null);assert.equal(t.ss.size,0);assert.equal(D.m.get('snap:'+A).dati,null);
+ assert.match(t.a.carta(),/disabled/);
 });

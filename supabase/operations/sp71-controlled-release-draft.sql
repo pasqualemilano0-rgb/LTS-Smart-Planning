@@ -17,12 +17,24 @@ do $$ declare u uuid := current_setting('sp71.release_uid')::uuid; t timestamptz
  or (select rolcanlogin from pg_roles where rolname='sp69_runner') or has_function_privilege('sp69_runner','sp69.run()','EXECUTE')
  or pg_has_role(current_user,'sp71_reader','SET') or pg_has_role(current_user,'sp71_operatore','SET') or pg_has_role(current_user,'sp69_worker','SET')
  or has_schema_privilege('sp71_reader','public','CREATE')
+ or not has_function_privilege('authenticated','public.sp69_snapshot(bigint,text)','EXECUTE')
+ or not has_function_privilege('authenticated','sp69.memoria()','EXECUTE')
+ or (select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='sp69' and c.relname in ('control','items','events','archives') and has_table_privilege('authenticated',c.oid,'SELECT'))<>4
  then raise exception 'Baseline non inattiva: fermarsi'; end if;
  if not exists(select 1 from auth.users a where a.id=u and a.email_confirmed_at is not null and a.deleted_at is null and not coalesce(a.is_anonymous,false)
  and (a.banned_until is null or a.banned_until<=now()) and exists(select 1 from auth.mfa_factors f where f.user_id=u and f.factor_type::text='totp' and f.status::text='verified'))
  or exists(select 1 from public.lts_account_access where user_id=u)
  or exists(select 1 from auth.sessions where user_id=u)
  then raise exception 'Account dedicato/MFA non valido o sessioni preesistenti'; end if;
+end $$;
+-- Exclusive account pilot: suspend the legacy *projection* reader, not
+-- LTS Admin source tables. Restore these exact existing grants at rollback.
+revoke execute on function public.sp69_snapshot(bigint,text),sp69.memoria() from authenticated;
+revoke select on sp69.control,sp69.items,sp69.events,sp69.archives from authenticated;
+do $$ begin
+ if has_function_privilege('authenticated','public.sp69_snapshot(bigint,text)','EXECUTE') or has_function_privilege('authenticated','sp69.memoria()','EXECUTE')
+ or exists(select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='sp69' and c.relname in ('control','items','events','archives') and has_any_column_privilege('authenticated',c.oid,'SELECT'))
+ then raise exception 'Lettore legacy non isolato';end if;
 end $$;
 -- One operator-side refresh only; no scheduler nor client write capability.
 update sp69.control set enabled=true where singleton;

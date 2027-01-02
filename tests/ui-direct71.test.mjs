@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { LTS_ENDPOINTS } from '../lts-client.mjs';
 import { rig, haMiniflareUI } from './ui-d1-rig.mjs';
 /** V7.1: accesso diretto nell'app su PC, Android (Pixel 7) e iPhone 13 emulati. Supabase Auth e RPC sp71 simulati, dati sintetici; D1 spento, nessun Cron.
- *  ATTIVO71 sovrascritto solo nel test: in produzione resta false (nessuna richiesta). */
+ *  Pilot temporaneo online-only; le regressioni legacy usano esplicitamente le modalità OFF o non-pilot. */
 const req = createRequire(import.meta.url); let pw = null; try { pw = req('playwright'); } catch {}
 let browser = null, skip = !pw ? 'playwright assente' : !haMiniflareUI ? 'miniflare assente' : false; if (!skip) { try { browser = await pw.chromium.launch({ timeout: 15000, ...(process.env.LTS_QA_CHROMIUM_PATH ? { executablePath: process.env.LTS_QA_CHROMIUM_PATH, args: ['--no-sandbox'] } : {}) }); } catch { skip = 'Chromium assente'; } }
 const aperti = []; after(async () => { await browser?.close(); for (const a of aperti) await a(); });
@@ -42,9 +42,9 @@ function supabase() {
       memory: !b.p_after&&sc.includes('storico') ? { viaggi: S.full?759:42, autisti: 1, autistiInattivi: 0, viaggiInattivi: 0, giorniConDati: 5, autistaGiorni: 5, clienti: 1, localita: 1, importiMancanti: 0, senzaImporto: 0, giorniObiettivo: 0, giornateIncomplete: 0, mesiObiettivo: 0, autistaMesi: 1, mesiIncompleti: 0, minutiDedotti: 0, importoRegistrato: 1, mediaGiornoAutista: 1, dal: '2027-01-01', al: '2027-01-05', perGiornoSettimana: [1, 1, 1, 1, 1, 0, 0] } : null });
   } };
 }
-async function banco(contesto, attivo = true) {
+async function banco(contesto, attivo = true, controllato = false) {
   const sb = supabase(), t = await rig(browser, aperti, { url: false, contesto, prima: async ({ ctx }) => {
-    if (attivo) await ctx.route('**/direct71.mjs', async r => r.fulfill({ status: 200, contentType: 'text/javascript', body: readFileSync(ROOT + 'direct71.mjs', 'utf8').replace('export const ATTIVO71 = false;', 'export const ATTIVO71 = true;') }));
+    await ctx.route('**/direct71.mjs', async r => r.fulfill({ status: 200, contentType: 'text/javascript', body: readFileSync(ROOT + 'direct71.mjs', 'utf8').replace('export const ATTIVO71 = true;', 'export const ATTIVO71 = '+attivo+';').replace('export const PILOTA71 = true;', 'export const PILOTA71 = '+controllato+';').replace(/export const FINE71 = '[^']+';/, 'export const FINE71 = '+JSON.stringify(new Date(Date.now()+3600000).toISOString())+';') }));
     await ctx.route('https://' + HOST + '/**', r => sb.route(r));
   } });
   const scheda = p => {
@@ -62,7 +62,7 @@ async function banco(contesto, attivo = true) {
 }
 const T = (n, f) => test(n, { skip, timeout: 240000 }, f);
 
-T('predefinito spento: nessuna richiesta a Supabase Auth o sp71, comandi disabilitati (PC)', async () => {
+T('configurazione spenta: nessuna richiesta a Supabase Auth o sp71, comandi disabilitati (PC)', async () => {
   const t = await banco(DEV.PC(), false); await t.go('d1'); assert.match(await t.text(), /Accesso diretto Smart Planning[\s\S]*Non attivo/);
   assert.equal(await t.page.locator('#a71-email').isDisabled(), true); await t.page.waitForTimeout(800); assert.deepEqual([t.sb.S.log, t.errs], [[], []]);
 });
@@ -168,7 +168,7 @@ T('Android: stop autorevole con tutte le sorgenti in uso ritira cache, non cance
 });
 
 T('Android: PWA integrale con 344 record sintetici, 43 pagine, storico aggregato e rollback', async () => {
- const t=await banco(DEV.Android()), a=t.a; t.sb.S.full=true;
+ const t=await banco(DEV.Android(),true,true), a=t.a; t.sb.S.full=true;
  const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
  t.sb.S.rows[UID]=[
  ...Array.from({length:17},(_,i)=>({key:'driver:'+id(i+100),kind:'driver',data:{id:id(i+100),name:'Autista '+i,status:'active',archivio:true}})),
@@ -183,4 +183,14 @@ T('Android: PWA integrale con 344 record sintetici, 43 pagine, storico aggregato
  await t.nuovoViaggio(1);t.sb.S.enabled=false;await a.go('d1');await a.leggi(/Direct Sync non attivo/);
  const after=await a.app();assert.deepEqual([after.live,after.sedi,after.autisti,after.viaggi],[false,[],[],['V1']]);
  assert.deepEqual(t.errs,[]);
+});
+
+T('Android pilot reale (emulazione): offline ritira snapshot, conserva viaggio locale e chiude credenziale',async()=>{
+ const t=await banco(DEV.Android(),true,true),a=t.a;await a.entra();await t.nuovoViaggio(1);
+ assert.equal((await a.app()).live,true);await t.ctx.setOffline(true);
+ await a.go('d1');await a.attendi(/Rete assente/);
+ const after=await a.app();assert.deepEqual([after.live,after.sedi,after.autisti,after.viaggi],[false,[],[],['V1']]);
+ assert.equal(await a.p.evaluate(()=>sessionStorage.getItem('lts-sp-direct71-v1')),null);
+ const idb=await a.p.evaluate(()=>new Promise(res=>{const r=indexedDB.open('lts-sp-direct71');r.onsuccess=()=>{const q=r.result.transaction('kv').objectStore('kv').getAll();q.onsuccess=()=>res(q.result)}}));assert.ok(idb.every(v=>v.bloccato&&v.dati===null));
+ await t.ctx.setOffline(false);await a.ricarica();await a.go('d1');assert.equal(await a.p.locator('#a71-vuoto').count(),1);assert.deepEqual((await a.app()).viaggi,['V1']);assert.deepEqual(t.errs,[]);
 });

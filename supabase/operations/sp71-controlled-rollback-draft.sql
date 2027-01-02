@@ -12,6 +12,9 @@ do $$ declare u uuid := current_setting('sp71.release_uid')::uuid; begin
  or exists(select 1 from public.lts_account_access where user_id=u)
  or exists(select 1 from sp71.controllo where h24)
  or exists(select 1 from pg_extension where extname='pg_cron')
+ or has_function_privilege('authenticated','public.sp69_snapshot(bigint,text)','EXECUTE')
+ or has_function_privilege('authenticated','sp69.memoria()','EXECUTE')
+ or exists(select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='sp69' and c.relname in ('control','items','events','archives') and has_any_column_privilege('authenticated',c.oid,'SELECT'))
  or exists(select 1 from sp69.archives where read_id<0)
  or not exists(select 1 from sp69.runs)
  then raise exception 'Rilascio non riconosciuto: non cancellare'; end if;
@@ -30,11 +33,18 @@ delete from sp69.archives;
 delete from sp69.items;
 delete from sp69.runs;
 update sp69.control set enabled=false,generation=0,last_slot=null,last_ok=null,last_attempt=null,anomaly=null where singleton;
+-- Restore the pre-pilot legacy reader privileges after the cache is empty.
+grant execute on function public.sp69_snapshot(bigint,text),sp69.memoria() to authenticated;
+grant select on sp69.control,sp69.items,sp69.events,sp69.archives to authenticated;
 do $$ begin
  if exists(select 1 from sp69.items) or exists(select 1 from sp69.events) or exists(select 1 from sp69.archives) or exists(select 1 from sp69.runs) or exists(select 1 from sp71.accessi)
  or exists(select 1 from sp69.control where enabled or generation<>0)
  or exists(select 1 from sp71.controllo where manuale or h24)
  or has_function_privilege('authenticated','public.sp71_snapshot(bigint,text)','EXECUTE')
- or pg_has_role(current_user,'sp71_reader','SET') then raise exception 'Rollback incompleto';end if;
+ or pg_has_role(current_user,'sp71_reader','SET')
+ or not has_function_privilege('authenticated','public.sp69_snapshot(bigint,text)','EXECUTE')
+ or not has_function_privilege('authenticated','sp69.memoria()','EXECUTE')
+ or (select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='sp69' and c.relname in ('control','items','events','archives') and has_table_privilege('authenticated',c.oid,'SELECT'))<>4
+ then raise exception 'Rollback incompleto';end if;
 end $$;
 commit;
