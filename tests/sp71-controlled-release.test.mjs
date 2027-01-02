@@ -79,7 +79,9 @@ test('rilascio manuale: limite 24h, MFA, generazione, rinnovo controllato e roll
  const sig=()=>Promise.all(tables.map(t=>b.one(`select md5(coalesce(jsonb_agg(to_jsonb(x) order by to_jsonb(x)::text)::text,'[]')) from public.${t} x`)));
  const src=await sig();
  await b.sql(`create role qa_operator login createrole createdb bypassrls;
- alter schema public owner to qa_operator;
+ alter schema public owner to qa_operator; grant create on schema sp69 to qa_operator;
+ alter table sp69.control owner to qa_operator; alter table sp69.items owner to qa_operator; alter table sp69.events owner to qa_operator; alter table sp69.archives owner to qa_operator;
+ alter function public.sp69_snapshot(bigint,text) owner to qa_operator; alter function sp69.memoria() owner to qa_operator;
  grant usage on schema sp69,sp71,auth to qa_operator;
  grant select on auth.users,auth.mfa_factors to qa_operator;
  grant select,insert,delete on auth.sessions to qa_operator;
@@ -96,7 +98,9 @@ test('rilascio manuale: limite 24h, MFA, generazione, rinnovo controllato e roll
  await no(act,/Autorizzazione temporanea mancante/);
  await no(bind(act,PIAN,tooLate),/Autorizzazione temporanea mancante/);
  await no(bind(act,NOMFA),/Account dedicato/);
- await b.sql(bind(act));assert.equal(await b.one('select generation::int from sp69.control'),1);
+ const legacyAcl=()=>b.one("select md5(string_agg(x,',' order by x)) from (select relname||a::text x from pg_class c join pg_namespace n on n.oid=c.relnamespace cross join lateral aclexplode(c.relacl) a where n.nspname='sp69' and c.relname in ('control','items','events','archives') union all select proname||a::text from pg_proc p cross join lateral aclexplode(p.proacl) a where p.oid in ('public.sp69_snapshot(bigint,text)'::regprocedure,'sp69.memoria()'::regprocedure)) s");
+ const aclBefore=await legacyAcl();
+ await b.sql(bind(act));assert.equal(await b.one("select has_function_privilege('authenticated','public.sp69_snapshot(bigint,text)','EXECUTE')"),false);assert.equal(await b.one("select has_function_privilege('authenticated','sp69.memoria()','EXECUTE')"),false);assert.equal(await b.one("select has_table_privilege('authenticated','sp69.events','SELECT')"),false);assert.equal(await b.one('select generation::int from sp69.control'),1);
  assert.equal(await b.one('select not manuale and not h24 from sp71.controllo'),true);
  assert.equal(await b.one('select count(*)::int from sp69.items'),5);
  assert.equal(await b.one('select count(*)::int from sp69.events'),3);
@@ -110,5 +114,5 @@ test('rilascio manuale: limite 24h, MFA, generazione, rinnovo controllato e roll
  await no(bind(rb,NOMFA),/Rilascio non riconosciuto/);
  await b.sql(bind(rb));assert.equal(await b.one('select count(*)::int from auth.sessions'),0);
  assert.equal(await b.one('select count(*)::int from sp69.items'),0);assert.equal(await b.one('select count(*)::int from sp69.events'),0);assert.equal(await b.one('select count(*)::int from sp69.archives'),0);assert.equal(await b.one('select count(*)::int from sp69.runs'),0);assert.equal(await b.one('select count(*)::int from sp71.accessi'),0);assert.equal(await b.one('select enabled from sp69.control'),false);assert.equal(await b.one("select has_function_privilege('authenticated','public.sp71_snapshot(bigint,text)','EXECUTE')"),false);
- assert.deepEqual(await sig(),src);assert.equal(await b.one('select count(*)::int from sp71.eventi'),2);
+ assert.deepEqual(await sig(),src);assert.equal(await legacyAcl(),aclBefore);assert.equal(await b.one('select count(*)::int from sp71.eventi'),2);
  }finally{await b.db.close();}});

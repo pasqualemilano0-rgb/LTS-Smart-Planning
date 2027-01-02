@@ -6,7 +6,9 @@ import { LTS_ENDPOINTS, DATA_API_KEY, PINNED, sha256 } from './lts-client.mjs';
 import { readCloud } from './cloud51.mjs';
 import { idbCore, canaleSchede } from './core60.mjs';
 
-export const ATTIVO71 = false;
+export const ATTIVO71 = true; // release temporaneo, server con permesso a scadenza
+export const PILOTA71 = true;
+export const FINE71 = '2027-01-03T07:56:30Z';
 const ORIGIN = new URL(LTS_ENDPOINTS.loginEndpoint).origin, UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i, TIMEOUT_MS = 20000;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const errore = (message, status) => Object.assign(new Error(message), { status });
@@ -114,12 +116,39 @@ export const canale71 = () => canaleSchede('lts-sp-direct71');
  *  `rev` è la revisione autorizzativa condivisa dalle schede: cresce a ogni riduzione, blocco (403) o snapshot salvato.
  *  Barriera: uno snapshot si salva solo se `rev` è ancora quella letta all'inizio della lettura; riduzioni e blocchi si applicano sempre (mai annullati da risposte tardive).
  *  Riabilitazione solo con una lettura iniziata dopo il blocco e accettata dal server (nuovo accesso: il blocco chiude le sessioni di tutte le schede dell'account). */
-export function creaAccesso71({ attivo = ATTIVO71, cliente = creaClient71(), core = archivio, dopo = () => {}, host = HOST, canale = canale71 } = {}) {
+export function creaAccesso71({ attivo = ATTIVO71, soloOnline = PILOTA71, finePilota = FINE71, ora = () => Date.now(), cliente = creaClient71(), core = archivio, dopo = () => {}, host = HOST, canale = canale71 } = {}) {
   let snap = null, msg = '', occupato = false;
-  const K = uid => 'snap:' + uid, mio = () => !!cliente.uid && cliente.uid === host.account(), bus = attivo ? canale() : { invia() {}, ascolta() {} };
+  const K = uid => 'snap:' + uid, scaduto = () => soloOnline && (!Number.isFinite(Date.parse(finePilota)) || ora() >= Date.parse(finePilota)), offline = () => globalThis.navigator?.onLine === false, mio = () => !!cliente.uid && cliente.uid === host.account(), bus = attivo ? canale() : { invia() {}, ascolta() {} };
   const mostra = async uid => { const x = await core().get(K(uid)); snap = x && !x.bloccato && x.dati ? x : null; if (snap) { const e = host.applica(snap.dati); if (e) msg = e; } };
   const via = (motivo, m, uid = null) => { snap = null; host.ritira(motivo, uid); msg = m; };
   const scrivi = async (uid, f) => { let out = null; await core().tx([K(uid)], c => { out = f(c[K(uid)] ?? null); return out ? [[K(uid), out]] : null; }); if (out) bus.invia({ uid, rev: out.rev }); return out; };
+  /** Pilot online-only: abort local data access at deadline/offline. The
+   * server is authoritative for the permit; the UI also clears its cache,
+   * preserves local drafts and does not fetch again automatically. */
+  async function chiudiPilota(testo, uid = undefined) {
+    // At offline start the tab may not yet have restored its own custody.
+    // Read the local UID without a request, so even that cache is retired.
+    if (uid === undefined) uid = cliente.uid ?? cliente.riprendi() ?? snap?.uid ?? null;
+    if (!cliente.uid || cliente.uid === uid) cliente.chiudi();
+    if (uid) {
+      if (host.account() === uid && host.libero()) via('sessione terminata', testo, uid);
+      else if (snap?.uid === uid) snap = null;
+      await scrivi(uid, c => ({ uid, rev: (c?.rev ?? 0) + 1, bloccato: true, dati: null, salvato: null }));
+    } else msg = testo;
+    dopo();
+  }
+  function verificaFinestra() {
+    if (!attivo || !soloOnline) return;
+    if (scaduto()) return chiudiPilota('Finestra pilota terminata: accesso locale chiuso.').catch(() => {});
+    if (offline()) return chiudiPilota('Rete assente: Direct Sync sospeso. Accedi online.').catch(() => {});
+  }
+  if (attivo && soloOnline && globalThis.document) {
+    globalThis.addEventListener('offline', verificaFinestra);
+    globalThis.addEventListener('pageshow', verificaFinestra);
+    document.addEventListener('visibilitychange', verificaFinestra);
+    const ms = Date.parse(finePilota) - ora();
+    if (Number.isFinite(ms) && ms > 0) setTimeout(verificaFinestra, Math.min(ms + 30, 2147483647));
+  }
   /** Allinea questa scheda al record condiviso: blocco con revisione ≥ min ⇒ sessione chiusa e dati nascosti (un blocco già noto non chiude un nuovo accesso); altra revisione ⇒ dati ripresi dal dispositivo. */
   async function allinea(uid, motivo, min) {
     if (!uid || cliente.uid !== uid) return; const x = await core().get(K(uid));
@@ -129,6 +158,7 @@ export function creaAccesso71({ attivo = ATTIVO71, cliente = creaClient71(), cor
   bus.ascolta(m => { allinea(m?.uid, 'ambiti cambiati', m?.rev).catch(() => {}); });
   async function leggi() {
     if (!attivo) { msg = 'Direct Sync non attivo.'; return; }
+    if (soloOnline && (scaduto() || offline())) return chiudiPilota(scaduto() ? 'Finestra pilota terminata.' : 'Rete assente: Direct Sync sospeso. Accedi online.');
     const uid = cliente.uid, ep = cliente.epoch; if (!uid) throw errore('Accedi prima.', 401);
     const cambiati = Object.assign(new Error('Ambiti cambiati durante la lettura: riprova.'), { ambiti: true }), superata = Object.assign(new Error('Autorizzazioni aggiornate in un’altra scheda: dati ripresi dal dispositivo.'), { superata: true });
     const riduci = sc => scrivi(uid, c => { const ok = (c?.dati?.scopes ?? []).filter(x => sc.includes(x)); return !c?.dati || c.bloccato || ok.length === c.dati.scopes.length ? null : { ...c, rev: c.rev + 1, dati: filtra(c.dati, ok) }; }).then(() => allinea(uid, 'ambiti cambiati', r0 + 1));
@@ -156,12 +186,14 @@ export function creaAccesso71({ attivo = ATTIVO71, cliente = creaClient71(), cor
         if (!cliente.uid && host.account() === uid) via('accesso revocato', avviso, uid);
         return;
       }
+      if (soloOnline && (scaduto() || offline())) return chiudiPilota(scaduto() ? 'Finestra pilota terminata.' : 'Rete assente: Direct Sync sospeso. Accedi online.', uid);
       const x = await scrivi(uid, c => ((c?.rev ?? 0) !== r0 ? null : { uid, rev: r0 + 1, bloccato: false, dati: filtra(r, scopes), salvato: new Date().toISOString() }));
       if (!x) throw superata; // risposta tardiva: un'altra scheda ha ridotto, bloccato o aggiornato nel frattempo
       if (ep !== cliente.epoch || !mio()) return; // uscita, cambio account o revoca durante la lettura: salvato solo per il suo account, mai mostrato qui
       snap = x; msg = host.applica(x.dati) || 'Snapshot aggiornato.';
     } catch (e) {
       if (e.status === 403 || e.status === 404) { await scrivi(uid, c => ({ uid, dati: null, salvato: null, rev: (c?.rev ?? 0) + 1, bloccato: true })); if (cliente.uid === uid) cliente.chiudi(); if (!cliente.uid && host.account() === uid) return via('accesso revocato', e.status === 404 ? 'Funzione Direct Sync non disponibile (404): dati ritirati.' : 'Accesso revocato o non autorizzato: dati di questo account non più mostrati.', uid); return; }
+      if (soloOnline && (e.status === 0 || !cliente.autenticato)) return chiudiPilota('Connessione non confermata: dati Direct Sync ritirati. Accedi online.', uid);
       if (!cliente.autenticato) { if (host.account() === uid) return via('sessione terminata', 'Sessione terminata: accedi di nuovo. I dati restano salvati per il loro account.', uid); return; }
       if (ep !== cliente.epoch) return;
       if (e.superata) { await allinea(uid, 'aggiornamento', r0 + 1); if (cliente.autenticato) msg = e.message; return; }
@@ -175,18 +207,19 @@ export function creaAccesso71({ attivo = ATTIVO71, cliente = creaClient71(), cor
     if (!host.libero()) { cliente.chiudi(); return via('', 'Accesso amministratore LTS attivo in questa scheda: resta la sua sorgente.'); }
     const r = passa ? await host.entra(uid) : true; if (r === 'ricarica') return;
     if (!r || !mio()) { cliente.chiudi(); return via('', 'Su questo dispositivo è attivo l’archivio di un altro account: accedi di nuovo.'); }
-    await mostra(uid); if (globalThis.navigator?.onLine !== false) await leggi(); else msg = 'Rete assente: dati salvati di questo account, da riconfermare.';
+    if (soloOnline) { if (scaduto() || offline()) return chiudiPilota(scaduto() ? 'Finestra pilota terminata.' : 'Rete assente: Direct Sync sospeso. Accedi online.', uid); await leggi(); }
+    else { await mostra(uid); if (!offline()) await leggi(); else msg = 'Rete assente: dati salvati di questo account, da riconfermare.'; }
   }
-  const run = async f => { if (occupato) return; occupato = true; dopo(); try { await f(); } catch (e) { msg = e.message; } finally { occupato = false; dopo(); } };
+  const run = async f => { if (occupato) return; if (attivo && soloOnline && (scaduto() || offline())) return chiudiPilota(scaduto() ? 'Finestra pilota terminata.' : 'Rete assente: Direct Sync sospeso. Accedi online.'); occupato = true; dopo(); try { await f(); } catch (e) { msg = e.message; } finally { occupato = false; dopo(); } };
   function carta() {
-    const d = snap && mio() ? snap.dati : null, n = k => d?.buckets?.[k]?.length ?? 0, dis = !attivo || occupato ? ' disabled' : '';
+    const d = snap && mio() && !scaduto() && (!soloOnline || !offline()) ? snap.dati : null, n = k => d?.buckets?.[k]?.length ?? 0, dis = !attivo || occupato || scaduto() || (soloOnline && offline()) ? ' disabled' : '';
     const fresco = d?.info?.lastOk ? new Date(d.info.lastOk).toLocaleString('it-IT') : '—';
     const corpo = !cliente.autenticato ? (cliente.inAttesa
       ? `<form id="a71-mfa" class="row"><label>Codice Authenticator <input id="a71-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6"${dis}></label><button class="btn ok"${dis}>Verifica</button></form>`
       : `<form id="a71-login" class="row"><label>Email <input id="a71-email" type="email" autocomplete="username"${dis}></label><label>Password <input id="a71-pw" type="password" autocomplete="current-password"${dis}></label><button class="btn ok"${dis}>Accedi</button></form>`)
       : `<div class="row"><button class="btn" id="a71-leggi"${dis}>Aggiorna snapshot</button><button class="btn alt" id="a71-esci"${dis}>Esci</button></div>`;
     return `<section class="card" id="a71"${occupato ? ' aria-busy="true"' : ''}><h2>Accesso diretto Smart Planning</h2>
-  <p class="note">${attivo ? 'Account Smart Planning dedicato con Authenticator: non serve l’accesso amministratore LTS. I dati alimentano Home, clienti, autisti, tariffe e memoria logistica.' : '<b>Non attivo</b> · nessuna richiesta di rete finché non è autorizzato.'}</p>${corpo}
+  <p class="note">${attivo ? 'Account Smart Planning dedicato con Authenticator: non serve l’accesso amministratore LTS. I dati alimentano Home, clienti, autisti, tariffe e memoria logistica.' + (soloOnline ? ' Pilot temporaneo, dati Direct Sync disponibili solo online. Termine: ' + new Date(finePilota).toLocaleString('it-IT') + '.' : '') : '<b>Non attivo</b> · nessuna richiesta di rete finché non è autorizzato.'}</p>${corpo}
   <p id="a71-msg" role="status">${esc(msg)}</p>
   ${d ? `<div class="tw"><table><tbody><tr><th>Generazione</th><td id="a71-gen">${esc(d.version)}</td></tr><tr><th>Ultimo aggiornamento server</th><td>${esc(fresco)}${d.info?.anomaly ? ' · anomalia ' + esc(d.info.anomaly) : ''}</td></tr>
   <tr><th>Salvato su questo dispositivo</th><td>${esc(new Date(snap.salvato).toLocaleString('it-IT'))}${cliente.confermato ? '' : ' · sessione da riconfermare'}</td></tr>
@@ -200,9 +233,14 @@ export function creaAccesso71({ attivo = ATTIVO71, cliente = creaClient71(), cor
     const l = q('#a71-login'); if (l) l.onsubmit = e => { e.preventDefault(); const [em, pw] = [q('#a71-email').value.trim(), q('#a71-pw').value]; q('#a71-pw').value = ''; run(async () => { await cliente.accedi(em, pw); msg = 'Inserisci il codice Authenticator.'; }); };
     const m = q('#a71-mfa'); if (m) m.onsubmit = e => { e.preventDefault(); const c = q('#a71-code').value.trim(); run(async () => { await cliente.verifica(c); msg = 'Accesso confermato.'; await entra(); }); };
     const r = q('#a71-leggi'); if (r) r.onclick = () => run(leggi);
-    const x = q('#a71-esci'); if (x) x.onclick = () => run(async () => { const uid = cliente.uid; await cliente.esci(); via('non connesso', 'Uscito. I dati restano salvati per il loro account, non più mostrati.', uid); });
+    const x = q('#a71-esci'); if (x) x.onclick = () => run(async () => { const uid = cliente.uid; await cliente.esci(); if (soloOnline && uid) { via('non connesso', 'Uscito. Dati Direct Sync ritirati; viaggi salvati intatti.', uid); await scrivi(uid, c => ({ uid, rev: (c?.rev ?? 0) + 1, bloccato: true, dati: null, salvato: null })); } else via('non connesso', 'Uscito. I dati restano salvati per il loro account, non più mostrati.', uid); });
   }
   /** Avvio dell'app (dopo l'archivio locale e l'eventuale ripresa LTS): ripresa della sessione della scheda, mai di un altro account. */
-  const avvio = () => (attivo && cliente.riprendi() ? run(() => entra(false)) : Promise.resolve());
-  return { carta, lega, avvio, leggi: () => run(leggi), entra: () => run(entra), get bozza() { return attivo && mio() && host.libero() ? { uid: cliente.uid, pronta: !!snap && !snap.bloccato } : null; }, get dati() { return snap && mio() ? snap.dati : null; }, get messaggio() { return msg; } };
+  const avvio = () => {
+    // Rollback release: keep PILOTA71 true with ATTIVO71 false. It only
+    // retires a known tab's pilot snapshot/custody, never calls the server.
+    if (!attivo && soloOnline) { const uid=cliente.uid ?? cliente.riprendi(); return uid ? chiudiPilota('Direct Sync non attivo: dati ritirati.',uid) : Promise.resolve(); }
+    return attivo && cliente.riprendi() ? run(() => entra(false)) : Promise.resolve();
+  };
+  return { carta, lega, avvio, leggi: () => run(leggi), entra: () => run(entra), get bozza() { return attivo && !scaduto() && (!soloOnline || !offline()) && mio() && host.libero() ? { uid: cliente.uid, pronta: !!snap && !snap.bloccato } : null; }, get dati() { return snap && mio() && !scaduto() && (!soloOnline || !offline()) ? snap.dati : null; }, get messaggio() { return msg; } };
 }

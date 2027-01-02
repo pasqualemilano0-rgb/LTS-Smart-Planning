@@ -14,6 +14,9 @@ do $$ begin
  or exists(select 1 from public.lts_account_access where user_id=current_setting('sp71.release_uid')::uuid)
  or not exists(select 1 from sp69.control where enabled and generation>0)
  or exists(select 1 from pg_extension where extname='pg_cron')
+ or has_function_privilege('authenticated','public.sp69_snapshot(bigint,text)','EXECUTE')
+ or has_function_privilege('authenticated','sp69.memoria()','EXECUTE')
+ or exists(select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='sp69' and c.relname in ('control','items','events','archives') and has_any_column_privilege('authenticated',c.oid,'SELECT'))
  or pg_has_role(current_user,'sp71_operatore','SET')
  then raise exception 'Finestra non autorizzata'; end if;
 end $$;
