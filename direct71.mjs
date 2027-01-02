@@ -19,17 +19,18 @@ export const custodiaScheda = (ss = () => globalThis.sessionStorage) => ({
   leggi() { try { const x = JSON.parse(ss().getItem(K_TAB)); return x?.aal === 'aal2' && UUID.test(x.uid ?? '') && typeof x.refresh === 'string' ? x : null; } catch { return null; } },
   salva(x) { try { ss().setItem(K_TAB, JSON.stringify({ ...x, aal: 'aal2' })); } catch {} }, togli() { try { ss().removeItem(K_TAB); } catch {} },
 });
-/** Livello dichiarato dal token se è un JWT (claim `aal`); null se non leggibile. Il server resta l'unico controllo. */
-const aalDi = t => { try { return JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).aal ?? null; } catch { return null; } };
+/** Claim JWT leggibili; null se non validi. Il server resta il controllo autorizzativo. */
+const claimsDi = t => { try { const parts = t.split('.'); if (parts.length !== 3) return null; return JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/'))); } catch { return null; } };
 export function creaClient71({ f = (...a) => fetch(...a), origin = ORIGIN, apikey = DATA_API_KEY, pins = PINNED, now = () => Date.now(), custodia = custodiaScheda() } = {}) {
   let s = null, attesa = null, epoch = 0, verificato = null, rinnovo = null;
   const host = new URL(origin).hostname;
   async function call(path, body, bearer = null) {
+    const getUser = path === '/auth/v1/user'; if (getUser && !bearer) throw errore('Sessione non valida.', 401);
     if (!(await (verificato ??= sha256(host).then(h => pins.includes(h))))) throw errore('Progetto non verificato: nessuna richiesta inviata.', 0);
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), TIMEOUT_MS);
     try {
-      const r = await f(origin + path, { method: 'POST', credentials: 'omit', redirect: 'error', mode: 'cors', cache: 'no-store', signal: ctl.signal,
-        headers: { Accept: 'application/json', 'Content-Type': 'application/json', apikey, ...(bearer ? { Authorization: 'Bearer ' + bearer } : {}) }, body: JSON.stringify(body ?? {}) });
+      const r = await f(origin + path, { method: getUser ? 'GET' : 'POST', credentials: 'omit', redirect: 'error', mode: 'cors', cache: 'no-store', signal: ctl.signal,
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json', apikey, ...(bearer ? { Authorization: 'Bearer ' + bearer } : {}) }, ...(getUser ? {} : { body: JSON.stringify(body ?? {}) }) });
       const d = await r.json().catch(() => null);
       if (!r.ok) throw errore(r.status === 401 || r.status === 403 ? 'Accesso non autorizzato o sessione terminata.' : r.status === 409 ? 'Generazione aggiornata.' : 'Servizio non disponibile (' + r.status + ').', r.status);
       if (!d || typeof d !== 'object') throw errore('Risposta non valida.', 502);
@@ -38,8 +39,13 @@ export function creaClient71({ f = (...a) => fetch(...a), origin = ORIGIN, apike
   }
   const sessione = (d, uid, aal2 = false) => {
     const ttl = d?.expires_in * 1000;
-    if (typeof d?.access_token !== 'string' || typeof d.refresh_token !== 'string' || !Number.isSafeInteger(ttl) || ttl <= 0 || !UUID.test(d.user?.id ?? '') || (uid && d.user.id !== uid) || (aal2 && (aalDi(d.access_token) ?? 'aal2') !== 'aal2')) throw errore('Sessione non valida.', 502);
-    return { access: d.access_token, refresh: d.refresh_token, scade: now() + ttl, uid: d.user.id };
+    const c = typeof d?.access_token === 'string' ? claimsDi(d.access_token) : null;
+    // The server verifies the JWT cryptographically. Even the local UI refuses
+    // missing/mismatching claims; GoTrue MFA verify/refresh can omit user.
+    if (!c || c.iss !== origin + '/auth/v1' || c.role !== 'authenticated' || c.aal !== (aal2 ? 'aal2' : 'aal1') ||
+        !UUID.test(c.sub ?? '') || (uid && c.sub !== uid) || (d.user?.id && d.user.id !== c.sub) ||
+        typeof d.refresh_token !== 'string' || !d.refresh_token || !Number.isSafeInteger(ttl) || ttl <= 0) throw errore('Sessione non valida.', 502);
+    return { access: d.access_token, refresh: d.refresh_token, scade: now() + ttl, uid: c.sub };
   };
   const fine = () => { s = attesa = rinnovo = null; epoch++; custodia.togli(); };
   /** Risposta arrivata dopo uscita, revoca o nuovo accesso: mai adottata né conservata; la sessione creata nel frattempo è chiusa sul server. */
@@ -63,8 +69,14 @@ export function creaClient71({ f = (...a) => fetch(...a), origin = ORIGIN, apike
     chiudi() { fine(); }, get epoch() { return epoch; }, get inAttesa() { return !!attesa; },
     async accedi(email, password) {
       fine(); const e = epoch; if (typeof email !== 'string' || !/^[^\s@]{1,64}@[^\s@]{1,190}$/.test(email) || typeof password !== 'string' || !password) throw errore('Email e password richieste.', 400);
-      const d = await call('/auth/v1/token?grant_type=password', { email, password }), b = sessione(d), fat = (d.user.factors ?? []).find(x => x?.factor_type === 'totp' && x.status === 'verified');
+      const d = await call('/auth/v1/token?grant_type=password', { email, password }), b = sessione(d);
       if (e !== epoch) return tardiva(b);
+      // The verified user endpoint is authoritative for the TOTP roster. Some
+      // password responses do not include factors at all.
+      let u; try { u = await call('/auth/v1/user', null, b.access); } catch (x) { await call('/auth/v1/logout?scope=local', {}, b.access).catch(() => {}); throw x; }
+      if (e !== epoch) return tardiva(b);
+      if (u.id !== b.uid) { await call('/auth/v1/logout?scope=local', {}, b.access).catch(() => {}); throw errore('Account non coerente.', 403); }
+      const fat = (u.factors ?? []).find(x => x?.factor_type === 'totp' && x.status === 'verified');
       if (!fat) { await call('/auth/v1/logout?scope=local', {}, b.access).catch(() => {}); throw errore('Authenticator non configurato per questo account.', 403); }
       attesa = { ...b, fid: fat.id }; // solo in memoria: nessuna credenziale conservata prima dell'Authenticator
     },
@@ -74,6 +86,9 @@ export function creaClient71({ f = (...a) => fetch(...a), origin = ORIGIN, apike
       if (e !== epoch) throw errore('Sessione terminata.', 401);
       const n = sessione(await call('/auth/v1/factors/' + encodeURIComponent(a.fid) + '/verify', { challenge_id: ch.id, code }, a.access), a.uid, true);
       if (e !== epoch || attesa !== a) return tardiva(n);
+      let u; try { u = await call('/auth/v1/user', null, n.access); } catch (x) { await call('/auth/v1/logout?scope=local', {}, n.access).catch(() => {}); if (e === epoch) fine(); throw x; }
+      if (e !== epoch || attesa !== a) return tardiva(n);
+      if (u.id !== n.uid || !(u.factors ?? []).some(x => x?.id === a.fid && x.factor_type === 'totp' && x.status === 'verified')) { await call('/auth/v1/logout?scope=local', {}, n.access).catch(() => {}); if (e === epoch) fine(); throw errore('Account o MFA non coerenti.', 403); }
       attesa = null; epoch++; conferma(n);
     },
     async esci() { const b = s?.access ?? attesa?.access; fine(); if (b) await call('/auth/v1/logout?scope=local', {}, b).catch(() => {}); },

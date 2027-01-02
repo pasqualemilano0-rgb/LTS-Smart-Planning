@@ -12,7 +12,7 @@ const aperti = []; after(async () => { await browser?.close(); for (const a of a
 const HOST = new URL(LTS_ENDPOINTS.loginEndpoint).hostname, ROOT = new URL('..', import.meta.url).pathname;
 const DEV = { PC: () => ({ viewport: { width: 1366, height: 900 } }), Android: () => pw.devices['Pixel 7'], iPhone: () => ({ ...pw.devices['iPhone 13'], defaultBrowserType: undefined }) };
 const UID = '00000000-0000-4000-8000-000000000071', UIDB = '00000000-0000-4000-8000-000000000072';
-const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type, apikey', 'access-control-allow-methods': 'POST, OPTIONS' };
+const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type, apikey', 'access-control-allow-methods': 'GET, POST, OPTIONS' };
 
 function supabase() {
   const S = { tok: new Map(), ambiti: { [UID]: ['clienti', 'autisti', 'tariffe', 'storico'], [UIDB]: ['clienti'] }, gen: 1, n: 0, log: [], giu: false, enabled: true };
@@ -20,7 +20,8 @@ function supabase() {
   const rows = { [UID]: [{ key: 'driver:' + UID, kind: 'driver', data: { id: UID, name: 'Autista Prova', status: 'active' } }, { key: 'extra:adr', kind: 'extra', data: { serviceKey: 'adr', cents: 1000 } },
     { key: 'site:manual:1', kind: 'site', data: { name: 'Cliente Prova', city: 'Nola' } }, { key: 'tariff:1', kind: 'tariff', data: { id: 't1', client: 'CLIENTE PROVA', city: 'NOLA', cents: 5000 } }],
     [UIDB]: [{ key: 'site:manual:2', kind: 'site', data: { name: 'Cliente Bravo', city: 'Acerra' } }] };
-  const nuovo = (uid, aal) => { const t = 'tok' + ++S.n; S.tok.set(t, { uid, aal }); S.tok.set('r' + t, { uid, aal, ref: true }); return { access_token: t, refresh_token: 'r' + t, expires_in: 3600, user: { id: uid, factors: [{ id: 'f1', factor_type: 'totp', status: 'verified' }] } }; };
+  const nuovo = (uid, aal) => { const t = 'header.' + Buffer.from(JSON.stringify({iss:'https://'+HOST+'/auth/v1',role:'authenticated',sub:uid,aal})).toString('base64url')+'.tok-'+ ++S.n; S.tok.set(t, { uid, aal }); S.tok.set('r' + t, { uid, aal, ref: true }); return { access_token: t, refresh_token: 'r' + t, expires_in: 3600, user: { id: uid, factors: [{ id: 'f1', factor_type: 'totp', status: 'verified' }] } }; };
+  S.rows=rows;
   const kind = { site: 'clienti', driver: 'autisti', tariff: 'tariffe', extra: 'tariffe' };
   return { S, async route(r) {
     const q = r.request(), u = new URL(q.url()); if (!u.pathname.startsWith('/auth/v1/') && !u.pathname.startsWith('/rest/v1/rpc/sp71')) return r.fallback();
@@ -30,13 +31,15 @@ function supabase() {
     S.log.push(u.pathname + u.search);
     if (u.pathname === '/auth/v1/token' && u.searchParams.get('grant_type') === 'password') return utenti[b.email] && b.password === 'segreta' ? send(nuovo(utenti[b.email], 'aal1')) : send({}, 400);
     if (u.pathname === '/auth/v1/token') { const y = S.tok.get(b.refresh_token); if (!y?.ref) return send({}, 400); S.tok.delete(b.refresh_token); return send(nuovo(y.uid, y.aal)); }
+    if (u.pathname === '/auth/v1/user') return x && !x.ref ? send({id:x.uid,factors:[{id:'f1',factor_type:'totp',status:'verified'}]}) : send({},401);
     if (u.pathname.endsWith('/challenge')) return x ? send({ id: 'c1' }) : send({}, 401);
     if (u.pathname.endsWith('/verify')) return x && b.code === '123456' ? send(nuovo(x.uid, 'aal2')) : send({}, 422);
     if (u.pathname === '/auth/v1/logout') { S.tok.delete(t); return send({}); }
     if (!x || x.ref) return send({}, 401); const sc = S.ambiti[x.uid] ?? []; if (x.aal !== 'aal2' || !sc.length) return send({}, 403);
-    const righe = !S.enabled || b.p_version === S.gen ? [] : rows[x.uid].filter(y => sc.includes(kind[y.kind]));
-    return send({ version: S.gen, enabled: S.enabled, lastOk: new Date().toISOString(), lastAttempt: new Date().toISOString(), anomaly: null, rows: righe, next: null, unchanged: b.p_version === S.gen, scopes: sc,
-      memory: sc.includes('storico') ? { viaggi: 42, autisti: 1, autistiInattivi: 0, viaggiInattivi: 0, giorniConDati: 5, autistaGiorni: 5, clienti: 1, localita: 1, importiMancanti: 0, senzaImporto: 0, giorniObiettivo: 0, giornateIncomplete: 0, mesiObiettivo: 0, autistaMesi: 1, mesiIncompleti: 0, minutiDedotti: 0, importoRegistrato: 1, mediaGiornoAutista: 1, dal: '2027-01-01', al: '2027-01-05', perGiornoSettimana: [1, 1, 1, 1, 1, 0, 0] } : null });
+    const all=rows[x.uid].filter(y=>sc.includes(kind[y.kind])), unchanged=!b.p_after&&b.p_version===S.gen, start=b.p_after?all.findIndex(y=>y.key===b.p_after)+1:0;
+    const righe = !S.enabled || unchanged ? [] : all.slice(start,start+8);
+    return send({ version: S.gen, enabled: S.enabled, lastOk: new Date().toISOString(), lastAttempt: new Date().toISOString(), anomaly: null, rows: righe, next: !unchanged&&S.enabled&&start+8<all.length?righe.at(-1).key:null, unchanged, scopes: sc,
+      memory: !b.p_after&&sc.includes('storico') ? { viaggi: S.full?759:42, autisti: 1, autistiInattivi: 0, viaggiInattivi: 0, giorniConDati: 5, autistaGiorni: 5, clienti: 1, localita: 1, importiMancanti: 0, senzaImporto: 0, giorniObiettivo: 0, giornateIncomplete: 0, mesiObiettivo: 0, autistaMesi: 1, mesiIncompleti: 0, minutiDedotti: 0, importoRegistrato: 1, mediaGiornoAutista: 1, dal: '2027-01-01', al: '2027-01-05', perGiornoSettimana: [1, 1, 1, 1, 1, 0, 0] } : null });
   } };
 }
 async function banco(contesto, attivo = true) {
@@ -162,4 +165,22 @@ T('Android: stop autorevole con tutte le sorgenti in uso ritira cache, non cance
   await a.ricarica();await a.go('d1');assert.equal(await a.p.locator('#a71-vuoto').count(),1);
   const idb=await a.p.evaluate(()=>new Promise(res=>{const r=indexedDB.open('lts-sp-direct71');r.onsuccess=()=>{const q=r.result.transaction('kv').objectStore('kv').getAll();q.onsuccess=()=>res(q.result)}}));
   assert.ok(idb.every(v=>v.bloccato&&v.dati===null));assert.deepEqual(t.errs,[]);
+});
+
+T('Android: PWA integrale con 344 record sintetici, 43 pagine, storico aggregato e rollback', async () => {
+ const t=await banco(DEV.Android()), a=t.a; t.sb.S.full=true;
+ const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
+ t.sb.S.rows[UID]=[
+ ...Array.from({length:17},(_,i)=>({key:'driver:'+id(i+100),kind:'driver',data:{id:id(i+100),name:'Autista '+i,status:'active',archivio:true}})),
+ ...Array.from({length:8},(_,i)=>({key:'extra:'+i,kind:'extra',data:{serviceKey:['facchinaggioBilico','facchinaggioReefer','reefer','adr','pernotto','sabatoPorto','sabatoTrasferta','preOrario'][i],cents:1000,revision:1,updatedAt:'2027-01-02T00:00:00Z'}})),
+ ...Array.from({length:159},(_,i)=>({key:'site:manual:'+id(i+1000),kind:'site',data:{name:'Cliente '+i,city:'Nola',address:'Via prova '+i,mapsUrl:'',fonte:'manual',omonimo:false}})),
+ ...Array.from({length:160},(_,i)=>({key:'tariff:'+id(i+2000),kind:'tariff',data:{id:id(i+2000),client:'CLIENTE '+i,city:'NOLA',cents:5000,revision:1,updatedAt:'2027-01-02T00:00:00Z'}}))
+ ];
+ await a.entra();
+ assert.deepEqual([await a.n('#a71-n-site'),await a.n('#a71-n-driver'),await a.n('#a71-n-tariff'),await a.n('#a71-storico')],['159','17','160 · 8','759']);
+ assert.equal(t.sb.S.log.filter(x=>x==='/rest/v1/rpc/sp71_snapshot').length,43);
+ const before=await a.app();assert.equal(before.live,true);assert.equal(before.sedi.length,159);assert.equal(before.autisti.length,17);
+ await t.nuovoViaggio(1);t.sb.S.enabled=false;await a.go('d1');await a.leggi(/Direct Sync non attivo/);
+ const after=await a.app();assert.deepEqual([after.live,after.sedi,after.autisti,after.viaggi],[false,[],[],['V1']]);
+ assert.deepEqual(t.errs,[]);
 });
