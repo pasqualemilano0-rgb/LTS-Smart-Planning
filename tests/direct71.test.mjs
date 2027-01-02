@@ -12,16 +12,17 @@ const righe = (n, pre = 'Cliente ') => [...Array.from({ length: n }, (_, i) => (
 function server() {
   const S = { utenti: { 'a@x.it': { uid: A, totp: true }, 'n@x.it': { uid: N, totp: false }, 'b@x.it': { uid: B, totp: true } }, tok: new Map(), ambiti: new Map([[A, ['clienti', 'storico', 'tariffe']], [B, ['clienti']]]),
     gen: 1, rows: { [A]: righe(11), [B]: righe(2, 'Cliente B ') }, log: [], down: false, ttl: 3600, n: 0, rotti: 0 };
-  const nuovo = (uid, aal) => { const t = 'tok-' + ++S.n, r = 'ref-' + S.n; S.tok.set(t, { uid, aal }); S.tok.set(r, { uid, aal, refresh: true }); return { access_token: t, refresh_token: r, expires_in: S.ttl, user: { id: uid, factors: Object.values(S.utenti).find(x => x.uid === uid).totp ? [{ id: 'f1', factor_type: 'totp', status: 'verified' }] : [] } }; };
+  const nuovo = (uid, aal) => { const t = 'header.' + Buffer.from(JSON.stringify({iss:ORIGIN+'/auth/v1',role:'authenticated',sub:uid,aal})).toString('base64url') + '.tok-' + ++S.n, r = 'ref-' + S.n; S.lastAccess=t; S.tok.set(t, { uid, aal }); S.tok.set(r, { uid, aal, refresh: true }); return { access_token: t, refresh_token: r, expires_in: S.ttl, user: { id: uid, factors: Object.values(S.utenti).find(x => x.uid === uid).totp ? [{ id: 'f1', factor_type: 'totp', status: 'verified' }] : [] } }; };
   const f = async (url, o) => {
     const u = new URL(url), b = JSON.parse(o.body || '{}'), t = (o.headers.Authorization ?? '').slice(7), sess = S.tok.get(t); S.log.push(u.pathname + u.search + (b.p_version !== undefined ? '#' + b.p_version : ''));
     assert.equal(u.origin, ORIGIN); assert.equal(o.credentials, 'omit'); assert.ok(o.headers.apikey);
     if (S.down || (S.rotti && /sp71/.test(u.pathname) && --S.rotti === 0)) throw new TypeError('Failed to fetch');
     const res = (status, j) => ({ ok: status < 300, status, json: async () => j });
-    if (u.pathname === '/auth/v1/token' && u.searchParams.get('grant_type') === 'password') { const x = S.utenti[b.email]; return x && b.password === 'segreta' ? res(200, nuovo(x.uid, 'aal1')) : res(400, {}); }
+    if (u.pathname === '/auth/v1/token' && u.searchParams.get('grant_type') === 'password') { const x = S.utenti[b.email]; return x && b.password === 'segreta' ? res(200, (({user,...rest})=>({...rest,user:{id:user.id}}))(nuovo(x.uid,'aal1'))) : res(400, {}); }
     if (u.pathname === '/auth/v1/token') { const x = S.tok.get(b.refresh_token); if (!x?.refresh) return res(400, {}); S.tok.delete(b.refresh_token); return res(200, nuovo(x.uid, x.aal)); }
+    if (u.pathname === '/auth/v1/user') return sess && !sess.refresh ? res(200, {id:sess.uid, factors:Object.values(S.utenti).find(x=>x.uid===sess.uid).totp ? [{id:'f1',factor_type:'totp',status:'verified'}] : []}) : res(401, {});
     if (/\/challenge$/.test(u.pathname)) return sess ? res(200, { id: 'ch1' }) : res(401, {});
-    if (/\/verify$/.test(u.pathname)) return sess && b.code === '123456' && b.challenge_id === 'ch1' ? res(200, nuovo(sess.uid, 'aal2')) : res(422, {});
+    if (/\/verify$/.test(u.pathname)) return sess && b.code === '123456' && b.challenge_id === 'ch1' ? res(200, (({user,...rest})=>rest)(nuovo(sess.uid,'aal2'))) : res(422, {});
     if (u.pathname === '/auth/v1/logout') { S.tok.delete(t); return res(204, {}); }
     if (u.pathname === '/rest/v1/rpc/sp71_snapshot') {
       if (!sess || sess.scaduto) return res(401, {}); const sc = S.ambiti.get(sess.uid); if (sess.aal !== 'aal2' || !sc) return res(403, {});
@@ -252,7 +253,7 @@ test('V7.1 MFA fallita o non AAL2: nulla conservato, nessuno snapshot dopo la ri
 test('V7.1 rinnovo tardivo dopo l’uscita: non adottato né conservato, sessione nuova chiusa sul server, nessun dato', async () => {
   const srv = server(), D = dispositivo(); let ora = 0; const h = trattieni(srv, /grant_type=refresh_token/), t = scheda(D, h, { now: () => ora }); await t.entra();
   ora = 3600 * 1000; const p = t.a.leggi(); await h.giunta; await t.c.esci(); h.rilascia(); await p;
-  const nuovo = 'tok-' + srv.S.n; assert.deepEqual([t.c.autenticato, t.ss.has('k'), t.a.dati, srv.S.tok.has(nuovo)], [false, false, null, false]);
+  const nuovo = srv.S.lastAccess; assert.deepEqual([t.c.autenticato, t.ss.has('k'), t.a.dati, srv.S.tok.has(nuovo)], [false, false, null, false]);
   assert.equal(srv.S.log.at(-1), '/auth/v1/logout?scope=local'); const r = scheda(D, srv, { ss: t.ss }); await r.a.avvio(); assert.deepEqual([r.c.autenticato, r.a.dati], [false, null]);
 });
 
@@ -260,13 +261,13 @@ test('V7.1 rinnovo tardivo dopo la revoca (403 in un’altra scheda): non riapre
   const srv = server(), D = dispositivo(); let ora = 0; const h = trattieni(srv, /grant_type=refresh_token/), a = scheda(D, h, { now: () => ora }); await a.entra(); const b = scheda(D, srv); await b.entra();
   ora = 3600 * 1000; const p = a.a.leggi(); await h.giunta; srv.S.ambiti.delete(A); await b.a.leggi(); await quiete();
   assert.deepEqual([a.c.autenticato, D.m.get('snap:' + A).bloccato], [false, true]); h.rilascia(); await p; await quiete();
-  assert.deepEqual([a.c.autenticato, a.ss.has('k'), a.a.dati, b.a.dati, D.m.get('snap:' + A).bloccato, srv.S.tok.has('tok-' + srv.S.n)], [false, false, null, null, true, false]);
+  assert.deepEqual([a.c.autenticato, a.ss.has('k'), a.a.dati, b.a.dati, D.m.get('snap:' + A).bloccato, srv.S.tok.has(srv.S.lastAccess)], [false, false, null, null, true, false]);
 });
 
 test('V7.1 verifica MFA tardiva dopo l’uscita e password tardiva dopo un nuovo accesso: mai adottate', async () => {
   const srv = server(), D = dispositivo(), h = trattieni(srv, /\/verify$/), t = scheda(D, h); await t.c.accedi('a@x.it', 'segreta');
   const p = t.c.verifica('123456'); await h.giunta; await t.c.esci(); h.rilascia(); await assert.rejects(p, { status: 401 });
-  assert.deepEqual([t.c.autenticato, t.c.inAttesa, t.ss.has('k'), srv.S.tok.has('tok-' + srv.S.n)], [false, false, false, false]);
+  assert.deepEqual([t.c.autenticato, t.c.inAttesa, t.ss.has('k'), srv.S.tok.has(srv.S.lastAccess)], [false, false, false, false]);
   const h2 = trattieni(srv, /grant_type=password/), u = scheda(D, h2), q = u.c.accedi('a@x.it', 'segreta'); await h2.giunta; await u.c.esci(); h2.rilascia(); await assert.rejects(q, { status: 401 });
   assert.deepEqual([u.c.inAttesa, u.ss.has('k')], [false, false]);
 });
@@ -304,4 +305,17 @@ test('Risposta senza ambiti validi e memoria legacy: comportamento fail-closed',
   const o=scheda(D,{f:async(u,o)=>/sp71/.test(u)?{ok:true,status:200,json:async()=>({version:1,enabled:true,lastOk:'2027-01-05T08:00:00Z',rows:[],next:null,scopes:['non-valido'],memory:MEMO})}:srv.f(u,o)});
   await o.entra();await quiete();assert.equal(o.a.dati,null);assert.equal(D.m.get('snap:'+A).dati,null);assert.equal(a.a.dati,null);
   assert.deepEqual(filtra({memory:[{city:'C1',trips:3,days:1}],memoria:MEMO,buckets:{}},['clienti']).memory,[]);
+});
+
+test('rilascio: token opaco o claim AAL2 assente non viene adottato', async () => {
+ const srv=server(), f=async (url,o)=>{const r=await srv.f(url,o);if(url.endsWith('/verify')&&r.ok){const d=await r.json();return {...r,json:async()=>({...d,access_token:'opaque'})};}return r;};
+ const saved=new Map(),c=creaClient71({f,custodia:{leggi:()=>null,salva:x=>saved.set('k',x),togli:()=>saved.delete('k')}});
+ await c.accedi('a@x.it','segreta');await assert.rejects(c.verifica('123456'),/Sessione non valida/);assert.equal(c.autenticato,false);assert.equal(saved.size,0);
+});
+
+test('rilascio: identità restituita dopo MFA deve coincidere con quella del token', async()=>{
+ const srv=server();let checks=0;const f=async (url,o)=>{const r=await srv.f(url,o);if(url.endsWith('/auth/v1/user')&&r.ok&&++checks===2){const d=await r.json();return {...r,json:async()=>({...d,id:B})};}return r;};
+ const saved=new Map(),c=creaClient71({f,custodia:{leggi:()=>null,salva:x=>saved.set('k',x),togli:()=>saved.delete('k')}});
+ await c.accedi('a@x.it','segreta');await assert.rejects(c.verifica('123456'),/Account o MFA non coerenti/);
+ assert.equal(c.autenticato,false);assert.equal(c.inAttesa,false);assert.equal(saved.size,0);assert.equal(srv.S.log.at(-1),'/auth/v1/logout?scope=local');
 });
