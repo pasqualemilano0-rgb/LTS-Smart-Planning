@@ -1,6 +1,7 @@
 export const FORMATI = ['20', '40', '40HC', '45'];
 export const TIPI = ['diretto', 'sgancio'];
 import { RULES } from './legal.js';
+import {porto38,compensiPorto38,finestraServizio38} from './operativo38.mjs';
 import { isOpen, carrierProblems } from './terminals.js';
 import { roleProblems, dirOf } from './flow.js';
 export const PRIORITA = ['alta', 'normale', 'bassa'];
@@ -107,11 +108,27 @@ const banHit = (cfg, a, b) => (cfg.divieti || []).find(v => { const d = dayIndex
 
 export function evaluate(driver, trips, env, cfg) {
   const seg = [], per = [], navs = [], duties = [], wk = {}, wkWork = {};
+  const strict=cfg.operativo38===true; let workSince=0, workBreaks=0;
   let loc = driver.base, now = null, duty = null, sinceBreak = 0, time = 0, empty = 0, driveTot = 0, earn = 0, wait = 0, heavy = 0, svcTot = 0;
   const days = new Set(), navDays = new Set();
   const stop = (t, code, reason) => ({ ok: false, tripId: t.id, code, reason });
   const wkOf = m => weekKey(Math.floor(m / 1440));
   const countWk = (prop, w) => duties.filter(d => d[prop] && wkOf(d.start) === w).length + (duty && duty[prop] && wkOf(duty.start) === w && !duties.includes(duty) ? 1 : 0);
+  const pausa=(t,a,b,site)=>{seg.push({k:'pausa',from:a,to:b,...(strict?{a:site,daVerificare38:true,sedePausa38:env.loc[site]?.pausaConsentita38===true}:{})});sinceBreak=0;workSince=0;workBreaks+=b-a;};
+  const verificaTurno=t=>{if(strict&&duty&&duty.work>=360&&workBreaks<(duty.work>540?45:30))throw stop(t,'PAUSA_LAVORO','pausa di lavoro non sufficiente; verificare disponibilità effettiva');};
+  const attesa=(t,a,b,site,free)=>{if(b<=a)return;wait+=b-a;
+    if(free&&b-a>=cfg.breakMin){pausa(t,a,b,site);return;}
+    seg.push({k:'attesa',from:a,to:b,...(strict?{a:site}:{} )});
+    if(strict){workSince+=b-a;duty.work+=b-a;const w=wkOf(a);wkWork[w]=(wkWork[w]||0)+b-a;
+      if(workSince>360||wkWork[w]>cfg.maxWorkWeek)throw stop(t,'PAUSA_LAVORO','attesa non libera: pausa/lavoro da verificare');}
+  };
+  const primaLavoro=(t,min,site)=>{if(!strict||min<=0)return;
+    if(min>360)throw stop(t,'PAUSA_LAVORO','servizio continuo oltre 6 ore: serve pianificare pausa verificata');
+    if(workSince+min>360||(duty.work+min>=360&&workBreaks<30)||(duty.work+min>540&&workBreaks<45)){
+      if(!workSince&&!duty.work)throw stop(t,'PAUSA_LAVORO','servizio senza interruzione compatibile: pausa da verificare');
+      pausa(t,time,time+cfg.breakMin,site);time+=cfg.breakMin;
+    }
+  };
   for (const t of trips) {
     try {
       if (!compat(driver, t)) return stop(t, 'COMPAT', 'formato/compagnia non compatibili con il mezzo');
@@ -124,49 +141,59 @@ export function evaluate(driver, trips, env, cfg) {
       if (now !== null && depart + t0 > S + cfg.tolerance) return stop(t, 'APPUNTAMENTO', 'appuntamento non raggiungibile (arrivo ' + hm(depart + t0) + ' dopo ' + hm(S + cfg.tolerance) + ')');
       let fresh = now === null || depart - now >= cfg.dailyRest, redRest = false;
       if (!fresh && depart - now >= cfg.dailyRestReduced && countWk('red', wkOf(depart)) < cfg.reducedPerWeek) { fresh = true; redRest = true; }
-      if (fresh) { if (duty) duties.push(duty); duty = { start: depart, end: depart, drive: 0, work: 0, n: 0, ext: false, red: redRest }; sinceBreak = 0; }
-      else if (depart > now) { const brk = depart - now >= cfg.breakMin; seg.push({ k: brk ? 'pausa' : 'attesa', from: now, to: depart }); wait += depart - now; if (brk) sinceBreak = 0; }
+      if (fresh) { if (duty) {verificaTurno(t);duties.push(duty);} duty = { start: depart, end: depart, drive: 0, work: 0, n: 0, ext: false, red: redRest }; sinceBreak = 0;workSince=0;workBreaks=0; }
+      else if (depart > now) { if(strict)attesa(t,now,depart,loc,true);else {const brk=depart-now>=cfg.breakMin;seg.push({k:brk?'pausa':'attesa',from:now,to:depart});wait+=depart-now;if(brk)sinceBreak=0;} }
       time = depart;
       const drive = (min, k, from, to, nav, pv) => {
         if (ctx) min = travel(env, from, to, W(time, pv));
         if (min > cfg.breakAfter) throw stop(t, 'LIMITE_GUIDA', 'tratta di guida continua oltre ' + cfg.breakAfter + ' min');
-        if (sinceBreak + min > cfg.breakAfter) { seg.push({ k: 'pausa', from: time, to: time + cfg.breakMin }); time += cfg.breakMin; sinceBreak = 0; if (ctx) min = travel(env, from, to, W(time, pv)); if (min > cfg.breakAfter) throw stop(t, 'LIMITE_GUIDA', 'tratta di guida continua oltre ' + cfg.breakAfter + ' min'); }
+        if (sinceBreak + min > cfg.breakAfter) { pausa(t,time,time+cfg.breakMin,from); time += cfg.breakMin; if (ctx) min = travel(env, from, to, W(time, pv)); if (min > cfg.breakAfter) throw stop(t, 'LIMITE_GUIDA', 'tratta di guida continua oltre ' + cfg.breakAfter + ' min'); }
+        const pre=time;primaLavoro(t,min,from);
+        if(strict&&ctx&&time!==pre)min=travel(env,from,to,W(time,pv));
+        if(strict&&(min>cfg.breakAfter||workSince+min>360))throw stop(t,'PAUSA_LAVORO','percorrenza dopo la pausa da verificare');
         const ban = banHit(cfg, time, time + min); if (ban) throw stop(t, 'DIVIETO_CIRCOLAZIONE', 'divieto di circolazione: ' + (ban.descrizione || ban.data));
         seg.push({ k, from: time, to: time + min, a: from, b: to, trip: t.id, nav, ...(ctx ? { pv } : {}) });
         const w = wkOf(time); wk[w] = (wk[w] || 0) + min; wkWork[w] = (wkWork[w] || 0) + min;
-        time += min; if (k === 'guida-vuoto') t0 = min; duty.drive += min; duty.work += min; sinceBreak += min; driveTot += min;
+        time += min; if (k === 'guida-vuoto') t0 = min; duty.drive += min; duty.work += min; sinceBreak += min; workSince+=min; driveTot += min;
         if (duty.drive > cfg.maxDriveExt) throw stop(t, 'LIMITE_GUIDA', 'guida giornaliera oltre ' + cfg.maxDriveExt + ' min');
         if (duty.drive > cfg.maxDrive) { duty.ext = true; if (countWk('ext', wkOf(duty.start)) > cfg.extPerWeek) throw stop(t, 'LIMITE_GUIDA', 'guida giornaliera estesa oltre ' + cfg.extPerWeek + ' volte a settimana'); }
         if (wk[w] > cfg.weekDrive) throw stop(t, 'LIMITE_GUIDA', 'guida settimanale oltre ' + cfg.weekDrive + ' min');
         if ((wk[w] || 0) + (wk[w - 7] || 0) > cfg.fortnightDrive) throw stop(t, 'LIMITE_GUIDA', 'guida bisettimanale oltre ' + cfg.fortnightDrive + ' min');
         if (wkWork[w] > cfg.maxWorkWeek) throw stop(t, 'LAVORO_SETTIMANALE', 'lavoro settimanale oltre ' + cfg.maxWorkWeek + ' min');
       };
-      const serve = (min, at) => { if (min > 0) { seg.push({ k: 'servizio', from: time, to: time + min, a: at, trip: t.id }); const w = wkOf(time); wkWork[w] = (wkWork[w] || 0) + min; duty.work += min; svcTot += min; time += min; if (wkWork[w] > cfg.maxWorkWeek) throw stop(t, 'LAVORO_SETTIMANALE', 'lavoro settimanale oltre ' + cfg.maxWorkWeek + ' min'); } };
+      const serve = (min, at, fixed=null) => { if (min > 0) {
+        primaLavoro(t,min,at);
+        if(strict&&fixed!=null&&time>fixed)throw stop(t,'APPUNTAMENTO','pausa necessaria incompatibile con appuntamento');
+        if(strict){const f=finestraServizio38(env.loc[at],time,time+min);if(!f.ok)throw stop(t,'PORTO_CHIUSO','servizio fuori orario: '+(env.loc[at]?.nome??at)+' '+f.why);
+          if(f.noData&&env.loc[at]?.porto&&cfg.portHours[env.loc[at].porto]){const d=Math.floor(time/1440)*1440,w=cfg.portHours[env.loc[at].porto];if(time<d+w[0]||time+min>d+w[1])throw stop(t,'PORTO_CHIUSO','servizio oltre orario porto');}}
+        seg.push({ k: 'servizio', from: time, to: time + min, a: at, trip: t.id }); const w = wkOf(time); wkWork[w] = (wkWork[w] || 0) + min; duty.work += min; workSince+=min;svcTot += min; time += min;
+        if (wkWork[w] > cfg.maxWorkWeek) throw stop(t, 'LAVORO_SETTIMANALE', 'lavoro settimanale oltre ' + cfg.maxWorkWeek + ' min'); } };
       const nav = t0 > 0 && env.loc[loc]?.porto && env.loc[t.ritiro]?.porto && env.loc[loc].porto !== env.loc[t.ritiro].porto;
       let credited = false;
-      if (nav) { const key = Math.floor(depart / 1440); credited = !navDays.has(key); navDays.add(key); navs.push({ day: key, trip: t.id, credited }); }
+      if (nav) { const key = Math.floor(depart / 1440); credited = !navDays.has(key)&&!(strict&&trips.some(v=>porto38(v)&&Math.floor(v.start/1440)===key)); navDays.add(key); navs.push({ day: key, trip: t.id, credited }); }
       if (t0 > 0) drive(t0, 'guida-vuoto', loc, t.ritiro, nav ? (credited ? 'navetta' : 'navetta-ripetuta') : undefined);
       empty += t0;
       const arr = time;
       if (time > S + cfg.tolerance) return stop(t, 'APPUNTAMENTO', 'appuntamento non rispettato dopo pausa obbligatoria');
-      if (time < S) { const brk = S - time >= cfg.breakMin; seg.push({ k: brk ? 'pausa' : 'attesa', from: time, to: S }); wait += S - time; if (brk) sinceBreak = 0; time = S; }
+      if (time < S) { if(strict)attesa(t,time,S,t.ritiro,true);else {const brk=S-time>=cfg.breakMin;seg.push({k:brk?'pausa':'attesa',from:time,to:S});wait+=S-time;if(brk)sinceBreak=0;}time=S; }
       const begin = time;
       { const cw = closedWhy(env, cfg, t.ritiro, time); if (cw) return stop(t, 'PORTO_CHIUSO', 'ritiro: ' + cw); }
-      serve(portSvc(env, cfg, t.ritiro, time, dirOf(t)), t.ritiro);
+      serve(portSvc(env, cfg, t.ritiro, time, dirOf(t)), t.ritiro,S+cfg.tolerance);
       for (const l of R.L) {
         if (l.min > 0) drive(l.min, 'guida-carico', l.from, l.to, undefined, l.pv);
-        if (l.at != null) { if (time > l.at + cfg.tolerance) return stop(t, 'APPUNTAMENTO', 'appuntamento intermedio non rispettato presso ' + l.to); if (time < l.at) { const brk = l.at - time >= cfg.breakMin; seg.push({ k: brk ? 'pausa' : 'attesa', from: time, to: l.at }); wait += l.at - time; if (brk) sinceBreak = 0; time = l.at; } }
+        if (l.at != null) { if (time > l.at + cfg.tolerance) return stop(t, 'APPUNTAMENTO', 'appuntamento intermedio non rispettato presso ' + l.to); if(time<l.at){if(strict)attesa(t,time,l.at,l.to,true);else{const brk=l.at-time>=cfg.breakMin;seg.push({k:brk?'pausa':'attesa',from:time,to:l.at});wait+=l.at-time;if(brk)sinceBreak=0;}time=l.at;} }
         if (!(t.tipo === 'diretto' && l === R.L[R.L.length - 1])) { const cw = isOpen(env.loc[l.to], time).ok ? null : closedWhy(env, cfg, l.to, time); if (cw) return stop(t, 'PORTO_CHIUSO', 'destinazione: ' + cw); }
-        if (l.svc) serve(l.svc, l.to);
+        if (l.svc) serve(l.svc, l.to,l.at==null?null:l.at+cfg.tolerance);
       }
       const last = R.L[R.L.length - 1].to;
       if (t.acc && (t.acc.a != null || t.acc.z != null)) {
         if (t.acc.z != null && time > t.acc.z) return stop(t, 'ACCETTAZIONE_CUTOFF', 'riconsegna oltre il cut-off (' + hm(t.acc.z) + ')');
-        if (t.acc.a != null && time < t.acc.a) { if (t.acc.a - time > (cfg.maxAccWait ?? 120)) return stop(t, 'ACCETTAZIONE_NON_APERTA', 'riconsegna prima dell’apertura accettazione (' + hm(t.acc.a) + ')'); seg.push({ k: 'attesa', from: time, to: t.acc.a }); wait += t.acc.a - time; time = t.acc.a; }
+        if (t.acc.a != null && time < t.acc.a) { if (t.acc.a - time > (cfg.maxAccWait ?? 120)) return stop(t, 'ACCETTAZIONE_NON_APERTA', 'riconsegna prima dell’apertura accettazione (' + hm(t.acc.a) + ')'); if(strict)attesa(t,time,t.acc.a,last,false);else{seg.push({k:'attesa',from:time,to:t.acc.a});wait+=t.acc.a-time;}time=t.acc.a; }
       }
       if (t.tipo === 'diretto') {
         { const cw = closedWhy(env, cfg, last, time); if (cw) return stop(t, 'PORTO_CHIUSO', 'riconsegna: ' + cw); }
         serve(portSvc(env, cfg, last, time, dirOf(t)), last);
+        if(strict&&t.acc?.z!=null&&time>t.acc.z)return stop(t,'ACCETTAZIONE_CUTOFF','servizio previsto oltre cut-off (margine conservativo)');
       }
       duty.end = time; duty.n++;
       const span = time - duty.start;
@@ -179,7 +206,8 @@ export function evaluate(driver, trips, env, cfg) {
       days.add(Math.floor(S / 1440)); loc = last; now = time;
     } catch (x) { if (x && x.ok === false) return x; throw x; }
   }
-  if (duty) duties.push(duty);
+  if (duty) {try{verificaTurno(trips.at(-1));}catch(e){if(e?.ok===false)return e;throw e;} duties.push(duty);}
+  if(strict)earn+=compensiPorto38(trips,per,seg,{driver:driver.id,storico:Array.isArray(cfg.portoStorico38)?cfg.portoStorico38:[]});
   const byWeek = {}; for (const d of duties) { const w = wkOf(d.start); (byWeek[w] ||= []).push(d); }
   for (const [w, ds] of Object.entries(byWeek)) {
     const ws = +w * 1440, we = ws + 7 * 1440, dd = new Set(ds.flatMap(d => [Math.floor(d.start / 1440), Math.floor(d.end / 1440)]).filter(x => x >= +w && x < +w + 7));
@@ -188,7 +216,7 @@ export function evaluate(driver, trips, env, cfg) {
     if (Math.max(...idle) < cfg.weeklyRestReduced) { const lt = trips.filter(t => wkOf(t.start) === +w).at(-1) || trips.at(-1); return stop(lt, 'RIPOSO_SETTIMANALE', 'nessun riposo settimanale di almeno ' + cfg.weeklyRestReduced + ' min'); }
   }
   const engaged = duties.reduce((s, d) => s + d.end - d.start, 0);
-  return { ok: true, seg, per, navs, duties, earn, engaged, drive: driveTot, empty, wait, heavy, work: driveTot + svcTot, days: days.size, n: trips.length, endLoc: loc, legal: { maxDriveDay: Math.max(0, ...duties.map(d => d.drive)), maxSpan: Math.max(0, ...duties.map(d => d.end - d.start)), ext: duties.filter(d => d.ext).length, reduced: duties.filter(d => d.red).length, maxWeekDrive: Math.max(0, ...Object.values(wk)), maxWeekWork: Math.max(0, ...Object.values(wkWork)) } };
+  return { ok: true, seg, per, navs, duties, earn, engaged, drive: driveTot, empty, wait, heavy, work: strict?duties.reduce((n,d)=>n+d.work,0):driveTot + svcTot, days: days.size, n: trips.length, endLoc: loc, legal: { maxDriveDay: Math.max(0, ...duties.map(d => d.drive)), maxSpan: Math.max(0, ...duties.map(d => d.end - d.start)), ext: duties.filter(d => d.ext).length, reduced: duties.filter(d => d.red).length, maxWeekDrive: Math.max(0, ...Object.values(wk)), maxWeekWork: Math.max(0, ...Object.values(wkWork)) } };
 }
 
 const mean = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0;
@@ -208,6 +236,7 @@ export function planTrips(rawTrips, drivers, env, cfg, opts = {}) {
   const trips = rawTrips.map(normalizeTrip), unassigned = [], valid = [], candCount = {};
   for (const t of trips) {
     const e = validateTrip(t, env);
+    if(cfg.operativo38&&porto38(t)&&![t.ritiro,t.destinazione,t.riconsegna].some(id=>['porto','terminal','terminal_esterno','deposito'].includes(env.loc[id]?.tipo)))e.push(['REGIME_PORTO','regime porto senza struttura logistica: verifica classificazione']);
     if (e.length) { unassigned.push({ id: t.id, code: e[0][0], reason: e.map(x => x[1]).join('; ') }); continue; }
     const R = legs(t, env, cfg);
     if (R.err) { unassigned.push({ id: t.id, code: 'PERCORRENZA', reason: R.err }); continue; }
@@ -283,7 +312,7 @@ export function planTrips(rawTrips, drivers, env, cfg, opts = {}) {
     stdEarn: std(byDriver.map(x => x.ev.earn)), stdHours: std(byDriver.map(x => x.ev.engaged / 60)),
     pairs: byDriver.reduce((s, x) => s + x.ev.per.filter(p => p.paired).length, 0),
     emptyMin: byDriver.reduce((s, x) => s + x.ev.empty, 0), waitMin: byDriver.reduce((s, x) => s + x.ev.wait, 0),
-    missingValue: trips.filter(t => t.valore === null).length, atRisk: new Set(risky).size,
+    missingValue: trips.filter(t => t.valore === null&&!(cfg.operativo38&&byDriver.some(b=>b.ev.per.some(x=>x.id===t.id&&Number.isFinite(x.porto38Euro))))).length, atRisk: new Set(risky).size,
     learnedDwell: byDriver.reduce((s, x) => s + x.ev.per.filter(p => p.dwellSrc === 'appreso').length, 0),
     objective: J(),
   };

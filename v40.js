@@ -1,4 +1,5 @@
 import { shiftDate } from './trips.js';
+import {porto38} from './operativo38.mjs';
 const pad = n => String(n).padStart(2, '0');
 /** Sposta data/ora di un viaggio di `delta` minuti (anche oltre la mezzanotte). */
 export function shiftTime(data, ora, delta) {
@@ -38,7 +39,7 @@ export function archiveGroups(trips, q = '') {
 }
 /** Compenso del giorno: ogni viaggio, con la propria navetta riconosciuta dal motore, appartiene al giorno in cui inizia (anche se la navetta parte la sera prima): la somma dei giorni coincide con il totale del motore. */
 export function dayEarn(per, valueOf, navs, day, navettaValue) {
-  return per.filter(y => Math.floor(y.begin / 1440) === day).reduce((q, y) => q + (+valueOf(y.id) || 0) + ((navs || []).some(n => n.trip === y.id && n.credited) ? +navettaValue || 0 : 0), 0);
+  return per.filter(y => Math.floor(y.begin / 1440) === day).reduce((q, y) => q + (Number.isFinite(y.porto38Euro)?y.porto38Euro:(+valueOf(y.id) || 0)) + ((navs || []).some(n => n.trip === y.id && n.credited) ? +navettaValue || 0 : 0), 0);
 }
 /**
  * Applica `mutate` in modo atomico: se dopo il ricalcolo compare un nuovo viaggio non assegnato (o `check` fallisce)
@@ -161,9 +162,11 @@ export function stimaCompensoPlancia({per=[],navs=[],day,tripOf,originali=[]}){
  for(const x of started){
   if(ids.has(x.id))return {stato:'incerto',valore:null};ids.add(x.id);
   const t=tripOf(x.id);
-  if(!t||!valido(t.valore)||navs.some(n=>n.trip===x.id&&n.credited))return {stato:'incerto',valore:null};
+  if(!t||x.porto38Incerto||navs.some(n=>n.trip===x.id&&n.credited))return {stato:'incerto',valore:null};
+  const fas=porto38(t)&&!t.merged&&(t.valore==null||t.valore==='')&&[0,15].includes(x.porto38Euro)&&['M','P'].includes(x.porto38Fascia);
+  if(!fas&&!valido(t.valore))return {stato:'incerto',valore:null};
   const members=Array.isArray(t.merged)?t.merged:[t.id];
-  if(!members.length||new Set(members).size!==members.length||members.some(id=>cnt.get(id)!==1||!valido(orig.get(id)?.valore)))return {stato:'incerto',valore:null};
+  if(!members.length||new Set(members).size!==members.length||members.some(id=>cnt.get(id)!==1||(!fas&&!valido(orig.get(id)?.valore))||(fas&&!porto38(orig.get(id)))))return {stato:'incerto',valore:null};
  }
  const valore=dayEarn(started,id=>tripOf(id).valore,navs,day,0);
  return Number.isFinite(valore)?{stato:'stimato',valore}:{stato:'incerto',valore:null};

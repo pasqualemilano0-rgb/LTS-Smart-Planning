@@ -113,7 +113,7 @@ export function suggerisci({ trips, drivers, env, cfg, assign = {}, locks = {}, 
   return { plan, eco, spostamenti: eq.moved, inseriti: mg.inseriti, riallocati: mg.spostati, equita: equita(eco, plan.byDriver, cfg), avvisi: avvisi(eco, plan, cfg), bozza: true };
 }
 /** Firma di un viaggio: ricalcolo mantiene i blocchi solo dei viaggi confermati e non modificati. */
-export const firma = t => [t.data, t.ora, t.ritiro, t.destinazione, t.riconsegna, t.formato, t.compagnia, t.tipo, t.operazione, t.valore ?? ''].join('|');
+export const firma = t => [t.data, t.ora, t.ritiro, t.destinazione, t.riconsegna, t.formato, t.compagnia, t.tipo, t.operazione, t.valore ?? '',...(t.regimePorto38?[t.regimePorto38]:[])].join('|');
 export function bloccaConfermati(trips, assign, confermati = {}) {
   const out = {}; for (const t of trips) if (assign?.[t.id] && confermati[t.id] === firma(t) && t.esec !== 'completato') out[t.id] = assign[t.id]; return out;
 }

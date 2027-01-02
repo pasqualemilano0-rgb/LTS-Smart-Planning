@@ -1,6 +1,7 @@
 import { planTrips, evaluate, normalizeTrip, travel, dayToDate, dayIndex, hm, rng, compat } from './engine.js';
 import { risk, tsOf, presumed } from './containers.js';
 import { reuseEval } from './flow.js';
+import {porto38} from './operativo38.mjs';
 
 const clone = o => structuredClone(o);
 const mtOf = t => { const n = normalizeTrip(t); return n.start; };
@@ -15,7 +16,7 @@ export function streetTurns(trips, byNum, env, cfg, ctx = {}) {
   const B = trips.filter(t => !ctx.locked?.[t.id] && t.container && byNum[t.container]?.direzione === 'export' && byNum[t.container]?.pienoVuoto === 'vuoto');
   const cand = [], tr = (a, b) => travel(env, a, b);
   for (const a of A) for (const b of B) {
-    const ca = byNum[a.container], cb = byNum[b.container]; if (a.id === b.id || !reuseEval(a, b, { byNum, carrierAllows: ctx.carrierAllows }).ok || ca.compagnia !== cb.compagnia || ca.formato !== cb.formato || a.compagnia !== b.compagnia || a.formato !== b.formato) continue;
+    const ca = byNum[a.container], cb = byNum[b.container]; if (a.id === b.id || (cfg.operativo38&&(porto38(a)||porto38(b))) || !reuseEval(a, b, { byNum, carrierAllows: ctx.carrierAllows }).ok || ca.compagnia !== cb.compagnia || ca.formato !== cb.formato || a.compagnia !== b.compagnia || a.formato !== b.formato) continue;
     const X = a.destinazione, Y = b.destinazione, Di = a.riconsegna, De = b.ritiro, T = b.riconsegna;
     const xy = tr(X, Y), xd = Di ? tr(X, Di) : null, dy = tr(De, Y); if ([xy, xd, dy].some(v => v == null)) continue;
     const sa = mtOf(a), sb = mtOf(b), t1 = tr(a.ritiro, X); if (t1 == null || sa == null || sb == null) continue;
